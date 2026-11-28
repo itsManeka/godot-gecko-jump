@@ -4,7 +4,8 @@ extends CanvasLayer
 # Faixa de HUD da duracao do power-up (handoff de design, secao 3): classe topo, y0 = s_top + 30, mesma medida em
 # 360x640 e 360x800. Icone do temporizado ativo, barra que esvazia pela direita, segundos (teto do restante) e o
 # slot da carga guardada. Cada elemento some quando o seu estado some; com o card do tutorial aberto a faixa inteira
-# fica oculta. Desenho so em branco/preto (cor nunca e a unica pista; nunca a cor de plataforma).
+# fica oculta. Icones sao os sprites coloridos da fonte unica PowerUpDesenho (parados, sem flutuacao; a pista e a
+# silhueta, nunca so a cor); a barra e so branco/preto, nunca a cor de plataforma.
 
 # Offset do topo da safe area e altura da faixa
 const OFFSET_Y: float = 60.0
@@ -43,7 +44,7 @@ var _segundos: Label = null
 var _barra_px: int = -1
 
 
-# Controle que so executa uma lista de comandos de desenho (retangulos e poligonos)
+# Controle que so executa uma lista de comandos de desenho (textura, retangulos e poligonos)
 class _Desenho:
 	extends Control
 
@@ -60,11 +61,7 @@ class _Desenho:
 		queue_redraw()
 
 	func _draw() -> void:
-		for c in comandos:
-			if c["forma"] == &"poly":
-				draw_colored_polygon(c["pontos"], c["cor"])
-			else:
-				draw_rect(c["rect"], c["cor"])
+		PowerUpDesenho.desenhar(self, comandos)
 
 
 func _init() -> void:

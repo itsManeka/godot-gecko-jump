@@ -167,12 +167,14 @@ func test_c828_moldura_relogio_e_desenhos_contidos_em_2x() -> void:
 	assert_eq(PowerUpIcone.TAMANHO_PX, 32, "TAMANHO_PX do icone = 32")
 	var caixa := Rect2(0.0, 0.0, 32.0, 32.0)
 	for nome in [&"camaleao", &"desacelera", &"segunda_chance", &"fake_sem_forma"]:
-		for c: Dictionary in PowerUpDesenho.comandos(nome):
-			if c["forma"] == &"poly":
-				for p: Vector2 in c["pontos"]:
-					assert_true(caixa.has_point(p) or p.x == 32.0 or p.y == 32.0, "ponto %s de %s dentro de 32x32" % [p, nome])
-			else:
-				assert_true(caixa.encloses(c["rect"]), "rect %s de %s dentro de 32x32" % [c["rect"], nome])
+		var comandos: Array = PowerUpDesenho.comandos(nome)
+		assert_gt(comandos.size(), 0, "%s tem comandos" % nome)
+		for c: Dictionary in comandos:
+			assert_true(
+				c["forma"] == &"textura" or c["forma"] == &"rect",
+				"forma de %s e textura (reais) ou rect (glifo): %s" % [nome, c["forma"]]
+			)
+			assert_true(caixa.encloses(c["rect"]), "rect %s de %s dentro de 32x32" % [c["rect"], nome])
 
 
 # C561: card do tutorial aberto oculta a faixa inteira (mesmo com fake ativo) e ao fechar ela volta
@@ -202,8 +204,8 @@ func test_card_do_tutorial_aberto_oculta_a_faixa_e_ao_fechar_volta() -> void:
 	assert_true(hud.carga_visivel(), "card fechado: carga volta")
 
 
-# C562: forma do icone distinta por tipo; o desenho do HUD so usa branco e preto (nunca cor de plataforma)
-func test_forma_do_icone_distinta_por_tipo_e_desenho_so_em_branco_e_preto() -> void:
+# C562/C927: forma do icone distinta por tipo; nenhum comando do HUD usa cor de plataforma (barra so branco/preto)
+func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_estado().coletar(FakeA.new())
@@ -233,8 +235,12 @@ func test_forma_do_icone_distinta_por_tipo_e_desenho_so_em_branco_e_preto() -> v
 		cores_plataforma.append(Enums.get_cor(c))
 	for comando in todos:
 		var cor: Color = comando["cor"]
-		assert_true(cor == Color(1, 1, 1, 1) or cor == Color(0, 0, 0, 1), "so branco ou preto: %s" % cor)
 		assert_false(cores_plataforma.has(cor), "nunca a cor de uma plataforma: %s" % cor)
+	for comando in hud.comandos_barra():
+		var cor_barra: Color = comando["cor"]
+		assert_true(cor_barra == Color(1, 1, 1, 1) or cor_barra == Color(0, 0, 0, 1), "barra so branco ou preto: %s" % cor_barra)
+	assert_eq(hud.comandos_carga(), PowerUpHud.comandos_do_tipo(&"segunda_chance"), "a carga usa o comando de textura de segunda_chance")
+	assert_eq(hud.comandos_carga()[0]["forma"], &"textura", "a carga e um comando de textura")
 
 
 # C617 [mutacao]: comandos_barra() so muda quando a largura inteira (ceil, 0..80 px) muda; restantes com a mesma
