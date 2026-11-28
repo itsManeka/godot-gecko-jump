@@ -138,3 +138,19 @@ fallback 60 quando o recurso falta ou o valor e invalido.
   burlavel e aceita ate o ranking online (E5, issue #29).
 - **Puro herdando o recorde do Classico:** rejeitada; com o Classico ganhando power-ups, o recorde herdado muda de
   sentido, e o Puro comeca em 0 para guardar a regua sem power-ups.
+
+## Emenda (2026-11-28): cor e identidade dos icones de power-up
+
+Esta emenda registra a arte dos power-ups; o restante do ADR segue valendo.
+
+- **Icones coloridos.** Os icones de power-up usam cor, como definido na direcao de arte (secao 3.3). A barra de
+  duracao do HUD segue em branco sobre preto.
+- **Pista por forma.** Cada icone tem silhueta propria com contorno `#052018`, medida em cinza: sem a cor, os 3
+  continuam diferentes.
+- **Identidade dos 3 icones (`32x32`):**
+  - Camaleao: pocao arco-iris.
+  - Desacelera: cronometro com asas lisas.
+  - Segunda chance: coracao sem rosto.
+- **Icone flutuante.** Sobre a plataforma, so o desenho do icone flutua (sobe e desce suave); a area de coleta e o
+  icone do HUD ficam parados.
+- **Arte provisoria.** O icone 16x16 citado em "O que ficou aberto" foi substituido pelos icones finais `32x32`.

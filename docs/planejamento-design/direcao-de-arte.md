@@ -92,7 +92,7 @@ Os tokens abaixo continuam válidos e são os usados na prova de contraste da se
 | | `amarelo_base` | `#f6db61` | `0.7112` | `216` | Âncora `Enums.COLOR.AMARELO`, moldura de foco, destaque de recorde |
 | | `amarelo_sombra` | `#c48f29` | `0.3154` | `147` | Sombra quente do mel pingando, relevo da cobertura e do gecko amarelo |
 | **Gameplay Verde (3)** | `verde_luz` | `#bef297` | `0.7669` | `224` | Token legado fora da paleta de trabalho. Brilho da grama/folhas e topo do gecko verde |
-| | `verde_base` | `#79cf5a` | `0.4943` | `180` | Âncora `Enums.COLOR.VERDE`, cobertura de grama e rostinho de `segunda_chance` |
+| | `verde_base` | `#79cf5a` | `0.4943` | `180` | Âncora `Enums.COLOR.VERDE`, cobertura de grama |
 | | `verde_sombra` | `#3f8f42` | `0.2110` | `120` | Token legado fora da paleta de trabalho. Sombra das vinhas/folhinhas e do gecko verde |
 | **Gameplay Azul (3)** | `azul_luz` | `#a6c8ff` | `0.5664` | `197` | Faceta iluminada dos micro-cristais/gelo e brilho do gecko azul |
 | | `azul_base` | `#5987e9` | `0.2533` | `132` | Âncora `Enums.COLOR.AZUL` |
@@ -302,28 +302,28 @@ Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (
 
 ### 3.3 Power-ups (`PowerUpIcone`, `PowerUpHud`), Modos (`ModosScreen`) e Ícone (`icon.png`)
 
-- **Ícones `32×32` de power-up (`ADR 0014`, `assets/src/refs/_inspiracao-ia/ilhotas-powerups-ref.jpg`):** usados de forma idêntica sobre a plataforma (`base 4 px acima do topo`) e no `PowerUpHud` (`y = s_top + 60..92`). Todos possuem **contorno `#052018`** e silhueta imediatamente distinguível em qualquer fundo ou escala de cinza:
-  - **`camaleao` (`32×32`):** **estrela arco-íris** de 5 pontas com contorno `#052018`, núcleo brilhante `branco_texto`/`amarelo_luz` e faixas das 4 cores da paleta (`vermelho_base`, `amarelo_base`, `verde_base`, `azul_base`).
-  - **`segunda_chance` (`32×32`):** **coração vermelho** (`vermelho_base` com brilho `vermelho_luz` e sombra `vermelho_sombra`) com o **rostinho verde do gecko** (`verde_base` + olhos `branco_texto`/`ink_contorno`) no centro e contorno `#052018`.
-  - **`desacelera` (`32×32`):** **cronômetro com asinhas** (corpo redondo em `azul_luz`/`branco_texto`, ponteiros e botão superior em `ink_contorno`, duas asinhas brancas laterais em `branco_texto`/`nevoa_brilho`) e contorno `#052018`.
+- **Ícones `32×32` de power-up (`ADR 0014`, `assets/src/refs/_inspiracao-ia/ilhotas-powerups-ref.jpg`):** usados de forma idêntica sobre a plataforma (`base 4 px acima do topo`) e no `PowerUpHud` (`y = s_top + 60..92`). Sobre a plataforma só o desenho do ícone flutua (±2 px, ~1,2 s, inteiro em px); o ícone do HUD fica parado. Todos possuem **contorno `#052018`** e silhueta imediatamente distinguível em qualquer fundo ou escala de cinza:
+  - **`camaleao` (`32×32`):** **poção arco-íris** com contorno `#052018`.
+  - **`segunda_chance` (`32×32`):** **coração vermelho** (`vermelho_base` com brilho `vermelho_luz` e sombra `vermelho_sombra`), **sem rosto**, e contorno `#052018`.
+  - **`desacelera` (`32×32`):** **cronômetro com asas lisas** (corpo redondo em `azul_luz`/`branco_texto`, ponteiros e botão superior em `ink_contorno`, duas asas lisas laterais em `branco_texto`/`nevoa_brilho`) e contorno `#052018`.
   - **Fallback para tipos de teste:** mantém geração determinística em `#fffdf5` sobre `#052018` (compatível com `PowerUpDesenho`).
 - **Estilo do `PowerUpHud` (`y = s_top + 60..92`):**
   - Barra de duração `80×8 px` (`x = 44..124`, `y = s_top + 72..80`): moldura `1–2 px` `ink_contorno` `#052018`, trilho vazio `painel_escuro` `#1f2738`, preenchimento `branco_texto` `#fffdf5` com sombra inferior `2 px` `ui_texto_sec` esvaziando estritamente da direita para a esquerda (leitura por extensão).
   - Segundos restantes (`x = 132..164`) e relógio `m:ss` do modo Contra o tempo (`x = 276..356`): fonte `32 px`, `branco_texto` `#fffdf5` com contorno `ink_contorno` `#052018` (e faixa `#052018` a `70%` quando sobre fundo claro).
-  - Carga de `segunda_chance` (`x = 180..212`): mesmo sprite `32×32` do coração com rostinho do gecko, oculto sem carga.
+  - Carga de `segunda_chance` (`x = 180..212`): mesmo sprite `32×32` do coração sem rosto, oculto sem carga.
 - **5 ilustrações `128×128` dos modos (`ModosScreen`, `x = 116..244` do bloco):**
   - Todas emolduradas por borda `2 px` `ink_contorno` + filete interno `2 px` `ui_texto_sec`, usando apenas a paleta de trabalho:
-    1. **`classico` (`128×128`):** gecko bípede em pleno salto sobre ilhotas flutuantes coloridas, fundo *Floresta e Cachoeira* (`b0_floresta`/`b0_agua`) e pequena estrela arco-íris brilhando.
+    1. **`classico` (`128×128`):** gecko bípede em pleno salto sobre ilhotas flutuantes coloridas, fundo *Floresta e Cachoeira* (`b0_floresta`/`b0_agua`) e pequena poção arco-íris brilhando.
     2. **`puro` (`128×128`):** gecko bípede focado sobre ilhota limpa sob céu estrelado noturno (`painel_escuro`), sem ícones extras (comunica imediatamente "sem power-ups").
-    3. **`tempo` (`128×128`):** gecko bípede escalando em diagonal diante do **cronômetro com asinhas** em destaque (`azul_luz`/`branco_texto`/`amarelo_base`).
+    3. **`tempo` (`128×128`):** gecko bípede escalando em diagonal diante do **cronômetro com asas lisas** em destaque (`azul_luz`/`branco_texto`/`amarelo_base`).
     4. **`zen` (`128×128`):** gecko bípede relaxado sentado numa ilhota de grama verde sob *Céu Azul e Nuvens* (`b1_ceu`/`branco_texto`), sem névoa de perigo na base.
     5. **`diario` (`128×128`):** página de calendário pixel art destacada com estrela dourada (`amarelo_base`) no topo e silhueta do gecko saltando na base.
   - **Fallback para `teste` (flag debug):** moldura `painel_escuro` `#1f2738` com ícone geométrico de engrenagem/grade `32×32` em `ui_texto_sec` centrado, preservando o carrossel debug sem exigir ilustração dedicada.
 - **Ícone do jogo (`icon.png` e variantes de export):**
-  - Arte mestre **`128×128 px`** em pixel art seguindo `assets/src/refs/_inspiracao-ia/gecko-bipede-chibi-ref.jpg` e `assets/src/ref-estilo-dono.jpg`: rosto expressivo do camaleão verde (`verde_base`/`verde_luz`/`verde_sombra`) com olhos grandes (`branco_texto` + pupila `ink_contorno`), sorriso simpático e pequeno brilho `amarelo_base` no canto, sobre fundo `b0_floresta` `#3e7d5a` com moldura arredondada `painel_escuro` e contorno `ink_contorno`.
+  - Arte mestre **`128×128 px`** em pixel art: só a **cabeça verde do gecko** (`verde_base`/`verde_luz`/`verde_sombra`) com contorno `ink_contorno`, sobre fundo em **X** com as 4 cores da paleta (`amarelo_base`, `verde_base`, `azul_base`, `vermelho_base`). Não usa `b0_floresta`.
   - **Exportação sem interpolação (`Nearest`):**
     - `icon.png` (raiz, `project.godot:16`): **`128×128 px`** (substituindo o `32×32` provisório).
-    - Variantes Web/PWA (`export_presets.cfg:34-36`, preenchidas na entrega de polimento/publicação E7) e loja (itch.io E7 / Play Store E8): **`144×144 px`** (`128×128` centrado com `8 px` de borda de fundo `b0_floresta`), **`180×180 px`** (`128×128` com margem segura `26 px`) e **`512×512 px`** (`4×` inteiro exato de `128×128`, com zona segura central de `66%` para recorte adaptativo Android).
+    - Variantes Web/PWA (`export_presets.cfg:34-36`) e loja (itch.io E7 / Play Store E8) **ficam para o E7** e não entram nesta entrega (`progressive_web_app` segue desligado); medidas de referencia para o E7: **`144×144 px`** (`128×128` centrado com `8 px` de borda do fundo do ícone), **`180×180 px`** (`128×128` com margem segura `26 px`) e **`512×512 px`** (`4×` inteiro exato de `128×128`, com zona segura central de `66%` para recorte adaptativo Android).
 
 ---
 
