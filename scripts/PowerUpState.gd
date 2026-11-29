@@ -1,6 +1,10 @@
 class_name PowerUpState
 extends RefCounted
 
+# f562 T6 (D2): emitido so na borda do tick que zera o temporizado (Camaleao/Desacelera). Troca de power-up
+# (ao_encerrar em _coletar_temporizado) e a carga (consumir_carga) nao emitem.
+signal expirou(power_up: PowerUp)
+
 # Estado de power-up da partida, so em memoria (sem cena, sem I/O). Dois slots independentes:
 # 1 temporizado (duracao > 0) e 1 carga guardada a parte (duracao == 0, maximo 1).
 # A pausa congela o contador sozinha: quem chama tick() e um no pausavel (ADR 0008).
@@ -44,6 +48,7 @@ func tick(delta: float) -> void:
 		_ativo = null
 		_restante = 0.0
 		expirado.ao_encerrar()
+		expirou.emit(expirado)
 
 
 # Gasta a carga guardada; false quando nao ha nenhuma

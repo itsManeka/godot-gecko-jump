@@ -164,6 +164,10 @@ var tempo_partida: float = 0.0
 # f562 T5 (D5): cue do colapso de plataforma (sem tipo: o teste troca por um espiao); vive na Stage para sobreviver
 # a plataforma, que se libera no colapso
 @onready var platformbreakaudio = $PlatformBreakAudio
+# f562 T6: cues de power-up (coleta, expiracao do temporizado, resgate da Segunda chance); sem tipo: o teste troca por espiao
+@onready var powerupcollectaudio = $PowerUpCollectAudio
+@onready var powerupexpireaudio = $PowerUpExpireAudio
+@onready var secondchancesaveaudio = $SecondChanceSaveAudio
 # f562 T3 (D4): atenuacao do land_point quando o mesmo pouso coletou um power-up (cue de menor prioridade, -6 dB)
 const LAND_POINT_ATENUADO_DB: float = -6.0
 # f562 T3 (D4): o pouso em curso coletou um power-up (a coleta e emitida antes do ponto); consumida em add_point
@@ -232,6 +236,8 @@ func _ready():
 	dificuldade = DifficultyState.new(CURVA_DIFICULDADE)
 	# Estado de power-up zerado a cada Stage nova (ativo e carga vazios; nunca em Global)
 	power_up_estado = PowerUpState.new()
+	# f562 T6 (D2): cue da expiracao ligado ao sinal do estado (nunca varrendo por tick)
+	power_up_estado.expirou.connect(_on_power_up_expirou)
 	# Progresso inicial de debug (?progresso=, 0.0 fora do web debug): a partida ja nasce nesse ponto da curva
 	dificuldade.progresso_inicial = Global.progresso_inicial
 	# Linhas do .tscn e as de ScrollLevel._ready ja nasceram (estagio 0); as novas recebem o estado
@@ -856,6 +862,7 @@ func _tentar_reaparecimento(body) -> bool:
 		return false
 	body.reaparecer_sobre(escolha["entrada"]["plataforma"], int(escolha["cor"]))
 	power_up_estado.consumir_carga()
+	secondchancesaveaudio.play()
 	_publicar_estado(GameState.STATE_PLAYING, true) # f526 T5: carga 0 na ponte no mesmo frame do consumo
 	return true
 
@@ -920,6 +927,14 @@ func _coletar_power_up(tipo: StringName) -> void:
 		return
 	power_up_estado.coletar(power_up)
 	_coleta_no_pouso = true
+	powerupcollectaudio.play()
+
+
+# f562 T6 (D2): expiracao do temporizado (Camaleao/Desacelera) so toca em partida em curso
+func _on_power_up_expirou(_power_up: PowerUp) -> void:
+	if str(ultimo_estado.get("state", "")) != GameState.STATE_PLAYING:
+		return
+	powerupexpireaudio.play()
 
 # Power-up inicial de debug (`?powerup=`, Global.power_up_inicial) ao iniciar a partida. "" = nenhum; o PowerUpDeTeste
 # nao esta no registro de producao, entao e resolvido aqui; os demais nomes passam pelo registro (desconhecido = nada).
