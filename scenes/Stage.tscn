@@ -1,4 +1,4 @@
-[gd_scene load_steps=13format=2]
+[gd_scene load_steps=11 format=2]
 
 [ext_resource path="res://scenes/Player.tscn" type="PackedScene" id=1]
 [ext_resource path="res://scenes/ScrollLevel.tscn" type="PackedScene" id=2]
@@ -7,6 +7,7 @@
 [ext_resource path="res://ressources/Button.tres" type="StyleBox" id=5]
 [ext_resource path="res://sounds/lose.wav" type="AudioStream" id=6]
 [ext_resource path="res://sounds/land_point.wav" type="AudioStream" id=7]
+[ext_resource path="res://sounds/stage_up.wav" type="AudioStream" id=8]
 
 [sub_resource type="RectangleShape2D" id=1]
 size = Vector2( 360, 40 )
@@ -141,5 +142,9 @@ bus = &"SFX"
 stream = ExtResource( 7 )
 bus = &"SFX"
 max_polyphony = 2
+
+[node name="StageUpAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 8 )
+bus = &"SFX"
 [connection signal="body_exited" from="CheckPlayer" to="." method="_on_CheckPlayer_body_exited"]
 [connection signal="button_down" from="CanvasLayer/Play" to="." method="_on_Play_button_down"]

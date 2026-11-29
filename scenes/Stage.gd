@@ -159,6 +159,8 @@ var tempo_partida: float = 0.0
 @onready var loseaudio = $LoseAudio
 # f562 T3: cue do pouso que pontua (sem tipo: o teste troca por um espiao)
 @onready var landpointaudio = $LandPointAudio
+# f562 T4: cue do aviso de subida de estagio (sem tipo: o teste troca por um espiao)
+@onready var stageupaudio = $StageUpAudio
 # f562 T3 (D4): atenuacao do land_point quando o mesmo pouso coletou um power-up (cue de menor prioridade, -6 dB)
 const LAND_POINT_ATENUADO_DB: float = -6.0
 # f562 T3 (D4): o pouso em curso coletou um power-up (a coleta e emitida antes do ponto); consumida em add_point
@@ -496,6 +498,7 @@ func _on_estagio_mudou(novo: int) -> void:
 		return
 	fundo.ao_mudar_estagio(novo)
 	level_up_frame.pulsar(novo)
+	stageupaudio.play()
 
 func _partida_perdida() -> bool:
 	return ultimo_estado.get("state", "") == GameState.STATE_LOST
@@ -840,6 +843,7 @@ func _tentar_reaparecimento(body) -> bool:
 func _encerrar_partida(body) -> void:
 	body.lose_game()
 	level_up_frame.interromper()
+	stageupaudio.stop()
 	_sincronizar_tutorial()
 	loseaudio.play()
 	if regra.grava_recorde():
