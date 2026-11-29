@@ -283,6 +283,10 @@ func _ready():
 	fundo.sorteia_bioma = regra is ZenRule
 	fundo.rng = fundo_rng
 	add_child(fundo)
+	# Musica (autoload): a Stage nova nasce no menu em e0 e sem a atenuacao da pausa (a que sobrou de um Sair ou de um
+	# reload). A faixa vigente continua tocando; so a troca de clipe e o volume mudam.
+	MusicManager.definir_estagio(0)
+	MusicManager.definir_pausado(false)
 	# Nevoa reativa na base (f619 T2/T6, CanvasLayer na layer do fundo): logo depois dele, entao acima do fundo e abaixo
 	# do mundo (plataformas, gecko), da dica, da moldura, do HUD e da pausa; visibilidade lida de Global (Zen e
 	# sem_derrota ocultam), reavaliada em _mostrar_menu(true)
@@ -528,6 +532,8 @@ func _on_estagio_mudou(novo: int) -> void:
 	if _partida_perdida():
 		return
 	fundo.ao_mudar_estagio(novo)
+	# O clipe segue o bioma do fundo (clamp pos-e3 e Zen sem troca ja resolvidos por ele)
+	MusicManager.definir_estagio(fundo.bioma) # troca por estagio
 	level_up_frame.pulsar(novo)
 	stageupaudio.play()
 
@@ -607,6 +613,7 @@ func _pausar() -> bool:
 	pause_overlay.definir_permite_sair(regra.permite_sair_pela_pausa())
 	pause_overlay.abrir()
 	_atualizar_card_partida()
+	MusicManager.definir_pausado(true)
 	return true
 
 func _retomar() -> void:
@@ -614,6 +621,7 @@ func _retomar() -> void:
 	pause_overlay.fechar()
 	options_screen.fechar()
 	_atualizar_card_partida()
+	MusicManager.definir_pausado(false)
 
 # Regra unica do card da 1a partida (handoff 12.5): visivel = aberto, sem pausa e sem a reabertura por cima.
 # Aberto/fechado (`esta_aberto()`, fade, flag) nao mudam.
@@ -639,6 +647,7 @@ func _sair_da_pausa() -> void:
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
+	MusicManager.definir_pausado(false) # Sair da pausa
 	_recarregar_stage()
 
 
@@ -1051,6 +1060,8 @@ func _on_Play_button_down():
 	if store_dia != null:
 		store_dia.gastar_tentativa(_dia_da_stage)
 	started = true
+	# Musica da partida: o bioma de agora (estagio vigente com ?progresso=, ou o sorteado do Zen)
+	MusicManager.definir_estagio(fundo.bioma) # inicio da partida
 	partida_iniciada.emit()
 	_mostrar_menu(false)
 	player.visible = true
