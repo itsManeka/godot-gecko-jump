@@ -667,6 +667,7 @@ func _abrir_modos_do_menu() -> void:
 # fundo nasce da seed do dia (ou sorteada) sem reload no Play; trocas entre modos sem seed do dia (inclusive
 # reconfirmar o Diario) seguem sem recarga, atualizando tudo in place como antes.
 func _fechar_modos(modo: GameMode) -> void:
+	UiSfx.back()
 	modos_screen.fechar()
 	Global.set_modo_jogo(modo.id)
 	var atual: GameMode = GameModes.de_id(Global.get_modo_jogo())
@@ -703,6 +704,7 @@ func _aplicar_fator_scroll_forcado() -> void:
 
 # Voltar: fecha a tela e devolve o menu (foco no botao Opcoes) ou o overlay de pausa (foco em Opcoes, ainda pausado)
 func _voltar_opcoes() -> void:
+	UiSfx.back()
 	options_screen.fechar()
 	_republicar_estado()
 	if _opcoes_do_menu:
@@ -726,6 +728,7 @@ func _abrir_tutorial_revisao() -> void:
 
 # Voltar (ou Esc/P) do card reaberto: devolve o card da 1a partida e Opcoes, com foco em Ver tutorial
 func _fechar_tutorial_revisao() -> void:
+	UiSfx.back()
 	tutorial_revisao.fechar(true)
 	_card_partida_escondido = false
 	_atualizar_card_partida()
@@ -1033,6 +1036,8 @@ func _on_Play_button_down():
 	if not _pode_iniciar():
 		_bloquear_inicio()
 		return
+	# f562 T7: cue do Play (button_down, jump e toque passam por aqui); so depois do predicado, o botao desabilitado nao toca
+	UiSfx.click()
 	var store_dia: DesafioDiarioStore = _store_do_dia()
 	if store_dia != null:
 		store_dia.gastar_tentativa(_dia_da_stage)

@@ -306,10 +306,13 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
 	if alvo == Alvo.FAIXA:
 		_verificar_arrasto(toque, pos)
 	elif alvo == Alvo.SETA_ESQ and _rect_seta_esq.has_point(pos):
+		UiSfx.click()
 		_trocar(-1)
 	elif alvo == Alvo.SETA_DIR and _rect_seta_dir.has_point(pos):
+		UiSfx.click()
 		_trocar(1)
 	elif alvo == Alvo.OK and _rect_ok.has_point(pos):
+		# f562 T7: OK toca o `ui_back` na Stage (`_fechar_modos`)
 		fechado.emit(modo_exibido())
 
 
@@ -328,6 +331,7 @@ func _verificar_arrasto(toque: Dictionary, pos: Vector2) -> void:
 	if absf(dx) < LIMIAR_ARRASTO:
 		return
 	toque["trocou"] = true
+	UiSfx.click()
 	_trocar(1 if dx < 0.0 else -1)
 
 

@@ -256,6 +256,9 @@ func _botao_em(pos: Vector2) -> int:
 
 # O mesmo predicado da visibilidade arbitra a acao: Sair oculto (`permite_sair` false) nunca aciona.
 func _acionar(botao: int) -> void:
+	# f562 T7: cue so de botao acionavel (Sair oculto nao toca)
+	if botao != Botao.SAIR or permite_sair:
+		UiSfx.click()
 	if botao == Botao.CONTINUAR:
 		retomar.emit()
 	elif botao == Botao.OPCOES:

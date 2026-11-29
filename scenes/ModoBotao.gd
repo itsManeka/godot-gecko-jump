@@ -164,6 +164,7 @@ func _tratar_acao(event: InputEvent) -> bool:
 	if event.is_action("jump"):
 		return false
 	if event.is_action_pressed("ui_accept"):
+		UiSfx.click()
 		acionado.emit()
 		return true
 	if event.is_action_pressed("ui_down"):
@@ -185,6 +186,7 @@ func _ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> bool:
 	var dentro := _rect.has_point(pos)
 	cancelar()
 	if dentro:
+		UiSfx.click()
 		acionado.emit()
 	return true
 

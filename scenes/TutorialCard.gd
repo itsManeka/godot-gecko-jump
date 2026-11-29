@@ -313,8 +313,10 @@ func _tratar_acao(event: InputEvent) -> bool:
 
 func _acionar() -> void:
 	if _modo == Modo.REABERTURA:
+		# f562 T7: Voltar toca o `ui_back` na Stage (`_fechar_tutorial_revisao`)
 		voltar.emit()
 	else:
+		UiSfx.click()
 		pular.emit()
 
 

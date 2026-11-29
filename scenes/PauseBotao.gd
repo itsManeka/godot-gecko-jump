@@ -118,6 +118,7 @@ func _ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> bool:
 	cancelar()
 	_consumir()
 	if dentro:
+		UiSfx.click()
 		pausar_pedido.emit()
 	return true
 

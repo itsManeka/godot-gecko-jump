@@ -473,9 +473,12 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
 
 
 func _acionar(item: int) -> void:
+	# f562 T7: Voltar toca o `ui_back` na Stage (`_voltar_opcoes`, tambem o caminho da acao `pause`)
 	if item == Item.VER_TUTORIAL:
+		UiSfx.click()
 		ver_tutorial.emit()
 	elif item == Item.TOQUE:
+		UiSfx.click()
 		_alternar_modo_toque()
 	else:
 		voltar.emit()
@@ -514,6 +517,8 @@ func _definir_valor(item: int, valor: int, persistir: bool) -> void:
 	if valor == _valores[item]:
 		return
 	_valores[item] = valor
+	# f562 T7: ajuste discreto do slider (o cooldown do helper segura o arrasto)
+	UiSfx.click()
 	if item == Item.SENSIBILIDADE:
 		Global.set_touch_sensibilidade(sensibilidade_do_valor(valor), persistir)
 	elif item == Item.MUSIC:
