@@ -2,6 +2,10 @@ extends CharacterBody2D
 
 class_name Platform
 
+# f562 T5 (D5): emitido no colapso, antes do queue_free; o Stage toca o platform_break no player dele (sobrevive a
+# plataforma). Sem ouvinte (Platform montada fora do Stage) nada acontece. Inerte com Global.sem_derrota.
+signal colapsou
+
 # Velocidade de movimento da plataforma (negativa = esquerda)
 @export var speed = 0
 # Cor da plataforma (definida no editor)
@@ -58,6 +62,8 @@ var desvio_vx: float = 0.0
 @onready var corpo: NinePatchRect = $Visual/Corpo
 @onready var overlay: NinePatchRect = $Visual/OverlayRachadura
 @onready var shape = $CollisionShape2D
+# f562 T5: cue da rachadura (sem tipo: o teste troca por um espiao)
+@onready var crackaudio = $CrackAudio
 
 # Inicializa a plataforma
 func _ready():
@@ -149,6 +155,9 @@ func iniciar_desmoronamento(atraso: float) -> void:
 	_desmoronando = true
 	_atraso_total = atraso
 	_tempo_restante = atraso
+	# Fora da arvore (sem pai) o AudioStreamPlayer nao toca: sem cue, sem erro
+	if not Global.sem_derrota and is_inside_tree():
+		crackaudio.play()
 	if atraso > AVISO_TREMOR_S:
 		_definir_estagio_rachadura(1)
 
@@ -162,6 +171,8 @@ func _avancar_desmoronamento(delta: float) -> void:
 		shape.disabled = true
 		visual.position.x = 0.0
 		_emitir_pedacos()
+		if not Global.sem_derrota:
+			colapsou.emit()
 		queue_free()
 		return
 	if _tempo_restante <= RACHADURA_ESTAGIO_3_S:

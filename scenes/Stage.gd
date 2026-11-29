@@ -161,6 +161,9 @@ var tempo_partida: float = 0.0
 @onready var landpointaudio = $LandPointAudio
 # f562 T4: cue do aviso de subida de estagio (sem tipo: o teste troca por um espiao)
 @onready var stageupaudio = $StageUpAudio
+# f562 T5 (D5): cue do colapso de plataforma (sem tipo: o teste troca por um espiao); vive na Stage para sobreviver
+# a plataforma, que se libera no colapso
+@onready var platformbreakaudio = $PlatformBreakAudio
 # f562 T3 (D4): atenuacao do land_point quando o mesmo pouso coletou um power-up (cue de menor prioridade, -6 dB)
 const LAND_POINT_ATENUADO_DB: float = -6.0
 # f562 T3 (D4): o pouso em curso coletou um power-up (a coleta e emitida antes do ponto); consumida em add_point
@@ -198,12 +201,19 @@ func _dia_utc_atual() -> int:
 # seguinte nao herda o efeito de uma partida que ja acabou (mesmo padrao do Player com Global.cor_gecko)
 func _exit_tree() -> void:
 	Global.cor_livre = false
+	if Global.plataforma_adicionada.is_connected(_conectar_plataforma):
+		Global.plataforma_adicionada.disconnect(_conectar_plataforma)
 
 # Inicializa a tela do jogo
 func _ready():
 	# Avanco da camera do topo (issue #46) roda depois do Player: mesma prioridade 0 da arvore (Stage vem antes dos
 	# filhos), entao a Stage precisa de prioridade 1 de physics para ler o y do gecko ja movido neste frame
 	process_physics_priority = 1
+
+	# f562 T5: plataformas que nascem depois (sinal) e as ja presentes agora (uma vez)
+	Global.plataforma_adicionada.connect(_conectar_plataforma)
+	for plataforma in Global.platforms:
+		_conectar_plataforma(plataforma)
 
 	# Atualiza displays de pontuação
 	lastscore.text = "Last Score: " + str(Global.get_last_score())
@@ -476,6 +486,16 @@ func _physics_process(delta: float) -> void:
 		and (_posicao_atual() != _posicao_publicada or _alvo_atual(GameState.STATE_PLAYING) != _alvo_publicado)
 	):
 		_republicar_estado()
+
+# f562 T5 (D5): liga o sinal `colapsou` da plataforma no momento em que ela entra em Global.platforms (o gerador as
+# cria fora do Stage.gd); idempotente.
+func _conectar_plataforma(plataforma: Platform) -> void:
+	var ouvinte := Callable(self, "_on_plataforma_colapsou")
+	if is_instance_valid(plataforma) and not plataforma.colapsou.is_connected(ouvinte):
+		plataforma.colapsou.connect(ouvinte)
+
+func _on_plataforma_colapsou() -> void:
+	platformbreakaudio.play()
 
 # Aplica o avanco da camera do topo (issue #46) no ScrollLevel, que sobe o mundo quando o gecko passa do limite.
 # A guarda de partida iniciada e a do proprio ScrollLevel (a mesma do scroll da curva); sem ScrollLevel (Stage

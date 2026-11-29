@@ -1,7 +1,8 @@
-[gd_scene load_steps=5 format=2]
+[gd_scene load_steps=6 format=2]
 
 [ext_resource path="res://assets/plataforma-amarelo.png" type="Texture2D" id=1]
 [ext_resource path="res://scenes/Platform.gd" type="Script" id=2]
+[ext_resource path="res://sounds/platform_crack.wav" type="AudioStream" id=3]
 
 [sub_resource type="RectangleShape2D" id=1]
 size = Vector2( 118.948, 21.72524 )
@@ -56,4 +57,8 @@ collision_mask = 4
 [node name="CollisionPolygon2D" type="CollisionShape2D" parent="AreaCheck"]
 position = Vector2( -0.025216, 0.72774 )
 shape = SubResource( 2 )
+
+[node name="CrackAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 3 )
+bus = &"SFX"
 [connection signal="screen_exited" from="VisibleOnScreenNotifier2D" to="." method="_on_VisibilityNotifier2D_screen_exited"]
