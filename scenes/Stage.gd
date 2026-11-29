@@ -45,6 +45,8 @@ const CTX_TEMPO: String = PartidaCtx.TEMPO
 signal partida_iniciada
 # Fundo de gameplay (f559 T5, filho da Stage, criado em _ready)
 var fundo: Fundo = null
+# Nevoa reativa na base (f619 T2, filha da Stage, criada em _ready)
+var nevoa: Nevoa = null
 # Fonte do sorteio de bioma do Zen (f559 T6): seam de teste, setada ANTES do add_child; null = o Fundo cria a propria
 var fundo_rng: RandomNumberGenerator = null
 # Camada de toque (filha da Stage, criada em _ready)
@@ -252,6 +254,11 @@ func _ready():
 	fundo.sorteia_bioma = regra is ZenRule
 	fundo.rng = fundo_rng
 	add_child(fundo)
+	# Nevoa reativa na base (f619 T2, CanvasLayer 0): logo depois do fundo, entao abaixo da dica, da moldura, do HUD e
+	# da pausa na ordem da arvore; visibilidade lida de Global (Zen e sem_derrota ocultam), reavaliada em _mostrar_menu(true)
+	nevoa = Nevoa.new()
+	nevoa.jogador = player
+	add_child(nevoa)
 	# Camada de toque de um polegar (criada por codigo; inerte fora de partida em curso)
 	touch_controls = TouchControls.new()
 	touch_controls.player = player
@@ -706,6 +713,8 @@ func _mostrar_menu(valor: bool) -> void:
 	playbutton.visible = valor
 	_aplicar_visibilidade_recorde(valor)
 	if valor:
+		# f619 T2: menu de volta (inclui o fim de _fechar_modos): visibilidade da nevoa reavaliada com o modo de Global
+		nevoa.reavaliar()
 		# f528 T6: menu de volta a aparecer (Opcoes/Modos fecharam): UI do dia reavaliada (C787/C779)
 		_aplicar_ui_dia()
 		opcoes_botao.mostrar()

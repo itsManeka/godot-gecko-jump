@@ -1,0 +1,288 @@
+extends GutTest
+
+# f619 T2: cena Nevoa (visibilidade, input, ordem, fiacao ao gecko, deslize e loop). Nenhum literal do regime aqui: os
+# esperados saem das constantes de NevoaRegime / de NevoaRegra. A textura do teste e gerada em memoria (nao depende do
+# asset final); a largura dela e um multiplo exato da velocidade de deslize, entao o periodo cabe em passos de 1 s.
+const STAGE := "res://scenes/Stage.tscn"
+const ALTURA := 640.0
+const EPS := 0.0001
+const SEGUNDOS_POR_PERIODO: int = 10
+const ARQUIVOS_SEM_LITERAL: Array[String] = [
+	"res://scenes/Nevoa.gd",
+	"res://scenes/Nevoa.tscn",
+	"res://scripts/NevoaRegra.gd",
+]
+var _sv: SubViewport
+var _stage: Node
+var _nevoa: Nevoa
+var _jogador: Node2D
+
+
+func before_each() -> void:
+	Global.tutorial_visto_espelho = true
+	Global.platforms = []
+	Global.iniciado = false
+	Global.sem_derrota = false
+
+
+func after_each() -> void:
+	get_tree().paused = false
+	Global.iniciado = false
+	Global.sem_derrota = false
+	Global.set_modo_jogo(GameModes.ID_CLASSICO)
+	Global.platforms = []
+
+
+func _textura_teste() -> Texture2D:
+	var largura: int = int(NevoaRegime.VELOCIDADE_DESLIZE) * SEGUNDOS_POR_PERIODO
+	var imagem := Image.create(largura, 1, false, Image.FORMAT_RGBA8)
+	imagem.fill(Color(1.0, 1.0, 1.0, 0.0))
+	return ImageTexture.create_from_image(imagem)
+
+
+# Nevoa avulsa num SubViewport 360x640 com o gecko falso em y; `dirigir` desliga o _process (o teste chama a mao)
+func _spawn_nevoa(y: float, iniciada: bool, dirigir: bool = true) -> void:
+	_sv = SubViewport.new()
+	_sv.size = Vector2i(360, int(ALTURA))
+	add_child_autofree(_sv)
+	_jogador = Node2D.new()
+	_jogador.position = Vector2(180.0, y)
+	_sv.add_child(_jogador)
+	_nevoa = Nevoa.new()
+	_nevoa.jogador = _jogador
+	_nevoa.textura = _textura_teste()
+	_sv.add_child(_nevoa)
+	if dirigir:
+		_nevoa.set_process(false)
+	Global.iniciado = iniciada
+	await wait_process_frames(1)
+	_nevoa.atualizar()
+
+
+func _spawn_stage(regra: GameModeRule = null) -> void:
+	_sv = SubViewport.new()
+	_sv.size = Vector2i(360, int(ALTURA))
+	add_child_autofree(_sv)
+	_stage = load(STAGE).instantiate()
+	if regra != null:
+		_stage.regra = regra
+	_sv.add_child(_stage)
+	await wait_process_frames(1)
+
+
+func _controles(no: Node) -> Array[Control]:
+	var achados: Array[Control] = []
+	for filho in no.get_children():
+		if filho is Control:
+			achados.append(filho)
+		achados.append_array(_controles(filho))
+	return achados
+
+
+# a vem antes de b na ordem de desenho: layer menor, ou mesmo layer e indice menor na arvore
+func _abaixo(a: CanvasLayer, b: CanvasLayer) -> bool:
+	if a.layer != b.layer:
+		return a.layer < b.layer
+	return a.get_index() < b.get_index()
+
+
+# C945
+func test_c945_zen_oculta_a_nevoa() -> void:
+	Global.set_modo_jogo(GameModes.ID_ZEN)
+	await _spawn_nevoa(400.0, false)
+	assert_false(_nevoa.visible, "C945: Zen oculta a nevoa")
+
+
+# C946
+func test_c946_sem_derrota_oculta_a_nevoa_fora_do_zen() -> void:
+	Global.set_modo_jogo(GameModes.ID_CLASSICO)
+	Global.sem_derrota = true
+	await _spawn_nevoa(400.0, false)
+	assert_false(_nevoa.visible, "C946: sem_derrota oculta a nevoa no Classico")
+
+
+# C947
+func test_c947_classico_mostra_a_nevoa() -> void:
+	Global.set_modo_jogo(GameModes.ID_CLASSICO)
+	await _spawn_nevoa(400.0, false)
+	assert_true(_nevoa.visible, "C947: Classico mostra a nevoa")
+
+
+# C948
+func test_c948_puro_mostra_a_nevoa() -> void:
+	Global.set_modo_jogo(GameModes.ID_PURO)
+	await _spawn_nevoa(400.0, false)
+	assert_true(_nevoa.visible, "C948: Puro mostra a nevoa")
+
+
+# C949
+func test_c949_tempo_mostra_a_nevoa() -> void:
+	Global.set_modo_jogo(GameModes.ID_TEMPO)
+	await _spawn_nevoa(400.0, false)
+	assert_true(_nevoa.visible, "C949: Tempo mostra a nevoa")
+
+
+# C950
+func test_c950_diario_mostra_a_nevoa() -> void:
+	Global.set_modo_jogo(GameModes.ID_DIARIO)
+	await _spawn_nevoa(400.0, false)
+	assert_true(_nevoa.visible, "C950: Diario mostra a nevoa")
+
+
+# C951
+func test_c951_troca_de_modo_no_menu_reavalia_a_visibilidade() -> void:
+	Global.set_modo_jogo(GameModes.ID_ZEN)
+	await _spawn_stage()
+	assert_false(_stage.nevoa.visible, "C951: Zen no _ready oculta")
+	_stage._fechar_modos(GameModes.de_id(GameModes.ID_CLASSICO))
+	assert_true(_stage.nevoa.visible, "C951: _fechar_modos para Classico mostra")
+	_stage._fechar_modos(GameModes.de_id(GameModes.ID_ZEN))
+	assert_false(_stage.nevoa.visible, "C951: _fechar_modos para Zen oculta")
+	Global.set_modo_jogo(GameModes.ID_PURO)
+	_stage._mostrar_menu(true)
+	assert_true(_stage.nevoa.visible, "C951: _mostrar_menu(true) com Puro mostra")
+	Global.set_modo_jogo(GameModes.ID_ZEN)
+	_stage._mostrar_menu(true)
+	assert_false(_stage.nevoa.visible, "C951: _mostrar_menu(true) com Zen oculta")
+
+
+# C952
+func test_c952_modo_vem_de_global_e_nao_da_regra_da_stage() -> void:
+	Global.set_modo_jogo(GameModes.ID_ZEN)
+	await _spawn_stage(ClassicoRule.new())
+	assert_false(_stage.nevoa.visible, "C952: regra Classico com Global em Zen oculta")
+
+
+# C953
+func test_c953_todo_control_da_nevoa_ignora_o_mouse() -> void:
+	await _spawn_nevoa(400.0, true)
+	var controles: Array[Control] = _controles(_nevoa)
+	assert_gt(controles.size(), 1, "C953: a nevoa tem Controls aninhados")
+	var ruins: Array = []
+	for controle in controles:
+		if controle.mouse_filter != Control.MOUSE_FILTER_IGNORE:
+			ruins.append(String(controle.name))
+	assert_eq(ruins.size(), 0, "C953: ha Control que nao ignora o mouse")
+
+
+# C954
+func test_c954_ordem_acima_do_fundo_e_abaixo_de_moldura_hud_e_pausa() -> void:
+	await _spawn_stage()
+	var nevoa: CanvasLayer = _stage.nevoa
+	assert_true(_abaixo(_stage.fundo, nevoa), "C954: nevoa acima do fundo")
+	var acima: Dictionary = {
+		"level_up_frame": _stage.level_up_frame,
+		"power_up_hud": _stage.power_up_hud,
+		"pause_botao": _stage.pause_botao,
+		"hud": _stage.get_node("CanvasLayer"),
+		"touch_hint": _stage.touch_hint,
+		"tutorial_card": _stage.tutorial_card,
+		"pause_overlay": _stage.pause_overlay,
+	}
+	for nome in acima:
+		var camada := acima[nome] as CanvasLayer
+		assert_not_null(camada, "C954: %s e um CanvasLayer" % nome)
+		if camada != null:
+			assert_true(_abaixo(nevoa, camada), "C954: a nevoa fica abaixo de %s" % nome)
+
+
+# C955
+func test_c955_gecko_em_dois_y_muda_a_opacidade_aplicada_como_na_regra() -> void:
+	await _spawn_nevoa(0.0, true)
+	var y_seguro: float = ALTURA - NevoaRegime.DISTANCIA_SEGURA
+	var y_perigo: float = ALTURA - NevoaRegime.DISTANCIA_PERIGO
+	var y_a: float = y_seguro + (y_perigo - y_seguro) * 0.25
+	var y_b: float = y_seguro + (y_perigo - y_seguro) * 0.75
+	_jogador.position.y = y_a
+	_nevoa.atualizar()
+	var opacidade_a: float = _nevoa.faixa().modulate.a
+	assert_almost_eq(opacidade_a, NevoaRegra.opacidade(true, y_a, ALTURA), EPS, "C955: opacidade em y_a igual a da regra")
+	assert_almost_eq(_nevoa.faixa().size.y, NevoaRegra.altura(true, y_a, ALTURA), EPS, "C955: altura em y_a igual a da regra")
+	_jogador.position.y = y_b
+	_nevoa.atualizar()
+	var opacidade_b: float = _nevoa.faixa().modulate.a
+	assert_almost_eq(opacidade_b, NevoaRegra.opacidade(true, y_b, ALTURA), EPS, "C955: opacidade em y_b igual a da regra")
+	assert_almost_eq(_nevoa.faixa().size.y, NevoaRegra.altura(true, y_b, ALTURA), EPS, "C955: altura em y_b igual a da regra")
+	assert_gt(opacidade_b, opacidade_a, "C955: mais perto da borda, mais opaca")
+	assert_almost_eq(_nevoa.faixa().position.y + _nevoa.faixa().size.y, ALTURA, EPS, "C955: a faixa termina na base")
+	# Menu: regime de menu, independente do y
+	Global.iniciado = false
+	for y in [y_a, y_b]:
+		_jogador.position.y = y
+		_nevoa.atualizar()
+		assert_almost_eq(_nevoa.faixa().modulate.a, NevoaRegime.OPACIDADE_MENU, EPS, "C955: menu usa a opacidade de menu")
+		assert_almost_eq(_nevoa.faixa().size.y, NevoaRegime.ALTURA_MENU, EPS, "C955: menu usa a altura de menu")
+
+
+# C956
+func test_c956_menu_nao_desliza_e_partida_iniciada_desliza() -> void:
+	await _spawn_nevoa(0.0, false)
+	for i in range(5):
+		_nevoa._process(1.0)
+	assert_eq(_nevoa.deslocamento(), 0.0, "C956: no menu o offset nao avanca")
+	Global.iniciado = true
+	_nevoa._process(1.0)
+	assert_gt(_nevoa.deslocamento(), 0.0, "C956: em partida iniciada o offset avanca")
+
+
+# C957
+func test_c957_loop_sem_costura_apos_um_periodo_inteiro() -> void:
+	await _spawn_nevoa(0.0, true)
+	assert_eq(_nevoa.periodo(), NevoaRegime.VELOCIDADE_DESLIZE * float(SEGUNDOS_POR_PERIODO), "C957: periodo = largura da textura")
+	for i in range(SEGUNDOS_POR_PERIODO):
+		_nevoa._process(1.0)
+	assert_eq(_nevoa.deslocamento(), 0.0, "C957: apos um periodo o offset volta a 0")
+	_nevoa._process(1.0)
+	assert_eq(_nevoa.deslocamento(), NevoaRegime.VELOCIDADE_DESLIZE, "C957: depois da virada anda um passo, sem salto")
+	assert_eq(_nevoa.imagem().position.x, _nevoa.deslocamento() - _nevoa.periodo(), "C957: a imagem cobre a tela")
+
+
+# C958
+func test_c958_nenhum_literal_do_regime_fora_do_arquivo_de_constantes() -> void:
+	var valores: Array[float] = []
+	var mapa: Dictionary = (load("res://scripts/NevoaRegime.gd") as GDScript).get_script_constant_map()
+	for chave in mapa:
+		var v: Variant = mapa[chave]
+		if (v is float or v is int) and not is_zero_approx(float(v)) and not is_equal_approx(float(v), 1.0):
+			valores.append(float(v))
+	assert_gt(valores.size(), 0, "C958: o regime tem constantes numericas")
+	var numero := RegEx.create_from_string("(?<![A-Za-z_0-9.])[0-9]+(?:\\.[0-9]+)?")
+	var texto_entre_aspas := RegEx.create_from_string("\"[^\"]*\"")
+	var achados: Array[String] = []
+	for caminho in ARQUIVOS_SEM_LITERAL:
+		if not FileAccess.file_exists(caminho):
+			continue
+		for linha in FileAccess.get_file_as_string(caminho).split("\n"):
+			var codigo: String = texto_entre_aspas.sub(linha.get_slice("#", 0), "", true)
+			for m in numero.search_all(codigo):
+				for valor in valores:
+					if is_equal_approx(float(m.get_string()), valor):
+						achados.append("%s: %s" % [caminho, linha.strip_edges()])
+	gut.p(str(achados))
+	assert_eq(achados.size(), 0, "C958: literal do regime fora de NevoaRegime")
+
+
+# C959
+func test_c959_pausa_congela_a_nevoa_sem_erro_e_despausar_retoma() -> void:
+	await _spawn_nevoa(0.0, true, false)
+	await wait_process_frames(3)
+	assert_gt(_nevoa.deslocamento(), 0.0, "C959: antes da pausa a nevoa desliza")
+	get_tree().paused = true
+	await get_tree().process_frame
+	var congelado: float = _nevoa.deslocamento()
+	for i in range(5):
+		await get_tree().process_frame
+	assert_eq(_nevoa.deslocamento(), congelado, "C959: pausada, o offset nao avanca")
+	assert_true(_nevoa.visible, "C959: a nevoa segue visivel na pausa")
+	get_tree().paused = false
+	await wait_process_frames(3)
+	assert_gt(_nevoa.deslocamento(), congelado, "C959: despausada, o offset retoma")
+
+
+# C960
+func test_c960_semderrota_do_boot_oculta_a_nevoa_ate_no_menu() -> void:
+	Global.sem_derrota = true
+	await _spawn_stage()
+	assert_false(_stage.started, "C960: a partida ainda nao iniciou")
+	assert_false(Global.is_iniciado(), "C960: Global nao esta iniciado")
+	assert_false(_stage.nevoa.visible, "C960: sem_derrota do boot oculta a nevoa no menu")

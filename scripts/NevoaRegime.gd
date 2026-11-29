@@ -19,3 +19,5 @@ const DISTANCIA_PERIGO: float = 32.0
 # Camadas sobrepostas e teto da opacidade efetiva combinada (1 - (1 - a)^n)
 const CAMADAS: int = 1
 const TETO_OPACIDADE_EFETIVA: float = 0.70
+# Deslize horizontal lento e constante (px/s), so em partida iniciada (parado no menu); sem fator por perigo
+const VELOCIDADE_DESLIZE: float = 12.0
