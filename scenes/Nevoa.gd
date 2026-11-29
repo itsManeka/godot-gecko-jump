@@ -50,8 +50,8 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	if not visible:
 		return
+	_avancar_deslocamento(delta)
 	atualizar()
-	avancar(delta)
 
 
 # Oculta no Zen e sob sem_derrota (onde nao ha derrota pela base); visivel nos demais. Modo lido de Global.
@@ -74,13 +74,19 @@ func atualizar() -> void:
 
 # Desliza em `delta` s so com a partida iniciada; negativo nunca anda para tras; sem textura nao ha periodo
 func avancar(delta: float) -> void:
+	if _avancar_deslocamento(delta):
+		_posicionar_imagem()
+
+
+# So o deslocamento (sem reposicionar); true se andou. O `_process` posiciona uma vez, pelo `atualizar`
+func _avancar_deslocamento(delta: float) -> bool:
 	if not Global.is_iniciado():
-		return
+		return false
 	var tamanho_periodo: float = periodo()
 	if tamanho_periodo <= 0.0:
-		return
+		return false
 	_deslocamento = fposmod(_deslocamento + NevoaRegime.VELOCIDADE_DESLIZE * maxf(delta, 0.0), tamanho_periodo)
-	_posicionar_imagem()
+	return true
 
 
 # Largura (px) da textura = periodo do loop; 0 sem textura

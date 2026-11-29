@@ -53,7 +53,7 @@ Os demais ADRs seguintes **permanecem aceitos integralmente**:
   atenuado).
 - [ADR 0014](0014-power-ups-e-modos-de-jogo.md) (`aceito`): 3 power-ups e 5 modos de jogo mantidos; icones `32x32 px`,
   ilustracoes `128x128 px` (`2x` sobre `16x16` e `64x64` na nova grade `360x640`) e cues sonoros respeitam todas as
-  regras de cada modo (incluindo `Zen` sem derrota; a nevoa reativa e feature propria do E6, pendente).
+  regras de cada modo (incluindo `Zen` sem derrota; a nevoa reativa da base fica oculta no `Zen`).
 
 ## Decisao
 
@@ -98,7 +98,9 @@ Os demais ADRs seguintes **permanecem aceitos integralmente**:
 - **4 biomas luminosos:** organizar o cenario em **`e0` Floresta e Cachoeira, `e1` Ceu Azul e Nuvens, `e2` Por do Sol
   roxo-laranja com montanhas e `e3` Noite Estrelada e Aurora** com alternancia ciclica por distancia (`2.400 px` em
   `360x640`, `2x` de `1.200 px`) no `Zen` e pos-plato, `default_clear_color = #1f2738`; a **nevoa reativa na base**
-  (oculta no modo `Zen` e sob `Global.sem_derrota`) e feature propria do E6 (pendente), fora da entrega do fundo.
+  (oculta no modo `Zen` e sob `Global.sem_derrota`) e entrega propria do E6, fora do fundo:
+  1 faixa branca de `24 px` atras do mundo (acima do fundo, abaixo de plataformas, gecko e HUD), parada no menu, com o
+  perigo comunicado so pela opacidade (teto efetivo `0.70`).
 
 ### 2. Troca comercial da fonte (`alterebro-pixel-font.ttf` -> `m5x7`)
 

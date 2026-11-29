@@ -9,7 +9,6 @@ const EPS := 0.0001
 const SEGUNDOS_POR_PERIODO: int = 10
 const ARQUIVOS_SEM_LITERAL: Array[String] = [
 	"res://scenes/Nevoa.gd",
-	"res://scenes/Nevoa.tscn",
 	"res://scripts/NevoaRegra.gd",
 ]
 var _sv: SubViewport
@@ -277,8 +276,7 @@ func test_c958_nenhum_literal_do_regime_fora_do_arquivo_de_constantes() -> void:
 	var texto_entre_aspas := RegEx.create_from_string("\"[^\"]*\"")
 	var achados: Array[String] = []
 	for caminho in ARQUIVOS_SEM_LITERAL:
-		if not FileAccess.file_exists(caminho):
-			continue
+		assert_true(FileAccess.file_exists(caminho), "C958: arquivo varrido existe: %s" % caminho)
 		for linha in FileAccess.get_file_as_string(caminho).split("\n"):
 			var codigo: String = texto_entre_aspas.sub(linha.get_slice("#", 0), "", true)
 			for m in numero.search_all(codigo):
