@@ -139,6 +139,8 @@ var _relogio_publicado: int = 0
 # f530 T4: campo `alvo` ({alinhado, dx}) da ultima publicacao: a movel da linha de cima anda sem mover o gecko,
 # entao a mudanca do par tem gatilho proprio junto do de posicao (ver _physics_process), nunca por frame
 var _alvo_publicado: Dictionary = {"alinhado": false, "dx": 0}
+# f563 T9: campo `musica` ({estagio, atenuado}) da ultima publicacao; a troca de clipe por estagio republica 1x
+var _musica_publicada: Dictionary = {"estagio": 0, "atenuado": false}
 # Correcao f530: o campo `alvo` so e calculado (varredura de Global.platforms) quando a ponte publica de fato (web
 # debug, o mesmo decisor de GameState.publish); release/headless/desktop ficam no padrao sem varrer plataformas
 var _alvo_ativo: bool = GameState.deve_publicar(OS.has_feature("web"), OS.is_debug_build())
@@ -287,6 +289,8 @@ func _ready():
 	# reload). A faixa vigente continua tocando; so a troca de clipe e o volume mudam.
 	MusicManager.definir_estagio(0)
 	MusicManager.definir_pausado(false)
+	# f563 T9: o estado do menu ja foi publicado acima; repete com a musica zerada (sem herdar a da Stage anterior)
+	_republicar_estado()
 	# Nevoa reativa na base (f619 T2/T6, CanvasLayer na layer do fundo): logo depois dele, entao acima do fundo e abaixo
 	# do mundo (plataformas, gecko), da dica, da moldura, do HUD e da pausa; visibilidade lida de Global (Zen e
 	# sem_derrota ocultam), reavaliada em _mostrar_menu(true)
@@ -489,6 +493,7 @@ func _physics_process(delta: float) -> void:
 		or _alpha_atual() != _alpha_publicado
 		or _powerup_atual() != _powerup_publicado
 		or _relogio_atual() != _relogio_publicado
+		or _musica_atual() != _musica_publicada
 	):
 		_republicar_estado()
 		return
@@ -614,6 +619,7 @@ func _pausar() -> bool:
 	pause_overlay.abrir()
 	_atualizar_card_partida()
 	MusicManager.definir_pausado(true)
+	_republicar_estado()
 	return true
 
 func _retomar() -> void:
@@ -622,6 +628,7 @@ func _retomar() -> void:
 	options_screen.fechar()
 	_atualizar_card_partida()
 	MusicManager.definir_pausado(false)
+	_republicar_estado()
 
 # Regra unica do card da 1a partida (handoff 12.5): visivel = aberto, sem pausa e sem a reabertura por cima.
 # Aberto/fechado (`esta_aberto()`, fade, flag) nao mudam.
@@ -977,6 +984,12 @@ func _powerup_atual() -> Dictionary:
 		"carga": power_up_estado.carga(),
 	}
 
+# f563 T9: campo `musica` da ponte ({estagio, atenuado}) lido do MusicManager (autoload): o clipe vigente e a
+# atenuacao da pausa. A pausa congela a fisica, entao _pausar/_retomar/_sair_da_pausa republicam por conta propria.
+func _musica_atual() -> Dictionary:
+	return {"estagio": MusicManager.estagio_atual(), "atenuado": MusicManager.esta_atenuado()}
+
+
 # Relogio restante do Contra o tempo (f524 T5): max(0, limite - tempo) para cima, inteiro. Fora do modo `tempo` e 0
 # (o campo nunca muda nos outros modos). Le o limite a cada chamada (Global.limite_tempo_s: seam ou .tres).
 func _relogio_atual() -> int:
@@ -1144,6 +1157,7 @@ func _publicar_estado(state: String, alive: bool) -> void:
 	_powerup_publicado = _powerup_atual()
 	_relogio_publicado = _relogio_atual()
 	_alvo_publicado = _alvo_atual(state)
+	_musica_publicada = _musica_atual()
 	ultimo_estado = GameState.build(
 		maxi(points, 0),
 		Global.get_best_score(),
@@ -1165,5 +1179,7 @@ func _publicar_estado(state: String, alive: bool) -> void:
 		bool(_alvo_publicado["alinhado"]),
 		int(_alvo_publicado["dx"]),
 		player.is_on_floor(),
+		int(_musica_publicada["estagio"]),
+		bool(_musica_publicada["atenuado"]),
 	)
 	GameState.publish(ultimo_estado)

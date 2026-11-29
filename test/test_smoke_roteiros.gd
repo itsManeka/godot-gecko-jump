@@ -16,6 +16,7 @@ const ROTEIROS: Array[String] = [
 	"fundo-nevoa",
 	"gecko",
 	"janela-larga-1280x720",
+	"musica",
 	"pausa-foco",
 	"power-up",
 	"retrato-1080x2400",
@@ -47,6 +48,7 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"estagio",
 	"estagio-alto",
 	"gecko",
+	"musica",
 	"pausa-foco",
 	"power-up",
 	"toque",
@@ -1103,3 +1105,28 @@ func test_c963_fundo_nevoa_esta_listado_e_tem_shots_em_360x640() -> void:
 	assert_eq(nomes_de_shots, ["menu-classico-nevoa", "menu-zen-sem-nevoa", "menu-classico-volta", "perigo-classico"], "C963: os 4 quadros do roteiro")
 	assert_true(_valores_expect(nome, "modo").has("zen"), "C963: o roteiro confere o modo zen pela ponte")
 	assert_eq(_erros_do_roteiro(nome), [], "C963: todo passo do roteiro e valido no contrato do runner")
+
+
+func test_C1056_roteiro_musica_sobe_estagio_atenua_na_pausa_e_solta_na_retomada() -> void:
+	var nome: String = "musica"
+	assert_true(ROTEIROS.has(nome), "C1056: musica esta em ROTEIROS")
+	_checar_roteiro_com_seed(nome)
+	assert_eq(_erros_do_roteiro(nome), [], "C1056: todo passo e valido no contrato do runner")
+	var passos := _passos(nome)
+	var i_sobe: int = _indice_expect(nome, "musica.estagio", "gte")
+	assert_gte(i_sobe, 0, "C1056: ha expect musica.estagio gte")
+	assert_eq(passos[i_sobe]["expect"]["musica.estagio"]["gte"], 1.0, "C1056: o estagio da musica sobe a >= 1")
+	var i_pausa: int = -1
+	var i_retoma: int = -1
+	for i in range(i_sobe + 1, passos.size()):
+		if not passos[i].has("expect"):
+			continue
+		var atenuado: Variant = passos[i]["expect"].get("musica.atenuado", null)
+		if i_pausa < 0 and atenuado == true:
+			i_pausa = i
+		elif i_pausa >= 0 and i_retoma < 0 and atenuado == false:
+			i_retoma = i
+	assert_gt(i_pausa, i_sobe, "C1056: musica.atenuado true (pausa) vem depois de subir o estagio")
+	assert_gt(i_retoma, i_pausa, "C1056: musica.atenuado false (retomada) vem depois da pausa")
+	assert_true(CHAVES_PUBLICADAS.has("musica.estagio"), "C1056: musica.estagio e chave publicada")
+	assert_true(CHAVES_PUBLICADAS.has("musica.atenuado"), "C1056: musica.atenuado e chave publicada")

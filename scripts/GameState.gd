@@ -30,6 +30,8 @@ const CHAVES_PUBLICADAS: Array[String] = [
 	"relogio.restante",
 	"alvo.alinhado",
 	"alvo.dx",
+	"musica.estagio",
+	"musica.atenuado",
 ]
 
 # Monta o estado publicado: `score` e `best` (int), `state` ("menu"|"playing"|"lost"), `player.alive` (bool) e
@@ -44,8 +46,9 @@ const CHAVES_PUBLICADAS: Array[String] = [
 # Contra o tempo arredondados para cima; 0 fora do modo `tempo`; padrao 0) e
 # `alvo.alinhado` (bool, true se o gecko pode tocar reto agora: ha plataforma da sua cor na linha de cima alinhada em x)
 # e `alvo.dx` (int, px com sinal ate a plataforma elegivel da linha de cima na chegada; 0 sem alvo) e
-# `player.on_floor` (bool, estado de contato com o chao no momento da publicacao);
-# ultimo parametro, padrao `false` para compatibilidade.
+# `player.on_floor` (bool, estado de contato com o chao no momento da publicacao) e
+# `musica.estagio` (int, clipe vigente do MusicManager; 0 = e0) e `musica.atenuado` (bool, true com a atenuacao da pausa);
+# os dois ultimos parametros, padroes `0` e `false` para compatibilidade.
 static func build(
 	score: int,
 	best: int,
@@ -66,7 +69,9 @@ static func build(
 	relogio_restante: int = 0,
 	alvo_alinhado: bool = false,
 	alvo_dx: int = 0,
-	player_on_floor: bool = false
+	player_on_floor: bool = false,
+	musica_estagio: int = 0,
+	musica_atenuado: bool = false
 ) -> Dictionary:
 	return {
 		"score": score,
@@ -80,6 +85,7 @@ static func build(
 		"modo": modo,
 		"relogio": {"restante": relogio_restante},
 		"alvo": {"alinhado": alvo_alinhado, "dx": alvo_dx},
+		"musica": {"estagio": musica_estagio, "atenuado": musica_atenuado},
 	}
 
 # Validador de chave de `expect` do roteiro de smoke: true se a ponte publica essa chave
