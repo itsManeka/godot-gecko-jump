@@ -24,6 +24,8 @@ const ESPERA_MIXER_MS: int = 100
 var streams_injetados: Array[AudioStream] = []
 # false = nao toca no `_ready` (teste do pedido feito com o player parado)
 var iniciar_ao_carregar: bool = true
+# Export web: o WebAudio so libera no 1o gesto, entao nao toca no `_ready` e espera o gesto (injetavel para teste)
+var modo_web: bool = OS.has_feature("web")
 
 var _player: AudioStreamPlayer = null
 var _interativo: AudioStreamInteractive = null
@@ -33,6 +35,7 @@ var _pausado: bool = false
 var _sem_foco: bool = false
 var _tween: Tween = null
 var _ja_tocou: bool = false
+var _inicios: int = 0
 
 
 func _init() -> void:
@@ -46,7 +49,8 @@ func _ready() -> void:
 	_player.bus = BUS
 	_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	add_child(_player)
-	if iniciar_ao_carregar:
+	set_process_input(modo_web)
+	if iniciar_ao_carregar and not modo_web:
 		tocar()
 
 
@@ -111,8 +115,27 @@ func _aplicar_volume_alvo() -> void:
 	_tween.tween_property(_player, "volume_db", MusicRules.db_alvo(_pausado, _sem_foco), MusicRules.DURACAO_FADE_PAUSA)
 
 
-# 1o gesto do usuario (Web): comeca a tocar se ainda nao toca; nunca reinicia o que ja toca
+# Escuta o 1o gesto (so no web, ver `_ready`). O evento nunca e consumido: segue para a Stage/UI.
+func _input(event: InputEvent) -> void:
+	if _e_gesto(event):
+		notificar_gesto_usuario()
+
+
+func _e_gesto(event: InputEvent) -> bool:
+	if event is InputEventScreenTouch:
+		return (event as InputEventScreenTouch).pressed
+	if event is InputEventMouseButton:
+		return (event as InputEventMouseButton).pressed
+	if event is InputEventKey:
+		return (event as InputEventKey).pressed
+	if event is InputEventJoypadButton:
+		return (event as InputEventJoypadButton).pressed
+	return false
+
+
+# 1o gesto do usuario (Web): desliga o listener e comeca a tocar se ainda nao toca; nunca reinicia o que ja toca
 func notificar_gesto_usuario() -> void:
+	set_process_input(false)
 	tocar()
 
 
@@ -121,6 +144,7 @@ func tocar() -> void:
 	if _player == null or _player.playing:
 		return
 	_ja_tocou = true
+	_inicios += 1
 	_player.play()
 
 
@@ -135,6 +159,11 @@ func esta_atenuado() -> bool:
 # Quantas trocas de clipe foram aceitas (repetir o clipe atual nao conta)
 func trocas() -> int:
 	return _trocas
+
+
+# Quantas vezes o player comecou a tocar (gesto repetido nao conta)
+func inicios() -> int:
+	return _inicios
 
 
 func player_musica() -> AudioStreamPlayer:
