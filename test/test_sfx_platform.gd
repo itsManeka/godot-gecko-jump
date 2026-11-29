@@ -115,6 +115,12 @@ func test_c983_platform_sem_ouvinte_colapsa_sem_erro() -> void:
 	assert_true(plataforma.desmoronada, "C983: colapsou sem ouvinte e sem erro")
 
 
+func test_crack_audio_tem_polifonia_2() -> void:
+	var plataforma: Platform = add_child_autofree(load(PLATAFORMA).instantiate())
+	var crack_audio: AudioStreamPlayer = plataforma.get_node("CrackAudio")
+	assert_eq(crack_audio.max_polyphony, 2, "CrackAudio deve ter max_polyphony = 2 (T5)")
+
+
 # C984
 func test_c984_cues_no_bus_sfx_com_duracao_na_faixa() -> void:
 	var stage: Node = add_child_autofree(load(STAGE).instantiate())

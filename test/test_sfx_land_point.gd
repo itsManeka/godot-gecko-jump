@@ -10,6 +10,7 @@ var _p: Node
 var _espiao: Espiao
 var _keeper_original: ScoreKeeper
 var _sem_derrota_original: bool
+var _tempo: Array = [0]
 
 
 # Substituto do LandPointAudio: conta o play() e guarda o volume_db do instante de cada chamada
@@ -57,6 +58,16 @@ func _spawn_stage(regra: GameModeRule = null) -> void:
 	_espiao = Espiao.new()
 	add_child_autofree(_espiao)
 	_stage.landpointaudio = _espiao
+	# Relogio que avanca 1 s por consulta: nenhum pouso do teste cai no cooldown de 40 ms do anterior
+	_tempo = [0]
+	_stage.relogio_ms = func() -> int:
+		_tempo[0] += 1000
+		return _tempo[0]
+
+
+# Relogio manual: o teste decide o instante de cada pouso
+func _relogio_manual(agora: Array) -> void:
+	_stage.relogio_ms = func() -> int: return agora[0]
 
 
 # C968
@@ -135,6 +146,63 @@ func test_c972_pouso_com_coleta_atenua_6_db_e_sem_coleta_volta_a_0_db() -> void:
 	_p.add_point.emit()
 	assert_eq(_espiao.chamadas, 2, "C972: pouso seguinte sem coleta toca")
 	assert_eq(_espiao.volumes[1], 0.0, "C972: volume_db = 0 no pouso sem coleta")
+
+
+func test_cooldown_livre_regra_pura_40_ms_exatos_libera() -> void:
+	assert_false(SfxRegras.cooldown_livre(1039, 1000, 40), "39 ms depois ainda e cooldown")
+	assert_true(SfxRegras.cooldown_livre(1040, 1000, 40), "40 ms exatos liberam")
+	assert_true(SfxRegras.cooldown_livre(0, -1000000, 40), "sentinela inicial libera com o relogio em 0")
+
+
+func test_cooldown_dois_pousos_que_pontuam_com_39_ms_tocam_uma_vez() -> void:
+	_spawn_stage()
+	var agora: Array = [1000]
+	_relogio_manual(agora)
+	_stage.points = 0
+	_stage.add_point()
+	assert_eq(_espiao.chamadas, 1, "fixture: 1o pouso que pontua toca")
+	agora[0] = 1039
+	_stage.add_point()
+	assert_eq(_espiao.chamadas, 1, "cooldown: 2o pouso 39 ms depois nao toca")
+
+
+func test_cooldown_dois_pousos_com_40_ms_exatos_tocam_duas_vezes() -> void:
+	_spawn_stage()
+	var agora: Array = [1000]
+	_relogio_manual(agora)
+	_stage.points = 0
+	_stage.add_point()
+	agora[0] = 1040
+	_stage.add_point()
+	assert_eq(_espiao.chamadas, 2, "cooldown: 40 ms exatos tocam de novo")
+
+
+func test_cooldown_primeiro_pouso_que_pontua_toca_com_relogio_em_zero() -> void:
+	_spawn_stage()
+	var agora: Array = [0]
+	_relogio_manual(agora)
+	_stage.points = 0
+	_stage.add_point()
+	assert_eq(_espiao.chamadas, 1, "sentinela: 1o play da partida passa com o relogio em 0")
+
+
+func test_cooldown_pouso_suprimido_nao_mexe_no_espiao_e_consome_a_coleta() -> void:
+	_spawn_stage()
+	var agora: Array = [1000]
+	_relogio_manual(agora)
+	_stage.points = 0
+	_stage.add_point()
+	assert_eq(_espiao.volumes[0], 0.0, "fixture: 1o pouso sem coleta a 0 dB")
+	agora[0] = 1010
+	_p.power_up_coletado.emit(&"camaleao")
+	_p.add_point.emit()
+	assert_eq(_espiao.chamadas, 1, "pouso suprimido com coleta nao toca")
+	assert_eq(_espiao.volume_db, 0.0, "pouso suprimido nao altera o volume_db")
+	assert_false(_stage._coleta_no_pouso, "a flag de coleta e consumida no add_point mesmo suprimido")
+	agora[0] = 1100
+	_stage.add_point()
+	assert_eq(_espiao.chamadas, 2, "pouso seguinte fora do cooldown toca")
+	assert_eq(_espiao.volumes[1], 0.0, "pouso seguinte sem coleta volta a 0 dB (a coleta suprimida nao vaza)")
 
 
 # C973

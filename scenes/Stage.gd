@@ -172,6 +172,11 @@ var tempo_partida: float = 0.0
 const LAND_POINT_ATENUADO_DB: float = -6.0
 # f562 T3 (D4): o pouso em curso coletou um power-up (a coleta e emitida antes do ponto); consumida em add_point
 var _coleta_no_pouso: bool = false
+# f562 T3: cooldown de 40 ms do land_point; relogio em ms injetavel (teste), invalido = Time.get_ticks_msec()
+const LAND_POINT_COOLDOWN_MS: int = 40
+const LAND_POINT_SEM_PLAY_MS: int = -1000000
+var relogio_ms: Callable = Callable()
+var _ultimo_land_point_ms: int = LAND_POINT_SEM_PLAY_MS
 
 # Repassa a seed da partida ao ScrollLevel em _enter_tree (f517 T4, D1): roda antes do _ready de qualquer filho,
 # entao as linhas do .tscn ja recebem os rngs no _enter_tree do ScrollLevel. Quem seta semente_partida e o chamador,
@@ -1017,8 +1022,12 @@ func add_point():
 	pointslabel.text = str(points)
 	# f562 T3: som do pouso que pontua (0 -> 1...; nao no pouso inicial nem depois da derrota); com coleta no mesmo pouso atenua (D4)
 	if SfxRegras.pontua_som(points_antes, str(ultimo_estado.get("state", ""))):
-		landpointaudio.volume_db = LAND_POINT_ATENUADO_DB if coleta_no_pouso else 0.0
-		landpointaudio.play()
+		var agora_ms: int = int(relogio_ms.call()) if relogio_ms.is_valid() else Time.get_ticks_msec()
+		# Suprimido pelo cooldown: nao muda volume nem toca
+		if SfxRegras.cooldown_livre(agora_ms, _ultimo_land_point_ms, LAND_POINT_COOLDOWN_MS):
+			_ultimo_land_point_ms = agora_ms
+			landpointaudio.volume_db = LAND_POINT_ATENUADO_DB if coleta_no_pouso else 0.0
+			landpointaudio.play()
 	# Ponto tardio depois da derrota nao republica: o estado publicado segue `lost`, com o score do instante da queda.
 	if ultimo_estado.get("state", "") == GameState.STATE_LOST:
 		return

@@ -123,7 +123,7 @@ Para gerar a versão web (sem threads):
 - **Engine:** Godot Engine 4.7.2
 - **Linguagem:** GDScript
 - **Resolução:** retrato, 360 px de largura e altura que acompanha a tela do aparelho (mínimo 640), com escala inteira para manter o pixel quadrado; em janela mais larga (desktop, navegador), a área de jogo fica centralizada com barras laterais
-- **Áudio:** Efeitos sonoros integrados
+- **Áudio:** efeitos sonoros retrô no bus `SFX` (pulo, derrota, pouso que pontua, subida de estágio, plataforma que racha e cai, power-ups e cliques e foco de menu), todos autorais e reproduzíveis (`sounds/*.sfx.json`), com licença em `sounds/LICENSES.md`
 
 ## 📁 Estrutura do Projeto
 

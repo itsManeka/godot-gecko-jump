@@ -98,19 +98,48 @@ func test_c1003_todo_audio_de_sounds_tem_linha_com_licenca_aceita() -> void:
 			assert_true(_licenca_aceita(colunas[4]), "licenca fora da lista aceita da secao 7.1")
 
 
+# Regras de arquivo de sounds/ sobre uma lista de nomes (sem disco): extensao conhecida e .sfx.json par de todo .wav.
+# `existe` recebe o nome do par (ex.: "x.sfx.json") e devolve se ele existe.
+func _violacoes_de_arquivos(nomes: PackedStringArray, existe: Callable) -> PackedStringArray:
+	var saida := PackedStringArray()
+	for nome in nomes:
+		var ext := nome.get_extension()
+		if not EXTENSOES_CONHECIDAS.has(ext):
+			saida.append("arquivo desconhecido em sounds/: " + nome)
+		if ext == "wav":
+			var par := nome.get_basename() + ".sfx.json"
+			if not existe.call(par):
+				saida.append("SFX sem .sfx.json par: " + nome)
+	return saida
+
+
 func test_c1004_todo_sfx_tem_sfx_json_par_e_nenhum_arquivo_nc_nd_ou_desconhecido() -> void:
 	var linhas := _linhas_de_dados(_ler(SOUNDS_LICENSES))
-	for nome in DirAccess.get_files_at(PASTA_SOUNDS):
-		var ext := nome.get_extension()
-		assert_true(EXTENSOES_CONHECIDAS.has(ext), "arquivo desconhecido em sounds/: " + nome)
-		if ext == "wav":
-			var par := PASTA_SOUNDS + "/" + nome.get_basename() + ".sfx.json"
-			assert_true(FileAccess.file_exists(par), "SFX sem .sfx.json par: " + nome)
+	var existe := func(par: String) -> bool: return FileAccess.file_exists(PASTA_SOUNDS + "/" + par)
+	var violacoes := _violacoes_de_arquivos(DirAccess.get_files_at(PASTA_SOUNDS), existe)
+	assert_eq(violacoes.size(), 0, "violacoes em sounds/: " + ", ".join(violacoes))
 	for nome in _audios_de_sounds():
 		var colunas := _linha_do_arquivo(linhas, nome)
 		if colunas.size() == 7:
 			gut.p("licenca conferida: " + nome)
 			assert_false(_licenca_bloqueada(colunas[4]), "licenca NC/ND bloqueada em sounds/LICENSES.md")
+
+
+func test_c1004_wav_sem_sfx_json_par_e_violacao() -> void:
+	var violacoes := _violacoes_de_arquivos(PackedStringArray(["x.wav"]), func(_par: String) -> bool: return false)
+	assert_eq(violacoes.size(), 1, "x.wav sem par: 1 violacao")
+	assert_true(violacoes.size() > 0 and violacoes[0].contains(".sfx.json par"), "violacao deve citar o .sfx.json par")
+
+
+func test_c1004_extensao_desconhecida_e_violacao() -> void:
+	var violacoes := _violacoes_de_arquivos(PackedStringArray(["x.mp3"]), func(_par: String) -> bool: return true)
+	assert_eq(violacoes.size(), 1, "x.mp3: 1 violacao")
+	assert_true(violacoes.size() > 0 and violacoes[0].contains("arquivo desconhecido"), "violacao deve citar arquivo desconhecido")
+
+
+func test_c1004_wav_com_par_e_sem_extensao_estranha_nao_tem_violacao() -> void:
+	var violacoes := _violacoes_de_arquivos(PackedStringArray(["x.wav", "x.sfx.json"]), func(_par: String) -> bool: return true)
+	assert_eq(violacoes.size(), 0, "controle: wav com par = zero violacoes")
 
 
 func test_c966_sounds_licenses_cabecalho_tem_7_colunas_da_secao_7_3() -> void:

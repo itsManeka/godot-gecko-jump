@@ -61,4 +61,5 @@ shape = SubResource( 2 )
 [node name="CrackAudio" type="AudioStreamPlayer" parent="."]
 stream = ExtResource( 3 )
 bus = &"SFX"
+max_polyphony = 2
 [connection signal="screen_exited" from="VisibleOnScreenNotifier2D" to="." method="_on_VisibilityNotifier2D_screen_exited"]

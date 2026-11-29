@@ -316,6 +316,26 @@ func test_c1008_opcoes_ui_down_e_ui_up_tocam_focus_so_quando_o_foco_muda() -> vo
 	assert_eq(focus.plays, 2, "C1008: tecla repetida (echo) nao toca focus")
 
 
+# Tela de Opcoes cujo `_proximo_foco` devolve sempre o mesmo item (so 1 visivel)
+class OpcoesFocoPreso:
+	extends OptionsScreen
+
+	func _proximo_foco(atual: int, _passo: int) -> int:
+		return atual
+
+
+func test_c1008_opcoes_foco_que_nao_muda_nao_toca_focus() -> void:
+	var focus := _espiao_focus()
+	var tela := OpcoesFocoPreso.new()
+	add_child_autofree(tela)
+	tela.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	tela.abrir()
+	tela._mover_foco(1)
+	tela._mover_foco(-1)
+	assert_eq(tela.foco_atual(), OptionsScreen.Item.MUSIC, "C1008: o foco nao saiu do lugar")
+	assert_eq(focus.plays, 0, "C1008: _proximo_foco devolve o mesmo item: zero focus")
+
+
 # C1009
 func test_c1009_botoes_do_menu_tocam_focus_por_troca_e_nao_no_foco_programatico() -> void:
 	var focus := _espiao_focus()

@@ -8,3 +8,8 @@ extends RefCounted
 # (STATE_LOST) o ponto tardio nao toca.
 static func pontua_som(points_antes: int, state: String) -> bool:
 	return points_antes >= 0 and state != GameState.STATE_LOST
+
+
+# Cooldown do land_point (f562 T3): livre quando passaram >= cooldown_ms desde o ultimo play (40 ms exatos tocam).
+static func cooldown_livre(agora_ms: int, ultimo_ms: int, cooldown_ms: int) -> bool:
+	return agora_ms - ultimo_ms >= cooldown_ms
