@@ -254,8 +254,9 @@ func _ready():
 	fundo.sorteia_bioma = regra is ZenRule
 	fundo.rng = fundo_rng
 	add_child(fundo)
-	# Nevoa reativa na base (f619 T2, CanvasLayer 0): logo depois do fundo, entao abaixo da dica, da moldura, do HUD e
-	# da pausa na ordem da arvore; visibilidade lida de Global (Zen e sem_derrota ocultam), reavaliada em _mostrar_menu(true)
+	# Nevoa reativa na base (f619 T2/T6, CanvasLayer na layer do fundo): logo depois dele, entao acima do fundo e abaixo
+	# do mundo (plataformas, gecko), da dica, da moldura, do HUD e da pausa; visibilidade lida de Global (Zen e
+	# sem_derrota ocultam), reavaliada em _mostrar_menu(true)
 	nevoa = Nevoa.new()
 	nevoa.jogador = player
 	add_child(nevoa)

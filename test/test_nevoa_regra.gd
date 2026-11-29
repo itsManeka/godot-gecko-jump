@@ -82,6 +82,21 @@ func test_monotonia_opacidade_e_altura_nao_diminuem_com_y_crescente() -> void:
 	assert_gt(NevoaRegra.opacidade(true, _y_perigo(ALTURA), ALTURA), NevoaRegra.opacidade(true, _y_seguro(ALTURA), ALTURA), "C943: o perigo e mais opaco que a zona segura")
 
 
+# C962
+func test_valores_finais_respeitam_o_teto_de_opacidade_efetiva_e_a_altura_maxima() -> void:
+	var maximo: float = 0.0
+	var maior_altura: float = 0.0
+	var y: float = -100.0
+	while y <= ALTURA + 200.0:
+		maximo = maxf(maximo, NevoaRegra.opacidade_efetiva(NevoaRegra.opacidade(true, y, ALTURA)))
+		maior_altura = maxf(maior_altura, NevoaRegra.altura(true, y, ALTURA))
+		y += 4.0
+	assert_lte(maximo, NevoaRegime.TETO_OPACIDADE_EFETIVA + EPS, "C962: alfa efetivo maximo sobre a faixa de y acima do teto")
+	assert_lte(maior_altura, NevoaRegime.ALTURA_MAXIMA + EPS, "C962: altura sobre a faixa de y acima da altura maxima aprovada")
+	assert_lte(NevoaRegime.ALTURA_PERIGO, NevoaRegime.ALTURA_MAXIMA, "C962: altura de perigo acima da altura maxima aprovada")
+	assert_lte(NevoaRegra.opacidade_efetiva(NevoaRegime.OPACIDADE_PERIGO), NevoaRegime.TETO_OPACIDADE_EFETIVA + EPS, "C962: alfa de perigo acima do teto efetivo")
+
+
 # C944
 func test_opacidade_efetiva_combinada_e_o_maximo_respeita_o_teto() -> void:
 	assert_almost_eq(NevoaRegra.opacidade_efetiva(0.5, 1), 0.5, EPS, "C944: n=1 devolve a propria opacidade")

@@ -1,14 +1,15 @@
 class_name Nevoa
 extends CanvasLayer
 
-# Nevoa reativa na base (f619 T2): CanvasLayer layer 0 criado pela Stage logo depois do fundo (acima dele e do jogo,
-# abaixo de TouchHint, level_up_frame, HUD e pausa); so desenho, todo Control com mouse_filter IGNORE (o toque passa).
+# Nevoa reativa na base (f619 T2/T6): CanvasLayer na mesma layer do Fundo (abaixo do mundo), criado pela Stage logo
+# depois dele (a ordem da arvore a poe acima do fundo); fica atras de plataformas, gecko, TouchHint, level_up_frame,
+# HUD e pausa (decisao do dono no gate T5). So desenho, todo Control com mouse_filter IGNORE (o toque passa).
 # 1 camada de altura fixa ancorada em y = H; so a opacidade reage ao gecko (NevoaRegra). Desliza em loop horizontal
 # so com a partida iniciada (parada no menu, congelada na pausa porque a arvore pausa). Oculta (visible = false) no
 # Zen e sob Global.sem_derrota; o modo e lido de Global (nunca da regra injetada na Stage) e reavaliado em _ready e
 # por `reavaliar()`. Todos os numeros do regime vem de NevoaRegime/NevoaRegra (estrutura recuperada de ed77620).
 
-const LAYER_NEVOA: int = 0
+const LAYER_NEVOA: int = Fundo.LAYER_FUNDO
 # Asset da T4: carregado so se existir (sem ele a nevoa fica sem textura e nao erra)
 const CAMINHO_TEXTURA: String = "res://assets/nevoa.png"
 

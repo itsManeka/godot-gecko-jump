@@ -13,6 +13,7 @@ const ROTEIROS: Array[String] = [
 	"estagio",
 	"estagio-alto",
 	"fundo-e3",
+	"fundo-nevoa",
 	"gecko",
 	"janela-larga-1280x720",
 	"pausa-foco",
@@ -1080,3 +1081,25 @@ func test_C848_toque_modo_a_com_semderrota_esta_nas_duas_listas() -> void:
 	var tem_semderrota: bool = "semderrota=1" in str(_carregar(nome).get("path", ""))
 	assert_eq(ROTEIROS.has(nome), tem_semderrota, "C848: toque-modo-a esta em ROTEIROS quando mantem semderrota=1")
 	assert_eq(ROTEIROS_SEMDERROTA.has(nome), tem_semderrota, "C848: toque-modo-a esta em ROTEIROS_SEMDERROTA quando mantem semderrota=1")
+
+
+func test_c963_fundo_nevoa_esta_listado_e_tem_shots_em_360x640() -> void:
+	var nome: String = "fundo-nevoa"
+	assert_true(ROTEIROS.has(nome), "C963: fundo-nevoa esta em ROTEIROS")
+	_checar_roteiro_com_seed(nome)
+	var spec := _carregar(nome)
+	var caminho: String = str(spec.get("path", ""))
+	assert_true("tutorial=visto" in caminho, "C963: pula o tutorial")
+	assert_false("semderrota" in caminho, "C963: partida sem semderrota (a nevoa reage perto da borda)")
+	var viewport: Array = spec.get("viewport", [])
+	assert_eq(viewport.size(), 2, "C963: o roteiro declara viewport")
+	if viewport.size() == 2:
+		assert_eq(float(viewport[0]), 360.0, "C963: shots em 360 de largura")
+		assert_eq(float(viewport[1]), 640.0, "C963: shots em 640 de altura")
+	var nomes_de_shots: Array = []
+	for passo in _passos(nome):
+		if passo.has("shots"):
+			nomes_de_shots.append(str(passo.get("name", "")))
+	assert_eq(nomes_de_shots, ["menu-classico-nevoa", "menu-zen-sem-nevoa", "menu-classico-volta", "perigo-classico"], "C963: os 4 quadros do roteiro")
+	assert_true(_valores_expect(nome, "modo").has("zen"), "C963: o roteiro confere o modo zen pela ponte")
+	assert_eq(_erros_do_roteiro(nome), [], "C963: todo passo do roteiro e valido no contrato do runner")

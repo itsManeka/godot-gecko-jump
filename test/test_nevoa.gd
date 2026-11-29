@@ -86,6 +86,12 @@ func _abaixo(a: CanvasLayer, b: CanvasLayer) -> bool:
 	return a.get_index() < b.get_index()
 
 
+# Layer do CanvasLayer que desenha o no; 0 no canvas padrao (o mundo de jogo nao esta em CanvasLayer)
+func _layer_de(no: CanvasItem) -> int:
+	var camada: CanvasLayer = no.get_canvas_layer_node()
+	return camada.layer if camada != null else 0
+
+
 # C945
 func test_c945_zen_oculta_a_nevoa() -> void:
 	Global.set_modo_jogo(GameModes.ID_ZEN)
@@ -170,6 +176,7 @@ func test_c954_ordem_acima_do_fundo_e_abaixo_de_moldura_hud_e_pausa() -> void:
 	await _spawn_stage()
 	var nevoa: CanvasLayer = _stage.nevoa
 	assert_true(_abaixo(_stage.fundo, nevoa), "C954: nevoa acima do fundo")
+	assert_lt(nevoa.layer, _layer_de(_stage.player as Node2D), "C954: a nevoa tambem fica abaixo do mundo (gecko)")
 	var acima: Dictionary = {
 		"level_up_frame": _stage.level_up_frame,
 		"power_up_hud": _stage.power_up_hud,
@@ -184,6 +191,26 @@ func test_c954_ordem_acima_do_fundo_e_abaixo_de_moldura_hud_e_pausa() -> void:
 		assert_not_null(camada, "C954: %s e um CanvasLayer" % nome)
 		if camada != null:
 			assert_true(_abaixo(nevoa, camada), "C954: a nevoa fica abaixo de %s" % nome)
+
+
+# C964
+func test_c964_nevoa_atras_do_mundo_acima_do_fundo_e_abaixo_do_resto() -> void:
+	await _spawn_stage()
+	var nevoa: Nevoa = _stage.nevoa
+	var mundo: Node2D = _stage.get_node("Node2D") as Node2D
+	assert_true(_abaixo(_stage.fundo, nevoa), "C964: nevoa desenhada acima do fundo")
+	assert_lt(nevoa.layer, _layer_de(mundo), "C964: nevoa abaixo das plataformas (canvas do mundo)")
+	assert_lt(nevoa.layer, _layer_de(_stage.player as Node2D), "C964: nevoa abaixo do gecko")
+	var acima: Dictionary = {
+		"level_up_frame": _stage.level_up_frame,
+		"power_up_hud": _stage.power_up_hud,
+		"hud": _stage.get_node("CanvasLayer"),
+	}
+	for nome in acima:
+		var camada := acima[nome] as CanvasLayer
+		assert_not_null(camada, "C964: %s e um CanvasLayer" % nome)
+		if camada != null:
+			assert_lt(nevoa.layer, camada.layer, "C964: a nevoa fica abaixo de %s" % nome)
 
 
 # C955
