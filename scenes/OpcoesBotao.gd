@@ -146,6 +146,7 @@ func _tratar_acao(event: InputEvent) -> bool:
 		return false
 	if not _foco:
 		if event.is_action_pressed("ui_down"):
+			UiSfx.focus()
 			focar(true)
 			return true
 		return false
@@ -157,6 +158,7 @@ func _tratar_acao(event: InputEvent) -> bool:
 		acionado.emit()
 		return true
 	if event.is_action_pressed("ui_up"):
+		UiSfx.focus()
 		focar(false)
 		return true
 	return false

@@ -164,9 +164,10 @@ func test_c736_teclado_percorre_continuar_opcoes_sair_e_toque_e_clique_arbitram_
 	o.tratar_evento(_acao("ui_down"))
 	assert_eq(o.foco_atual(), PauseOverlay.Botao.CONTINUAR, "C736: 3o ui_down: Sair -> Continuar (wrap)")
 	o.tratar_evento(_acao("ui_up"))
-	assert_eq(o.foco_atual(), PauseOverlay.Botao.OPCOES, "C736: ui_up segue o mesmo ciclo (Continuar -> Opcoes)")
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.SAIR, "C736: ui_up volta no ciclo (Continuar -> Sair)")
 	o.tratar_evento(_acao("ui_up"))
-	assert_eq(o.foco_atual(), PauseOverlay.Botao.SAIR, "C736: ui_up em Opcoes vai a Sair")
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.OPCOES, "C736: ui_up em Sair vai a Opcoes")
+	o.tratar_evento(_acao("ui_down"))
 	var dentro := o.rect_sair().get_center()
 	o.tratar_evento(_toque(dentro, true))
 	assert_eq(_saiu, 1, "C736: pressionar dentro de Sair ainda nao aciona")
@@ -185,7 +186,6 @@ func test_c736_teclado_percorre_continuar_opcoes_sair_e_toque_e_clique_arbitram_
 
 func test_permite_sair_voltando_a_false_com_foco_em_sair_devolve_o_foco_a_continuar() -> void:
 	var o := _novo_zen(PEQUENA)
-	o.tratar_evento(_acao("ui_up"))
 	o.tratar_evento(_acao("ui_up"))
 	assert_eq(o.foco_atual(), PauseOverlay.Botao.SAIR, "pre-condicao: foco em Sair")
 	o.definir_permite_sair(false)

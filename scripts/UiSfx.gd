@@ -5,10 +5,12 @@ extends Node
 # `ui_click` tem cooldown de 70 ms (arrasto/ajuste de slider dispara varios por segundo); `ui_back` nao tem.
 
 const COOLDOWN_CLICK_MS: int = 70
+const COOLDOWN_FOCUS_MS: int = 50
 const SEM_CLICK_MS: int = -1000000
 const BUS: StringName = &"SFX"
 const WAV_CLICK: AudioStream = preload("res://sounds/ui_click.wav")
 const WAV_BACK: AudioStream = preload("res://sounds/ui_back.wav")
+const WAV_FOCUS: AudioStream = preload("res://sounds/ui_focus.wav")
 
 # Relogio em ms injetavel (teste): Callable() -> int; invalido = Time.get_ticks_msec()
 var relogio_ms: Callable = Callable()
@@ -16,7 +18,9 @@ var relogio_ms: Callable = Callable()
 # Sem tipo: o teste troca por um espiao com `play()`
 var _click = null
 var _back = null
+var _focus = null
 var _ultimo_click_ms: int = SEM_CLICK_MS
+var _ultimo_focus_ms: int = SEM_CLICK_MS
 
 
 func _init() -> void:
@@ -26,6 +30,7 @@ func _init() -> void:
 func _ready() -> void:
 	_click = _novo_player(WAV_CLICK, 2)
 	_back = _novo_player(WAV_BACK, 1)
+	_focus = _novo_player(WAV_FOCUS, 1)
 
 
 # Cue de acionamento (botao, seta, ajuste discreto de slider); 2 acionamentos em < 70 ms tocam 1 vez
@@ -43,9 +48,19 @@ func back() -> void:
 	_back.play()
 
 
-# Zera o cooldown do click (teste e troca de cena)
+# Cue de troca de foco por teclado/joypad (f562 T35); 2 trocas em < 50 ms tocam 1 vez. Nunca no foco inicial.
+func focus() -> void:
+	var agora: int = _agora_ms()
+	if agora - _ultimo_focus_ms < COOLDOWN_FOCUS_MS:
+		return
+	_ultimo_focus_ms = agora
+	_focus.play()
+
+
+# Zera o cooldown do click e do focus (teste e troca de cena)
 func resetar() -> void:
 	_ultimo_click_ms = SEM_CLICK_MS
+	_ultimo_focus_ms = SEM_CLICK_MS
 
 
 func _agora_ms() -> int:

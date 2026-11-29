@@ -207,8 +207,15 @@ func _tratar_acao(event: InputEvent) -> bool:
 	if event.is_action_pressed("pause"):
 		retomar.emit()
 		return true
-	if event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up"):
+	if event.is_action_pressed("ui_down"):
 		_foco = (_foco + 1) % _total_botoes()
+		UiSfx.focus()
+		_atualizar_visual()
+		return true
+	if event.is_action_pressed("ui_up"):
+		var n := _total_botoes()
+		_foco = (_foco - 1 + n) % n
+		UiSfx.focus()
 		_atualizar_visual()
 		return true
 	if event.is_action_pressed("ui_accept"):

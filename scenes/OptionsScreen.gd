@@ -421,18 +421,25 @@ func _tratar_acao(event: InputEvent) -> bool:
 		voltar.emit()
 		return true
 	if event.is_action_pressed("ui_down"):
-		_foco = _proximo_foco(_foco, 1)
-		_atualizar_visual()
+		_mover_foco(1)
 		return true
 	if event.is_action_pressed("ui_up"):
-		_foco = _proximo_foco(_foco, -1)
-		_atualizar_visual()
+		_mover_foco(-1)
 		return true
 	if event.is_action_pressed("ui_accept"):
 		if TIPOS[_foco] == Tipo.BOTAO:
 			_acionar(_foco)
 		return true
 	return false
+
+
+# Move o foco (+1 ui_down, -1 ui_up); so toca o cue quando o item muda (f562 T35)
+func _mover_foco(passo: int) -> void:
+	var antes := _foco
+	_foco = _proximo_foco(_foco, passo)
+	if _foco != antes:
+		UiSfx.focus()
+	_atualizar_visual()
 
 
 # Clique de mouse esquerdo real (nao emulado a partir do toque) tem a mesma arbitragem do toque. Botao direito e

@@ -266,15 +266,23 @@ func _tratar_tecla(key: InputEventKey) -> bool:
 	if key.echo:
 		return false
 	if key.is_action_pressed("ui_left"):
+		_focus_se_troca()
 		_trocar(-1)
 		return true
 	if key.is_action_pressed("ui_right"):
+		_focus_se_troca()
 		_trocar(1)
 		return true
 	if key.is_action_pressed("ui_accept") or key.is_action_pressed("pause"):
 		fechado.emit(modo_exibido())
 		return true
 	return false
+
+
+# Cue de foco da troca por teclado (f562 T35): so com mais de 1 modo na lista
+func _focus_se_troca() -> void:
+	if _modos.size() > 1:
+		UiSfx.focus()
 
 
 func _alvo_em(pos: Vector2) -> int:
