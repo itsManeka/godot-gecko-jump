@@ -5,7 +5,7 @@ extends CanvasLayer
 # 360x640 e 360x800. Icone do temporizado ativo, barra que esvazia pela direita, segundos (teto do restante) e o
 # slot da carga guardada. Cada elemento some quando o seu estado some; com o card do tutorial aberto a faixa inteira
 # fica oculta. Icones sao os sprites coloridos da fonte unica PowerUpDesenho (parados, sem flutuacao; a pista e a
-# silhueta, nunca so a cor); a barra e so branco/preto, nunca a cor de plataforma.
+# silhueta, nunca so a cor); a barra usa as cores da direcao de arte 3.3, nunca a cor de plataforma.
 
 # Offset do topo da safe area e altura da faixa
 const OFFSET_Y: float = 60.0
@@ -23,8 +23,13 @@ const CARGA_X: float = 180.0
 const RELOGIO_X: float = 276.0
 const RELOGIO_W: float = 80.0
 const SEGUNDOS_POR_MINUTO: int = 60
-const COR_BRANCO: Color = UiHelpers.COR_TEXTO
-const COR_PRETO: Color = UiHelpers.COR_CONTORNO
+# Cores da barra (direcao de arte 3.3): moldura ink_contorno, trilho painel_escuro, cheia branco_texto e sombra
+# inferior ui_texto_sec; nenhuma e cor de plataforma
+const COR_MOLDURA: Color = Color8(5, 32, 24)
+const COR_TRILHO: Color = Color8(31, 39, 56)
+const COR_CHEIA: Color = Color8(255, 253, 245)
+const COR_SOMBRA: Color = Color8(212, 224, 230)
+const SOMBRA_H: float = 2.0
 
 # Estado de power-up da Stage e o card do tutorial da 1a partida (injetados por quem cria o HUD)
 var estado: PowerUpState = null
@@ -229,8 +234,10 @@ func _atualizar_barra() -> void:
 func _montar_barra(px: int) -> Array:
 	# Coordenadas locais ao controle da barra (que ja inclui a moldura de 2 px)
 	return [
-		_rect(Rect2(0.0, 0.0, BARRA_W + 4.0, BARRA_H + 4.0), COR_PRETO),
-		_rect(Rect2(2.0, 2.0, float(px), BARRA_H), COR_BRANCO),
+		_rect(Rect2(0.0, 0.0, BARRA_W + 4.0, BARRA_H + 4.0), COR_MOLDURA),
+		_rect(Rect2(2.0, 2.0, BARRA_W, BARRA_H), COR_TRILHO),
+		_rect(Rect2(2.0, 2.0, float(px), BARRA_H), COR_CHEIA),
+		_rect(Rect2(2.0, 2.0 + BARRA_H - SOMBRA_H, float(px), SOMBRA_H), COR_SOMBRA),
 	]
 
 

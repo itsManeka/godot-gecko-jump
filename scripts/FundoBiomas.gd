@@ -1,8 +1,8 @@
 class_name FundoBiomas
 extends RefCounted
 
-# Tabela bioma -> texturas do fundo (f559 T5): 4 biomas (e0..e3), cada um com [ceu, c0, c1, c2].
-# O bioma ativo na T5 e sempre 0; a troca por estagio e da T6.
+# Tabela bioma -> texturas do fundo: 4 biomas (e0..e3), cada um com [ceu, c0, c1, c2].
+# O bioma ativo segue o estagio da partida (sorteado no Zen); quem escolhe e a cena `Fundo`.
 
 const QUANTIDADE: int = 4
 const CEU: int = 0
@@ -38,7 +38,7 @@ const TEXTURAS: Array = [
 ]
 
 
-# Sprite 8x8 da particula ambiental de cada bioma (f559 T7; provisorio)
+# Sprite 8x8 da particula ambiental de cada bioma
 const PARTICULAS: Array = [
 	preload("res://assets/fundo/e0-particula.png"),
 	preload("res://assets/fundo/e1-particula.png"),

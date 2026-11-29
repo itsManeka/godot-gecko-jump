@@ -349,7 +349,7 @@ Todos os 4 biomas (`assets/src/refs/_inspiracao-ia/biomas-4-estagios-ref.jpg`) a
    - O fundo vive em `CanvasLayer` com `layer < 0` (sempre abaixo de plataformas, gecko, névoa e HUD).
    - **Camada de céu:** textura `360×1034 px` fixa no topo da tela, fator `0` (não rola e não se repete), cobrindo a altura máxima de aparelho previsto.
    - **Camadas c0, c1 e c2 (parallax):** textura `360×H px` com `H >= 960`, livre por arquivo; fatores `0.05`, `0.15` e `0.30`. O wrap vertical acontece na altura da própria textura, e o offset é arredondado para inteiro na hora de desenhar.
-   - **Produção:** cada bioma tem 4 texturas de fundo (céu + c0/c1/c2), 1 sprite de partícula `8×8` e as 2 faixas de névoa comuns (`360×64`, seção 4.3).
+   - **Produção:** cada bioma tem 4 texturas de fundo (céu + c0/c1/c2), 1 sprite de partícula `8×8`; a névoa da base é pendente (seção 4.3).
    - Os limites medidos do fundo (legibilidade, costura e repetição) vêm do oráculo de fundo da pipeline de arte de cenário, ainda por definir; nenhum número é fixado aqui.
 4. **Cor das barras laterais em janela larga (`1280×720`, `1920×1080`):**
    - Em janela paisagem desktop/Web (`stretch/aspect = "keep_width"`), a área fora da coluna lógica de `360 px` exibe `rendering/environment/defaults/default_clear_color`.
@@ -357,15 +357,7 @@ Todos os 4 biomas (`assets/src/refs/_inspiracao-ia/biomas-4-estagios-ref.jpg`) a
 
 ### 4.3 Névoa reativa na base (zona de derrota)
 
-- **Função visual:** comunicar intuitivamente, sem texto, que cair pela borda inferior causa derrota (`CheckPlayer`, logo abaixo de `visible_size.y`).
-- **Construção visual:** 2 faixas pixel art sobrepostas (`tile 360×64 px`, recorte ondulado com dither 16-bit em `painel_escuro` `#1f2738` / `b2_roxo` `#6b4b82` + crista `nevoa_brilho` `#9ab0c9`, sem gradiente borrado), deslizando horizontalmente em velocidades lentas opostas (`+16 px/s` e `-10 px/s`), ancoradas na borda inferior visível (`y = H`), renderizadas acima do cenário e abaixo do HUD (`layer` abaixo de `CanvasLayer` de HUD, `mouse_filter = IGNORE`).
-- **Comportamento reativo por proximidade do gecko:**
-  - **No menu (`!started`):** permanece suave e discreta na base (`altura visível = 28 px`, `opacidade = 0.35`, abaixo do último slot do menu).
-  - **Em partida com derrota (`Classico`, `Puro`, `Tempo`, `Diario`):**
-    - Zona segura (`player.global_position.y < H - 176`): `altura visível = 32 px`, `opacidade = 0.45`.
-    - Zona de aproximação (`H - 176 <= player.global_position.y <= H - 32`): fator de perigo `p = clamp((player.y - (H - 176)) / 144.0, 0.0, 1.0)`. A névoa sobe linearmente de **`32 px` até `64 px`** e sua opacidade intensifica de **`0.45` até `0.85`** (com ondulação de frequência `+40%` quando `p > 0.5`), dando feedback imediato antes da queda sem bloquear a leitura da plataforma inferior.
-- **Ocultação explícita no modo Zen:**
-  - No modo **`Zen`** (`Global.get_modo_jogo() == GameModes.ID_ZEN`, onde não existe derrota e a queda devolve o gecko a uma plataforma) — e também sob `Global.sem_derrota` — a névoa reativa fica **completamente oculta (`visible = false`, `modulate.a = 0.0`)**. A visibilidade é reavaliada imediatamente ao trocar de modo no menu (`_fechar_modos`) e no início da cena (`_ready`).
+A névoa reativa saiu da entrega do fundo e HUD (decisão do dono em 2026-11-28: a arte foi reprovada) e não existe no jogo. Ela é escopo de uma feature própria do E6, pendente, que define a arte (com referência aprovada) e o regime (função, comportamento por proximidade e ocultação no `Zen`). A cor `nevoa_brilho` da paleta permanece, usada por outros elementos.
 
 ---
 
@@ -483,7 +475,7 @@ Valores horizontais com `s_left = s_right = 0`. A coluna `360×640` assume `s_to
  |      [       Opcoes       ]        |  y 418..470 Opcoes (264x52)
  |      :     (Ranking E5)   :        |  y 482..534 Slot reservado vazio (E5)
  |    :   (Remover anuncios E8)  :    |  y 546..598 Slot reservado vazio (E8)
- |~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~|  y 612..640 Nevoa suave (oculta no Zen)
+ |                                    |  y 612..640 Base livre (nevoa reativa pendente, ver 4.3)
  +------------------------------------+  y = 640
 ```
 

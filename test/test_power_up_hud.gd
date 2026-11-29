@@ -236,9 +236,7 @@ func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma
 	for comando in todos:
 		var cor: Color = comando["cor"]
 		assert_false(cores_plataforma.has(cor), "nunca a cor de uma plataforma: %s" % cor)
-	for comando in hud.comandos_barra():
-		var cor_barra: Color = comando["cor"]
-		assert_true(cor_barra == Color(1, 1, 1, 1) or cor_barra == Color(0, 0, 0, 1), "barra so branco ou preto: %s" % cor_barra)
+	assert_eq(hud.comandos_barra().size(), 4, "barra: moldura, trilho, cheia e sombra")
 	assert_eq(hud.comandos_carga(), PowerUpHud.comandos_do_tipo(&"segunda_chance"), "a carga usa o comando de textura de segunda_chance")
 	assert_eq(hud.comandos_carga()[0]["forma"], &"textura", "a carga e um comando de textura")
 
@@ -259,7 +257,38 @@ func test_comandos_barra_so_reconstroi_quando_a_largura_inteira_muda() -> void:
 	_estado()._restante = 5.2
 	hud.atualizar()
 	assert_false(is_same(primeiro, hud.comandos_barra()), "largura inteira mudou (42 px): reconstroi")
-	assert_eq(hud.comandos_barra()[1]["rect"].size.x, 42.0, "a parte branca usa a largura inteira nova")
+	assert_eq(hud.comandos_barra()[2]["rect"].size.x, 42.0, "a parte branca usa a largura inteira nova")
+
+
+# D1=a (direcao de arte 3.3): moldura, trilho vazio, parte cheia e sombra inferior, cada um com cor e rect proprios
+func test_barra_colorida_tem_moldura_trilho_cheia_e_sombra_com_metade_do_tempo() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	_estado().coletar(FakeA.new())
+	_estado()._restante = DURACAO / 2.0
+	hud.atualizar()
+	var c: Array = hud.comandos_barra()
+	assert_eq(c.size(), 4, "4 comandos: moldura, trilho, cheia, sombra")
+	assert_eq(c[0]["rect"], Rect2(0.0, 0.0, 84.0, 12.0), "moldura 84x12")
+	assert_eq(c[0]["cor"], Color("#052018"), "moldura ink_contorno")
+	assert_eq(c[1]["rect"], Rect2(2.0, 2.0, 80.0, 8.0), "trilho 80x8")
+	assert_eq(c[1]["cor"], Color("#1f2738"), "trilho painel_escuro")
+	assert_eq(c[2]["rect"], Rect2(2.0, 2.0, 40.0, 8.0), "cheia 40x8 a partir de x=2")
+	assert_eq(c[2]["cor"], Color("#fffdf5"), "cheia branco_texto")
+	assert_eq(c[3]["rect"], Rect2(2.0, 8.0, 40.0, 2.0), "sombra 40x2 na base da cheia")
+	assert_eq(c[3]["cor"], Color("#d4e0e6"), "sombra ui_texto_sec")
+
+
+func test_barra_colorida_com_restante_zero_mostra_so_moldura_e_trilho() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	_estado().coletar(FakeA.new())
+	_estado()._restante = 0.0
+	hud.atualizar()
+	var c: Array = hud.comandos_barra()
+	assert_eq(c[1]["rect"], Rect2(2.0, 2.0, 80.0, 8.0), "trilho inteiro visivel")
+	assert_eq(c[2]["rect"].size.x, 0.0, "sem parte cheia visivel")
+	assert_eq(c[3]["rect"].size.x, 0.0, "sem sombra visivel")
 
 
 # C618: rect_barra_cheia() esvazia pela direita; extremos: restante cheio -> 80 px, restante 0 -> 0 px

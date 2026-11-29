@@ -294,6 +294,71 @@ func test_c451_cantos_nao_vazam_para_fora_nem_passam_do_pico() -> void:
 	assert_lte(canto, LevelUpFrame.ALPHA_PICO, "o canto interno nao passa de ALPHA_PICO")
 
 
+# Lenta (smoke debug): cada pico fica segurado em alpha 1 por PICO_LENTA_S antes da queda, para o print do runner
+# (que relê o expect depois do print) ainda ver o pulso aceso mesmo com o quadro lento.
+const TETO_LENTA_S := 20.0
+const SUBIDA_LENTA_S := 0.36
+
+
+# Avanca o Tween em passos fixos ate terminar (ou TETO_LENTA_S) e devolve o par [tempo, alpha] de cada passo.
+func _gravar_lenta(f: LevelUpFrame) -> Array:
+	var pares: Array = [[0.0, f.alpha()]]
+	f._tween.pause()
+	var t := 0.0
+	while f.pulsando() and t < TETO_LENTA_S:
+		f._tween.custom_step(PASSO_S)
+		t += PASSO_S
+		pares.append([t, f.alpha()])
+	return pares
+
+
+func test_lenta_pulsar_1_segura_o_pico_por_pico_lenta_s_e_termina_invisivel() -> void:
+	var f := _nova()
+	f.lenta = true
+	f.pulsar(1)
+	var pares := _gravar_lenta(f)
+	var inicio := SUBIDA_LENTA_S
+	var fim := SUBIDA_LENTA_S + LevelUpFrame.PICO_LENTA_S - 0.05
+	var amostras_no_pico := 0
+	for par in pares:
+		var t: float = par[0]
+		var a: float = par[1]
+		if t >= inicio and t <= fim:
+			amostras_no_pico += 1
+			assert_gte(a, 0.99, "alpha segurado no pico em t=%s" % t)
+	assert_gt(amostras_no_pico, int((LevelUpFrame.PICO_LENTA_S - 0.05) / PASSO_S * 0.9), "o intervalo do pico foi amostrado")
+	assert_false(f.pulsando(), "termina de pulsar")
+	assert_eq(f.alpha(), 0.0, "termina com alpha 0")
+
+
+func test_lenta_pulsar_2_segura_os_2_picos_e_termina_invisivel() -> void:
+	var f := _nova()
+	f.lenta = true
+	f.pulsar(2)
+	var pares := _gravar_lenta(f)
+	var amostras: Array[float] = []
+	var no_pico := 0
+	for par in pares:
+		var a: float = par[1]
+		amostras.append(a)
+		if a >= 0.99:
+			no_pico += 1
+	assert_eq(_picos(amostras), 2, "2 picos")
+	assert_gte(no_pico * PASSO_S, 2.0 * (LevelUpFrame.PICO_LENTA_S - 0.1), "cada um dos 2 picos segurado")
+	assert_false(f.pulsando(), "termina de pulsar")
+	assert_eq(f.alpha(), 0.0, "termina com alpha 0")
+
+
+func test_sem_lenta_pulsar_3_nao_segura_pico_e_dura_menos_de_1_s() -> void:
+	var f := _nova()
+	var duracao: Array = [0.0]
+	f.pulsar(3)
+	await _gravar_ate_terminar(f, duracao)
+	var total_s: float = duracao[0]
+	assert_lt(total_s, 1.0, "sem lenta nenhum pico segurado (medido %s s)" % total_s)
+	assert_false(f.pulsando(), "termina de pulsar")
+
+
 func test_c452_constantes_da_moldura_antiga_foram_removidas() -> void:
 	var f := _nova()
 	var constantes: Dictionary = f.get_script().get_script_constant_map()

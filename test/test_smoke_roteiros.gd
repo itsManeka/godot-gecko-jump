@@ -13,7 +13,6 @@ const ROTEIROS: Array[String] = [
 	"estagio",
 	"estagio-alto",
 	"fundo-e3",
-	"fundo-nevoa",
 	"gecko",
 	"janela-larga-1280x720",
 	"pausa-foco",

@@ -82,7 +82,7 @@ func test_c455_com_lenta_subida_queda_e_intervalo_ficam_mais_lentos() -> void:
 	f._tween.custom_step(LevelUpFrame.QUEDA_S)
 	assert_gt(f.alpha(), 0.0, "queda com lenta em curso depois do pulso inteiro sem lenta")
 	# Intervalo: passadas a subida e a queda lentas completas, o 2o pulso ainda nao comecou
-	f._tween.custom_step(LevelUpFrame.SUBIDA_S * LevelUpFrame.LENTA_VEZES + LevelUpFrame.QUEDA_S * LevelUpFrame.LENTA_VEZES)
+	f._tween.custom_step(LevelUpFrame.SUBIDA_S * LevelUpFrame.LENTA_VEZES + LevelUpFrame.PICO_LENTA_S + LevelUpFrame.QUEDA_S * LevelUpFrame.LENTA_VEZES)
 	assert_eq(f.alpha(), 0.0, "queda lenta terminou (alpha 0)")
 	assert_true(f.pulsando(), "intervalo com lenta: o 2o pulso ainda nao comecou")
 

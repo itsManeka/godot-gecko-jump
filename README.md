@@ -25,6 +25,9 @@ _Um jogo de plataforma colorido e dinâmico desenvolvido em Godot Engine!_
 - **Aguentar a dificuldade**: com o tempo as plataformas ficam mais estreitas e, mais adiante, desmoronam pouco depois
   do pouso (tremem e racham antes de cair em pedaços); no estagio mais alto algumas trocam de cor sozinhas, piscando na proxima cor logo
   antes da troca (enquanto o gecko esta em cima, a cor fica parada); mais adiante, as linhas passam a andar em velocidades diferentes e algumas plataformas oscilam para os lados
+- **Ver o cenário mudar**: cada estágio tem seu fundo em parallax (floresta e cachoeira, céu azul e nuvens, pôr do sol,
+  noite estrelada com aurora), que passa para o seguinte num esmaecimento quando o estágio sobe; no Zen o cenário é
+  sorteado e fica o mesmo a partida inteira
 - **Bater o recorde**: a maior pontuação fica salva e continua lá quando você abre o jogo de novo
 
 ## 🎮 Controles
@@ -281,6 +284,9 @@ Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - u
 - **Handle the difficulty**: over time platforms get narrower and, later on, crumble shortly after you land (they shake
   before falling); at the highest stage some of them change color on their own, flashing the next color right before
   the change (while the gecko stands on one, its color holds); further on, the lines start moving at different speeds and some platforms sway sideways
+- **Watch the scenery change**: each stage has its own parallax background (forest and waterfall, blue sky and clouds,
+  sunset, starry night with aurora) that fades into the next when the stage goes up; in Zen the scenery is drawn at
+  random and stays for the whole run
 - **Beat your best score**: it is saved and still there the next time you open the game
 
 ### 🎮 Controls
