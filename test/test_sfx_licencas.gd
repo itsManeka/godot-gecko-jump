@@ -36,6 +36,83 @@ func _linha_de_tabela_com(texto: String, trecho: String) -> String:
 	return ""
 
 
+const PASTA_SOUNDS := "res://sounds"
+# Lista aceita da secao 7.1 (direcao-de-arte.md); a coluna Licenca comeca por um destes valores.
+const LICENCAS_ACEITAS: Array[String] = ["Autoral", "CC0 1.0", "MIT", "Apache-2.0", "zlib", "CC BY 4.0", "Licença comercial paga"]
+const EXTENSOES_CONHECIDAS: Array[String] = ["wav", "ogg", "import", "json", "md", "uid"]
+
+
+func _linhas_de_dados(texto: String) -> Array[PackedStringArray]:
+	var saida: Array[PackedStringArray] = []
+	var ordem := 0
+	for linha in texto.split("\n"):
+		var limpa := linha.strip_edges()
+		if not limpa.begins_with("|"):
+			continue
+		ordem += 1
+		if ordem <= 2:
+			continue
+		var colunas := PackedStringArray()
+		for parte in limpa.trim_prefix("|").trim_suffix("|").split("|"):
+			colunas.append(parte.strip_edges())
+		saida.append(colunas)
+	return saida
+
+
+func _linha_do_arquivo(linhas: Array[PackedStringArray], nome: String) -> PackedStringArray:
+	for colunas in linhas:
+		if colunas.size() > 0 and colunas[0] == nome:
+			return colunas
+	return PackedStringArray()
+
+
+func _licenca_aceita(licenca: String) -> bool:
+	for aceita in LICENCAS_ACEITAS:
+		if licenca.begins_with(aceita):
+			return true
+	return false
+
+
+func _licenca_bloqueada(licenca: String) -> bool:
+	var normal := licenca.to_upper()
+	return normal.contains("-NC") or normal.contains(" NC") or normal.contains("-ND") or normal.contains(" ND")
+
+
+func _audios_de_sounds() -> PackedStringArray:
+	var saida := PackedStringArray()
+	for nome in DirAccess.get_files_at(PASTA_SOUNDS):
+		if nome.get_extension() == "wav" or nome.get_extension() == "ogg":
+			saida.append(nome)
+	return saida
+
+
+func test_c1003_todo_audio_de_sounds_tem_linha_com_licenca_aceita() -> void:
+	var audios := _audios_de_sounds()
+	assert_gte(audios.size(), 12, "esperava ao menos os 12 cues da f562 em sounds/")
+	var linhas := _linhas_de_dados(_ler(SOUNDS_LICENSES))
+	for nome in audios:
+		var colunas := _linha_do_arquivo(linhas, nome)
+		gut.p("audio conferido: " + nome)
+		assert_eq(colunas.size(), 7, "todo audio de sounds/ precisa de linha de 7 colunas em LICENSES.md")
+		if colunas.size() == 7:
+			assert_true(_licenca_aceita(colunas[4]), "licenca fora da lista aceita da secao 7.1")
+
+
+func test_c1004_todo_sfx_tem_sfx_json_par_e_nenhum_arquivo_nc_nd_ou_desconhecido() -> void:
+	var linhas := _linhas_de_dados(_ler(SOUNDS_LICENSES))
+	for nome in DirAccess.get_files_at(PASTA_SOUNDS):
+		var ext := nome.get_extension()
+		assert_true(EXTENSOES_CONHECIDAS.has(ext), "arquivo desconhecido em sounds/: " + nome)
+		if ext == "wav":
+			var par := PASTA_SOUNDS + "/" + nome.get_basename() + ".sfx.json"
+			assert_true(FileAccess.file_exists(par), "SFX sem .sfx.json par: " + nome)
+	for nome in _audios_de_sounds():
+		var colunas := _linha_do_arquivo(linhas, nome)
+		if colunas.size() == 7:
+			gut.p("licenca conferida: " + nome)
+			assert_false(_licenca_bloqueada(colunas[4]), "licenca NC/ND bloqueada em sounds/LICENSES.md")
+
+
 func test_c966_sounds_licenses_cabecalho_tem_7_colunas_da_secao_7_3() -> void:
 	var cabecalho := _colunas_do_cabecalho(_ler(SOUNDS_LICENSES))
 	assert_eq(cabecalho.size(), 7, "cabecalho de sounds/LICENSES.md deve ter 7 colunas")

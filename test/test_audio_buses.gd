@@ -20,3 +20,26 @@ func test_c178_jump_e_lose_audio_rotulados_sfx() -> void:
 	var lose_audio: AudioStreamPlayer = stage.get_node("LoseAudio")
 	assert_eq(jump_audio.bus, &"SFX", "JumpAudio deve tocar no bus SFX")
 	assert_eq(lose_audio.bus, &"SFX", "LoseAudio deve tocar no bus SFX")
+
+
+func _players_de(raiz: Node, acumulado: Array[AudioStreamPlayer]) -> void:
+	for filho in raiz.get_children():
+		if filho is AudioStreamPlayer:
+			acumulado.append(filho)
+		_players_de(filho, acumulado)
+
+
+func test_c1002_todo_player_de_sfx_esta_no_bus_sfx_com_stream() -> void:
+	var raizes: Array[Node] = []
+	raizes.append(add_child_autofree(load(PLAYER_CENA).instantiate()))
+	raizes.append(add_child_autofree(load(STAGE_CENA).instantiate()))
+	raizes.append(add_child_autofree(load("res://scenes/Platform.tscn").instantiate()))
+	raizes.append(add_child_autofree(load("res://scripts/UiSfx.gd").new()))
+	var players: Array[AudioStreamPlayer] = []
+	for raiz in raizes:
+		_players_de(raiz, players)
+	assert_gte(players.size(), 12, "esperava ao menos 12 players de SFX (Player, Stage, Platform, UiSfx)")
+	for p in players:
+		gut.p("player de SFX conferido: " + str(p.get_path()))
+		assert_eq(p.bus, &"SFX", "todo player de SFX deve tocar no bus SFX")
+		assert_not_null(p.stream, "todo player de SFX deve ter stream")
