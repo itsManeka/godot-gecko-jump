@@ -157,6 +157,12 @@ var tempo_partida: float = 0.0
 @onready var bestscore = $CanvasLayer/Best
 @onready var faixaplacar: ColorRect = $CanvasLayer/FaixaPlacar
 @onready var loseaudio = $LoseAudio
+# f562 T3: cue do pouso que pontua (sem tipo: o teste troca por um espiao)
+@onready var landpointaudio = $LandPointAudio
+# f562 T3 (D4): atenuacao do land_point quando o mesmo pouso coletou um power-up (cue de menor prioridade, -6 dB)
+const LAND_POINT_ATENUADO_DB: float = -6.0
+# f562 T3 (D4): o pouso em curso coletou um power-up (a coleta e emitida antes do ponto); consumida em add_point
+var _coleta_no_pouso: bool = false
 
 # Repassa a seed da partida ao ScrollLevel em _enter_tree (f517 T4, D1): roda antes do _ready de qualquer filho,
 # entao as linhas do .tscn ja recebem os rngs no _enter_tree do ScrollLevel. Quem seta semente_partida e o chamador,
@@ -889,6 +895,7 @@ func _coletar_power_up(tipo: StringName) -> void:
 	if power_up == null:
 		return
 	power_up_estado.coletar(power_up)
+	_coleta_no_pouso = true
 
 # Power-up inicial de debug (`?powerup=`, Global.power_up_inicial) ao iniciar a partida. "" = nenhum; o PowerUpDeTeste
 # nao esta no registro de producao, entao e resolvido aqui; os demais nomes passam pelo registro (desconhecido = nada).
@@ -953,6 +960,9 @@ func _relogio_para_hud() -> Dictionary:
 func add_point():
 	# points inicia em -1: o pouso inicial na plataforma de partida leva a 0 e nao conta; o 1o ponto real leva 0 -> 1
 	var primeiro_ponto: bool = points == 0
+	var points_antes: int = points
+	var coleta_no_pouso: bool = _coleta_no_pouso
+	_coleta_no_pouso = false
 	if points < 0:
 		# Ponto de partida: vira 0 sem consultar a regra do modo (a regra de pontuacao nunca ve esse ponto)
 		points = 0
@@ -963,6 +973,10 @@ func add_point():
 		_concluir_tutorial()
 	dificuldade.set_pontos(points)
 	pointslabel.text = str(points)
+	# f562 T3: som do pouso que pontua (0 -> 1...; nao no pouso inicial nem depois da derrota); com coleta no mesmo pouso atenua (D4)
+	if SfxRegras.pontua_som(points_antes, str(ultimo_estado.get("state", ""))):
+		landpointaudio.volume_db = LAND_POINT_ATENUADO_DB if coleta_no_pouso else 0.0
+		landpointaudio.play()
 	# Ponto tardio depois da derrota nao republica: o estado publicado segue `lost`, com o score do instante da queda.
 	if ultimo_estado.get("state", "") == GameState.STATE_LOST:
 		return
