@@ -30,6 +30,8 @@ var _interativo: AudioStreamInteractive = null
 var _clip_atual: int = 0
 var _trocas: int = 0
 var _pausado: bool = false
+var _sem_foco: bool = false
+var _tween: Tween = null
 var _ja_tocou: bool = false
 
 
@@ -50,6 +52,8 @@ func _ready() -> void:
 
 # Solta o stream ao sair da arvore (o autoload vai embora no encerramento): sem isso o engine acusa recursos em uso
 func _exit_tree() -> void:
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
 	if _player != null:
 		_player.stop()
 		_player.stream = null
@@ -77,9 +81,34 @@ func definir_estagio(estagio: int) -> void:
 		_interativo.initial_clip = clip
 
 
-# Pausa do jogo: so guarda o estado (a atenuacao do volume e da T5)
+# Pausa do jogo: atenua so o volume_db do player (-12 dB) com fade; nunca toca o bus Music nem o OptionsStore
+# (o slider das Opcoes continua mandando no bus). O player segue tocando.
 func definir_pausado(pausado: bool) -> void:
 	_pausado = pausado
+	_aplicar_volume_alvo()
+
+
+# Foco do app (aba oculta, janela sem foco, app em segundo plano): silencia; ao voltar restaura o nivel anterior
+# (0 dB, ou -12 dB se o jogo segue pausado). Escuta tambem o foco da janela (o runtime web so notifica por ele).
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_APPLICATION_FOCUS_OUT, NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+			_sem_foco = true
+			_aplicar_volume_alvo()
+		NOTIFICATION_APPLICATION_FOCUS_IN, NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_WM_WINDOW_FOCUS_IN:
+			_sem_foco = false
+			_aplicar_volume_alvo()
+
+
+# Fade do volume_db do player ate o alvo. Tween da arvore (nao do no) com TWEEN_PAUSE_PROCESS: avanca com a arvore pausada.
+func _aplicar_volume_alvo() -> void:
+	if _player == null or not is_inside_tree():
+		return
+	if _tween != null and _tween.is_valid():
+		_tween.kill()
+	_tween = get_tree().create_tween()
+	_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_tween.tween_property(_player, "volume_db", MusicRules.db_alvo(_pausado, _sem_foco), MusicRules.DURACAO_FADE_PAUSA)
 
 
 # 1o gesto do usuario (Web): comeca a tocar se ainda nao toca; nunca reinicia o que ja toca
