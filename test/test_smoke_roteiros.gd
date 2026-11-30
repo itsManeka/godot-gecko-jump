@@ -705,11 +705,11 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 	# menu bloqueado: clicar no Play desabilitado mantem state menu
 	var cliques_no_play: int = 0
 	for i in range(inicio_menu, passos.size()):
-		if not (passos[i].has("click") and passos[i]["click"] == [180.0, 324.0]):
+		if not (passos[i].has("click") and passos[i]["click"] == [180.0, 194.0]):
 			continue
 		cliques_no_play += 1
 		assert_eq(_estado_do_proximo_expect(passos, i), "menu", "clicar no Play desabilitado mantem state menu")
-	assert_gte(cliques_no_play, 1, "o roteiro clica no botao Play desabilitado (centro logico (180,324) da Stage)")
+	assert_gte(cliques_no_play, 1, "o roteiro clica no botao Play desabilitado (centro logico (180,194) do Play estendido da Stage)")
 	# o jump no menu bloqueado: um antes do reload e outro depois, ambos mantem state menu
 	var i_primeiro_jump: int = -1
 	var i_ultimo_jump: int = -1
