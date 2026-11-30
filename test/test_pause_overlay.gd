@@ -241,6 +241,67 @@ func _clique(pos: Vector2, pressed: bool, device: int = 0, botao: int = MOUSE_BU
 	return e
 
 
+# Todo Control com estilo flat em override de tema (Panel sem override cai no tema padrao, que e flat)
+func _achados_flat(raiz: Node) -> Array[String]:
+	var achados: Array[String] = []
+	var fila: Array[Node] = [raiz]
+	while not fila.is_empty():
+		var n: Node = fila.pop_back()
+		fila.append_array(n.get_children())
+		if not n is Control:
+			continue
+		var c := n as Control
+		if c is Panel and not c.has_theme_stylebox_override("panel"):
+			achados.append("%s sem override de panel" % c.name)
+		for nome in ["panel", "normal", "pressed", "hover", "focus", "disabled"]:
+			if c.has_theme_stylebox_override(nome) and c.get_theme_stylebox(nome) is StyleBoxFlat:
+				achados.append("%s: %s" % [c.name, nome])
+	return achados
+
+
+# C1123: conteudo <= 224 com a m5x7 medida por get_string_size; fundo = COR_FUNDO_TELA
+func test_c1123_conteudo_da_pausa_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
+	var o := _novo_zen(PEQUENA)
+	assert_eq(o._fundo.color, UiHelpers.COR_FUNDO_TELA, "C1123: fundo usa COR_FUNDO_TELA")
+	var titulo := UiHelpers.FONTE.get_string_size(PauseOverlay.TEXTO_TITULO, HORIZONTAL_ALIGNMENT_LEFT, -1, PauseOverlay.TAMANHO_TITULO).x
+	assert_lte(titulo, 224.0, "C1123: titulo cabe em 224")
+	for b in [PauseOverlay.Botao.CONTINUAR, PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.SAIR]:
+		var largura := UiHelpers.FONTE.get_string_size("> " + PauseOverlay.TEXTOS[b], HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+		assert_lte(largura, 224.0, "C1123: '> %s' cabe em 224" % PauseOverlay.TEXTOS[b])
+		assert_lte((o._rects[b] as Rect2).size.x, 224.0, "C1123: botao %d com no maximo 224 de largura" % b)
+
+
+func test_c1121b_painel_da_pausa_texturizado_envolve_o_bloco_com_as_margens_9_slice() -> void:
+	for permite in [false, true]:
+		var o := _novo(PEQUENA)
+		o.definir_permite_sair(permite)
+		var painel: Panel = o._painel
+		var estilo := painel.get_theme_stylebox("panel") as StyleBoxTexture
+		assert_not_null(estilo, "painel com StyleBoxTexture")
+		assert_eq(estilo.texture, UiHelpers.TEX_PAINEL, "textura do painel do kit")
+		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "painel nao intercepta input")
+		var ultimo := o.rect_sair() if permite else o.rect_opcoes()
+		var conteudo := Rect2(o.rect_continuar().position.x, o._titulo.position.y, 224.0, ultimo.end.y - o._titulo.position.y)
+		var esperado := Rect2(conteudo.position - Vector2(27.0, 16.0), conteudo.size + Vector2(43.0, 34.0))
+		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 27/16/16/18 (sair=%s)" % permite)
+		assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "painel dentro da tela")
+		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
+		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")
+
+
+# C1124: PauseOverlay sem StyleBoxFlat (nos nem fonte), em repouso, com foco e pressionado
+func test_c1124_pause_overlay_sem_style_box_flat() -> void:
+	var o := _novo_zen(PEQUENA)
+	assert_eq(_achados_flat(o), [] as Array[String], "C1124: nenhum flat em repouso")
+	o.tratar_evento(_acao("ui_down"))
+	o.tratar_evento(_toque(o.rect_opcoes().get_center(), true))
+	assert_eq(_achados_flat(o), [] as Array[String], "C1124: nenhum flat com foco e pressed")
+	var fonte := FileAccess.get_file_as_string("res://scenes/PauseOverlay.gd")
+	assert_false(fonte.contains("StyleBoxFlat"), "C1124: fonte sem StyleBoxFlat")
+	assert_false(fonte.contains("UiHelpers.estilo("), "C1124: fonte sem UiHelpers.estilo flat")
+	assert_false(fonte.contains("estilo_opcoes"), "C1124: fonte sem estilo_opcoes")
+
+
 func test_clique_de_mouse_dentro_de_continuar_emite_retomar() -> void:
 	var o := _novo(PEQUENA)
 	var dentro := o.rect_continuar().get_center()

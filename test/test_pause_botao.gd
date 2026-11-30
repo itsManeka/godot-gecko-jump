@@ -205,6 +205,60 @@ func test_clique_direito_de_mouse_dentro_nao_pausa() -> void:
 	assert_eq(_pedidos, 0, "clique direito dentro do retangulo nao deve pausar")
 
 
+# Todo Control com estilo flat em override de tema (Panel sem override cai no tema padrao, que e flat)
+func _achados_flat(raiz: Node) -> Array[String]:
+	var achados: Array[String] = []
+	var fila: Array[Node] = [raiz]
+	while not fila.is_empty():
+		var n: Node = fila.pop_back()
+		fila.append_array(n.get_children())
+		if not n is Control:
+			continue
+		var c := n as Control
+		if c is Panel and not c.has_theme_stylebox_override("panel"):
+			achados.append("%s sem override de panel" % c.name)
+		for nome in ["panel", "normal", "pressed", "hover", "focus", "disabled"]:
+			if c.has_theme_stylebox_override(nome) and c.get_theme_stylebox(nome) is StyleBoxFlat:
+				achados.append("%s: %s" % [c.name, nome])
+	return achados
+
+
+# C1121: base 48x48, glifo TextureRect 20x24 desce 2 px Y no pressed, oculto fora de partida; a pausa nunca mexe em Global.iniciado (ADR 0008)
+func test_c1121_base_48x48_glifo_20x24_desce_2_px_no_pressed_e_pausa_nao_altera_iniciado() -> void:
+	var b := _novo_botao()
+	b.atualizar_visibilidade()
+	assert_false(b.visible, "C1121: oculto fora de partida")
+	assert_false(Global.iniciado, "C1121: ocultar nao liga Global.iniciado")
+	_ativo(b)
+	assert_eq(b._desenho.size, Vector2(48.0, 48.0), "C1121: base 48x48")
+	assert_true(b._glifo is TextureRect, "C1121: glifo e TextureRect")
+	assert_eq(b._glifo.size, Vector2(20.0, 24.0), "C1121: glifo 20x24")
+	assert_eq(b._glifo.texture, PauseBotao.TEX_GLIFO, "C1121: glifo usa a textura do kit")
+	var y_repouso: float = b._glifo.position.y
+	var base_normal := b._desenho.get_theme_stylebox("panel") as StyleBoxTexture
+	assert_eq(base_normal.texture, UiHelpers.TEX_PAUSA["normal"], "C1121: base normal do kit")
+	b.tratar_evento(_toque(Vector2(10.0, 10.0), true))
+	assert_eq(b._glifo.position.y, y_repouso + 2.0, "C1121: glifo desce 2 px Y no pressed")
+	var base_pressed := b._desenho.get_theme_stylebox("panel") as StyleBoxTexture
+	assert_eq(base_pressed.texture, UiHelpers.TEX_PAUSA["pressed"], "C1121: base pressed do kit")
+	b.tratar_evento(_toque(Vector2(12.0, 12.0), false))
+	assert_eq(_pedidos, 1, "C1121: soltar dentro pausa")
+	assert_eq(b._glifo.position.y, y_repouso, "C1121: soltar devolve o glifo")
+	assert_true(Global.iniciado, "C1121: pausar nao altera Global.iniciado (ADR 0008)")
+
+
+# C1124: PauseBotao sem StyleBoxFlat (nos nem fonte)
+func test_c1124_pause_botao_sem_style_box_flat() -> void:
+	var b := _novo_botao()
+	_ativo(b)
+	assert_eq(_achados_flat(b), [] as Array[String], "C1124: nenhum flat nos nodes")
+	b.tratar_evento(_toque(Vector2(10.0, 10.0), true))
+	assert_eq(_achados_flat(b), [] as Array[String], "C1124: nenhum flat no pressed")
+	var fonte := FileAccess.get_file_as_string("res://scenes/PauseBotao.gd")
+	assert_false(fonte.contains("StyleBoxFlat"), "C1124: fonte sem StyleBoxFlat")
+	assert_false(fonte.contains("UiHelpers.estilo("), "C1124: fonte sem UiHelpers.estilo flat")
+
+
 func test_toque_e_mouse_misturados_dentro_nao_pausam() -> void:
 	var b := _novo_botao()
 	_ativo(b)

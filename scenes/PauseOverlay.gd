@@ -1,7 +1,7 @@
 class_name PauseOverlay
 extends CanvasLayer
 
-# Overlay de pausa (handoff 9): fundo preto a 60%, titulo "Pausado" e botoes Continuar/Opcoes num bloco de 118 px
+# Overlay de pausa (handoff 9): fundo COR_FUNDO_TELA, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco de 118 px
 # centrado na safe area; f527 T6 (D5): com a regra do modo permitindo saida o bloco cresce para 158 px e ganha o
 # terceiro botao `Sair` (mesmo estilo 112x32 e espaco de 8 px). Montado por codigo; a Stage o instancia e injeta o
 # layout (`aplicar_layout`).
@@ -18,9 +18,7 @@ signal sair
 
 enum Botao { CONTINUAR, OPCOES, SAIR }
 
-const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
-const COR_BOTAO: Color = Color("#5b8a4a")
+const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
 
 # Medidas em px logicos (handoff 9.2); f527 T6 (D5): com Sair o bloco cresce de 118 para 158 px
 const BLOCO_ALTURA: float = 236.0
@@ -39,10 +37,19 @@ const CONTORNO_BOTAO: int = 2
 # Acima do botao de pausa (7.4)
 const CAMADA: int = 10
 
+# Margens 9-slice do painel do kit (esquerda 27, direita 16, topo 16, base 18)
+const PAINEL_ESQUERDA: float = 27.0
+const PAINEL_DIREITA: float = 16.0
+const PAINEL_TOPO: float = 16.0
+const PAINEL_BASE: float = 18.0
+
 const TEXTO_TITULO: String = "Pausado"
 const TEXTOS: Array[String] = ["Continuar", "Opcoes", "Sair"]
 
 var _fundo: ColorRect
+var _painel: Panel
+# Bloco de conteudo (titulo + botoes) do ultimo layout; o painel o envolve pelas margens 9-slice
+var _conteudo: Rect2 = Rect2()
 var _titulo: Label
 var _paineis: Array[Panel] = []
 var _rotulos: Array[Label] = []
@@ -73,18 +80,24 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
+	_painel = Panel.new()
+	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_painel.focus_mode = Control.FOCUS_NONE
+	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
+	add_child(_painel)
+	_titulo =UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
 	add_child(_titulo)
 	for b in [Botao.CONTINUAR, Botao.OPCOES, Botao.SAIR]:
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
-		moldura.add_theme_stylebox_override("panel", UiHelpers.estilo(Color(0, 0, 0, 0), 4, COR_CONTORNO, UiHelpers.RAIO_BOTAO))
+		moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("focus"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		var painel := Panel.new()
 		painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		painel.focus_mode = Control.FOCUS_NONE
+		painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("normal"))
 		add_child(painel)
 		_paineis.append(painel)
 		var tamanho := TAMANHO_CONTINUAR if b == Botao.CONTINUAR else TAMANHO_OPCOES
@@ -135,8 +148,11 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_rects[Botao.CONTINUAR] = Rect2(x0, y_continuar, BOTAO_LARGURA, BOTAO_ALTURA)
 	_rects[Botao.OPCOES] = Rect2(x0, y_opcoes, BOTAO_LARGURA, BOTAO_ALTURA)
 	_rects[Botao.SAIR] = Rect2(x0, y_sair, BOTAO_LARGURA, BOTAO_ALTURA) if permite_sair else Rect2()
+	_conteudo = Rect2(x0, y0, BOTAO_LARGURA, altura)
 	if _fundo == null:
 		return
+	_painel.position = _conteudo.position - Vector2(PAINEL_ESQUERDA, PAINEL_TOPO)
+	_painel.size = _conteudo.size + Vector2(PAINEL_ESQUERDA + PAINEL_DIREITA, PAINEL_TOPO + PAINEL_BASE)
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, visible_size.y)
 	_titulo.position = Vector2(0.0, y0)
@@ -145,10 +161,21 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 		var r: Rect2 = _rects[b]
 		_paineis[b].position = r.position
 		_paineis[b].size = r.size
-		_molduras[b].position = r.position - Vector2(2.0, 2.0)
-		_molduras[b].size = r.size + Vector2(4.0, 4.0)
+		# A moldura de foco desenha FOCO_FOLGA px alem do retangulo (expand margin do estilo)
+		_molduras[b].position = r.position
+		_molduras[b].size = r.size
 		_rotulos[b].size = r.size
 	_atualizar_visual()
+
+
+# Retangulo do painel atras do bloco (conteudo + margens 9-slice).
+func rect_painel() -> Rect2:
+	return Rect2(_painel.position, _painel.size)
+
+
+# Retangulo do bloco de conteudo (titulo + botoes) do ultimo layout.
+func rect_conteudo() -> Rect2:
+	return _conteudo
 
 
 func rect_continuar() -> Rect2:
@@ -285,7 +312,7 @@ func _atualizar_visual() -> void:
 			_molduras[b].visible = false
 			continue
 		var pressed: bool = _pressionado == b
-		_paineis[b].add_theme_stylebox_override("panel", UiHelpers.estilo(COR_BOTAO, 4 if pressed else 2, COR_CONTORNO, UiHelpers.RAIO_BOTAO))
+		_paineis[b].add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if pressed else "normal"))
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
 		_rotulos[b].position = Vector2(0.0, 2.0 if pressed else 0.0)

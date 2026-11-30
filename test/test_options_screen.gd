@@ -395,6 +395,106 @@ func test_c414_foco_percorre_os_5_itens_na_ordem_e_esc_continua_voltando() -> vo
 	assert_eq(_voltou, 2, "Voltar por toque continua igual")
 
 
+# Todo Control com estilo flat em override de tema (Panel sem override cai no tema padrao, que e flat)
+func _achados_flat(raiz: Node) -> Array[String]:
+	var achados: Array[String] = []
+	var fila: Array[Node] = [raiz]
+	while not fila.is_empty():
+		var n: Node = fila.pop_back()
+		fila.append_array(n.get_children())
+		if not n is Control:
+			continue
+		var c := n as Control
+		if c is Panel and not c.has_theme_stylebox_override("panel"):
+			achados.append("%s sem override de panel" % c.name)
+		for nome in ["panel", "normal", "pressed", "hover", "focus", "disabled"]:
+			if c.has_theme_stylebox_override(nome) and c.get_theme_stylebox(nome) is StyleBoxFlat:
+				achados.append("%s: %s" % [c.name, nome])
+	return achados
+
+
+func _textura_do(painel: Panel) -> Texture2D:
+	return (painel.get_theme_stylebox("panel") as StyleBoxTexture).texture
+
+
+# C1122: sliders com trilho/preenchimento/cursor do kit; cursor 28x40 ao arrastar e 24x32 em repouso; "mudo" so com valor 0
+func test_c1122_sliders_texturizados_cursor_28x40_ao_arrastar_e_mudo_so_com_valor_zero() -> void:
+	Global.set_volume_music(0.0, false)
+	Global.set_volume_sfx(0.01, false)
+	var o := _nova()
+	assert_eq(o._valores_lbl[0].text, "mudo", "C1122: valor 0 mostra mudo")
+	assert_eq(o._valores_lbl[1].text, "1%", "C1122: valor 1 nao mostra mudo")
+	for s in [0, 1]:
+		assert_eq(_textura_do(o._trilhas[s]), UiHelpers.TEX_TRILHO, "C1122: trilho do kit no slider %d" % s)
+		assert_eq(_textura_do(o._preenchimentos[s]), UiHelpers.TEX_PREENCHIMENTO, "C1122: preenchimento do kit no slider %d" % s)
+		assert_eq(_textura_do(o._cursores[s]), UiHelpers.TEX_CURSOR, "C1122: cursor em repouso do kit no slider %d" % s)
+		assert_eq(o._cursores[s].size, Vector2(24.0, 32.0), "C1122: cursor em repouso 24x32 no slider %d" % s)
+	var cy := o.rect_sfx().get_center().y
+	o.tratar_evento(_toque(Vector2(180, cy), true))
+	assert_eq(_textura_do(o._cursores[1]), UiHelpers.TEX_CURSOR_ARRASTANDO, "C1122: cursor arrastando do kit")
+	assert_eq(o._cursores[1].size, Vector2(28.0, 40.0), "C1122: cursor arrastando 28x40")
+	assert_eq(o._cursores[0].size, Vector2(24.0, 32.0), "C1122: o slider parado segue 24x32")
+	o.tratar_evento(_toque(Vector2(180, cy), false))
+	assert_eq(_textura_do(o._cursores[1]), UiHelpers.TEX_CURSOR, "C1122: soltar devolve o cursor em repouso")
+	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1122: soltar devolve 24x32")
+
+
+# C1123: conteudo <= 224 com a m5x7 medida por get_string_size; fundo = COR_FUNDO_TELA
+func test_c1123_conteudo_das_opcoes_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var o := _nova()
+	assert_eq(o._fundo.color, UiHelpers.COR_FUNDO_TELA, "C1123: fundo usa COR_FUNDO_TELA")
+	var titulo := UiHelpers.FONTE.get_string_size(OptionsScreen.TEXTO_TITULO, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TITULO).x
+	assert_lte(titulo, 224.0, "C1123: titulo cabe em 224")
+	var textos: Array[String] = ["100%", "mudo"]
+	for nome in OptionsScreen.NOMES:
+		textos.append("> " + nome)
+	for modo in TouchMode.NOMES:
+		textos.append("> Toque: %s" % modo)
+	for t in textos:
+		var largura := UiHelpers.FONTE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
+		assert_lte(largura, 224.0, "C1123: '%s' cabe em 224" % t)
+	for r in [o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()]:
+		assert_lte((r as Rect2).size.x, 224.0, "C1123: botao com no maximo 224 de largura")
+
+
+func test_c1121b_painel_das_opcoes_texturizado_envolve_o_bloco_com_as_margens_9_slice() -> void:
+	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
+		Global.set_touch_mode(modo, false)
+		var o := _nova()
+		var painel: Panel = o._painel
+		var estilo := painel.get_theme_stylebox("panel") as StyleBoxTexture
+		assert_not_null(estilo, "painel com StyleBoxTexture")
+		assert_eq(estilo.texture, UiHelpers.TEX_PAINEL, "textura do painel do kit")
+		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "painel nao intercepta input")
+		var bloco := o.rect_bloco()
+		var conteudo := Rect2(32.0, bloco.position.y, 296.0, bloco.size.y)
+		var esperado := Rect2(conteudo.position - Vector2(27.0, 16.0), conteudo.size + Vector2(43.0, 34.0))
+		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 27/16/16/18 (modo %d)" % modo)
+		for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()]:
+			assert_true(o.rect_painel().encloses(r), "painel contem %s" % str(r))
+		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
+		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# C1124: OptionsScreen sem StyleBoxFlat (nos nem fonte), em repouso, com foco, pressed e arrastando
+func test_c1124_options_screen_sem_style_box_flat() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var o := _nova()
+	assert_eq(_achados_flat(o), [] as Array[String], "C1124: nenhum flat em repouso")
+	o.abrir(OptionsScreen.Item.VOLTAR)
+	o.tratar_evento(_toque(o.rect_voltar().get_center(), true))
+	assert_eq(_achados_flat(o), [] as Array[String], "C1124: nenhum flat com foco e pressed")
+	o.tratar_evento(_toque(o.rect_voltar().get_center(), false))
+	o.tratar_evento(_toque(Vector2(180, o.rect_music().get_center().y), true))
+	assert_eq(_achados_flat(o), [] as Array[String], "C1124: nenhum flat arrastando")
+	var fonte := FileAccess.get_file_as_string("res://scenes/OptionsScreen.gd")
+	assert_false(fonte.contains("StyleBoxFlat"), "C1124: fonte sem StyleBoxFlat")
+	assert_false(fonte.contains("UiHelpers.estilo("), "C1124: fonte sem UiHelpers.estilo flat")
+	assert_false(fonte.contains("estilo_opcoes"), "C1124: fonte sem estilo_opcoes")
+
+
 func test_c206_toque_no_fundo_consumido_e_mouse_emulado_nao_duplica() -> void:
 	var o := _nova()
 	assert_true(o.tratar_evento(_toque(Vector2(5, 5), true)), "toque no fundo e consumido")

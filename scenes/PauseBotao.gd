@@ -1,7 +1,7 @@
 class_name PauseBotao
 extends CanvasLayer
 
-# Botao de pausa por toque (handoff 7, 2x): 48x48 no canto superior esquerdo, glifo de duas barras.
+# Botao de pausa por toque (handoff 7, 2x): 48x48 no canto superior esquerdo, base e glifo do kit.
 # Montado por codigo; a Stage o instancia depois de touch_controls/touch_hint (ordem de `_input`), injeta `player`
 # e o layout (`aplicar_layout`) e liga `pausar_pedido` ao PauseState. Visivel so em partida ativa (7.2): oculto,
 # nao desabilitado. Fora da cadeia de foco. Aciona ao soltar com o dedo dentro do retangulo (7.3).
@@ -9,27 +9,22 @@ extends CanvasLayer
 # Disparado ao soltar o dedo dentro do retangulo, com o botao visivel.
 signal pausar_pedido
 
-const COR_FUNDO: Color = Color("#5b8a4a")
-const COR_BORDA: Color = Color(0.0, 0.0, 0.0, 1.0)
-const COR_GLIFO: Color = Color(1.0, 1.0, 1.0, 1.0)
+# Glifo de pausa do kit (20x24), centrado na base de 48x48; desce DESLOCAMENTO_PRESSED px no pressed.
+const TEX_GLIFO: Texture2D = preload("res://assets/ui/pausa-glifo.png")
 
 # Acima da dica de toque (layer 0) e do HUD (layer 1); abaixo do overlay de pausa (7.4).
 const CAMADA: int = 2
 const TAMANHO: float = 48.0
 const OFFSET: float = 4.0
-const RAIO: int = 8
-const BORDA: int = 2
-const BORDA_PRESSED: int = 4
 const GLIFO_X: float = 14.0
 const GLIFO_Y: float = 12.0
-const BARRA_LARGURA: float = 6.0
-const BARRA_ALTURA: float = 24.0
-const GLIFO_LARGURA: float = 20.0
+const DESLOCAMENTO_PRESSED: float = 2.0
 
 var player: Node = null
 
 var _rect: Rect2 = Rect2(OFFSET, OFFSET, TAMANHO, TAMANHO)
-var _desenho: Control
+var _desenho: Panel
+var _glifo: TextureRect
 var _dedo: int = -1
 var _pressed: bool = false
 
@@ -37,12 +32,19 @@ var _pressed: bool = false
 func _ready() -> void:
 	layer = CAMADA
 	visible = false
-	_desenho = Control.new()
+	_desenho = Panel.new()
 	_desenho.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_desenho.focus_mode = Control.FOCUS_NONE
-	_desenho.draw.connect(_desenhar)
 	add_child(_desenho)
+	_glifo = TextureRect.new()
+	_glifo.texture = TEX_GLIFO
+	_glifo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_glifo.focus_mode = Control.FOCUS_NONE
+	_glifo.stretch_mode = TextureRect.STRETCH_KEEP
+	_glifo.size = Vector2(UiHelpers.PAUSA_GLIFO_TAMANHO)
+	_desenho.add_child(_glifo)
 	_aplicar_rect()
+	_atualizar_visual()
 
 
 func _process(_delta: float) -> void:
@@ -133,8 +135,7 @@ func _definir_pressed(valor: bool) -> void:
 	if _pressed == valor:
 		return
 	_pressed = valor
-	if _desenho != null:
-		_desenho.queue_redraw()
+	_atualizar_visual()
 
 
 func _consumir() -> void:
@@ -145,18 +146,11 @@ func _consumir() -> void:
 func _aplicar_rect() -> void:
 	_desenho.position = _rect.position
 	_desenho.size = _rect.size
-	_desenho.queue_redraw()
 
 
-func _desenhar() -> void:
-	var estilo := StyleBoxFlat.new()
-	estilo.bg_color = COR_FUNDO
-	estilo.border_color = COR_BORDA
-	estilo.set_border_width_all(BORDA_PRESSED if _pressed else BORDA)
-	estilo.set_corner_radius_all(RAIO)
-	_desenho.draw_style_box(estilo, Rect2(Vector2.ZERO, _rect.size))
-	var deslocamento := 2.0 if _pressed else 0.0
-	for x in [0.0, GLIFO_LARGURA - BARRA_LARGURA]:
-		var barra := Rect2(GLIFO_X + x, GLIFO_Y + deslocamento, BARRA_LARGURA, BARRA_ALTURA)
-		_desenho.draw_rect(barra.grow(2.0), COR_BORDA)
-		_desenho.draw_rect(barra, COR_GLIFO)
+# Base do kit (normal/pressed) e glifo 20x24; o glifo desce 2 px Y no pressed.
+func _atualizar_visual() -> void:
+	if _desenho == null:
+		return
+	_desenho.add_theme_stylebox_override("panel", UiHelpers.estilo_pausa(_pressed))
+	_glifo.position = Vector2(GLIFO_X, GLIFO_Y + (DESLOCAMENTO_PRESSED if _pressed else 0.0))

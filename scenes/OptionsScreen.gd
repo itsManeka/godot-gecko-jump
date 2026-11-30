@@ -1,7 +1,7 @@
 class_name OptionsScreen
 extends CanvasLayer
 
-# Tela de Opcoes (handoff 10): fundo preto a 60%, titulo "Opcoes", sliders Music e SFX e botao Voltar, num bloco
+# Tela de Opcoes (handoff 10): fundo COR_FUNDO_TELA, sliders e botoes do kit, titulo "Opcoes", sliders Music e SFX e botao Voltar, num bloco
 # centrado na safe area. Montada por codigo; a Stage a instancia e injeta o layout (`aplicar_layout`).
 # `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque/clique e consumido (fundo nao faz nada).
 # O toque pertence ao slider desde o pressionar na area e se mantem fora dela, com x limitado (eixo vertical ignorado).
@@ -19,13 +19,7 @@ signal ver_tutorial
 enum Item { MUSIC, SFX, SENSIBILIDADE, TOQUE, VER_TUTORIAL, VOLTAR }
 enum Tipo { SLIDER, BOTAO }
 
-const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
-const COR_BOTAO: Color = Color("#5b8a4a")
-const COR_PREENCHIMENTO: Color = Color("#5b8a4a")
-const COR_TRILHA: Color = Color(0.0, 0.0, 0.0, 1.0)
-const COR_MOLDURA_TRILHA: Color = Color(1.0, 1.0, 1.0, 0.6)
-const COR_CURSOR: Color = Color(1.0, 1.0, 1.0, 1.0)
+const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
 # Acima do overlay de pausa (PauseOverlay.CAMADA = 10)
 const CAMADA: int = 11
 
@@ -54,16 +48,22 @@ const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TITULO: int = 4
 const CONTORNO_TEXTO: int = 2
 
+# Margens 9-slice do painel do kit (esquerda 27, direita 16, topo 16, base 18)
+const PAINEL_ESQUERDA: float = 27.0
+const PAINEL_DIREITA: float = 16.0
+const PAINEL_TOPO: float = 16.0
+const PAINEL_BASE: float = 18.0
+
 const TEXTO_TITULO: String = "Opcoes"
 
 var _fundo: ColorRect
+var _painel: Panel
 var _titulo: Label
 var _molduras: Array[Panel] = []
 var _nomes: Array[Label] = []
 var _valores_lbl: Array[Label] = []
-var _trilhas_moldura: Array[Panel] = []
 var _trilhas: Array[Panel] = []
-var _preenchimentos: Array[ColorRect] = []
+var _preenchimentos: Array[Panel] = []
 var _cursores: Array[Panel] = []
 # Painel e rotulo por item (null nos sliders)
 var _botao_paineis: Array[Panel] = []
@@ -104,10 +104,15 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
+	_painel = Panel.new()
+	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_painel.focus_mode = Control.FOCUS_NONE
+	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
+	add_child(_painel)
+	_titulo =UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_titulo)
 	for i in TIPOS.size():
-		var moldura := _novo_panel(UiHelpers.estilo_opcoes(Color(0, 0, 0, 0), 4, COR_CONTORNO, COR_BOTAO))
+		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		_botao_paineis.append(null)
@@ -119,23 +124,17 @@ func _ready() -> void:
 			var valor := UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
 			add_child(valor)
 			_valores_lbl.append(valor)
-			var tm := _novo_panel(UiHelpers.estilo_opcoes(COR_MOLDURA_TRILHA, 0, COR_CONTORNO, COR_BOTAO))
-			add_child(tm)
-			_trilhas_moldura.append(tm)
-			var trilha := _novo_panel(UiHelpers.estilo_opcoes(COR_TRILHA, 0, COR_CONTORNO, COR_BOTAO))
+			var trilha := _novo_panel(UiHelpers.estilo_trilho())
 			add_child(trilha)
 			_trilhas.append(trilha)
-			var fill := ColorRect.new()
-			fill.color = COR_PREENCHIMENTO
-			fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			fill.focus_mode = Control.FOCUS_NONE
+			var fill := _novo_panel(UiHelpers.estilo_preenchimento())
 			add_child(fill)
 			_preenchimentos.append(fill)
-			var cursor := _novo_panel(UiHelpers.estilo_opcoes(COR_CURSOR, 2, COR_CONTORNO, COR_BOTAO))
+			var cursor := _novo_panel(UiHelpers.estilo_cursor(false))
 			add_child(cursor)
 			_cursores.append(cursor)
 		else:
-			var painel := _novo_panel(UiHelpers.estilo_opcoes(COR_BOTAO, 2, COR_CONTORNO, COR_BOTAO))
+			var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
 			add_child(painel)
 			var rotulo := UiHelpers.novo_label(NOMES[i], TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
 			painel.add_child(rotulo)
@@ -222,6 +221,8 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 			y += BOTAO_ALTURA
 	if _fundo == null:
 		return
+	_painel.position = _conteudo().position - Vector2(PAINEL_ESQUERDA, PAINEL_TOPO)
+	_painel.size = _conteudo().size + Vector2(PAINEL_ESQUERDA + PAINEL_DIREITA, PAINEL_TOPO + PAINEL_BASE)
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, visible_size.y)
 	_titulo.position = Vector2(0.0, y0)
@@ -229,8 +230,9 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s := 0
 	for i in TIPOS.size():
 		var r: Rect2 = _rects[i]
-		_molduras[i].position = r.position - Vector2(2.0, 2.0)
-		_molduras[i].size = r.size + Vector2(4.0, 4.0)
+		# A moldura de foco desenha FOCO_FOLGA px alem do retangulo (expand margin do estilo)
+		_molduras[i].position = r.position
+		_molduras[i].size = r.size
 		if TIPOS[i] == Tipo.SLIDER:
 			# O indice s acompanha os sliders (inclusive o escondido); so o visivel tem topo para posicionar.
 			if _visivel(i):
@@ -240,8 +242,6 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 				_valores_lbl[s].position = linha.position
 				_valores_lbl[s].size = linha.size
 				var cy := r.position.y + r.size.y / 2.0
-				_trilhas_moldura[s].position = Vector2(SliderMath.X_MIN - 2.0, cy - TRILHA_ALTURA / 2.0 - 2.0)
-				_trilhas_moldura[s].size = Vector2(SliderMath.LARGURA_TRILHA + 4.0, TRILHA_ALTURA + 4.0)
 				_trilhas[s].position = Vector2(SliderMath.X_MIN, cy - TRILHA_ALTURA / 2.0)
 				_trilhas[s].size = Vector2(SliderMath.LARGURA_TRILHA, TRILHA_ALTURA)
 			s += 1
@@ -255,6 +255,20 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 # Retangulo da area de toque do slider (0 = Music, 1 = SFX, 2 = Sensibilidade).
 func rect_slider(canal: int) -> Rect2:
 	return _rects[canal]
+
+
+# Retangulo do painel atras do bloco (conteudo + margens 9-slice).
+func rect_painel() -> Rect2:
+	return Rect2(_painel.position, _painel.size)
+
+
+# Bloco de conteudo: faixa vertical do bloco (titulo + itens visiveis) na largura da trilha dos sliders.
+func rect_conteudo() -> Rect2:
+	return _conteudo()
+
+
+func _conteudo() -> Rect2:
+	return Rect2(SliderMath.X_MIN, _bloco.position.y, SliderMath.LARGURA_TRILHA, _bloco.size.y)
 
 
 func rect_music() -> Rect2:
@@ -556,36 +570,37 @@ func _atualizar_visual() -> void:
 	var s := 0
 	for i in TIPOS.size():
 		var vis := _visivel(i)
-		_molduras[i].visible = vis and _foco == i
+		# Slider (48 px de area) nao comporta a moldura 9-slice (margens de 26 px): o foco dele e o prefixo "> "
+		_molduras[i].visible = vis and _foco == i and TIPOS[i] == Tipo.BOTAO
 		var r: Rect2 = _rects[i]
 		if TIPOS[i] == Tipo.SLIDER:
 			var arrastando := _toques.values().has(i)
 			_nomes[s].visible = vis
 			_valores_lbl[s].visible = vis
-			_trilhas_moldura[s].visible = vis
 			_trilhas[s].visible = vis
-			_preenchimentos[s].visible = vis
 			_cursores[s].visible = vis
 			_nomes[s].text = ("> " if _foco == i else "") + NOMES[i]
 			_valores_lbl[s].text = SliderMath.rotulo(_valores[i])
 			var cx := SliderMath.x_do_valor(_valores[i])
 			var cy := r.position.y + r.size.y / 2.0
 			var tam := CURSOR_ARRASTANDO if arrastando else CURSOR_NORMAL
-			_cursores[s].add_theme_stylebox_override("panel", UiHelpers.estilo_opcoes(COR_CURSOR, 4 if arrastando else 2, COR_CONTORNO, COR_BOTAO))
+			_cursores[s].add_theme_stylebox_override("panel", UiHelpers.estilo_cursor(arrastando))
 			_cursores[s].size = tam
 			_cursores[s].position = Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0)
 			_preenchimentos[s].position = Vector2(SliderMath.X_MIN, cy - TRILHA_ALTURA / 2.0)
 			_preenchimentos[s].size = Vector2(cx - SliderMath.X_MIN, TRILHA_ALTURA)
+			# Valor 0: preenchimento sem largura nao desenha (a 9-slice tem 12 px de margens)
+			_preenchimentos[s].visible = vis and cx > SliderMath.X_MIN
 			s += 1
 		else:
 			var pressed: bool = _pressionado == i
 			_botao_paineis[i].visible = vis
-			_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_opcoes(COR_BOTAO, 4 if pressed else 2, COR_CONTORNO, COR_BOTAO))
+			_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if pressed else "normal"))
 			_botao_rotulos[i].text = ("> " if _foco == i else "") + _texto_item(i)
 			_botao_rotulos[i].position = Vector2(0.0, 2.0 if pressed else 0.0)
 
 
-func _novo_panel(estilo: StyleBoxFlat) -> Panel:
+func _novo_panel(estilo: StyleBox) -> Panel:
 	var p := Panel.new()
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.focus_mode = Control.FOCUS_NONE
