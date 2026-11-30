@@ -4,6 +4,9 @@ extends Node
 
 # Lista de todas as plataformas ativas no jogo
 var platforms = []
+# f665 T3: "iniciar ao nascer" — ligada pelo Reiniciar da pausa antes da recarga da cena e consumida (zerada) pela
+# Stage nova no fim do _ready, que entao inicia a partida pelo caminho do Play. Sobrevive a troca de cena (autoload).
+var iniciar_ao_nascer: bool = false
 # Estado se o jogo foi iniciado
 var iniciado : bool = false
 # Pontuação da partida e recorde (regra em ScoreKeeper).

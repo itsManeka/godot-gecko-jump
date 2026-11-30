@@ -329,6 +329,7 @@ func _ready():
 	pause_overlay.retomar.connect(_retomar)
 	pause_overlay.opcoes.connect(_abrir_opcoes_da_pausa)
 	pause_overlay.sair.connect(_sair_da_pausa)
+	pause_overlay.reiniciar.connect(_reiniciar_da_pausa)
 	add_child(pause_overlay)
 	# Botao Opcoes do menu: filho da Stage, entao o toque nele e consumido antes do _input da Stage (nao inicia a partida)
 	opcoes_botao = OpcoesBotao.new()
@@ -368,6 +369,11 @@ func _ready():
 	_on_viewport_size_changed()
 	# f528 T6: UI do dia do menu avaliada ao nascer (o _on_viewport_size_changed acima ja deixou o layout pronto)
 	_aplicar_ui_dia()
+	# f665 T3: Stage recarregada pelo Reiniciar da pausa nasce jogando (flag consumida uma vez, antes de iniciar:
+	# a Stage seguinte volta a nascer no menu); o Play so gasta tentativa no Diario, que nunca reinicia
+	if Global.iniciar_ao_nascer:
+		Global.iniciar_ao_nascer = false
+		_on_Play_button_down()
 
 # Reaplica o layout com o tamanho/safe area atuais do viewport
 func _on_viewport_size_changed() -> void:
@@ -635,6 +641,7 @@ func _pausar() -> bool:
 	touch_controls.cancelar_tudo()
 	pause_botao.cancelar()
 	pause_overlay.definir_permite_sair(regra.permite_sair_pela_pausa())
+	pause_overlay.definir_permite_reiniciar(regra.permite_reiniciar_pela_pausa())
 	pause_overlay.abrir()
 	_atualizar_card_partida()
 	MusicManager.definir_pausado(true)
@@ -664,16 +671,35 @@ func _abrir_opcoes_da_pausa() -> void:
 
 # f527 T6 (D5): Sair da pausa — so a regra do modo permite (o mesmo predicado `permite_sair_pela_pausa()` que
 # decide a visibilidade do botao). Despausa a arvore e recarrega a Stage: a nova nasce no menu (`started ==
-# false`), sem `Global.set_score` (recorde do modo intacto) e sem som/animacao de derrota (a derrota nunca roda).
+# false`), com o recorde so se a regra grava (f665 T3, `_encerrar_pela_pausa`) e sem som/animacao de derrota.
 # `recarregar_cena` (via `_recarregar_stage`): Callable injetavel em teste (o GUT nao pode trocar a cena do
 # proprio runner); sem injecao vale o reload real do fim da animacao de perda (`_on_animation_end`).
 func _sair_da_pausa() -> void:
 	if not regra.permite_sair_pela_pausa():
 		return
+	_encerrar_pela_pausa()
+
+
+# f665 T3: Reiniciar da pausa — so a regra do modo permite (o mesmo predicado `permite_reiniciar_pela_pausa()` que
+# mostra o botao; falso no Diario: acao ignorada, nada muda). Liga a flag "iniciar ao nascer" de Global e encerra como
+# o Sair: a Stage recarregada (mesmo modo, `Global.modo_jogo` intacto) nasce jogando, sem gastar tentativa nova.
+func _reiniciar_da_pausa() -> void:
+	if not regra.permite_reiniciar_pela_pausa():
+		return
+	Global.iniciar_ao_nascer = true
+	_encerrar_pela_pausa()
+
+
+# f665 T3: encerramento comum de Sair e Reiniciar: grava Last/Best com os pontos atuais so se a regra grava recorde
+# (Classico/Puro/Tempo/teste; Zen e Diario nao; nunca negativo, points inicia em -1) — sem som nem animacao de derrota e
+# sem tocar o resultado do dia —, devolve a arvore, fecha overlay/opcoes e a musica e recarrega a Stage.
+func _encerrar_pela_pausa() -> void:
+	if regra.grava_recorde():
+		Global.set_score(maxi(0, points))
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
-	MusicManager.definir_pausado(false) # Sair da pausa
+	MusicManager.definir_pausado(false)
 	_recarregar_stage()
 
 
