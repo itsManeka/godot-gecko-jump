@@ -19,7 +19,6 @@ signal voltar
 enum Variante { TOQUE, TECLADO }
 enum Modo { PARTIDA, REABERTURA }
 
-const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
 # Entre a dica (0) e o botao de pausa (2) na partida; acima de Opcoes (11) na reabertura
 const CAMADA_PARTIDA: int = 1
@@ -35,15 +34,24 @@ const LARGURA_CONTEUDO: float = 296.0
 const CONTEUDO_X: float = 32.0
 const LINHA_ALTURA: float = 34.0
 const REGRA_Y: float = 144.0
-const AMOSTRAS_Y: float = 220.0
-const LEGENDA_Y: float = 298.0
-const CONTROLE_Y: float = 374.0
+const AMOSTRAS_Y: float = 214.0
+const LEGENDA_Y: float = 344.0
+const CONTROLE_Y: float = 474.0
+# `CONTROLE_Y` do card original (1a linha de controle sem o miolo de arte); o fundo cresce a diferenca
+const CONTROLE_Y_BASE: float = 374.0
 const CELULA_LARGURA: float = 148.0
 const CELULAS_X: Array[float] = [32.0, 180.0]
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TEXTO: int = 2
-# Borda (px logicos) das amostras e da legenda
-const BORDA: int = 2
+# Mini-sprites em escala 1x (f561 T9): gecko = 1 frame da folha (64x64), plataforma = peca final 96x40
+const GECKO_TAMANHO: Vector2 = Vector2(64.0, 64.0)
+const GECKO_REGIAO: Rect2 = Rect2(0.0, 0.0, 64.0, 64.0)
+const GECKO_ARQUIVO: String = "res://assets/gecko-amarelo.png"
+const PLATAFORMA_TAMANHO: Vector2 = Vector2(96.0, 40.0)
+# Linha de uma amostra (gecko 64 + folga) e de uma linha da legenda (plataforma 40 + nome 24)
+const AMOSTRA_ALTURA: float = 64.0
+const LEGENDA_ALTURA: float = 64.0
+const LEGENDA_NOME_ALTURA: float = 24.0
 
 const TEXTO_TITULO: String = "Como jogar"
 const TEXTO_PULAR: String = "Pular"
@@ -58,7 +66,8 @@ const TEXTO_CONTROLE_TOQUE_POR_MODO: Array[Array] = [TEXTO_CONTROLE_TOQUE_A, TEX
 const LINHAS_CONTROLE_MAX: int = 3
 const TEXTO_CONTROLE_TECLADO: String = "Setas e espaco"
 const NOMES_LEGENDA: Array[String] = ["amarelo", "verde", "azul", "vermelho"]
-const CORES_LEGENDA: Array[int] = [Enums.COLOR.AMARELO, Enums.COLOR.VERDE, Enums.COLOR.AZUL, Enums.COLOR.VERMELHO]
+const INDICE_AMARELO: int = 0
+const INDICE_AZUL: int = 2
 
 var _raiz: Control
 # Fundo de tela cheia (#000000 a 60%, handoff 9.2) so na reabertura: cobre a partida congelada e o botao de pausa
@@ -114,8 +123,8 @@ func _ready() -> void:
 			Rect2(CONTEUDO_X, REGRA_Y + LINHA_ALTURA * i, LARGURA_CONTEUDO, LINHA_ALTURA),
 			HORIZONTAL_ALIGNMENT_LEFT
 		)
-	_montar_amostra(0, "=", "igual", Enums.COLOR.AMARELO)
-	_montar_amostra(1, "X", "diferente", Enums.COLOR.AZUL)
+	_montar_amostra(0, "=", "igual", INDICE_AMARELO)
+	_montar_amostra(1, "X", "diferente", INDICE_AZUL)
 	for i in NOMES_LEGENDA.size():
 		_montar_legenda(i)
 	_controle = _texto(
@@ -234,7 +243,7 @@ func rect_fundo() -> Rect2:
 
 # O fundo cresce uma linha de altura por linha de controle alem da 1a.
 func _tamanho_fundo() -> Vector2:
-	return FUNDO.size + Vector2(0.0, LINHA_ALTURA * (_n_linhas - 1))
+	return FUNDO.size + Vector2(0.0, (CONTROLE_Y - CONTROLE_Y_BASE) + LINHA_ALTURA * (_n_linhas - 1))
 
 
 func esta_aberto() -> bool:
@@ -370,35 +379,51 @@ func _montar_botao() -> void:
 	_botao_painel.add_child(_botao_rotulo)
 
 
-# Celula de amostra 148x70: gecko 24x32, marca (20 de largura), plataforma 64x16 e rotulo (handoff 12.3, 2x).
-func _montar_amostra(i: int, marca: String, rotulo: String, cor_plataforma: int) -> void:
-	var cx: float = CELULAS_X[i]
-	var gecko := _novo_panel("Amostra%dGecko" % i, UiHelpers.estilo(Enums.get_cor(Enums.COLOR.AMARELO), BORDA, COR_CONTORNO, 0))
-	gecko.position = Vector2(cx, AMOSTRAS_Y + 2.0)
-	gecko.size = Vector2(24.0, 32.0)
-	_raiz.add_child(gecko)
-	_texto("Amostra%dMarca" % i, marca, Rect2(cx + 32.0, AMOSTRAS_Y, 20.0, 36.0), HORIZONTAL_ALIGNMENT_CENTER)
-	var plataforma := _novo_panel("Amostra%dPlataforma" % i, UiHelpers.estilo(Enums.get_cor(cor_plataforma), BORDA, COR_CONTORNO, 0))
-	plataforma.position = Vector2(cx + 60.0, AMOSTRAS_Y + 18.0)
-	plataforma.size = Vector2(64.0, 16.0)
-	_raiz.add_child(plataforma)
-	_texto(
-		"Amostra%dRotulo" % i,
-		rotulo,
-		Rect2(cx, AMOSTRAS_Y + 36.0, CELULA_LARGURA, LINHA_ALTURA),
-		HORIZONTAL_ALIGNMENT_LEFT
-	)
+# Imagem da peca final da plataforma da cor `indice` (ordem de NOMES_LEGENDA); a marca da cor vem pintada nela.
+static func _textura_plataforma(indice: int) -> Texture2D:
+	return load("res://assets/plataforma-%s.png" % NOMES_LEGENDA[indice]) as Texture2D
 
 
-# Legenda 2 colunas x 2 linhas: quadrado 24x24 com contorno de 2 px e o nome por escrito em x = 32 da celula.
+# Frame de repouso do gecko amarelo (celula 64x64 da folha) em escala 1x.
+static func _textura_gecko() -> Texture2D:
+	var atlas := AtlasTexture.new()
+	atlas.atlas = load(GECKO_ARQUIVO) as Texture2D
+	atlas.region = GECKO_REGIAO
+	return atlas
+
+
+# Linha de amostra de 296 px: gecko 64x64, marca (20 de largura), plataforma 96x40 e rotulo, em escala 1x (f561 T9).
+func _montar_amostra(i: int, marca: String, rotulo: String, indice_plataforma: int) -> void:
+	var cx: float = CONTEUDO_X
+	var y: float = AMOSTRAS_Y + AMOSTRA_ALTURA * i
+	_novo_textura("Amostra%dGecko" % i, _textura_gecko(), Vector2(cx, y), GECKO_TAMANHO)
+	_texto("Amostra%dMarca" % i, marca, Rect2(cx + 68.0, y + 14.0, 20.0, 36.0), HORIZONTAL_ALIGNMENT_CENTER)
+	_novo_textura("Amostra%dPlataforma" % i, _textura_plataforma(indice_plataforma), Vector2(cx + 92.0, y + 12.0), PLATAFORMA_TAMANHO)
+	_texto("Amostra%dRotulo" % i, rotulo, Rect2(cx + 192.0, y + 15.0, 96.0, LINHA_ALTURA), HORIZONTAL_ALIGNMENT_LEFT)
+
+
+# Legenda 2 colunas x 2 linhas: a plataforma 96x40 da cor (marca propria) e o nome por escrito embaixo.
 func _montar_legenda(i: int) -> void:
 	var cx: float = CELULAS_X[i % 2]
-	var cy: float = LEGENDA_Y + LINHA_ALTURA * floori(i / 2.0)
-	var quadro := _novo_panel("Legenda%dQuadro" % i, UiHelpers.estilo(Enums.get_cor(CORES_LEGENDA[i]), BORDA, COR_CONTORNO, 0))
-	quadro.position = Vector2(cx, cy + 4.0)
-	quadro.size = Vector2(24.0, 24.0)
-	_raiz.add_child(quadro)
-	_texto("Legenda%dNome" % i, NOMES_LEGENDA[i], Rect2(cx + 32.0, cy, CELULA_LARGURA - 32.0, LINHA_ALTURA), HORIZONTAL_ALIGNMENT_LEFT)
+	var cy: float = LEGENDA_Y + LEGENDA_ALTURA * floori(i / 2.0)
+	_novo_textura("Legenda%dQuadro" % i, _textura_plataforma(i), Vector2(cx, cy), PLATAFORMA_TAMANHO)
+	_texto("Legenda%dNome" % i, NOMES_LEGENDA[i], Rect2(cx, cy + 40.0, CELULA_LARGURA, LEGENDA_NOME_ALTURA), HORIZONTAL_ALIGNMENT_LEFT)
+
+
+# Imagem fixa na escala 1x: tamanho minimo = tamanho (nunca 9-slice nem escala).
+func _novo_textura(nome: String, textura: Texture2D, pos: Vector2, tamanho: Vector2) -> TextureRect:
+	var r := TextureRect.new()
+	r.name = nome
+	r.texture = textura
+	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	r.stretch_mode = TextureRect.STRETCH_SCALE
+	r.custom_minimum_size = tamanho
+	r.position = pos
+	r.size = tamanho
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	r.focus_mode = Control.FOCUS_NONE
+	_raiz.add_child(r)
+	return r
 
 
 func _texto(nome: String, texto: String, r: Rect2, alinhamento: HorizontalAlignment) -> Label:

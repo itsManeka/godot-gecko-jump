@@ -86,31 +86,26 @@ func _controles(no: Node) -> Array[Control]:
 	return out
 
 
-func _fundo_cor(c: TutorialCard, nome: String) -> Color:
-	var p := c.find_child(nome, true, false) as Panel
-	return (p.get_theme_stylebox("panel") as StyleBoxFlat).bg_color
-
-
-func test_c195_fundo_do_card_328x344_termina_em_y_420_nas_duas_alturas() -> void:
-	# Teclado: 1 linha de controle (medida original do handoff, 2x)
+func test_c195_fundo_do_card_328x444_termina_em_y_520_nas_duas_alturas() -> void:
+	# Teclado: 1 linha de controle; f561 T9: mini-sprites 1x (gecko 64, plataforma 96x40) crescem o card em 100 px
 	for tamanho in [PEQUENA, GRANDE]:
 		var c := _novo(TutorialCard.Variante.TECLADO, TutorialCard.Modo.PARTIDA, tamanho)
 		var r := c.rect_fundo()
-		assert_eq(r, Rect2(16, 76, 328, 344), "fundo x[16,344] y[76,420] em %s" % [tamanho])
-		assert_eq(r.end.y, 420.0, "termina em y = 420")
+		assert_eq(r, Rect2(16, 76, 328, 444), "fundo x[16,344] y[76,520] em %s" % [tamanho])
+		assert_eq(r.end.y, 520.0, "termina em y = 520")
 
 
 func test_c195_toque_cresce_34_px_por_linha_de_controle_extra() -> void:
 	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
 		Global.set_touch_mode(modo, false)
 		var c := _novo(TutorialCard.Variante.TOQUE)
-		assert_eq(c.rect_fundo(), Rect2(16, 76, 328, 412), "3 linhas de controle: termina em y = 488")
+		assert_eq(c.rect_fundo(), Rect2(16, 76, 328, 512), "3 linhas de controle: termina em y = 588")
 	Global.set_touch_mode(TouchMode.padrao(), false)
 
 
 func test_c195_s_top_soma_ao_y_do_card_e_do_botao() -> void:
 	var c := _novo(TutorialCard.Variante.TECLADO, TutorialCard.Modo.PARTIDA, PEQUENA, 40.0)
-	assert_eq(c.rect_fundo(), Rect2(16, 116, 328, 344), "fundo desce s_top")
+	assert_eq(c.rect_fundo(), Rect2(16, 116, 328, 444), "fundo desce s_top")
 	assert_eq(c.rect_pular(), Rect2(216, 128, 112, 48), "Pular desce s_top")
 	var fundo := c.find_child("Fundo", true, false) as Control
 	assert_eq(fundo.global_position.y, 116.0, "o no desenhado desce s_top")
@@ -281,34 +276,99 @@ func test_c199_amostras_diferem_por_marca_e_rotulo_nao_so_por_cor() -> void:
 	assert_eq((c.find_child("Amostra1Marca", true, false) as Label).text, "X", "marca da amostra diferente")
 	assert_eq((c.find_child("Amostra0Rotulo", true, false) as Label).text, "igual", "rotulo igual")
 	assert_eq((c.find_child("Amostra1Rotulo", true, false) as Label).text, "diferente", "rotulo diferente")
-	var gecko_a := _fundo_cor(c, "Amostra0Gecko")
-	var gecko_b := _fundo_cor(c, "Amostra1Gecko")
-	assert_eq(gecko_a, Enums.get_cor(Enums.COLOR.AMARELO), "gecko amarelo na amostra igual")
-	assert_eq(gecko_b, Enums.get_cor(Enums.COLOR.AMARELO), "gecko amarelo na amostra diferente")
-	assert_eq(_fundo_cor(c, "Amostra0Plataforma"), Enums.get_cor(Enums.COLOR.AMARELO), "plataforma igual amarela")
-	assert_eq(_fundo_cor(c, "Amostra1Plataforma"), Enums.get_cor(Enums.COLOR.AZUL), "plataforma diferente azul")
-	var g := c.find_child("Amostra0Gecko", true, false) as Control
-	var p := c.find_child("Amostra0Plataforma", true, false) as Control
-	assert_eq(g.size, Vector2(24, 32), "miniatura do gecko 24x32")
-	assert_eq(p.size, Vector2(64, 16), "plataforma 64x16")
+	for i in 2:
+		var g := c.find_child("Amostra%dGecko" % i, true, false) as TextureRect
+		var atlas := g.texture as AtlasTexture
+		assert_not_null(atlas, "gecko %d e AtlasTexture" % i)
+		assert_eq(atlas.region, Rect2(0, 0, 64, 64), "gecko %d: frame 64x64 da folha" % i)
+		assert_eq(atlas.atlas.resource_path, "res://assets/gecko-amarelo.png", "gecko %d amarelo" % i)
+		assert_eq(g.size, Vector2(64, 64), "gecko %d em escala 1x" % i)
+	assert_eq((c.find_child("Amostra0Plataforma", true, false) as TextureRect).texture.resource_path, "res://assets/plataforma-amarelo.png", "plataforma igual amarela")
+	assert_eq((c.find_child("Amostra1Plataforma", true, false) as TextureRect).texture.resource_path, "res://assets/plataforma-azul.png", "plataforma diferente azul")
 
 
-func test_c199_legenda_tem_4_nomes_e_quadrado_24x24_com_as_cores_do_jogo() -> void:
+func _imagem_legenda(c: TutorialCard, i: int) -> Image:
+	return ((c.find_child("Legenda%dQuadro" % i, true, false) as TextureRect).texture as Texture2D).get_image()
+
+
+func test_c1189_quatro_legendas_com_textura_distinta_e_o_nome_da_propria_cor() -> void:
 	var c := _novo()
 	var nomes := ["amarelo", "verde", "azul", "vermelho"]
-	var cores := [Color("#f6db61"), Color("#79cf5a"), Color("#5987e9"), Color("#ec4848")]
 	for i in 4:
 		assert_eq((c.find_child("Legenda%dNome" % i, true, false) as Label).text, nomes[i], "nome %d" % i)
-		var q := c.find_child("Legenda%dQuadro" % i, true, false) as Control
-		assert_eq(q.size, Vector2(24, 24), "quadrado %d de 24x24" % i)
-		assert_eq(_fundo_cor(c, "Legenda%dQuadro" % i), cores[i], "cor do quadrado %d" % i)
-		var estilo := q.get_theme_stylebox("panel") as StyleBoxFlat
-		assert_eq(estilo.border_width_left, 2, "contorno de 2 px no quadrado %d" % i)
-		assert_eq(estilo.border_color, Color.BLACK, "contorno preto no quadrado %d" % i)
+		var q := c.find_child("Legenda%dQuadro" % i, true, false) as TextureRect
+		assert_eq(q.texture.resource_path, "res://assets/plataforma-%s.png" % nomes[i], "textura %d = plataforma-%s" % [i, nomes[i]])
+	for a in 4:
+		for b in range(a + 1, 4):
+			assert_true(_imagem_legenda(c, a).get_data() != _imagem_legenda(c, b).get_data(), "legendas %d e %d com imagem diferente" % [a, b])
 	var q0 := c.find_child("Legenda0Quadro", true, false) as Control
 	var q3 := c.find_child("Legenda3Quadro", true, false) as Control
-	assert_eq(q0.position, Vector2(32, 302), "amarelo na 1a coluna, 1a linha")
-	assert_eq(q3.position, Vector2(180, 336), "vermelho na 2a coluna, 2a linha")
+	assert_eq(q0.position, Vector2(32, 344), "amarelo na 1a coluna, 1a linha")
+	assert_eq(q3.position, Vector2(180, 408), "vermelho na 2a coluna, 2a linha")
+
+
+func test_c1190_amostras_igual_e_diferente_com_gecko_amarelo_em_atlas_e_sinais_por_escrito() -> void:
+	var c := _novo()
+	assert_eq((c.find_child("Amostra0Marca", true, false) as Label).text, "=", "sinal da amostra igual")
+	assert_eq((c.find_child("Amostra1Marca", true, false) as Label).text, "X", "sinal da amostra diferente")
+	for i in 2:
+		var atlas := (c.find_child("Amostra%dGecko" % i, true, false) as TextureRect).texture as AtlasTexture
+		assert_not_null(atlas, "gecko %d e AtlasTexture" % i)
+		assert_eq(atlas.region, Rect2(0, 0, 64, 64), "gecko %d: regiao 0,0,64,64" % i)
+		assert_eq(atlas.atlas.resource_path, "res://assets/gecko-amarelo.png", "gecko %d da folha amarela" % i)
+
+
+func test_c1191_plataforma_em_escala_1x_96x40_e_caixas_dentro_da_celula_e_do_fundo() -> void:
+	for tamanho in [PEQUENA, GRANDE]:
+		var c := _novo(TutorialCard.Variante.TOQUE, TutorialCard.Modo.PARTIDA, tamanho, 0.0)
+		var fundo := c.rect_fundo()
+		var plataformas: Array[TextureRect] = []
+		for nome in ["Amostra0Plataforma", "Amostra1Plataforma", "Legenda0Quadro", "Legenda1Quadro", "Legenda2Quadro", "Legenda3Quadro"]:
+			plataformas.append(c.find_child(nome, true, false) as TextureRect)
+		for p in plataformas:
+			assert_eq(p.get_class(), "TextureRect", "%s e TextureRect (nunca NinePatchRect)" % p.name)
+			assert_eq(p.custom_minimum_size, Vector2(96, 40), "%s custom_minimum_size nativo" % p.name)
+			assert_eq(p.size, Vector2(96, 40), "%s size nativo 96x40" % p.name)
+			assert_eq(p.texture.get_size(), p.size, "%s imagem do tamanho da caixa (sem escala)" % p.name)
+			assert_eq(p.scale, Vector2.ONE, "%s sem escala" % p.name)
+		for no in (c.get_child(1) as Control).get_children():
+			var ctrl := no as Control
+			assert_true(fundo.encloses(ctrl.get_global_rect()), "[%s] %s %s dentro do fundo %s" % [tamanho, ctrl.name, ctrl.get_global_rect(), fundo])
+			if ctrl.name == "Fundo" or ctrl.name == "Moldura" or ctrl.name == "Pular":
+				continue
+			assert_lte(ctrl.size.x, TutorialCard.LARGURA_CONTEUDO, "%s cabe em 296" % ctrl.name)
+			assert_lte(ctrl.position.x + ctrl.size.x, TutorialCard.CONTEUDO_X + TutorialCard.LARGURA_CONTEUDO, "%s termina em x <= 328" % ctrl.name)
+		for i in 4:
+			var cx: float = TutorialCard.CELULAS_X[i % 2]
+			var nome := c.find_child("Legenda%dNome" % i, true, false) as Label
+			assert_lte(TutorialCard.largura_texto(nome.text), nome.size.x, "'%s' cabe na caixa do nome" % nome.text)
+			assert_lte(nome.position.x + nome.size.x, cx + TutorialCard.CELULA_LARGURA, "nome %d dentro da celula de 148" % i)
+
+
+func test_c1192_card_mais_alto_cabe_em_360x640_e_amostras_e_legendas_sao_textura() -> void:
+	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
+		Global.set_touch_mode(modo, false)
+		var c := _novo(TutorialCard.Variante.TOQUE, TutorialCard.Modo.PARTIDA, PEQUENA, 24.0)
+		var seguro := Rect2(0.0, 24.0, 360.0, 616.0)
+		assert_true(seguro.encloses(c.rect_fundo()), "fundo %s dentro da safe area %s no modo %s" % [c.rect_fundo(), seguro, TouchMode.nome(modo)])
+	Global.set_touch_mode(TouchMode.padrao(), false)
+	var d := _novo()
+	for nome in ["Amostra0Gecko", "Amostra1Gecko", "Amostra0Plataforma", "Amostra1Plataforma", "Legenda0Quadro", "Legenda1Quadro", "Legenda2Quadro", "Legenda3Quadro"]:
+		var no := d.find_child(nome, true, false)
+		assert_true(no is TextureRect, "%s e TextureRect" % nome)
+		assert_false(no is Panel, "%s deixou de ser Panel" % nome)
+
+
+func test_c1193_as_quatro_marcas_diferem_tambem_em_cinza() -> void:
+	var c := _novo()
+	var cinzas: Array[PackedByteArray] = []
+	for i in 4:
+		var img := _imagem_legenda(c, i)
+		img.convert(Image.FORMAT_LA8)
+		cinzas.append(img.get_data())
+	for a in 4:
+		for b in range(a + 1, 4):
+			assert_true(cinzas[a] != cinzas[b], "legendas %d e %d diferem em cinza" % [a, b])
 
 
 func test_c200_pular_so_aciona_ao_soltar_dentro_do_retangulo() -> void:
