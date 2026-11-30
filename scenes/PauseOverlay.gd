@@ -3,7 +3,8 @@ extends CanvasLayer
 
 # Overlay de pausa (handoff 9): fundo COR_FUNDO_TELA, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco
 # de 236 px centrado na safe area; f527 T6 (D5): com a regra do modo permitindo saida o bloco cresce para 316 px e
-# ganha o terceiro botao `Sair` (mesmo estilo 224x64 e espaco de 16 px). O painel (UiHelpers.rect_painel) envolve o
+# ganha o botao `Sair`; f665 T2: `Reiniciar` (entre Continuar e Opcoes) leva o bloco a 396 px com os 4 (mesmo estilo
+# 224x64 e espaco de 16 px; botao oculto nao ocupa lugar, foco, toque nem aciona). O painel (UiHelpers.rect_painel) envolve o
 # bloco com margens iguais dos dois lados. Montado por codigo; a Stage o instancia e injeta o layout (`aplicar_layout`).
 # `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque e consumido; toque no fundo nao retoma;
 # cada botao aciona ao soltar com o dedo dentro do retangulo (9.3, 7.3). Esc/P (acao `pause`) = Continuar.
@@ -15,14 +16,16 @@ signal opcoes
 # Emitido por Sair (f527 T6): despausa e volta ao menu; so com `permite_sair`, o predicado da regra injetado
 # pela Stage (`regra.permite_sair_pela_pausa()`).
 signal sair
+# Emitido por Reiniciar (f665 T2): recria a partida do modo; so com `permite_reiniciar`, o predicado da regra injetado
+# pela Stage (`regra.permite_reiniciar_pela_pausa()`; falso no Diario).
+signal reiniciar
 
-enum Botao { CONTINUAR, OPCOES, SAIR }
+enum Botao { CONTINUAR, REINICIAR, OPCOES, SAIR }
 
 const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
 
-# Medidas em px logicos (handoff 9.2); f527 T6 (D5): com Sair o bloco cresce de 118 para 158 px
-const BLOCO_ALTURA: float = 236.0
-const BLOCO_ALTURA_COM_SAIR: float = 316.0
+# Medidas em px logicos (handoff 9.2); f665 T2: a altura do bloco deriva da quantidade de botoes visiveis
+# (titulo + n x botao + (n - 1) x espaco: 236 com 2, 316 com 3, 396 com 4)
 const TITULO_ALTURA: float = 60.0
 const TITULO_ESPACO: float = 32.0
 const BOTAO_ALTURA: float = 64.0
@@ -37,7 +40,7 @@ const CONTORNO_TITULO: int = 4
 const CAMADA: int = 10
 
 const TEXTO_TITULO: String = "Pausado"
-const TEXTOS: Array[String] = ["Continuar", "Opcoes", "Sair"]
+const TEXTOS: Array[String] = ["Continuar", "Reiniciar", "Opcoes", "Sair"]
 
 var _fundo: ColorRect
 var _painel: Panel
@@ -47,10 +50,12 @@ var _titulo: Label
 var _paineis: Array[Panel] = []
 var _rotulos: Array[Label] = []
 var _molduras: Array[Panel] = []
-var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2()]
+var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2(), Rect2()]
 # f527 T6: Sair visivel so quando a regra do modo permite (a Stage injeta ao abrir o overlay); o mesmo flag
 # arbitra a acao: botao oculto nao recebe foco, toque nem clique.
 var permite_sair: bool = false
+# f665 T2: idem para Reiniciar (nasce oculto; a Stage injeta `regra.permite_reiniciar_pela_pausa()`)
+var permite_reiniciar: bool = false
 # Ultimo layout recebido: refeito quando `permite_sair` muda sem resize (o bloco muda de altura)
 var _tamanho_layout: Vector2 = Vector2.ZERO
 var _safe_layout: Rect2 = Rect2()
@@ -80,7 +85,7 @@ func _ready() -> void:
 	add_child(_painel)
 	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
 	add_child(_titulo)
-	for b in [Botao.CONTINUAR, Botao.OPCOES, Botao.SAIR]:
+	for b in [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]:
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
@@ -135,12 +140,13 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var util := visible_size.y - s_top - s_bottom
 	var y0 := s_top + (util - altura) / 2.0
 	var x0 := s_left + (LARGURA - s_left - s_right - BOTAO_LARGURA) / 2.0
-	var y_continuar := y0 + TITULO_ALTURA + TITULO_ESPACO
-	var y_opcoes := y_continuar + BOTAO_ALTURA + BOTAO_ESPACO
-	var y_sair := y_opcoes + BOTAO_ALTURA + BOTAO_ESPACO
-	_rects[Botao.CONTINUAR] = Rect2(x0, y_continuar, BOTAO_LARGURA, BOTAO_ALTURA)
-	_rects[Botao.OPCOES] = Rect2(x0, y_opcoes, BOTAO_LARGURA, BOTAO_ALTURA)
-	_rects[Botao.SAIR] = Rect2(x0, y_sair, BOTAO_LARGURA, BOTAO_ALTURA) if permite_sair else Rect2()
+	var y := y0 + TITULO_ALTURA + TITULO_ESPACO
+	for b in _todos():
+		if _visivel(b):
+			_rects[b] = Rect2(x0, y, BOTAO_LARGURA, BOTAO_ALTURA)
+			y += BOTAO_ALTURA + BOTAO_ESPACO
+		else:
+			_rects[b] = Rect2()
 	_conteudo = Rect2(x0, y0, BOTAO_LARGURA, altura)
 	if _fundo == null:
 		return
@@ -151,7 +157,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_fundo.size = Vector2(LARGURA, visible_size.y)
 	_titulo.position = Vector2(0.0, y0)
 	_titulo.size = Vector2(LARGURA, TITULO_ALTURA)
-	for b in [Botao.CONTINUAR, Botao.OPCOES, Botao.SAIR]:
+	for b in _todos():
 		var r: Rect2 = _rects[b]
 		_paineis[b].position = r.position
 		_paineis[b].size = r.size
@@ -178,6 +184,11 @@ func rect_continuar() -> Rect2:
 
 func rect_opcoes() -> Rect2:
 	return _rects[Botao.OPCOES]
+
+
+# Retangulo do botao Reiniciar (f665 T2; vazio quando a regra do modo nao permite: botao oculto)
+func rect_reiniciar() -> Rect2:
+	return _rects[Botao.REINICIAR]
 
 
 # Retangulo do botao Sair (f527 T6; vazio quando a regra do modo nao permite: botao oculto)
@@ -215,7 +226,18 @@ func fechar() -> void:
 func definir_permite_sair(valor: bool) -> void:
 	permite_sair = valor
 	# Sair oculto nao pode ficar com o foco (alcancavel com o overlay aberto)
-	if not permite_sair and _foco == Botao.SAIR:
+	_refazer_apos_visibilidade()
+
+
+# f665 T2: Reiniciar visivel so quando a regra do modo permite (a Stage injeta `regra.permite_reiniciar_pela_pausa()`).
+func definir_permite_reiniciar(valor: bool) -> void:
+	permite_reiniciar = valor
+	_refazer_apos_visibilidade()
+
+
+# Foco que cairia num botao oculto volta a Continuar; o bloco refaz o layout (muda de altura) e o visual.
+func _refazer_apos_visibilidade() -> void:
+	if not _visivel(_foco):
 		_foco = Botao.CONTINUAR
 	if _fundo != null and _tamanho_layout != Vector2.ZERO:
 		aplicar_layout(_tamanho_layout, _safe_layout)
@@ -229,13 +251,12 @@ func _tratar_acao(event: InputEvent) -> bool:
 		retomar.emit()
 		return true
 	if event.is_action_pressed("ui_down"):
-		_foco = (_foco + 1) % _total_botoes()
+		_foco = _foco_vizinho(1)
 		UiSfx.focus()
 		_atualizar_visual()
 		return true
 	if event.is_action_pressed("ui_up"):
-		var n := _total_botoes()
-		_foco = (_foco - 1 + n) % n
+		_foco = _foco_vizinho(-1)
 		UiSfx.focus()
 		_atualizar_visual()
 		return true
@@ -274,32 +295,35 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
 
 
 func _botao_em(pos: Vector2) -> int:
-	for b in [Botao.CONTINUAR, Botao.OPCOES, Botao.SAIR]:
-		if b == Botao.SAIR and not permite_sair:
+	for b in _todos():
+		if not _visivel(b):
 			continue
 		if (_rects[b] as Rect2).has_point(pos):
 			return b
 	return -1
 
 
-# O mesmo predicado da visibilidade arbitra a acao: Sair oculto (`permite_sair` false) nunca aciona.
+# O mesmo predicado da visibilidade arbitra a acao: botao oculto (Sair/Reiniciar) nunca aciona nem toca o cue.
 func _acionar(botao: int) -> void:
-	# f562 T7: cue so de botao acionavel (Sair oculto nao toca)
-	if botao != Botao.SAIR or permite_sair:
-		UiSfx.click()
+	# f562 T7: cue so de botao acionavel
+	if not _visivel(botao):
+		return
+	UiSfx.click()
 	if botao == Botao.CONTINUAR:
 		retomar.emit()
+	elif botao == Botao.REINICIAR:
+		reiniciar.emit()
 	elif botao == Botao.OPCOES:
 		opcoes.emit()
-	elif botao == Botao.SAIR and permite_sair:
+	elif botao == Botao.SAIR:
 		sair.emit()
 
 
 func _atualizar_visual() -> void:
 	if _paineis.is_empty():
 		return
-	for b in [Botao.CONTINUAR, Botao.OPCOES, Botao.SAIR]:
-		var visivel: bool = permite_sair or b != Botao.SAIR
+	for b in _todos():
+		var visivel: bool = _visivel(b)
 		_paineis[b].visible = visivel
 		_rotulos[b].visible = visivel
 		if not visivel:
@@ -312,11 +336,39 @@ func _atualizar_visual() -> void:
 		_rotulos[b].position = Vector2(0.0, 2.0 if pressed else 0.0)
 
 
-# Altura do bloco (handoff 9.2, 2x): 236 com Continuar/Opcoes; 316 com o Sair (f527 T6, D5)
+# Altura do bloco (handoff 9.2, 2x), derivada dos botoes visiveis: 236 com 2, 316 com 3, 396 com 4
 func _altura_bloco() -> float:
-	return BLOCO_ALTURA_COM_SAIR if permite_sair else BLOCO_ALTURA
+	var n := float(_total_botoes())
+	return TITULO_ALTURA + TITULO_ESPACO + n * BOTAO_ALTURA + (n - 1.0) * BOTAO_ESPACO
 
 
-# Botoes que recebem foco, toque e clique (2; 3 com Sair permitido pela regra do modo)
+# Botoes que recebem foco, toque e clique (Continuar e Opcoes sempre; Reiniciar e Sair conforme a regra do modo)
 func _total_botoes() -> int:
-	return 3 if permite_sair else 2
+	var n := 0
+	for b in _todos():
+		if _visivel(b):
+			n += 1
+	return n
+
+
+func _todos() -> Array[int]:
+	return [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]
+
+
+func _visivel(b: int) -> bool:
+	if b == Botao.REINICIAR:
+		return permite_reiniciar
+	if b == Botao.SAIR:
+		return permite_sair
+	return b == Botao.CONTINUAR or b == Botao.OPCOES
+
+
+# Proximo botao visivel a partir do foco, em ciclo (`passo` 1 = ui_down, -1 = ui_up); nunca para num oculto
+func _foco_vizinho(passo: int) -> int:
+	var n := Botao.size()
+	var f := _foco
+	for i in n:
+		f = (f + passo + n) % n
+		if _visivel(f):
+			return f
+	return Botao.CONTINUAR

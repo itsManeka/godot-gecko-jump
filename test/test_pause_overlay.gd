@@ -8,12 +8,54 @@ const PEQUENA := Vector2(360.0, 640.0)
 var _retomou: int = 0
 var _abriu_opcoes: int = 0
 var _saiu: int = 0
+var _reiniciou: int = 0
+var _click_original = null
+var _tempo: Array = [0]
+
+
+# Substituto de um AudioStreamPlayer: conta os play() do cue de clique (UiSfx.click)
+class Espiao:
+	extends Node
+	var plays: int = 0
+
+	func play(_from_position: float = 0.0) -> void:
+		plays += 1
 
 
 func before_each() -> void:
 	_retomou = 0
 	_abriu_opcoes = 0
 	_saiu = 0
+	_reiniciou = 0
+	_click_original = UiSfx._click
+	# Relogio que avanca 1 s por consulta: nenhum click do teste cai no cooldown do anterior
+	_tempo = [0]
+	UiSfx.relogio_ms = func() -> int:
+		_tempo[0] += 1000
+		return _tempo[0]
+	UiSfx.resetar()
+
+
+func after_each() -> void:
+	UiSfx._click = _click_original
+	UiSfx.relogio_ms = Callable()
+	UiSfx.resetar()
+
+
+func _espiao_click() -> Espiao:
+	var espiao := Espiao.new()
+	add_child_autofree(espiao)
+	UiSfx._click = espiao
+	return espiao
+
+
+# f665 T2: overlay com Sair e Reiniciar injetados como a Stage faz (Reiniciar nasce oculto)
+func _novo_com(sair: bool, reiniciar: bool, tamanho: Vector2, safe: Rect2 = Rect2()) -> PauseOverlay:
+	var o := _novo(tamanho, safe)
+	o.reiniciar.connect(func() -> void: _reiniciou += 1)
+	o.definir_permite_sair(sair)
+	o.definir_permite_reiniciar(reiniciar)
+	return o
 
 
 func _novo(tamanho: Vector2, safe: Rect2 = Rect2()) -> PauseOverlay:
@@ -333,6 +375,159 @@ func test_clique_de_mouse_emulado_nao_aciona_e_nao_e_consumido() -> void:
 	assert_false(o.tratar_evento(_clique(dentro, true, InputEvent.DEVICE_ID_EMULATION)), "mouse emulado nao e do overlay")
 	assert_false(o.tratar_evento(_clique(dentro, false, InputEvent.DEVICE_ID_EMULATION)), "soltar mouse emulado nao e do overlay")
 	assert_eq(_retomou, 0, "mouse emulado a partir do toque nao emite retomar")
+
+
+func _sem_sobreposicao(rects: Array[Rect2]) -> bool:
+	for i in rects.size():
+		for j in range(i + 1, rects.size()):
+			if rects[i].intersects(rects[j]):
+				return false
+	return true
+
+
+# C1143 [f665 T2]: 4 botoes em 360x640 com insets: bloco de 396 (92 + 4x64 + 3x16) centrado na safe area
+func test_c1143_quatro_botoes_bloco_de_396_dentro_da_safe_area_alvos_48_sem_sobreposicao() -> void:
+	var safe := Rect2(0, 40, 360, 588)
+	var o := _novo_com(true, true, PEQUENA, safe)
+	assert_eq(o.rect_conteudo().size.y, 396.0, "C1143: bloco com 4 botoes = 396")
+	assert_eq(o.rect_conteudo().position.y, 136.0, "C1143: bloco centrado na safe area (y0 = 40 + (588 - 396) / 2)")
+	assert_eq(o.rect_continuar(), Rect2(68, 228, 224, 64), "C1143: Continuar")
+	assert_eq(o.rect_reiniciar(), Rect2(68, 308, 224, 64), "C1143: Reiniciar entre Continuar e Opcoes")
+	assert_eq(o.rect_opcoes(), Rect2(68, 388, 224, 64), "C1143: Opcoes")
+	assert_eq(o.rect_sair(), Rect2(68, 468, 224, 64), "C1143: Sair")
+	var rects: Array[Rect2] = [o.rect_continuar(), o.rect_reiniciar(), o.rect_opcoes(), o.rect_sair()]
+	for r in rects:
+		assert_true(safe.encloses(r), "C1143: botao dentro da safe area: %s" % r)
+		assert_gte(r.size.x, 48.0, "C1143: alvo >= 48 de largura")
+		assert_gte(r.size.y, 48.0, "C1143: alvo >= 48 de altura")
+		assert_eq(r.size, Vector2(224.0, 64.0), "C1143: alvo 224x64")
+	assert_true(_sem_sobreposicao(rects), "C1143: nenhum par de botoes se sobrepoe")
+	assert_true(safe.encloses(o.rect_conteudo()), "C1143: bloco dentro da safe area")
+	var sem_insets := _novo_com(true, true, PEQUENA)
+	assert_eq(sem_insets.rect_conteudo(), Rect2(68, 122, 224, 396), "C1143: 360x640 sem insets: bloco de 396 centrado")
+
+
+# C1144 [f665 T2]: Diario (Reiniciar oculto, Sair visivel): bloco de 316 e o foco nunca para em Reiniciar
+func test_c1144_diario_bloco_de_316_e_foco_nunca_para_em_reiniciar() -> void:
+	var o := _novo_com(true, false, PEQUENA)
+	assert_eq(o.rect_conteudo().size.y, 316.0, "C1144: bloco com 3 botoes = 316")
+	assert_eq(o.rect_reiniciar(), Rect2(), "C1144: Reiniciar sem retangulo")
+	assert_eq(o.rect_opcoes(), Rect2(68, 334, 224, 64), "C1144: Opcoes sobe para o 2o slot")
+	assert_eq(o.rect_sair(), Rect2(68, 414, 224, 64), "C1144: Sair no 3o slot")
+	var sequencia: Array[int] = [o.foco_atual()]
+	for i in 3:
+		o.tratar_evento(_acao("ui_down"))
+		sequencia.append(o.foco_atual())
+	var esperado: Array[int] = [PauseOverlay.Botao.CONTINUAR, PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.SAIR, PauseOverlay.Botao.CONTINUAR]
+	assert_eq(str(sequencia), str(esperado), "C1144: ui_down Continuar -> Opcoes -> Sair -> Continuar")
+	var volta: Array[int] = []
+	for i in 3:
+		o.tratar_evento(_acao("ui_up"))
+		volta.append(o.foco_atual())
+	var esperado_volta: Array[int] = [PauseOverlay.Botao.SAIR, PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.CONTINUAR]
+	assert_eq(str(volta), str(esperado_volta), "C1144: ui_up percorre o mesmo ciclo ao contrario sem passar por Reiniciar")
+
+
+# C1145 [f665 T2]: botao oculto nao emite nem toca o cue de clique, por toque/clique em qualquer ponto e por _acionar
+func test_c1145_botao_oculto_nao_emite_e_nao_toca_click() -> void:
+	var click := _espiao_click()
+	var o := _novo_com(false, false, PEQUENA)
+	watch_signals(o)
+	assert_eq(o.rect_reiniciar(), Rect2(), "C1145: Reiniciar oculto sem retangulo")
+	assert_eq(o.rect_sair(), Rect2(), "C1145: Sair oculto sem retangulo")
+	# Reiniciar oculto na posicao que ocuparia com 4 botoes e em varredura da tela inteira
+	var cheio := _novo_com(true, true, PEQUENA)
+	var onde_ficaria := cheio.rect_reiniciar().get_center()
+	o.tratar_evento(_toque(onde_ficaria, true))
+	o.tratar_evento(_toque(onde_ficaria, false))
+	o.tratar_evento(_clique(onde_ficaria, true))
+	o.tratar_evento(_clique(onde_ficaria, false))
+	o._acionar(PauseOverlay.Botao.REINICIAR)
+	o._acionar(PauseOverlay.Botao.SAIR)
+	for x in range(0, 360, 12):
+		for y in range(0, 640, 12):
+			var p := Vector2(x, y)
+			o.tratar_evento(_toque(p, true, 3))
+			o.tratar_evento(_toque(p, false, 3))
+	assert_signal_not_emitted(o, "reiniciar", "C1145: Reiniciar oculto nunca emite")
+	assert_signal_not_emitted(o, "sair", "C1145: Sair oculto nunca emite")
+	assert_eq(_reiniciou, 0, "C1145: nenhum reiniciar chegou ao ouvinte")
+	assert_eq(_saiu, 0, "C1145: nenhum sair chegou ao ouvinte")
+	var plays_ocultos := click.plays
+	o._acionar(PauseOverlay.Botao.REINICIAR)
+	o._acionar(PauseOverlay.Botao.SAIR)
+	assert_eq(click.plays, plays_ocultos, "C1145: _acionar de botao oculto nao toca UiSfx.click()")
+	var solto := _novo_com(false, false, PEQUENA)
+	var plays_antes := click.plays
+	solto.tratar_evento(_toque(solto.rect_reiniciar().get_center(), true, 5))
+	solto.tratar_evento(_toque(solto.rect_reiniciar().get_center(), false, 5))
+	solto._acionar(PauseOverlay.Botao.REINICIAR)
+	assert_eq(click.plays, plays_antes, "C1145: Reiniciar oculto nao toca o click")
+
+
+# C1146 [f665 T2]: Reiniciar visivel emite 1x por toque, clique e ui_accept
+func test_c1146_reiniciar_visivel_emite_por_toque_clique_e_accept() -> void:
+	var click := _espiao_click()
+	var o := _novo_com(true, true, PEQUENA)
+	var centro := o.rect_reiniciar().get_center()
+	o.tratar_evento(_toque(centro, true))
+	assert_eq(_reiniciou, 0, "C1146: pressionar dentro ainda nao aciona")
+	o.tratar_evento(_toque(centro, false))
+	assert_eq(_reiniciou, 1, "C1146: toque solto dentro de Reiniciar emite 1x")
+	assert_eq(click.plays, 1, "C1146: Reiniciar acionavel toca o click")
+	o.tratar_evento(_clique(centro, true))
+	o.tratar_evento(_clique(centro, false))
+	assert_eq(_reiniciou, 2, "C1146: clique solto dentro de Reiniciar emite 1x")
+	o.tratar_evento(_acao("ui_down"))
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.REINICIAR, "C1146: ui_down de Continuar vai a Reiniciar")
+	o.tratar_evento(_acao("ui_accept"))
+	assert_eq(_reiniciou, 3, "C1146: ui_accept com foco em Reiniciar emite 1x")
+	assert_eq(_retomou, 0, "C1146: Reiniciar nao emite retomar")
+	assert_eq(_abriu_opcoes, 0, "C1146: Reiniciar nao emite opcoes")
+	assert_eq(_saiu, 0, "C1146: Reiniciar nao emite sair")
+
+
+# C1147 [f665 T2]: foco que cairia em botao oculto volta a Continuar
+func test_c1147_foco_em_botao_que_fica_oculto_volta_a_continuar() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	o.tratar_evento(_acao("ui_down"))
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.REINICIAR, "pre-condicao: foco em Reiniciar")
+	o.definir_permite_reiniciar(false)
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.CONTINUAR, "C1147: Reiniciar oculto: o foco volta a Continuar")
+	o.tratar_evento(_acao("ui_accept"))
+	assert_eq(_retomou, 1, "C1147: ui_accept aciona Continuar")
+	assert_eq(_reiniciou, 0, "C1147: Reiniciar oculto nunca aciona")
+
+
+# C1148 [f665 T2]: sem a Stage injetar, o overlay tem os botoes de antes (Reiniciar nasce oculto)
+func test_c1148_reiniciar_default_oculto_mantem_2_e_3_botoes() -> void:
+	var o := _novo(PEQUENA)
+	assert_false(o.permite_reiniciar, "C1148: Reiniciar nasce oculto")
+	assert_eq(o.rect_conteudo().size.y, 236.0, "C1148: sem injecao o bloco segue com 2 botoes (236)")
+	assert_eq(o.rect_reiniciar(), Rect2(), "C1148: sem retangulo de Reiniciar")
+	o.definir_permite_sair(true)
+	assert_eq(o.rect_conteudo().size.y, 316.0, "C1148: so com Sair o bloco e de 316")
+	assert_false(o._rotulos[PauseOverlay.Botao.REINICIAR].visible, "C1148: rotulo de Reiniciar oculto")
+
+
+# C1149 [f665 T2]: arrays indexados pelo enum Botao alinhados (REINICIAR entre CONTINUAR e OPCOES)
+func test_c1149_arrays_indexados_pelo_enum_alinhados() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	var n := PauseOverlay.Botao.size()
+	assert_eq(n, 4, "C1149: o enum tem 4 botoes")
+	assert_eq(o._rects.size(), n, "C1149: _rects com o tamanho do enum")
+	assert_eq(PauseOverlay.TEXTOS.size(), n, "C1149: TEXTOS com o tamanho do enum")
+	assert_eq(o._paineis.size(), n, "C1149: _paineis com o tamanho do enum")
+	assert_eq(o._rotulos.size(), n, "C1149: _rotulos com o tamanho do enum")
+	assert_eq(o._molduras.size(), n, "C1149: _molduras com o tamanho do enum")
+	assert_eq(PauseOverlay.Botao.CONTINUAR, 0, "C1149: CONTINUAR primeiro")
+	assert_eq(PauseOverlay.Botao.REINICIAR, 1, "C1149: REINICIAR entre CONTINUAR e OPCOES")
+	assert_eq(PauseOverlay.Botao.OPCOES, 2, "C1149: OPCOES depois de REINICIAR")
+	var esperados: Array[String] = ["Continuar", "Reiniciar", "Opcoes", "Sair"]
+	for b in n:
+		assert_eq(PauseOverlay.TEXTOS[b], esperados[b], "C1149: texto do botao %d bate com o enum" % b)
+		var com_foco: bool = o.foco_atual() == b
+		assert_eq((o._rotulos[b] as Label).text, ("> " if com_foco else "") + esperados[b], "C1149: rotulo %d mostra o texto do botao" % b)
 
 
 func test_clique_de_botao_direito_nao_aciona() -> void:

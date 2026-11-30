@@ -163,6 +163,11 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 	assert_eq(pausa.rect_sair().size, pausa.rect_opcoes().size, "Sair do mesmo tamanho que Opcoes")
 	var l_sair := UiHelpers.FONTE.get_string_size("> Sair", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
 	assert_lte(l_sair, pausa.rect_sair().size.x, "'> Sair' cabe no botao da pausa")
+	# f665 T2: o quarto botao (Reiniciar) no mesmo estilo 224x64 e o rotulo cabe nele
+	pausa.definir_permite_reiniciar(true)
+	assert_eq(pausa.rect_reiniciar().size, Vector2(224.0, 64.0), "Reiniciar no estilo 224x64 dos botoes atuais")
+	var l_reiniciar := UiHelpers.FONTE.get_string_size("> Reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+	assert_lte(l_reiniciar, pausa.rect_reiniciar().size.x, "'> Reiniciar' cabe no botao da pausa")
 
 	var botao: OpcoesBotao = add_child_autofree(OpcoesBotao.new())
 	botao.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
