@@ -156,11 +156,39 @@ func test_c966_fonts_licenses_cabecalho_tem_7_colunas_da_secao_7_3() -> void:
 	assert_eq(cabecalho[6], "Uso comercial (E7/E8)", "ultima coluna deve ser Uso comercial (E7/E8)")
 
 
-func test_c965_fonte_alterebro_citada_com_cc_by_nc_e_bloqueada() -> void:
-	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "alterebro-pixel-font.ttf")
-	assert_ne(linha, "", "fonte alterebro-pixel-font.ttf nao citada em fonts/LICENSES.md")
-	assert_true(linha.contains("CC BY-NC"), "linha da fonte sem CC BY-NC")
-	assert_true(linha.contains("BLOQUEADO"), "linha da fonte sem BLOQUEADO")
+func test_c965_fonte_m5x7_citada_com_cc0_e_liberada() -> void:
+	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "m5x7.ttf")
+	assert_ne(linha, "", "fonte m5x7.ttf nao citada em fonts/LICENSES.md")
+	assert_true(linha.contains("CC0"), "linha da fonte sem CC0")
+	assert_true(linha.contains("Liberada"), "linha da fonte sem Liberada")
+	assert_false(_licenca_bloqueada(linha), "linha da fonte com licenca NC/ND")
+
+
+# Nome da fonte antiga montado em duas partes: o proprio teste nao pode conter o termo que varre.
+func _termo_antigo() -> String:
+	return "alter" + "ebro"
+
+
+func _arquivos_de_texto(pasta: String) -> Array[String]:
+	var saida: Array[String] = []
+	for nome in DirAccess.get_files_at(pasta):
+		if ["gd", "tscn", "md", "import", "tres", "cfg", "json"].has(nome.get_extension()):
+			saida.append(pasta.path_join(nome))
+	return saida
+
+
+func test_c1103_nenhum_arquivo_cita_a_fonte_antiga_e_licenca_da_m5x7_tem_url_e_cc0() -> void:
+	var termo := _termo_antigo()
+	var citam: Array[String] = []
+	for pasta in ["res://scenes", "res://scripts", "res://test", "res://fonts"]:
+		for caminho in _arquivos_de_texto(pasta):
+			if FileAccess.get_file_as_string(caminho).to_lower().contains(termo):
+				citam.append(caminho)
+	assert_eq(citam.size(), 0, "arquivos que ainda citam a fonte antiga: %s" % ", ".join(citam))
+	assert_false(FileAccess.file_exists("res://fonts/%s-pixel-font.ttf" % termo), "o .ttf da fonte antiga foi removido")
+	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "m5x7.ttf")
+	assert_true(linha.contains("managore.itch.io/m5x7"), "linha da m5x7 sem a URL de origem")
+	assert_true(linha.contains("CC0"), "linha da m5x7 sem CC0")
 
 
 func test_c967_originais_de_assets_src_orig_iguais_ao_head_de_sounds() -> void:

@@ -29,12 +29,12 @@ func _free_stage() -> void:
 	_stage.queue_free()
 	await wait_frames(1)
 
-# C72: com safe.position.y = 0 o menu mantem os y de 360x640 do Stage.tscn (C826: PLAY_BOTTOM=346 literal, expande a 354).
+# C72: com safe.position.y = 0 o menu mantem os y de 360x640 do Stage.tscn (C826: PLAY_BOTTOM=346 literal, expande ao minimo da fonte: 353 com a m5x7).
 func test_menu_mantem_y_de_360x640_sem_safe_area() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	assert_eq(STAGE_SCRIPT.PLAY_BOTTOM, 346.0, "PLAY_BOTTOM literal 346")
 	assert_almost_eq(_rect("Play").position.y, 294.0, 0.001, "Play top")
-	assert_almost_eq(_rect("Play").end.y, 354.0, 0.001, "Play bottom (fonte 64 px + content_margin_bottom 8: altura minima 60)")
+	assert_almost_eq(_rect("Play").end.y, 353.0, 0.001, "Play bottom (m5x7 a 64 px + content_margin_bottom 8: altura minima 59, medida)")
 	assert_almost_eq(_rect("Last").position.y, 460.0, 0.001, "Last top")
 	assert_almost_eq(_rect("Last").end.y, 494.0, 0.001, "Last bottom")
 	assert_almost_eq(_rect("Best").position.y, 496.0, 0.001, "Best top")

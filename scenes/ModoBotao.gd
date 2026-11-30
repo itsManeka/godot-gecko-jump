@@ -10,7 +10,7 @@ extends CanvasLayer
 # Disparado ao soltar o dedo dentro do retangulo, ou por `ui_accept` com o foco no botao.
 signal acionado
 
-const FONTE: Font = preload("res://fonts/alterebro-pixel-font.ttf")
+const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 const COR_FUNDO: Color = Color("#5b8a4a")

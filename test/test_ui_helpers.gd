@@ -79,7 +79,7 @@ func test_novo_label_desenho_do_pause_overlay() -> void:
 	assert_eq(l.focus_mode, Control.FOCUS_NONE)
 	assert_eq(l.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
 	assert_eq(l.vertical_alignment, VERTICAL_ALIGNMENT_CENTER)
-	assert_eq(l.get_theme_font("font"), load("res://fonts/alterebro-pixel-font.ttf"))
+	assert_eq(l.get_theme_font("font"), load("res://fonts/m5x7.ttf"))
 	assert_eq(l.get_theme_font_size("font_size"), 32)
 	assert_eq(l.get_theme_color("font_color"), Color(1.0, 1.0, 1.0, 1.0))
 	assert_eq(l.get_theme_color("font_outline_color"), PRETO)

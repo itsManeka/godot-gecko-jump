@@ -9,7 +9,7 @@ extends CanvasLayer
 # Disparado quando o fade-out termina e a dica fica oculta.
 signal ocultada
 
-const FONTE: Font = preload("res://fonts/alterebro-pixel-font.ttf")
+const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const FONT_SIZE: int = UiHelpers.TAMANHO_TEXTO
 const COR: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)

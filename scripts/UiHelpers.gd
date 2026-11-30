@@ -6,7 +6,7 @@ extends RefCounted
 # Chave do mouse no dicionario de toques (dedos do toque sao indices pequenos)
 const DEDO_MOUSE: int = 1000
 
-const FONTE: Font = preload("res://fonts/alterebro-pixel-font.ttf")
+const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 const RAIO_BOTAO: int = 8

@@ -1,7 +1,7 @@
 extends GutTest
 ## Escala de fontes da UI (multiplos do nativo, 16 e 32): import da fonte, varredura de tamanhos literais e layout.
 
-const FONTE_IMPORT: String = "res://fonts/alterebro-pixel-font.ttf.import"
+const FONTE_IMPORT: String = "res://fonts/m5x7.ttf.import"
 const STAGE: String = "res://scenes/Stage.tscn"
 const LARGURA_TELA: float = 360.0
 const ALTURA_TELA: float = 640.0
@@ -84,6 +84,30 @@ func test_c346_import_da_fonte_sem_hinting_nem_subpixel() -> void:
 	assert_eq(int(cfg.get_value("params", "subpixel_positioning")), 0)
 	assert_almost_eq(float(cfg.get_value("params", "oversampling")), 1.0, 0.0001)
 	assert_eq(int(cfg.get_value("params", "antialiasing")), 0)
+
+
+# C1104: cada chave do import da m5x7 tem o valor provado (um assert por chave).
+func test_c1104_import_da_m5x7_mantem_cada_chave_pixel_perfeita() -> void:
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load(FONTE_IMPORT), OK, "carrega o .import da m5x7")
+	assert_eq(int(cfg.get_value("params", "antialiasing")), 0, "antialiasing = 0")
+	assert_eq(int(cfg.get_value("params", "hinting")), 0, "hinting = 0")
+	assert_eq(int(cfg.get_value("params", "subpixel_positioning")), 0, "subpixel_positioning = 0")
+	assert_almost_eq(float(cfg.get_value("params", "oversampling")), 1.0, 0.0001, "oversampling = 1.0")
+	assert_false(bool(cfg.get_value("params", "generate_mipmaps")), "generate_mipmaps = false")
+
+
+# C1105: os 4 preloads e o ext_resource da Stage apontam para a m5x7 (um assert por consumidor).
+func test_c1105_consumidores_da_fonte_apontam_para_a_m5x7() -> void:
+	var alvo := "res://fonts/m5x7.ttf"
+	assert_eq(UiHelpers.FONTE.resource_path, alvo, "UiHelpers.FONTE")
+	for caminho in ["res://scenes/ModoBotao.gd", "res://scenes/OpcoesBotao.gd", "res://scenes/TouchHint.gd"]:
+		var texto := FileAccess.get_file_as_string(caminho)
+		assert_true(texto.contains("preload(\"%s\")" % alvo), "%s precarrega a m5x7" % caminho)
+	assert_eq(ModoBotao.FONTE.resource_path, alvo, "ModoBotao.FONTE")
+	assert_eq(OpcoesBotao.FONTE.resource_path, alvo, "OpcoesBotao.FONTE")
+	assert_eq(TouchHint.FONTE.resource_path, alvo, "TouchHint.FONTE")
+	assert_true(FileAccess.get_file_as_string(STAGE).contains("[ext_resource path=\"%s\" type=\"FontFile\"" % alvo), "Stage.tscn aponta para a m5x7")
 
 
 # C347: com a fonte em 16 o texto mais longo cabe e nenhum retangulo passa da viewport.
