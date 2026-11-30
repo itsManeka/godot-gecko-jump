@@ -1,0 +1,238 @@
+extends GutTest
+## Menu real (Stage instanciado) x slots reservados de Ranking (E5) e Remover anuncios (E8): nao-intersecao, folgas, alvos,
+## safe area e contraste do rotulo pelo pixel real dos PNGs do kit. A geometria dos controles vem dos nodes; a MenuLayout
+## so gera os slots.
+
+const STAGE: String = "res://scenes/Stage.tscn"
+const LIMIAR_AA: float = 4.5
+const FOLGA_VERTICAL: float = 12.0
+const ALVO_MINIMO: Vector2 = Vector2(48.0, 48.0)
+const FOLGA_ALVOS: float = 2.0
+
+# [nome, tamanho visivel, safe area]: 360x640 e 360x800, sem e com entalhe
+const VARIANTES: Array = [
+	["360x640", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0)],
+	["360x640 entalhe", Vector2(360.0, 640.0), Rect2(0.0, 40.0, 360.0, 588.0)],
+	["360x800", Vector2(360.0, 800.0), Rect2(0.0, 0.0, 360.0, 800.0)],
+	["360x800 entalhe", Vector2(360.0, 800.0), Rect2(0.0, 40.0, 360.0, 748.0)],
+]
+
+var _stage: Node
+
+
+func before_each() -> void:
+	Global.tutorial_visto_espelho = true
+	Global.platforms = []
+	Global.iniciado = false
+	_stage = add_child_autofree(load(STAGE).instantiate())
+	var scroll: Node = _stage.get_node("ScrollLevel")
+	_stage.remove_child(scroll)
+	scroll.free()
+
+
+func after_each() -> void:
+	Global.platforms = []
+	Global.iniciado = false
+
+
+func _no(nome: String) -> Control:
+	return _stage.get_node("CanvasLayer/" + nome) as Control
+
+
+func _controles_de(no: Node, saida: Array[Control]) -> void:
+	for filho in no.get_children():
+		if filho is Control and (filho as Control).is_visible_in_tree():
+			saida.append(filho as Control)
+		_controles_de(filho, saida)
+
+
+## Todo Control visivel do menu: nodes do CanvasLayer da Stage e os filhos dos botoes Modo e Opcoes.
+func _controles_visiveis_do_menu() -> Array[Control]:
+	var achados: Array[Control] = []
+	for nome in ["Logo", "Play", "FaixaPlacar", "Last", "Best"]:
+		var c: Control = _no(nome)
+		if c.is_visible_in_tree():
+			achados.append(c)
+	_controles_de(_stage.modo_botao, achados)
+	_controles_de(_stage.opcoes_botao, achados)
+	return achados
+
+
+## Blocos do menu na ordem vertical: nome -> Rect2 real (nodes) ou reservado (slots).
+func _blocos(vis: Vector2, safe: Rect2) -> Dictionary:
+	return {
+		"Logo": _no("Logo").get_global_rect(),
+		"Play": _no("Play").get_global_rect(),
+		"Modo": _stage.modo_botao.rect_botao(),
+		"FaixaPlacar": _no("FaixaPlacar").get_global_rect(),
+		"Opcoes": _stage.opcoes_botao.rect_botao(),
+		"slot Ranking": MenuLayout.slot_ranking(vis, safe),
+		"slot Remover": MenuLayout.slot_remover(vis, safe),
+	}
+
+
+func _canal_linear(c: float) -> float:
+	return c / 12.92 if c <= 0.03928 else pow((c + 0.055) / 1.055, 2.4)
+
+
+func _luminancia(c: Color) -> float:
+	return 0.2126 * _canal_linear(c.r) + 0.7152 * _canal_linear(c.g) + 0.0722 * _canal_linear(c.b)
+
+
+func _razao(a: Color, b: Color) -> float:
+	var la := _luminancia(a)
+	var lb := _luminancia(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+## Pixel do corpo (centro do PNG) lido da textura real do kit.
+func _pixel_do_corpo(tex: Texture2D) -> Color:
+	var img: Image = tex.get_image()
+	if img.get_format() != Image.FORMAT_RGBA8:
+		img.convert(Image.FORMAT_RGBA8)
+	return img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+
+
+func _afere(rotulo: String, texto: Color, corpo: Color) -> void:
+	assert_eq(corpo.a8, 255, "%s: pixel do corpo opaco" % rotulo)
+	var razao: float = _razao(texto, corpo)
+	assert_gte(razao, LIMIAR_AA, "contraste %s (razao %.2f, texto %s, corpo %s)" % [rotulo, razao, texto.to_html(), corpo.to_html()])
+
+
+func _separacao(a: Rect2, b: Rect2) -> float:
+	var dx: float = maxf(0.0, maxf(a.position.x - b.end.x, b.position.x - a.end.x))
+	var dy: float = maxf(0.0, maxf(a.position.y - b.end.y, b.position.y - a.end.y))
+	return maxf(dx, dy)
+
+
+# C1125: nenhum Control visivel do menu intersecta os slots de Ranking e Remover, nas 4 variantes.
+func test_c1125_nenhum_control_visivel_do_menu_intersecta_os_slots_ranking_e_remover() -> void:
+	for v in VARIANTES:
+		var vis: Vector2 = v[1]
+		var safe: Rect2 = v[2]
+		_stage.apply_layout(vis, safe)
+		var slot_ranking: Rect2 = MenuLayout.slot_ranking(vis, safe)
+		var slot_remover: Rect2 = MenuLayout.slot_remover(vis, safe)
+		var controles: Array[Control] = _controles_visiveis_do_menu()
+		assert_gte(controles.size(), 8, "%s: controles do menu coletados (%d)" % [v[0], controles.size()])
+		for c in controles:
+			var r: Rect2 = c.get_global_rect()
+			assert_false(r.intersects(slot_ranking), "%s: %s %s x slot Ranking %s" % [v[0], c.name, r, slot_ranking])
+			assert_false(r.intersects(slot_remover), "%s: %s %s x slot Remover %s" % [v[0], c.name, r, slot_remover])
+
+
+# C1126: folga vertical >= 12 px entre blocos consecutivos, blocos disjuntos dois a dois e tudo dentro da safe area.
+func test_c1126_folga_vertical_de_12px_entre_blocos_disjuncao_e_safe_area() -> void:
+	for v in VARIANTES:
+		var vis: Vector2 = v[1]
+		var safe: Rect2 = v[2]
+		_stage.apply_layout(vis, safe)
+		var blocos: Dictionary = _blocos(vis, safe)
+		var nomes: Array = blocos.keys()
+		nomes.sort_custom(func(a: String, b: String) -> bool: return (blocos[a] as Rect2).position.y < (blocos[b] as Rect2).position.y)
+		for i in range(nomes.size()):
+			var r: Rect2 = blocos[nomes[i]]
+			assert_true(safe.encloses(r), "%s: %s %s dentro da safe area %s" % [v[0], nomes[i], r, safe])
+			if i > 0:
+				var anterior: Rect2 = blocos[nomes[i - 1]]
+				var folga: float = r.position.y - anterior.end.y
+				assert_gte(folga, FOLGA_VERTICAL, "%s: folga %s -> %s = %s" % [v[0], nomes[i - 1], nomes[i], folga])
+			for j in range(i + 1, nomes.size()):
+				assert_false(r.intersects(blocos[nomes[j]]), "%s: %s x %s disjuntos" % [v[0], nomes[i], nomes[j]])
+		var estendido: Rect2 = MenuLayout.play(vis, safe, true)
+		assert_true(safe.encloses(estendido), "%s: Play estendido dentro da safe area" % v[0])
+		assert_gte(MenuLayout.modo(vis, safe).position.y - estendido.end.y, FOLGA_VERTICAL, "%s: Play estendido x Modo" % v[0])
+
+
+# C1127: alvos interativos (Play, Modo, Opcoes, Pausa) >= 48x48 e separados por >= 2 px.
+func test_c1127_alvos_interativos_48x48_com_folga_de_2px() -> void:
+	for v in VARIANTES:
+		_stage.apply_layout(v[1], v[2])
+		var alvos: Dictionary = {
+			"Play": _no("Play").get_global_rect(),
+			"Modo": _stage.modo_botao.rect_botao(),
+			"Opcoes": _stage.opcoes_botao.rect_botao(),
+			"Pausa": _stage.pause_botao.rect_botao(),
+		}
+		var nomes: Array = alvos.keys()
+		for i in range(nomes.size()):
+			var r: Rect2 = alvos[nomes[i]]
+			assert_gte(r.size.x, ALVO_MINIMO.x, "%s: %s largura %s" % [v[0], nomes[i], r.size.x])
+			assert_gte(r.size.y, ALVO_MINIMO.y, "%s: %s altura %s" % [v[0], nomes[i], r.size.y])
+			for j in range(i + 1, nomes.size()):
+				var sep: float = _separacao(r, alvos[nomes[j]])
+				assert_gte(sep, FOLGA_ALVOS, "%s: folga %s x %s = %s" % [v[0], nomes[i], nomes[j], sep])
+
+
+# C1128: contraste >= 4.5:1 do rotulo sobre o pixel real do corpo de botao e cta (normal e disabled) e do placar sobre o painel.
+func test_c1128_contraste_do_rotulo_sobre_o_pixel_real_do_corpo_do_kit() -> void:
+	var play: Button = _no("Play") as Button
+	var cor_modo: Color = _stage.modo_botao._rotulo.get_theme_color("font_color")
+	var cor_opcoes: Color = _stage.opcoes_botao._rotulo.get_theme_color("font_color")
+	_afere("Play normal", play.get_theme_color("font_color"), _pixel_do_corpo(UiHelpers.TEX_CTA["normal"]))
+	# Disabled: a Stage poe COR_TEXTO_DIA em font_disabled_color so quando o Play fica bloqueado (Diario ja jogado)
+	var cor_play_desabilitado: Color = play.get_theme_color("font_disabled_color")
+	if not play.has_theme_color_override("font_disabled_color"):
+		cor_play_desabilitado = (load("res://scenes/Stage.gd") as GDScript).COR_TEXTO_DIA
+	_afere("Play disabled", cor_play_desabilitado, _pixel_do_corpo(UiHelpers.TEX_CTA["disabled"]))
+	_afere("Modo normal", cor_modo, _pixel_do_corpo(UiHelpers.TEX_BOTAO["normal"]))
+	_afere("Opcoes normal", cor_opcoes, _pixel_do_corpo(UiHelpers.TEX_BOTAO["normal"]))
+	_afere("Modo disabled", cor_modo, _pixel_do_corpo(UiHelpers.TEX_BOTAO["disabled"]))
+	_afere("Opcoes disabled", cor_opcoes, _pixel_do_corpo(UiHelpers.TEX_BOTAO["disabled"]))
+	var painel: Color = _pixel_do_corpo(UiHelpers.TEX_PAINEL)
+	for nome in ["Last", "Best"]:
+		_afere("%s sobre painel" % nome, _no(nome).get_theme_color("font_color"), painel)
+
+
+func _stylebox_flat_em(no: Node, achados: Array[String]) -> void:
+	if no is Control:
+		var c := no as Control
+		for nome in ["normal", "pressed", "hover", "hover_pressed", "focus", "disabled", "panel"]:
+			if c.has_theme_stylebox_override(nome) and c.get_theme_stylebox(nome) is StyleBoxFlat:
+				achados.append("%s/%s" % [c.name, nome])
+	for filho in no.get_children():
+		_stylebox_flat_em(filho, achados)
+
+
+# Conjunto do menu, pausa e opcoes: nenhum StyleBoxFlat em theme override (a T9 confere o conjunto das telas da f560).
+func test_nenhum_stylebox_flat_no_menu_na_pausa_e_nas_opcoes() -> void:
+	var achados: Array[String] = []
+	var raizes: Array = [
+		_no("Play"), _no("FaixaPlacar"), _stage.modo_botao, _stage.opcoes_botao,
+		_stage.pause_botao, _stage.pause_overlay, _stage.options_screen,
+	]
+	for no in raizes:
+		assert_not_null(no, "node de menu/pausa/opcoes existe")
+		_stylebox_flat_em(no, achados)
+	assert_eq(achados, [] as Array[String], "StyleBoxFlat em theme override: %s" % str(achados))
+
+
+func _visivel_de_e5_e8(no: Node, achados: Array[String]) -> void:
+	if no is CanvasItem and (no as CanvasItem).is_visible_in_tree():
+		var pistas: Array[String] = [String(no.name).to_lower()]
+		if no is Label:
+			pistas.append((no as Label).text.to_lower())
+		if no is Button:
+			pistas.append((no as Button).text.to_lower())
+		if no is TextureRect and (no as TextureRect).texture != null:
+			pistas.append((no as TextureRect).texture.resource_path.to_lower())
+		if no is Control:
+			for estado in ["normal", "panel", "pressed", "disabled"]:
+				var estilo: StyleBox = (no as Control).get_theme_stylebox(estado)
+				if estilo is StyleBoxTexture and (estilo as StyleBoxTexture).texture != null:
+					pistas.append((estilo as StyleBoxTexture).texture.resource_path.to_lower())
+		for pista in pistas:
+			for proibido in ["ranking", "remover", "anuncio", "icone-trofeu", "icone-ad", "trofeu"]:
+				if pista.contains(proibido):
+					achados.append("%s (%s)" % [no.get_path(), pista])
+	for filho in no.get_children():
+		_visivel_de_e5_e8(filho, achados)
+
+
+# C1129: nenhum node de E5/E8 existe visivel no menu (Ranking, Remover anuncios, icones trofeu/AD).
+func test_c1129_nenhum_node_de_e5_e8_visivel_no_menu() -> void:
+	for v in VARIANTES:
+		_stage.apply_layout(v[1], v[2])
+		var achados: Array[String] = []
+		_visivel_de_e5_e8(_stage, achados)
+		assert_eq(achados, [] as Array[String], "%s: node de E5/E8 visivel: %s" % [v[0], str(achados)])

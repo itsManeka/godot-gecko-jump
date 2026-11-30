@@ -13,7 +13,7 @@ signal acionado
 signal foco_acima
 
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
-const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
+const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1

@@ -102,6 +102,7 @@ func _ready() -> void:
 		_paineis.append(painel)
 		var tamanho := TAMANHO_CONTINUAR if b == Botao.CONTINUAR else TAMANHO_OPCOES
 		var rotulo := UiHelpers.novo_label(TEXTOS[b], tamanho, CONTORNO_BOTAO)
+		rotulo.add_theme_color_override("font_color", UiHelpers.COR_ROTULO_BOTAO)
 		painel.add_child(rotulo)
 		_rotulos.append(rotulo)
 	_atualizar_visual()

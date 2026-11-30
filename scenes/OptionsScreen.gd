@@ -137,6 +137,7 @@ func _ready() -> void:
 			var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
 			add_child(painel)
 			var rotulo := UiHelpers.novo_label(NOMES[i], TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
+			rotulo.add_theme_color_override("font_color", UiHelpers.COR_ROTULO_BOTAO)
 			painel.add_child(rotulo)
 			_botao_paineis[i] = painel
 			_botao_rotulos[i] = rotulo

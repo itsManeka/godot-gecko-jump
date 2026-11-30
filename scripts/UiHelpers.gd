@@ -9,6 +9,8 @@ const DEDO_MOUSE: int = 1000
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
+## Rotulo de todo botao com pele do kit (`estilo_botao`/`estilo_cta`): ink_contorno #052018 sobre o corpo claro (~9:1).
+const COR_ROTULO_BOTAO: Color = Color8(0x05, 0x20, 0x18)
 const RAIO_BOTAO: int = 8
 ## Fundo translucido compartilhado: overlay de pausa, faixa do placar e faixa da dica de toque.
 const COR_FUNDO_OVERLAY: Color = Color(0.0, 0.0, 0.0, 0.6)

@@ -17,7 +17,7 @@ const POINTS_HEIGHT: float = 60.0
 # (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
 const TEXTO_DIA_JA_JOGADO: String = "Ja jogado hoje"
 const TAMANHO_TEXTO_DIA: int = 32
-const COR_TEXTO_DIA: Color = Color(0.93, 0.96, 0.9)
+const COR_TEXTO_DIA: Color = UiHelpers.COR_ROTULO_BOTAO
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA
 const CTX_DIA_DA_STAGE: String = PartidaCtx.DIA_DA_STAGE
@@ -448,6 +448,9 @@ func _aplicar_pele_do_menu() -> void:
 		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(estados[estado])
 		estilo.set_content_margin_all(0.0)
 		playbutton.add_theme_stylebox_override(estado, estilo)
+	# Rotulo do Play em ink_contorno em todos os estados (corpo claro do CTA, inclusive o disabled do Diario)
+	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_disabled_color"]:
+		playbutton.add_theme_color_override(cor, UiHelpers.COR_ROTULO_BOTAO)
 	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
 
 # `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
@@ -1141,12 +1144,8 @@ func _aplicar_ui_dia() -> void:
 	if bloqueado:
 		playbutton.text = TEXTO_DIA_JA_JOGADO
 		playbutton.add_theme_font_size_override("font_size", TAMANHO_TEXTO_DIA)
-		# Texto claro so neste estado: a cor padrao do Play desabilitado fica escura sobre o verde (ilegivel)
-		playbutton.add_theme_color_override("font_disabled_color", COR_TEXTO_DIA)
 	else:
 		playbutton.text = _texto_play_original
-		if playbutton.has_theme_color_override("font_disabled_color"):
-			playbutton.remove_theme_color_override("font_disabled_color")
 		# Devolve o tamanho que a cena dava ao Play (o override do .tscn, ex. TAMANHO_BOTAO), nunca o do tema
 		if _play_tinha_tamanho_proprio:
 			playbutton.add_theme_font_size_override("font_size", _tamanho_play_original)
