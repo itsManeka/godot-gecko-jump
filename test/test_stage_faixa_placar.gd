@@ -54,23 +54,31 @@ func _composta(faixa: Color, plataforma: Color) -> Color:
 	)
 
 
-# C350: a faixa existe, usa o fundo do overlay de pausa e cobre Last e Best.
-func test_c350_faixa_existe_com_cor_da_pausa_e_cobre_last_e_best() -> void:
-	var faixa := _stage.get_node_or_null("CanvasLayer/FaixaPlacar") as ColorRect
-	assert_not_null(faixa, "faixa de fundo do placar existe")
-	var cor: Color = faixa.color if faixa != null else Color(1.0, 0.0, 1.0, 1.0)
+# Cor do miolo chapado do painel (pixel central do PNG do kit, lido da textura real)
+func _cor_do_painel() -> Color:
+	var img: Image = UiHelpers.TEX_PAINEL.get_image()
+	return img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+
+
+# C350: a faixa existe, e painel texturizado do kit (nao ColorRect) e cobre Last e Best.
+func test_c350_faixa_existe_como_painel_do_kit_e_cobre_last_e_best() -> void:
+	var faixa := _stage.get_node_or_null("CanvasLayer/FaixaPlacar") as Panel
+	assert_not_null(faixa, "faixa de fundo do placar existe como Panel")
+	var estilo: StyleBox = faixa.get_theme_stylebox("panel") if faixa != null else null
+	assert_true(estilo is StyleBoxTexture, "estilo da faixa e StyleBoxTexture")
+	if estilo is StyleBoxTexture:
+		assert_eq((estilo as StyleBoxTexture).texture, UiHelpers.TEX_PAINEL, "textura da faixa = painel do kit")
 	var r: Rect2 = faixa.get_global_rect() if faixa != null else Rect2()
-	assert_eq(cor, PauseOverlay.COR_FUNDO, "cor/alfa da faixa = COR_FUNDO do PauseOverlay")
 	assert_true(r.encloses(_no("Last").get_global_rect()), "faixa cobre Last")
 	assert_true(r.encloses(_no("Best").get_global_rect()), "faixa cobre Best")
 
 
-# C351: contraste texto x faixa composta sobre cada plataforma >= 4.5:1 (WCAG AA); amarelo e o pior caso.
+# C351: contraste texto x miolo do painel composto sobre cada plataforma >= 4.5:1 (WCAG AA); amarelo e o pior caso.
 func test_c351_contraste_do_texto_sobre_a_faixa_em_cada_plataforma() -> void:
-	var faixa := _stage.get_node("CanvasLayer/FaixaPlacar") as ColorRect
+	var cor_painel: Color = _cor_do_painel()
 	var texto: Color = _no("Last").get_theme_color("font_color")
 	for hex in PLATAFORMAS:
-		var fundo := _composta(faixa.color, Color(hex))
+		var fundo := _composta(cor_painel, Color(hex))
 		var razao := _razao(texto, fundo)
 		assert_gte(razao, LIMIAR_AA, "contraste %s (razao %.2f)" % [hex, razao])
 
@@ -91,3 +99,57 @@ func test_c353_faixa_ignora_mouse_e_nao_sobrepoe_play_nem_opcoes() -> void:
 	assert_false(r.intersects(_no("Play").get_global_rect()), "faixa x Play")
 	assert_true(_no("Play").visible, "Play segue visivel")
 	assert_false(r.intersects(_stage.opcoes_botao.rect_botao()), "faixa x botao Opcoes")
+
+
+func _stylebox_flat_em(no: Node, achados: Array[String]) -> void:
+	if no is Control:
+		var c := no as Control
+		for nome in ["normal", "pressed", "hover", "hover_pressed", "focus", "disabled", "panel"]:
+			if c.has_theme_stylebox_override(nome) and c.get_theme_stylebox(nome) is StyleBoxFlat:
+				achados.append("%s/%s" % [c.name, nome])
+	for filho in no.get_children():
+		_stylebox_flat_em(filho, achados)
+
+
+# C1120: nenhum node do menu (Play, Modo, Opcoes, FaixaPlacar) usa StyleBoxFlat nos theme overrides.
+func test_c1120_nenhum_node_de_menu_tem_stylebox_flat_em_theme_override() -> void:
+	var achados: Array[String] = []
+	for no in [_no("Play"), _stage.modo_botao, _stage.opcoes_botao, _no("FaixaPlacar")]:
+		assert_not_null(no, "node de menu existe")
+		_stylebox_flat_em(no, achados)
+	assert_eq(achados, [] as Array[String], "StyleBoxFlat em theme override do menu: %s" % str(achados))
+
+
+# C1114: Logo nao intercepta toque; FaixaPlacar e painel texturizado; Button.tres nao existe nem e citado pela cena.
+func test_c1114_logo_ignora_mouse_faixa_e_painel_e_button_tres_saiu() -> void:
+	var logo := _no("Logo") as TextureRect
+	assert_not_null(logo, "Logo e um TextureRect")
+	assert_eq(logo.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Logo ignora mouse/toque")
+	assert_eq(logo.get_global_rect(), Rect2(24.0, 42.0, 312.0, 96.0), "Logo x[24,336] y[42,138]")
+	assert_false(_no("FaixaPlacar") is ColorRect, "FaixaPlacar nao e ColorRect")
+	assert_true(_no("FaixaPlacar").get_theme_stylebox("panel") is StyleBoxTexture, "FaixaPlacar e painel texturizado")
+	assert_false(FileAccess.get_file_as_string(STAGE).contains("Button.tres"), "Stage.tscn nao referencia Button.tres")
+	assert_false(FileAccess.file_exists("res://ressources/Button.tres"), "Button.tres nao existe")
+
+
+# C1114: o Play do menu nao usa StyleBoxFlat em nenhum estado
+func test_c1114_play_do_menu_sem_stylebox_flat() -> void:
+	for estado in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var estilo: StyleBox = _no("Play").get_theme_stylebox(estado)
+		assert_true(estilo is StyleBoxTexture, "Play %s e StyleBoxTexture" % estado)
+
+
+# C1115: Zen sem Best: o card nao se move e Last/Best seguem 312x34 dentro do card 328x84, com os rotulos do codigo.
+func test_c1115_zen_nao_move_o_card_e_mantem_last_best_312x34() -> void:
+	var antes: Rect2 = _no("FaixaPlacar").get_global_rect()
+	_stage._fechar_modos(GameModes.de_id(GameModes.ID_ZEN))
+	assert_false(_stage.bestscore.visible, "Zen oculta Best")
+	assert_eq(_no("FaixaPlacar").get_global_rect(), antes, "o card nao se move no Zen")
+	assert_eq(antes.size, Vector2(328.0, 84.0), "card 328x84")
+	for nome in ["Last", "Best"]:
+		var r: Rect2 = _no(nome).get_global_rect()
+		assert_eq(r.size, Vector2(312.0, 34.0), "%s 312x34" % nome)
+		assert_true(antes.encloses(r), "%s dentro do card" % nome)
+	_stage._fechar_modos(GameModes.de_id(GameModes.ID_CLASSICO))
+	assert_true(_stage.lastscore.text.begins_with("Last Score: "), "rotulo Last Score: ")
+	assert_true(_stage.bestscore.text.begins_with("Best Score: "), "rotulo Best Score: ")

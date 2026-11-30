@@ -12,26 +12,16 @@ const CHECK_THICKNESS: float = 40.0
 const HUD_RIGHT_MARGIN: float = 4.0
 const POINTS_WIDTH: float = 274.0
 const POINTS_HEIGHT: float = 60.0
-const PLAY_WIDTH: float = 112.0
-const PLAY_TOP: float = 294.0
-const PLAY_BOTTOM: float = 346.0
-const LAST_TOP: float = 460.0
-const LAST_BOTTOM: float = 494.0
-const BEST_TOP: float = 496.0
-const BEST_BOTTOM: float = 530.0
 # f528 T6 (D3): Play desabilitado com o texto do dia ("Ja jogado hoje", sem contagem regressiva), no estilo
 # existente de Play desabilitado. O texto do dia usa a fonte 32 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
-# para caber (o rotulo "Play" em 64 nao cabe nos 112 px do Play normal).
+# (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
 const TEXTO_DIA_JA_JOGADO: String = "Ja jogado hoje"
 const TAMANHO_TEXTO_DIA: int = 32
-const PLAY_WIDTH_DIA: float = 264.0
 const COR_TEXTO_DIA: Color = Color(0.93, 0.96, 0.9)
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA
 const CTX_DIA_DA_STAGE: String = PartidaCtx.DIA_DA_STAGE
 const CTX_STORE_DIARIO: String = PartidaCtx.STORE_DIARIO
-# Faixa escura atras do bloco Last/Best (legibilidade sobre as plataformas); cor e alfa = fundo do overlay de pausa
-const COR_FAIXA_PLACAR: Color = UiHelpers.COR_FUNDO_OVERLAY
 # Curva de producao (estagios da dificuldade); o estado de cada partida e criado em _ready a partir dela
 const CURVA_DIFICULDADE: DifficultyCurve = preload("res://ressources/curva_dificuldade.tres")
 # f530 T4: script do Player (nao tem class_name), so para ler ESPERA_MAXIMA_S — a mesma espera maxima do
@@ -152,12 +142,13 @@ var tempo_partida: float = 0.0
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
+@onready var logo: TextureRect = $CanvasLayer/Logo
 @onready var pointslabel = $CanvasLayer/Pontos
 @onready var player = $Node2D/Player
 @onready var playbutton = $CanvasLayer/Play
 @onready var lastscore = $CanvasLayer/Last
 @onready var bestscore = $CanvasLayer/Best
-@onready var faixaplacar: ColorRect = $CanvasLayer/FaixaPlacar
+@onready var faixaplacar: Panel = $CanvasLayer/FaixaPlacar
 @onready var loseaudio = $LoseAudio
 # f562 T3: cue do pouso que pontua (sem tipo: o teste troca por um espiao)
 @onready var landpointaudio = $LandPointAudio
@@ -232,6 +223,8 @@ func _ready():
 	
 	# Configura estado inicial
 	Global.set_iniciado(false)
+	_aplicar_pele_do_menu()
+	_aplicar_visibilidade_pontos()
 	if regra == null:
 		regra = GameModes.de_id(Global.get_modo_jogo()).regra
 	# f528 T6: store do dia quando o modo pede (Diario) e o rotulo original do Play para a UI do dia restaurar
@@ -346,6 +339,9 @@ func _ready():
 	modo_botao = ModoBotao.new()
 	modo_botao.acionado.connect(_abrir_modos_do_menu)
 	modo_botao.foco_alheio = opcoes_botao.tem_foco
+	# Ordem do foco: Play -> Modo -> Opcoes (ui_down desce, ui_up sobe)
+	modo_botao.foco_abaixo.connect(func() -> void: opcoes_botao.focar(true))
+	opcoes_botao.foco_acima.connect(func() -> void: modo_botao.focar(true))
 	add_child(modo_botao)
 	modo_botao.definir_modo(GameModes.de_id(Global.get_modo_jogo()))
 	modos_screen = ModosScreen.new()
@@ -426,20 +422,37 @@ func _layout_hud(visible_size: Vector2, safe: Rect2) -> void:
 	var top := safe.position.y
 	var right := minf(visible_size.x, safe.end.x) - HUD_RIGHT_MARGIN
 	_place(pointslabel, right - POINTS_WIDTH, top, right, top + POINTS_HEIGHT)
-	# f528 T6: o Play alarga no estado do dia (o texto "Ja jogado hoje" nao cabe nos 56 px do rotulo)
-	var play_width := PLAY_WIDTH_DIA if _ui_dia_bloqueada else PLAY_WIDTH
-	var play_left := (visible_size.x - play_width) / 2.0
-	_place(playbutton, play_left, top + PLAY_TOP, play_left + play_width, top + PLAY_BOTTOM)
-	_place(lastscore, 0.0, top + LAST_TOP, visible_size.x, top + LAST_BOTTOM)
-	_place(bestscore, 0.0, top + BEST_TOP, visible_size.x, top + BEST_BOTTOM)
-	faixaplacar.color = COR_FAIXA_PLACAR
-	_place(faixaplacar, 0.0, top + LAST_TOP, visible_size.x, top + BEST_BOTTOM)
+	# Menu: bloco unico centrado da spec 5.3 (MenuLayout). f528 T6: o Play alarga no estado do dia
+	_place_rect(logo, MenuLayout.logo(visible_size, safe))
+	_place_rect(playbutton, MenuLayout.play(visible_size, safe, _ui_dia_bloqueada))
+	_place_rect(faixaplacar, MenuLayout.faixa_placar(visible_size, safe))
+	_place_rect(lastscore, MenuLayout.last(visible_size, safe))
+	_place_rect(bestscore, MenuLayout.best(visible_size, safe))
 
 func _place(control: Control, left: float, top: float, right: float, bottom: float) -> void:
 	control.offset_left = left
 	control.offset_top = top
 	control.offset_right = right
 	control.offset_bottom = bottom
+
+func _place_rect(control: Control, rect: Rect2) -> void:
+	_place(control, rect.position.x, rect.position.y, rect.end.x, rect.end.y)
+
+# Pele texturizada do Play (CTA, 5 estados) e do card do placar (painel). A margem de conteudo do CTA zera: o 9-slice
+# so desenha (margens 30/36), e sem isso o Button cresceria alem dos 72 px do slot ao medir o texto de 64 px.
+func _aplicar_pele_do_menu() -> void:
+	var estados := {
+		"normal": "normal", "hover": "normal", "pressed": "pressed", "disabled": "disabled", "focus": "focus"
+	}
+	for estado in estados:
+		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(estados[estado])
+		estilo.set_content_margin_all(0.0)
+		playbutton.add_theme_stylebox_override(estado, estilo)
+	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
+
+# `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
+func _aplicar_visibilidade_pontos() -> void:
+	pointslabel.visible = started
 
 # Processa input para iniciar o jogo
 func _process(delta):
@@ -1073,6 +1086,7 @@ func _on_Play_button_down():
 	if store_dia != null:
 		store_dia.gastar_tentativa(_dia_da_stage)
 	started = true
+	_aplicar_visibilidade_pontos()
 	# Musica da partida: o bioma de agora (estagio vigente com ?progresso=, ou o sorteado do Zen)
 	MusicManager.definir_estagio(fundo.bioma)
 	partida_iniciada.emit()

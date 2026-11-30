@@ -4,7 +4,7 @@
 [ext_resource path="res://scenes/ScrollLevel.tscn" type="PackedScene" id=2]
 [ext_resource path="res://scenes/Stage.gd" type="Script" id=3]
 [ext_resource path="res://fonts/m5x7.ttf" type="FontFile" id=4]
-[ext_resource path="res://ressources/Button.tres" type="StyleBox" id=5]
+[ext_resource path="res://assets/ui/logo.png" type="Texture2D" id=5]
 [ext_resource path="res://sounds/lose.wav" type="AudioStream" id=6]
 [ext_resource path="res://sounds/land_point.wav" type="AudioStream" id=7]
 [ext_resource path="res://sounds/stage_up.wav" type="AudioStream" id=8]
@@ -68,6 +68,15 @@ anims/lose_animation = SubResource( 2 )
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 
+[node name="Logo" type="TextureRect" parent="CanvasLayer"]
+mouse_filter = 2
+offset_left = 24.0
+offset_top = 42.0
+offset_right = 336.0
+offset_bottom = 138.0
+focus_mode = 0
+texture = ExtResource( 5 )
+
 [node name="Pontos" type="Label" parent="CanvasLayer"]
 offset_left = 82.245
 offset_top = -8.0
@@ -84,15 +93,10 @@ __meta__ = {
 }
 
 [node name="Play" type="Button" parent="CanvasLayer"]
-offset_left = 124.0
-offset_top = 294.0
-offset_right = 236.0
-offset_bottom = 354.0
-theme_override_styles/hover = ExtResource( 5 )
-theme_override_styles/pressed = ExtResource( 5 )
-theme_override_styles/focus = ExtResource( 5 )
-theme_override_styles/disabled = ExtResource( 5 )
-theme_override_styles/normal = ExtResource( 5 )
+offset_left = 56.0
+offset_top = 158.0
+offset_right = 304.0
+offset_bottom = 230.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource( 4 )
@@ -102,18 +106,19 @@ __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="FaixaPlacar" type="ColorRect" parent="CanvasLayer"]
+[node name="FaixaPlacar" type="Panel" parent="CanvasLayer"]
 mouse_filter = 2
-offset_top = 460.0
-offset_right = 360.0
-offset_bottom = 530.0
+offset_left = 16.0
+offset_top = 314.0
+offset_right = 344.0
+offset_bottom = 398.0
 focus_mode = 0
-color = Color( 0, 0, 0, 0.6 )
 
 [node name="Last" type="Label" parent="CanvasLayer"]
-offset_top = 460.0
-offset_right = 360.0
-offset_bottom = 494.0
+offset_left = 24.0
+offset_top = 320.0
+offset_right = 336.0
+offset_bottom = 354.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource( 4 )
@@ -125,9 +130,10 @@ __meta__ = {
 }
 
 [node name="Best" type="Label" parent="CanvasLayer"]
-offset_top = 496.0
-offset_right = 360.0
-offset_bottom = 530.0
+offset_left = 24.0
+offset_top = 358.0
+offset_right = 336.0
+offset_bottom = 392.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
 theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource( 4 )

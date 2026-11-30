@@ -84,7 +84,8 @@ func test_stage_em_subviewport_reposiciona_pelo_size_changed_real() -> void:
 	_p = _stage.get_node("Node2D/Player")
 	_p.set_physics_process(false)
 	assert_almost_eq(_top_of_check(), 800.0, 0.001, "_ready posiciona a faixa em y=800 pelo viewport")
-	assert_almost_eq(_rect("Last").size.x, 360.0, 0.001, "HUD na largura 360 pelo _ready")
+	assert_almost_eq(_rect("Last").size.x, 312.0, 0.001, "HUD (Last 312 px da tabela 5.3) pelo _ready")
+	assert_almost_eq(_rect("Last").get_center().x, 180.0, 0.001, "Last centrado na largura 360 pelo _ready")
 	sv.size = Vector2i(360, 640)
 	await wait_process_frames(2)
 	assert_almost_eq(_top_of_check(), 640.0, 0.001, "size_changed reposicionou a faixa para y=640")
@@ -96,8 +97,9 @@ func test_stage_em_subviewport_reposiciona_pelo_size_changed_real() -> void:
 	assert_almost_eq(_top_of_check(), 800.0, 0.001, "size_changed reposicionou a faixa para y=800")
 	var faixa: CollisionShape2D = _stage.get_node("CheckPlayer/CollisionShape2D")
 	assert_almost_eq((faixa.shape as RectangleShape2D).size.x, 480.0, 0.001, "faixa com a largura 480")
-	assert_almost_eq(_rect("Last").size.x, 480.0, 0.001, "HUD refeito para a largura 480")
-	assert_almost_eq(_rect("Play").get_center().x, 240.0, 0.001, "Play centrado na largura 480")
+	var centro_util: float = _stage.safe_area.get_center().x
+	assert_almost_eq(_rect("Last").get_center().x, centro_util, 0.001, "HUD refeito para a largura 480 (Last centrado na largura util)")
+	assert_almost_eq(_rect("Play").get_center().x, centro_util, 0.001, "Play centrado na largura util da safe area (spec 5.3)")
 
 # C82: partida completa em 360x800; o gecko cai alem da borda real e so entao perde.
 func test_partida_em_360x800_perde_na_borda_inferior_real() -> void:

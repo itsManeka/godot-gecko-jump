@@ -29,19 +29,19 @@ func _free_stage() -> void:
 	_stage.queue_free()
 	await wait_frames(1)
 
-# C72: com safe.position.y = 0 o menu mantem os y de 360x640 do Stage.tscn (C826: PLAY_BOTTOM=346 literal, expande ao minimo da fonte: 353 com a m5x7).
+# C72: com safe.position.y = 0 o menu ocupa os y do bloco centrado da spec 5.3 em 360x640 (y0 = 42), valores literais da tabela.
 func test_menu_mantem_y_de_360x640_sem_safe_area() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	assert_eq(STAGE_SCRIPT.PLAY_BOTTOM, 346.0, "PLAY_BOTTOM literal 346")
-	assert_almost_eq(_rect("Play").position.y, 294.0, 0.001, "Play top")
-	assert_almost_eq(_rect("Play").end.y, 353.0, 0.001, "Play bottom (m5x7 a 64 px + content_margin_bottom 8: altura minima 59, medida)")
-	assert_almost_eq(_rect("Last").position.y, 460.0, 0.001, "Last top")
-	assert_almost_eq(_rect("Last").end.y, 494.0, 0.001, "Last bottom")
-	assert_almost_eq(_rect("Best").position.y, 496.0, 0.001, "Best top")
-	assert_almost_eq(_rect("Best").end.y, 530.0, 0.001, "Best bottom")
+	assert_eq(MenuLayout.PLAY_TAMANHO, Vector2(248.0, 72.0), "Play 248x72 da tabela")
+	assert_almost_eq(_rect("Play").position.y, 158.0, 0.001, "Play top")
+	assert_almost_eq(_rect("Play").end.y, 230.0, 0.001, "Play bottom (72 px, a margem de conteudo zerada nao deixa o texto crescer o botao)")
+	assert_almost_eq(_rect("Last").position.y, 320.0, 0.001, "Last top")
+	assert_almost_eq(_rect("Last").end.y, 354.0, 0.001, "Last bottom")
+	assert_almost_eq(_rect("Best").position.y, 358.0, 0.001, "Best top")
+	assert_almost_eq(_rect("Best").end.y, 392.0, 0.001, "Best bottom")
 
-# C73: safe area com position.y = 60 desloca exatamente 60 todos os retangulos; Pontos nao sobe da safe area.
-func test_safe_area_desloca_hud_e_menu_exatamente_60() -> void:
+# C73: safe area com position.y = 60 (U = 580, y0 = 72): Pontos desloca 60 e o bloco do menu, centrado, desloca 30.
+func test_safe_area_desloca_hud_e_menu_conforme_a_origem_do_bloco() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	var base := {}
 	for nome in ["Pontos", "Play", "Last", "Best"]:
@@ -50,7 +50,8 @@ func test_safe_area_desloca_hud_e_menu_exatamente_60() -> void:
 	for nome in ["Pontos", "Play", "Last", "Best"]:
 		var antes: Rect2 = base[nome]
 		var depois := _rect(nome)
-		assert_almost_eq(depois.position.y - antes.position.y, 60.0, 0.001, "%s desloca 60" % nome)
+		var deslocamento: float = 60.0 if nome == "Pontos" else 30.0
+		assert_almost_eq(depois.position.y - antes.position.y, deslocamento, 0.001, "%s desloca %s" % [nome, deslocamento])
 		assert_almost_eq(depois.size.y, antes.size.y, 0.001, "%s mantem a altura" % nome)
 		assert_almost_eq(depois.position.x, antes.position.x, 0.001, "%s mantem x" % nome)
 	assert_gte(_rect("Pontos").position.y, 60.0, "Pontos dentro da safe area")
@@ -88,14 +89,31 @@ func test_play_centrado_na_largura_visivel() -> void:
 		assert_almost_eq(_rect("Play").get_center().x, largura / 2.0, 0.001, "Play centrado em %s" % largura)
 		await _free_stage()
 
-# C827 [mutacao]: Diario bloqueado: "Ja jogado hoje" na fonte 32 (medida, nao constante) cabe em PLAY_WIDTH_DIA = 264.
+# C827 [mutacao]: Diario bloqueado: "Ja jogado hoje" na fonte 32 (medida, nao constante) cabe no Play estendido (296).
 func test_c827_texto_do_dia_na_fonte_32_cabe_em_play_width_dia() -> void:
 	assert_eq(STAGE_SCRIPT.TAMANHO_TEXTO_DIA, UiHelpers.TAMANHO_TEXTO, "texto do dia usa TAMANHO_TEXTO (32)")
-	assert_eq(STAGE_SCRIPT.PLAY_WIDTH_DIA, 264.0, "PLAY_WIDTH_DIA dobrou")
+	assert_eq(MenuLayout.PLAY_TAMANHO_ESTENDIDO.x, 296.0, "Play estendido do dia tem 296 px")
 	var largura: float = UiHelpers.FONTE.get_string_size(
 		STAGE_SCRIPT.TEXTO_DIA_JA_JOGADO, HORIZONTAL_ALIGNMENT_LEFT, -1, STAGE_SCRIPT.TAMANHO_TEXTO_DIA
 	).x
-	assert_lte(largura, STAGE_SCRIPT.PLAY_WIDTH_DIA, "texto do dia (%s px) cabe em PLAY_WIDTH_DIA" % largura)
+	assert_lte(largura, MenuLayout.PLAY_TAMANHO_ESTENDIDO.x, "texto do dia (%s px) cabe no Play estendido" % largura)
+
+# C1113 [mutacao]: Pontos oculto no menu (started == false) e visivel com started == true.
+func test_c1113_pontos_oculto_no_menu_e_visivel_com_a_partida_iniciada() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	assert_false(_stage.started, "fixture: Stage nasce no menu")
+	assert_false(_stage.pointslabel.visible, "Pontos oculto no menu")
+	_stage._on_Play_button_down()
+	assert_true(_stage.started, "o Play inicia a partida")
+	assert_true(_stage.pointslabel.visible, "Pontos visivel com started == true")
+
+# C1112: Play 248x72 normal e 296x72 com "Ja jogado hoje" (desabilitado) na Stage real, centrado na largura util.
+func test_c1112_play_da_stage_tem_248x72_e_296x72_no_estado_do_dia() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	assert_eq(_rect("Play"), Rect2(56.0, 158.0, 248.0, 72.0), "Play normal x[56,304] y[158,230]")
+	_stage._ui_dia_bloqueada = true
+	_stage.apply_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	assert_eq(_rect("Play"), Rect2(32.0, 158.0, 296.0, 72.0), "Play estendido x[32,328] y[158,230]")
 
 # C829: faixa de derrota 360x40 em (180, 660) e a ponte publica a largura jogavel 360.
 func test_c829_check_player_2x_e_ponte_publica_largura_360() -> void:
