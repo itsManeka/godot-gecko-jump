@@ -1,21 +1,20 @@
 class_name ModoBotao
 extends CanvasLayer
 
-# Botao "Modo: <rotulo curto>" do menu (direcao de arte 5.3): 296x52 abaixo do Play, so com o jogo nao
+# Botao "Modo: <rotulo curto>" do menu (direcao de arte 5.3): 296x52 acima do Play, so com o jogo nao
 # iniciado. Mesmo padrao do OpcoesBotao: montado por codigo, a Stage o instancia como filho, injeta o layout
 # (`aplicar_layout`) e liga `acionado` a tela de modos. Aciona ao soltar com o dedo dentro do retangulo. Teclado/joypad:
-# `ui_down` leva o foco do Play ate aqui (marcador `>` + moldura), `ui_accept` aciona, `ui_up` devolve o foco ao Play e
-# `ui_down` com o foco aqui o passa ao Opcoes (sinal `foco_abaixo`).
+# `ui_up` leva o foco do Play ate aqui (marcador `>` + moldura), `ui_accept` aciona e `ui_down` devolve o foco ao Play.
 # A Stage controla a visibilidade e o modo exibido (`definir_modo`).
 
 # Disparado ao soltar o dedo dentro do retangulo, ou por `ui_accept` com o foco no botao.
 signal acionado
-# ui_down com o foco no botao: o foco segue para o Opcoes (a Stage liga este sinal ao `focar` dele).
-signal foco_abaixo
+# `ui_up` do Play trouxe o foco para o botao (ou foi pressionado com o foco nele). A seta para cima tambem e `jump`: a
+# Stage usa o sinal para nao iniciar a partida com essa mesma tecla segurada.
+signal foco_por_tecla
 
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
-const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1
 
@@ -25,7 +24,7 @@ const ALTURA: float = MenuLayout.MODO_TAMANHO.y
 const TOPO: float = MenuLayout.Y_MODO
 const LARGURA_TELA: float = 360.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TEXTO: int = 2
+const CONTORNO_TEXTO: int = UiHelpers.CONTORNO_ROTULO_BOTAO
 const PREFIXO: String = "Modo: "
 
 var _rect: Rect2 = MenuLayout.modo(Vector2(LARGURA_TELA, 640.0), Rect2(0.0, 0.0, LARGURA_TELA, 640.0))
@@ -37,7 +36,7 @@ var _dedo: int = -1
 var _pressed: bool = false
 var _foco: bool = false
 # Injetado pela Stage: true quando outro botao do menu (Opcoes) tem o foco. O Modo vem depois do Opcoes na arvore e
-# recebe o `_input` antes dele; sem isso tomaria o `ui_up` que devolve o foco do Opcoes ao Play.
+# recebe o `_input` antes dele; sem isso tomaria o `ui_up` do Play que o Opcoes (com foco) deve tratar sozinho.
 var foco_alheio: Callable = Callable()
 
 
@@ -52,16 +51,7 @@ func _ready() -> void:
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	add_child(_painel)
-	_rotulo = Label.new()
-	_rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rotulo.focus_mode = Control.FOCUS_NONE
-	_rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_rotulo.add_theme_font_override("font", FONTE)
-	_rotulo.add_theme_font_size_override("font_size", TAMANHO_TEXTO)
-	_rotulo.add_theme_color_override("font_color", COR_TEXTO)
-	_rotulo.add_theme_color_override("font_outline_color", COR_CONTORNO)
-	_rotulo.add_theme_constant_override("outline_size", CONTORNO_TEXTO)
+	_rotulo = UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
 	_painel.add_child(_rotulo)
 	_aplicar_rect()
 
@@ -157,11 +147,16 @@ func _tratar_acao(event: InputEvent) -> bool:
 		return false
 	if not _foco:
 		var alheio: bool = foco_alheio.is_valid() and bool(foco_alheio.call())
-		if event.is_action_pressed("ui_down") and not alheio:
+		if event.is_action_pressed("ui_up") and not alheio:
 			UiSfx.focus()
 			focar(true)
+			foco_por_tecla.emit()
 			return true
 		return false
+	# A seta para cima (`ui_up` e `jump`) com o foco no Modo nao inicia a partida: consome e arma a espera da soltura
+	if event.is_action_pressed("ui_up"):
+		foco_por_tecla.emit()
+		return true
 	# Espaco e `jump` e `ui_accept` ao mesmo tempo: com foco no botao ele inicia a partida (Stage), nao abre a tela.
 	if event.is_action("jump"):
 		return false
@@ -169,14 +164,9 @@ func _tratar_acao(event: InputEvent) -> bool:
 		UiSfx.click()
 		acionado.emit()
 		return true
-	if event.is_action_pressed("ui_up"):
-		UiSfx.focus()
-		focar(false)
-		return true
 	if event.is_action_pressed("ui_down"):
 		UiSfx.focus()
 		focar(false)
-		foco_abaixo.emit()
 		return true
 	return false
 

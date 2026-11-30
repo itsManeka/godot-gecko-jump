@@ -11,6 +11,9 @@ const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 ## Rotulo de todo botao com pele do kit (`estilo_botao`/`estilo_cta`): ink_contorno #052018 sobre o corpo claro (~9:1).
 const COR_ROTULO_BOTAO: Color = Color8(0x05, 0x20, 0x18)
+## Contorno do rotulo de botao: nenhum. O contorno preto borra o rotulo escuro na m5x7 sobre o corpo texturizado;
+## texto claro sobre fundo escuro (placar, titulos de overlay) segue com contorno.
+const CONTORNO_ROTULO_BOTAO: int = 0
 const RAIO_BOTAO: int = 8
 ## Fundo translucido compartilhado: overlay de pausa, faixa do placar e faixa da dica de toque.
 const COR_FUNDO_OVERLAY: Color = Color(0.0, 0.0, 0.0, 0.6)
@@ -30,6 +33,13 @@ const PAUSA_GLIFO_TAMANHO: Vector2i = Vector2i(20, 24)
 const ICONE_TAMANHO: Vector2i = Vector2i(24, 24)
 ## Folga da moldura de foco (300x56 / 300x76) alem do botao/CTA.
 const FOCO_FOLGA: int = 2
+
+## Painel das telas de pausa e opcoes: distancia do conteudo a borda desenhada (a borda tem 1 px), igual nos dois lados
+## (esquerda, direita), e acima/abaixo do bloco.
+const PAINEL_MARGENS_H: Vector2 = Vector2(24.0, 24.0)
+const PAINEL_TOPO: float = 16.0
+const PAINEL_BASE: float = 18.0
+const PAINEL_BORDA: float = 1.0
 
 ## Estados das pecas com 4 texturas (botao e CTA).
 const ESTADOS_BOTAO: Array[String] = ["normal", "pressed", "disabled", "focus"]
@@ -110,9 +120,25 @@ static func estilo_cta(estado: String = "normal") -> StyleBoxTexture:
 	return _caixa_textura(TEX_CTA[e], 36, 36, 30, 30, FOCO_FOLGA if e == "focus" else 0)
 
 
-## Painel 9-slice (margens 27/16/16/18, miolo chapado).
+## Painel 9-slice (margens de textura 27/16/16/18, miolo chapado). As margens de TEXTURA sao so a geometria dos cantos;
+## a distancia do conteudo a borda desenhada (1 px) e `PAINEL_MARGENS_H` e `PAINEL_TOPO`/`PAINEL_BASE`.
 static func estilo_painel() -> StyleBoxTexture:
 	return _caixa_textura(TEX_PAINEL, 27, 16, 16, 18)
+
+
+## Retangulo do painel que envolve um bloco de conteudo: margens iguais dos dois lados (fonte unica das telas).
+static func rect_painel(conteudo: Rect2) -> Rect2:
+	var topo_esq := conteudo.position - Vector2(PAINEL_MARGENS_H.x, PAINEL_TOPO)
+	return Rect2(topo_esq, conteudo.size + Vector2(PAINEL_MARGENS_H.x + PAINEL_MARGENS_H.y, PAINEL_TOPO + PAINEL_BASE))
+
+
+## Rotulo de botao do kit: m5x7, ink_contorno #052018 e sem contorno (`CONTORNO_ROTULO_BOTAO`).
+static func novo_rotulo_botao(
+	texto: String, tamanho: int, alinhamento: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
+) -> Label:
+	var l := novo_label(texto, tamanho, CONTORNO_ROTULO_BOTAO, alinhamento)
+	l.add_theme_color_override("font_color", COR_ROTULO_BOTAO)
+	return l
 
 
 ## Trilho do slider (296x12, margens 6/6/0/0).

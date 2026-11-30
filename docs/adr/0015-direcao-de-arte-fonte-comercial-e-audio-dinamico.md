@@ -126,6 +126,10 @@ Os demais ADRs seguintes **permanecem aceitos integralmente**:
   vazio** no menu durante o E6 e a publicacao gratuita do E7 no itch.io, enquanto o **ativo visual completo** (botao
   9-slice + icone) permanece pronto no kit UI para ativacao direta no E8 sem deslocar nenhum outro controle. O slot
   `Ranking` (E5) segue o mesmo padrao de espaco reservado vazio ate a entrega do E5.
+- **Nota (2026-11-30): layout do menu revisto.** Os numeros acima (`H_BLOCO = 556`, Play `248x72`, Opcoes e Ranking
+  `264x52`) sao o registro da decisao original. A ordem vigente e Logo, Modo, Play, Opcoes, slots reservados e card do
+  placar, com Play, Modo e Opcoes de `296` de largura; a geometria fica em `scripts/MenuLayout.gd` e na secao 5.3 de
+  `docs/planejamento-design/direcao-de-arte.md`, que prevalecem sobre este trecho.
 
 ### 4. Arquitetura de musica dinamica persistente, pausa e SFX
 

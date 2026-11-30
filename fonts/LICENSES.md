@@ -5,3 +5,5 @@ Inventario de `fonts/`, no formato da secao 7.3 de `docs/planejamento-design/dir
 | Arquivo | Tipo | Autor | Origem / URL ou Preset/Seed jsfxr | Licença | Atribuição obrigatória | Uso comercial (E7/E8) |
 |---|---|---|---|---|---|---|
 | `m5x7.ttf` | Fonte | Daniel Linssen (managore) | https://managore.itch.io/m5x7 | CC0 1.0 (Creative Commons Zero v1.0 Universal) | Nao obrigatoria (atribuicao apreciada pelo autor) | Liberada |
+
+Integridade: `m5x7.ttf` (34300 bytes) tem sha256 `47c3f0b01f0fd417b3a44c2888a71d3072f750e76f3e6e946a6a9b188d988cbf`, igual ao arquivo baixado da pagina oficial (https://managore.itch.io/m5x7, upload 170386 do jogo 57078) em 2026-11-30.

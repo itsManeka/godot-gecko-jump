@@ -7,9 +7,11 @@ extends CanvasLayer
 # O toque pertence ao slider desde o pressionar na area e se mantem fora dela, com x limitado (eixo vertical ignorado).
 # Voltar aciona ao soltar com o dedo dentro do retangulo. Esc/P (acao `pause`) = Voltar, nunca retoma a partida.
 # Layout por lista de itens (TIPOS/ESPACO_ANTES): acrescentar um item e inserir nas listas TIPOS/ESPACO_ANTES/NOMES,
-# no enum Item e em _valores; as contas de y seguem a lista visivel. Sliders: Music, SFX e Sensibilidade (este so no
-# modo A (Flick), decisao 2a do G1: em B (Joy invisivel) o bloco volta a 520 px (622 com ele) e a ordem de foco pula o item). Botoes: Toque (alterna o modo
-# Flick <-> Joy invisivel pelo Global), Ver tutorial (sinal `ver_tutorial`) e Voltar.
+# no enum Item e em _valores; as contas de y seguem a lista visivel.
+# Sliders: Music, SFX e Sensibilidade (este so no modo A (Flick), decisao 2a do G1: em B (Joy invisivel) o bloco volta
+# a 448 px (538 com ele) e a ordem de foco pula o item).
+# Botoes: Toque (alterna o modo Flick <-> Joy invisivel pelo Global), Ver tutorial (sinal `ver_tutorial`) e Voltar.
+# O painel (UiHelpers.rect_painel) envolve o bloco com margens iguais dos dois lados e cabe na safe area nos dois modos.
 
 # Emitido por Voltar e pela acao `pause` com a tela aberta.
 signal voltar
@@ -25,34 +27,30 @@ const CAMADA: int = 11
 
 # Itens na ordem de foco e de cima para baixo; espaco acima de cada item (handoff 10.2)
 const TIPOS: Array[int] = [Tipo.SLIDER, Tipo.SLIDER, Tipo.SLIDER, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO]
-const ESPACO_ANTES: Array[float] = [24.0, 16.0, 16.0, 24.0, 16.0, 16.0]
+const ESPACO_ANTES: Array[float] = [16.0, 8.0, 8.0, 16.0, 8.0, 8.0]
 const NOMES: Array[String] = ["Music", "SFX", "Sensibilidade", "Toque", "Ver tutorial", "Voltar"]
 
 # Medidas em px logicos de 360x640 (2x do handoff 10.2)
 const LARGURA: float = 360.0
 const TITULO_ALTURA: float = 60.0
-const ROTULO_ALTURA: float = 34.0
-const ROTULO_ESPACO: float = 4.0
+const ROTULO_ALTURA: float = 32.0
+const ROTULO_ESPACO: float = 2.0
 const AREA_X: float = 16.0
 const AREA_LARGURA: float = 328.0
+# Area de toque do slider: 48 px (ADR 0015)
 const AREA_ALTURA: float = 48.0
-const SLIDER_ALTURA: float = 86.0
+const SLIDER_ALTURA: float = ROTULO_ALTURA + ROTULO_ESPACO + AREA_ALTURA
 const TRILHA_ALTURA: float = 12.0
 const BOTAO_X: float = 68.0
 const BOTAO_LARGURA: float = 224.0
-const BOTAO_ALTURA: float = 64.0
+# Alvo interativo >= 48 px (ADR 0015); o 9-slice do botao tem margens de 26 px
+const BOTAO_ALTURA: float = 56.0
 const CURSOR_NORMAL: Vector2 = Vector2(24.0, 32.0)
 const CURSOR_ARRASTANDO: Vector2 = Vector2(28.0, 40.0)
 const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TITULO: int = 4
 const CONTORNO_TEXTO: int = 2
-
-# Margens 9-slice do painel do kit (esquerda 27, direita 16, topo 16, base 18)
-const PAINEL_ESQUERDA: float = 27.0
-const PAINEL_DIREITA: float = 16.0
-const PAINEL_TOPO: float = 16.0
-const PAINEL_BASE: float = 18.0
 
 const TEXTO_TITULO: String = "Opcoes"
 
@@ -109,7 +107,7 @@ func _ready() -> void:
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
 	add_child(_painel)
-	_titulo =UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
+	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_titulo)
 	for i in TIPOS.size():
 		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
@@ -136,8 +134,7 @@ func _ready() -> void:
 		else:
 			var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
 			add_child(painel)
-			var rotulo := UiHelpers.novo_label(NOMES[i], TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
-			rotulo.add_theme_color_override("font_color", UiHelpers.COR_ROTULO_BOTAO)
+			var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], TAMANHO_TEXTO)
 			painel.add_child(rotulo)
 			_botao_paineis[i] = painel
 			_botao_rotulos[i] = rotulo
@@ -208,7 +205,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var y := y0 + TITULO_ALTURA
 	var topo_rotulos: Array[float] = []
 	for i in TIPOS.size():
-		# Item escondido nao ocupa linha nem espaco: o bloco dos 5 itens do B termina nos mesmos 520 px de antes.
+		# Item escondido nao ocupa linha nem espaco: o bloco dos 5 itens do B termina nos mesmos 448 px do bloco B.
 		if not _visivel(i):
 			_rects[i] = Rect2()
 			continue
@@ -222,8 +219,9 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 			y += BOTAO_ALTURA
 	if _fundo == null:
 		return
-	_painel.position = _conteudo().position - Vector2(PAINEL_ESQUERDA, PAINEL_TOPO)
-	_painel.size = _conteudo().size + Vector2(PAINEL_ESQUERDA + PAINEL_DIREITA, PAINEL_TOPO + PAINEL_BASE)
+	var caixa := UiHelpers.rect_painel(_conteudo())
+	_painel.position = caixa.position
+	_painel.size = caixa.size
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, visible_size.y)
 	_titulo.position = Vector2(0.0, y0)
@@ -258,7 +256,7 @@ func rect_slider(canal: int) -> Rect2:
 	return _rects[canal]
 
 
-# Retangulo do painel atras do bloco (conteudo + margens 9-slice).
+# Retangulo do painel atras do bloco (conteudo + margens de `UiHelpers.rect_painel`).
 func rect_painel() -> Rect2:
 	return Rect2(_painel.position, _painel.size)
 
@@ -363,7 +361,7 @@ func _altura_bloco() -> float:
 
 
 # Item aparece na tela: o slider de Sensibilidade so com o modo Flick (A) ativo (decisao 2a do G1). Em Joy invisivel (B) o bloco volta a
-# 520 px e a ordem de foco passa de SFX direto a Toque.
+# 448 px e a ordem de foco passa de SFX direto a Toque.
 func _visivel(item: int) -> bool:
 	return item != Item.SENSIBILIDADE or Global.get_touch_mode() == TouchMode.Modo.A
 

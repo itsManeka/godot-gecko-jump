@@ -29,28 +29,29 @@ func _free_stage() -> void:
 	_stage.queue_free()
 	await wait_frames(1)
 
-# C72: com safe.position.y = 0 o menu ocupa os y do bloco centrado da spec 5.3 em 360x640 (y0 = 42), valores literais da tabela.
+# C72: com safe.position.y = 0 o menu ocupa os y da tabela da spec 5.3 em 360x640 (Play y 272), valores literais da tabela.
 func test_menu_mantem_y_de_360x640_sem_safe_area() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	assert_eq(MenuLayout.PLAY_TAMANHO, Vector2(248.0, 72.0), "Play 248x72 da tabela")
-	assert_almost_eq(_rect("Play").position.y, 158.0, 0.001, "Play top")
-	assert_almost_eq(_rect("Play").end.y, 230.0, 0.001, "Play bottom (72 px, a margem de conteudo zerada nao deixa o texto crescer o botao)")
-	assert_almost_eq(_rect("Last").position.y, 320.0, 0.001, "Last top")
-	assert_almost_eq(_rect("Last").end.y, 354.0, 0.001, "Last bottom")
-	assert_almost_eq(_rect("Best").position.y, 358.0, 0.001, "Best top")
-	assert_almost_eq(_rect("Best").end.y, 392.0, 0.001, "Best bottom")
+	assert_eq(MenuLayout.PLAY_TAMANHO, Vector2(296.0, 72.0), "Play 296x72 da tabela")
+	assert_almost_eq(_rect("Play").position.y, 272.0, 0.001, "Play top")
+	assert_almost_eq(_rect("Play").end.y, 344.0, 0.001, "Play bottom (72 px, a margem de conteudo zerada nao deixa o texto crescer o botao)")
+	assert_almost_eq(_rect("Last").position.y, 554.0, 0.001, "Last top")
+	assert_almost_eq(_rect("Last").end.y, 588.0, 0.001, "Last bottom")
+	assert_almost_eq(_rect("Best").position.y, 592.0, 0.001, "Best top")
+	assert_almost_eq(_rect("Best").end.y, 626.0, 0.001, "Best bottom")
 
-# C73: safe area com position.y = 60 (U = 580, y0 = 72): Pontos desloca 60 e o bloco do menu, centrado, desloca 30.
-func test_safe_area_desloca_hud_e_menu_conforme_a_origem_do_bloco() -> void:
+# C73: safe area com position.y = 60 (U = 580): Pontos desloca 60; o Play e o card, ancorados no fim da safe area em
+# 360x640, ficam onde estavam; o Logo, centrado no espaco acima do Modo, desloca 30.
+func test_safe_area_desloca_o_hud_e_o_logo_e_o_menu_fica_ancorado_no_play() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	var base := {}
-	for nome in ["Pontos", "Play", "Last", "Best"]:
+	for nome in ["Pontos", "Logo", "Play", "Last", "Best"]:
 		base[nome] = _rect(nome)
 	_stage.apply_layout(Vector2(360.0, 640.0), Rect2(0.0, 60.0, 360.0, 580.0))
-	for nome in ["Pontos", "Play", "Last", "Best"]:
+	for nome in ["Pontos", "Logo", "Play", "Last", "Best"]:
 		var antes: Rect2 = base[nome]
 		var depois := _rect(nome)
-		var deslocamento: float = 60.0 if nome == "Pontos" else 30.0
+		var deslocamento: float = 60.0 if nome == "Pontos" else (30.0 if nome == "Logo" else 0.0)
 		assert_almost_eq(depois.position.y - antes.position.y, deslocamento, 0.001, "%s desloca %s" % [nome, deslocamento])
 		assert_almost_eq(depois.size.y, antes.size.y, 0.001, "%s mantem a altura" % nome)
 		assert_almost_eq(depois.position.x, antes.position.x, 0.001, "%s mantem x" % nome)
@@ -107,13 +108,72 @@ func test_c1113_pontos_oculto_no_menu_e_visivel_com_a_partida_iniciada() -> void
 	assert_true(_stage.started, "o Play inicia a partida")
 	assert_true(_stage.pointslabel.visible, "Pontos visivel com started == true")
 
-# C1112: Play 248x72 normal e 296x72 com "Ja jogado hoje" (desabilitado) na Stage real, centrado na largura util.
-func test_c1112_play_da_stage_tem_248x72_e_296x72_no_estado_do_dia() -> void:
+func _logo() -> Control:
+	return _stage.get_node("CanvasLayer/Logo") as Control
+
+# C1132 [mutacao]: Logo visivel exatamente quando o Play do menu esta visivel: so no menu.
+func test_c1132_logo_visivel_no_menu_e_oculto_com_a_partida_em_curso() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	assert_eq(_rect("Play"), Rect2(56.0, 158.0, 248.0, 72.0), "Play normal x[56,304] y[158,230]")
+	assert_true(_logo().visible, "Logo visivel no menu")
+	assert_eq(_logo().visible, _stage.playbutton.visible, "Logo segue a visibilidade do Play no menu")
+	_stage._on_Play_button_down()
+	assert_true(_stage.started, "fixture: partida iniciada")
+	assert_false(_logo().visible, "Logo oculto com a partida em curso")
+	assert_eq(_logo().visible, _stage.playbutton.visible, "Logo segue a visibilidade do Play com a partida em curso")
+
+# C1132: com a pausa aberta o Logo segue oculto.
+func test_c1132_logo_oculto_com_a_pausa_aberta() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_stage._on_Play_button_down()
+	assert_true(_stage._pausar(), "fixture: a pausa abriu")
+	assert_false(_logo().visible, "Logo oculto com a pausa aberta")
+	get_tree().paused = false
+
+# C1132: com o seletor de modos aberto o Logo some e volta ao fechar.
+func test_c1132_logo_oculto_com_o_seletor_de_modos_aberto() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_stage._abrir_modos_do_menu()
+	assert_true(_stage.modos_screen.esta_aberta(), "fixture: seletor aberto")
+	assert_false(_logo().visible, "Logo oculto com o seletor aberto")
+	assert_eq(_logo().visible, _stage.playbutton.visible, "Logo segue a visibilidade do Play com o seletor aberto")
+	_stage._fechar_modos(GameModes.de_id(Global.get_modo_jogo()))
+	assert_true(_logo().visible, "Logo volta ao fechar o seletor")
+
+# C1132: com as Opcoes do menu abertas o Logo some e volta ao voltar.
+func test_c1132_logo_oculto_com_as_opcoes_do_menu_abertas() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_stage._abrir_opcoes_do_menu()
+	assert_true(_stage.options_screen.esta_aberta(), "fixture: Opcoes abertas")
+	assert_false(_logo().visible, "Logo oculto com as Opcoes do menu abertas")
+	_stage.options_screen.voltar.emit()
+	assert_true(_logo().visible, "Logo volta ao voltar das Opcoes")
+
+# C1132: no tutorial (aberto ao iniciar a 1a partida) o Logo segue oculto.
+func test_c1132_logo_oculto_no_tutorial() -> void:
+	Global.tutorial_visto_espelho = false
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_stage._on_Play_button_down()
+	assert_true(_stage.tutorial_card.esta_aberto(), "fixture: o tutorial abriu")
+	assert_false(_logo().visible, "Logo oculto com o tutorial aberto")
+
+# C1132: depois do game over a Stage recarregada nasce no menu com o Logo visivel.
+func test_c1132_logo_volta_ao_menu_apos_o_game_over() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_stage._on_Play_button_down()
+	assert_false(_logo().visible, "fixture: Logo oculto na partida")
+	await _free_stage()
+	Global.iniciado = false
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	assert_false(_stage.started, "a Stage nova nasce no menu")
+	assert_true(_logo().visible, "Logo visivel na Stage nova")
+
+# C1112: Play 296x72 normal e com "Ja jogado hoje" (desabilitado) na Stage real, centrado na largura util.
+func test_c1112_play_da_stage_tem_296x72_normal_e_no_estado_do_dia() -> void:
+	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	assert_eq(_rect("Play"), Rect2(32.0, 272.0, 296.0, 72.0), "Play normal x[32,328] y[272,344]")
 	_stage._ui_dia_bloqueada = true
 	_stage.apply_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	assert_eq(_rect("Play"), Rect2(32.0, 158.0, 296.0, 72.0), "Play estendido x[32,328] y[158,230]")
+	assert_eq(_rect("Play"), Rect2(32.0, 272.0, 296.0, 72.0), "Play estendido x[32,328] y[272,344]")
 
 # C829: faixa de derrota 360x40 em (180, 660) e a ponte publica a largura jogavel 360.
 func test_c829_check_player_2x_e_ponte_publica_largura_360() -> void:

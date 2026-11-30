@@ -125,7 +125,7 @@ func test_c1114_logo_ignora_mouse_faixa_e_painel_e_button_tres_saiu() -> void:
 	var logo := _no("Logo") as TextureRect
 	assert_not_null(logo, "Logo e um TextureRect")
 	assert_eq(logo.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Logo ignora mouse/toque")
-	assert_eq(logo.get_global_rect(), Rect2(24.0, 42.0, 312.0, 96.0), "Logo x[24,336] y[42,138]")
+	assert_eq(logo.get_global_rect(), Rect2(24.0, 50.0, 312.0, 96.0), "Logo x[24,336] y[50,146]")
 	assert_false(_no("FaixaPlacar") is ColorRect, "FaixaPlacar nao e ColorRect")
 	assert_true(_no("FaixaPlacar").get_theme_stylebox("panel") is StyleBoxTexture, "FaixaPlacar e painel texturizado")
 	assert_false(FileAccess.get_file_as_string(STAGE).contains("Button.tres"), "Stage.tscn nao referencia Button.tres")

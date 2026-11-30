@@ -98,6 +98,15 @@ func test_novo_label_desenho_do_pause_overlay() -> void:
 	assert_eq(l.get_theme_constant("outline_size"), 2)
 
 
+func test_novo_rotulo_botao_escuro_sem_contorno_e_rect_painel_simetrico() -> void:
+	var l: Label = autofree(UiHelpers.novo_rotulo_botao("Play", 32))
+	assert_eq(l.get_theme_color("font_color"), UiHelpers.COR_ROTULO_BOTAO)
+	assert_eq(l.get_theme_constant("outline_size"), 0)
+	assert_eq(l.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
+	var caixa := UiHelpers.rect_painel(Rect2(32.0, 100.0, 296.0, 400.0))
+	assert_eq(caixa, Rect2(8.0, 84.0, 344.0, 434.0), "margens 24/24 nos lados, 16 no topo e 18 na base")
+
+
 func test_novo_label_alinhamento_explicito_das_opcoes() -> void:
 	var esq: Label = autofree(UiHelpers.novo_label("Music", 16, 1, HORIZONTAL_ALIGNMENT_LEFT))
 	var dir: Label = autofree(UiHelpers.novo_label("", 16, 1, HORIZONTAL_ALIGNMENT_RIGHT))

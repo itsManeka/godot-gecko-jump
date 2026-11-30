@@ -1,20 +1,20 @@
 class_name OpcoesBotao
 extends CanvasLayer
 
-# Botao "Opcoes" do menu (direcao de arte 5.3): 264x52 abaixo do card do placar, so com o jogo nao iniciado. Montado por codigo;
+# Botao "Opcoes" do menu (direcao de arte 5.3): 296x52 abaixo do Play, so com o jogo nao iniciado. Montado por codigo;
 # a Stage o instancia como filho (o `_input` dos filhos chega antes do da Stage, entao o toque no botao e consumido
 # antes de iniciar a partida), injeta o layout (`aplicar_layout`) e liga `acionado` a tela de Opcoes. Aciona ao soltar
-# com o dedo dentro do retangulo (7.3). Teclado/joypad: o foco chega do Modo (a Stage liga `foco_abaixo` do Modo a
-# `focar`; marcador `>` + moldura), `ui_accept` aciona, `ui_up` devolve o foco ao Modo (`foco_acima`). A Stage controla a visibilidade.
+# com o dedo dentro do retangulo (7.3). Teclado/joypad: `ui_down` leva o foco do Play ate aqui (marcador `>` + moldura),
+# `ui_accept` aciona e `ui_up` devolve o foco ao Play. A Stage controla a visibilidade.
 
 # Disparado ao soltar o dedo dentro do retangulo, ou por `ui_accept` com o foco no botao.
 signal acionado
-# ui_up com o foco no botao: o foco sobe para o Modo (a Stage liga este sinal ao `focar` dele).
-signal foco_acima
+# `ui_up` devolveu o foco ao Play. A seta para cima tambem e `jump`: a Stage usa o sinal para nao iniciar a partida
+# com essa mesma tecla segurada.
+signal foco_por_tecla
 
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
-const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1
 
@@ -24,7 +24,7 @@ const ALTURA: float = MenuLayout.OPCOES_TAMANHO.y
 const TOPO: float = MenuLayout.Y_OPCOES
 const LARGURA_TELA: float = 360.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TEXTO: int = 2
+const CONTORNO_TEXTO: int = UiHelpers.CONTORNO_ROTULO_BOTAO
 const TEXTO: String = "Opcoes"
 
 var _rect: Rect2 = MenuLayout.opcoes(Vector2(LARGURA_TELA, 640.0), Rect2(0.0, 0.0, LARGURA_TELA, 640.0))
@@ -34,6 +34,8 @@ var _rotulo: Label
 var _dedo: int = -1
 var _pressed: bool = false
 var _foco: bool = false
+# Injetado pela Stage: true quando outro botao do menu (Modo) tem o foco; o `ui_down` dele nao leva o foco ao Opcoes.
+var foco_alheio: Callable = Callable()
 
 
 func _ready() -> void:
@@ -47,16 +49,7 @@ func _ready() -> void:
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	add_child(_painel)
-	_rotulo = Label.new()
-	_rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_rotulo.focus_mode = Control.FOCUS_NONE
-	_rotulo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_rotulo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_rotulo.add_theme_font_override("font", FONTE)
-	_rotulo.add_theme_font_size_override("font_size", TAMANHO_TEXTO)
-	_rotulo.add_theme_color_override("font_color", COR_TEXTO)
-	_rotulo.add_theme_color_override("font_outline_color", COR_CONTORNO)
-	_rotulo.add_theme_constant_override("outline_size", CONTORNO_TEXTO)
+	_rotulo = UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
 	_painel.add_child(_rotulo)
 	_aplicar_rect()
 
@@ -144,20 +137,27 @@ func cancelar() -> void:
 func _tratar_acao(event: InputEvent) -> bool:
 	if event is InputEventKey and (event as InputEventKey).echo:
 		return false
-	# Sem foco: nada a fazer. O foco chega pelo Modo (ui_down do Modo), nunca direto do Play.
+	# Sem foco: so o ui_down do Play (com nenhum outro botao focado) traz o foco para ca.
 	if not _foco:
+		var alheio: bool = foco_alheio.is_valid() and bool(foco_alheio.call())
+		if event.is_action_pressed("ui_down") and not alheio:
+			UiSfx.focus()
+			focar(true)
+			return true
 		return false
+	# A seta para cima e `ui_up` e `jump` ao mesmo tempo: trata antes da guarda de `jump`, devolve o foco ao Play e
+	# avisa a Stage para nao iniciar a partida com a tecla ainda segurada.
+	if event.is_action_pressed("ui_up"):
+		UiSfx.focus()
+		focar(false)
+		foco_por_tecla.emit()
+		return true
 	# Espaco e `jump` e `ui_accept` ao mesmo tempo: com foco no botao ele inicia a partida (Stage), nao reabre Opcoes.
 	if event.is_action("jump"):
 		return false
 	if event.is_action_pressed("ui_accept"):
 		UiSfx.click()
 		acionado.emit()
-		return true
-	if event.is_action_pressed("ui_up"):
-		UiSfx.focus()
-		focar(false)
-		foco_acima.emit()
 		return true
 	return false
 

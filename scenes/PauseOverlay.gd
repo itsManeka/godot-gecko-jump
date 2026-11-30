@@ -1,10 +1,10 @@
 class_name PauseOverlay
 extends CanvasLayer
 
-# Overlay de pausa (handoff 9): fundo COR_FUNDO_TELA, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco de 118 px
-# centrado na safe area; f527 T6 (D5): com a regra do modo permitindo saida o bloco cresce para 158 px e ganha o
-# terceiro botao `Sair` (mesmo estilo 112x32 e espaco de 8 px). Montado por codigo; a Stage o instancia e injeta o
-# layout (`aplicar_layout`).
+# Overlay de pausa (handoff 9): fundo COR_FUNDO_TELA, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco
+# de 236 px centrado na safe area; f527 T6 (D5): com a regra do modo permitindo saida o bloco cresce para 316 px e
+# ganha o terceiro botao `Sair` (mesmo estilo 224x64 e espaco de 16 px). O painel (UiHelpers.rect_painel) envolve o
+# bloco com margens iguais dos dois lados. Montado por codigo; a Stage o instancia e injeta o layout (`aplicar_layout`).
 # `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque e consumido; toque no fundo nao retoma;
 # cada botao aciona ao soltar com o dedo dentro do retangulo (9.3, 7.3). Esc/P (acao `pause`) = Continuar.
 
@@ -33,15 +33,8 @@ const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
 const TAMANHO_CONTINUAR: int = UiHelpers.TAMANHO_TEXTO
 const TAMANHO_OPCOES: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TITULO: int = 4
-const CONTORNO_BOTAO: int = 2
 # Acima do botao de pausa (7.4)
 const CAMADA: int = 10
-
-# Margens 9-slice do painel do kit (esquerda 27, direita 16, topo 16, base 18)
-const PAINEL_ESQUERDA: float = 27.0
-const PAINEL_DIREITA: float = 16.0
-const PAINEL_TOPO: float = 16.0
-const PAINEL_BASE: float = 18.0
 
 const TEXTO_TITULO: String = "Pausado"
 const TEXTOS: Array[String] = ["Continuar", "Opcoes", "Sair"]
@@ -85,7 +78,7 @@ func _ready() -> void:
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
 	add_child(_painel)
-	_titulo =UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
+	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
 	add_child(_titulo)
 	for b in [Botao.CONTINUAR, Botao.OPCOES, Botao.SAIR]:
 		var moldura := Panel.new()
@@ -101,8 +94,7 @@ func _ready() -> void:
 		add_child(painel)
 		_paineis.append(painel)
 		var tamanho := TAMANHO_CONTINUAR if b == Botao.CONTINUAR else TAMANHO_OPCOES
-		var rotulo := UiHelpers.novo_label(TEXTOS[b], tamanho, CONTORNO_BOTAO)
-		rotulo.add_theme_color_override("font_color", UiHelpers.COR_ROTULO_BOTAO)
+		var rotulo := UiHelpers.novo_rotulo_botao(TEXTOS[b], tamanho)
 		painel.add_child(rotulo)
 		_rotulos.append(rotulo)
 	_atualizar_visual()
@@ -152,8 +144,9 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_conteudo = Rect2(x0, y0, BOTAO_LARGURA, altura)
 	if _fundo == null:
 		return
-	_painel.position = _conteudo.position - Vector2(PAINEL_ESQUERDA, PAINEL_TOPO)
-	_painel.size = _conteudo.size + Vector2(PAINEL_ESQUERDA + PAINEL_DIREITA, PAINEL_TOPO + PAINEL_BASE)
+	var caixa := UiHelpers.rect_painel(_conteudo)
+	_painel.position = caixa.position
+	_painel.size = caixa.size
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, visible_size.y)
 	_titulo.position = Vector2(0.0, y0)
@@ -169,7 +162,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_atualizar_visual()
 
 
-# Retangulo do painel atras do bloco (conteudo + margens 9-slice).
+# Retangulo do painel atras do bloco (conteudo + margens de `UiHelpers.rect_painel`).
 func rect_painel() -> Rect2:
 	return Rect2(_painel.position, _painel.size)
 

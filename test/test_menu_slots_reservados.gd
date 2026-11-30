@@ -141,7 +141,8 @@ func test_c1126_folga_vertical_de_12px_entre_blocos_disjuncao_e_safe_area() -> v
 				assert_false(r.intersects(blocos[nomes[j]]), "%s: %s x %s disjuntos" % [v[0], nomes[i], nomes[j]])
 		var estendido: Rect2 = MenuLayout.play(vis, safe, true)
 		assert_true(safe.encloses(estendido), "%s: Play estendido dentro da safe area" % v[0])
-		assert_gte(MenuLayout.modo(vis, safe).position.y - estendido.end.y, FOLGA_VERTICAL, "%s: Play estendido x Modo" % v[0])
+		assert_gte(estendido.position.y - MenuLayout.modo(vis, safe).end.y, FOLGA_VERTICAL, "%s: Modo x Play estendido" % v[0])
+		assert_gte(MenuLayout.opcoes(vis, safe).position.y - estendido.end.y, FOLGA_VERTICAL, "%s: Play estendido x Opcoes" % v[0])
 
 
 # C1127: alvos interativos (Play, Modo, Opcoes, Pausa) >= 48x48 e separados por >= 2 px.
@@ -182,6 +183,35 @@ func test_c1128_contraste_do_rotulo_sobre_o_pixel_real_do_corpo_do_kit() -> void
 	var painel: Color = _pixel_do_corpo(UiHelpers.TEX_PAINEL)
 	for nome in ["Last", "Best"]:
 		_afere("%s sobre painel" % nome, _no(nome).get_theme_color("font_color"), painel)
+
+
+# C1136: rotulo escuro (#052018) sobre corpo de botao texturizado sai sem contorno; texto claro sobre fundo escuro mantem.
+func test_c1136_rotulo_escuro_do_botao_sai_sem_contorno_e_texto_claro_mantem_o_contorno() -> void:
+	var escuros: Dictionary = {
+		"Play": _no("Play"),
+		"Modo": _stage.modo_botao._rotulo,
+		"Opcoes": _stage.opcoes_botao._rotulo,
+	}
+	for i in _stage.pause_overlay._rotulos.size():
+		escuros["Pausa botao %d" % i] = _stage.pause_overlay._rotulos[i]
+	for i in _stage.options_screen._botao_rotulos.size():
+		var rotulo: Label = _stage.options_screen._botao_rotulos[i]
+		if rotulo != null:
+			escuros["Opcoes tela botao %d" % i] = rotulo
+	assert_eq(escuros.size(), 3 + 3 + 3, "C1136: Play, Modo, Opcoes, 3 da pausa e 3 da tela de opcoes")
+	for nome in escuros:
+		var c: Control = escuros[nome]
+		assert_eq(c.get_theme_color("font_color"), UiHelpers.COR_ROTULO_BOTAO, "C1136: %s usa o rotulo escuro" % nome)
+		assert_eq(c.get_theme_constant("outline_size"), 0, "C1136: %s sem contorno (outline_size 0)" % nome)
+	var claros: Dictionary = {
+		"Last": _no("Last"),
+		"Best": _no("Best"),
+		"titulo da pausa": _stage.pause_overlay._titulo,
+		"titulo das opcoes": _stage.options_screen._titulo,
+	}
+	for nome in claros:
+		var c: Control = claros[nome]
+		assert_gt(c.get_theme_constant("outline_size"), 0, "C1136: %s (texto claro sobre fundo escuro) mantem o contorno" % nome)
 
 
 func _stylebox_flat_em(no: Node, achados: Array[String]) -> void:

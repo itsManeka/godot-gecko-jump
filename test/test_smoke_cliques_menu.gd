@@ -1,16 +1,24 @@
 extends GutTest
-## Cliques por coordenada dos roteiros de smoke (test/smoke/*.smoke.json) x retangulos reais do menu do Stage instanciado
-## em 360x640 sem entalhe (Modo, Opcoes e Play pelos nodes, nunca pela MenuLayout nem por literal). Clique de overlay
+## Entradas por coordenada dos roteiros de smoke (test/smoke/*.smoke.json) no menu x retangulos reais do Stage instanciado
+## no viewport de cada roteiro (Modo, Opcoes e Play pelos nodes, nunca pela MenuLayout nem por literal). Entrada de overlay
 ## (seletor de modos, pausa, opcoes, card do tutorial) tem coordenadas proprias e fica fora da conferencia do menu.
+##
+## Viewport (px) -> espaco logico: stretch `viewport`, `keep_width`, escala inteira (project.godot): escala = menor entre
+## floor(w / 360) e floor(h / 640), minimo 1; logico = (360, h / escala); sobra de janela vira barra centrada. Os roteiros
+## que tocam o menu usam 360x640 (escala 1) e 720x1280 (escala 2), sem barra; nos demais viewports o Stage so e instanciado.
 
 const STAGE: String = "res://scenes/Stage.tscn"
 const PASTA: String = "res://test/smoke/"
-const VISIVEL: Vector2 = Vector2(360.0, 640.0)
-const SAFE: Rect2 = Rect2(0.0, 0.0, 360.0, 640.0)
+const LARGURA_LOGICA: float = 360.0
+const ALTURA_LOGICA_BASE: float = 640.0
 const TOLERANCIA_CENTRO: float = 1.0
+const VIEWPORTS_DOS_SMOKES: Array[Vector2i] = [
+	Vector2i(360, 640), Vector2i(720, 1280), Vector2i(1080, 2400), Vector2i(1080, 2772), Vector2i(1170, 2532),
+	Vector2i(1280, 720), Vector2i(1920, 1080),
+]
 
-# Roteiro -> alvos do menu que ele clica (cada um tem de ser clicado ao menos 1x; clique em outro alvo reprova)
-const ROTEIROS_DE_MENU: Dictionary = {
+# Roteiro -> alvos do menu que ele toca (cada um tem de ser tocado ao menos 1x; toque em outro alvo reprova)
+const ALVOS_POR_ROTEIRO: Dictionary = {
 	"modos": ["modo"],
 	"modo-zen": ["modo"],
 	"modo-diario": ["modo", "play"],
@@ -20,39 +28,43 @@ const ROTEIROS_DE_MENU: Dictionary = {
 	"opcoes-persistencia": ["opcoes"],
 	"tutorial-reabertura": ["opcoes"],
 	"fundo-nevoa": ["modo"],
+	"toque": ["play"],
+	"toque-modo-a": ["play"],
+	"toque-modo-b": ["play"],
+	"camera-cruza-limite": ["play"],
+	"dica-toque": ["play"],
+	"dica-toque-a": ["play"],
 }
-# Roteiros que nao clicam no menu: nenhum clique deles pode cair em Modo, Opcoes ou Play
-const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutorial", "dica-toque", "dica-toque-a"]
+# Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
+const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "dica-toque", "dica-toque-a"]
+# Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play
+const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutorial", "gecko"]
 # Overlays (geometria mantida): seta e OK do seletor, slider/Voltar/Ver tutorial das Opcoes, Pular do card, Retomar,
 # Opcoes e Sair da pausa, botao de pausa
 const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
-	Vector2i(328, 240), Vector2i(180, 518), Vector2i(20, 308), Vector2i(180, 548), Vector2i(180, 468),
+	Vector2i(328, 240), Vector2i(180, 518), Vector2i(20, 320), Vector2i(180, 516), Vector2i(180, 452),
 	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
 ]
 
-var _stage: Node
-var _rects: Dictionary = {}
+# Ordem dos `click` de cada roteiro que passa pelas Opcoes (modo de toque B, o padrao): alvo de cada um. "sfx" e slider
+# (toque em x = 20 zera o volume: so precisa cair dentro da area); os demais caem no centro do botao.
+const ALVOS_OPCOES_POR_ROTEIRO: Dictionary = {
+	"opcoes": ["opcoes_menu", "sfx", "voltar", "pausa_opcoes", "voltar", "pausa_continuar"],
+	"opcoes-persistencia": ["opcoes_menu", "sfx", "voltar"],
+	"tutorial-reabertura": [
+		"opcoes_menu", "ver_tutorial", "tutorial_voltar", "voltar", "pausa_opcoes", "ver_tutorial", "tutorial_voltar", "voltar",
+		"pausa_continuar",
+	],
+}
+
+var _rects_por_viewport: Dictionary = {}
 
 
 func before_each() -> void:
 	Global.tutorial_visto_espelho = true
 	Global.platforms = []
 	Global.iniciado = false
-	_stage = add_child_autofree(load(STAGE).instantiate())
-	var scroll: Node = _stage.get_node("ScrollLevel")
-	_stage.remove_child(scroll)
-	scroll.free()
-	_stage.apply_layout(VISIVEL, SAFE)
-	_rects = {
-		"modo": _stage.modo_botao.rect_botao(),
-		"opcoes": _stage.opcoes_botao.rect_botao(),
-	}
-	# Play no estado do Diario ja jogado (estendido, 296x72): o rect real vem do node apos o layout
-	_stage._ui_dia_bloqueada = true
-	_stage.apply_layout(VISIVEL, SAFE)
-	_rects["play"] = (_stage.get_node("CanvasLayer/Play") as Control).get_global_rect()
-	_stage._ui_dia_bloqueada = false
-	_stage.apply_layout(VISIVEL, SAFE)
+	_rects_por_viewport = {}
 
 
 func after_each() -> void:
@@ -60,81 +72,283 @@ func after_each() -> void:
 	Global.iniciado = false
 
 
-func _cliques(nome: String) -> Array[Vector2i]:
+func _geometria(vp: Vector2i) -> Dictionary:
+	var escala: int = maxi(1, mini(int(floorf(float(vp.x) / LARGURA_LOGICA)), int(floorf(float(vp.y) / ALTURA_LOGICA_BASE))))
+	var logico := Vector2(LARGURA_LOGICA, floorf(float(vp.y) / float(escala)))
+	var origem := (Vector2(vp) - logico * float(escala)) / 2.0
+	return {"escala": float(escala), "logico": logico, "origem": origem}
+
+
+func _para_logico(vp: Vector2i, px: Vector2) -> Vector2:
+	var g: Dictionary = _geometria(vp)
+	return (px - (g["origem"] as Vector2)) / (g["escala"] as float)
+
+
+func _nova_stage(vp: Vector2i) -> Node:
+	var logico: Vector2 = _geometria(vp)["logico"]
+	var stage: Node = add_child_autofree(load(STAGE).instantiate())
+	var scroll: Node = stage.get_node("ScrollLevel")
+	stage.remove_child(scroll)
+	scroll.free()
+	stage.apply_layout(logico, Rect2(Vector2.ZERO, logico))
+	return stage
+
+
+func _rects(vp: Vector2i) -> Dictionary:
+	if _rects_por_viewport.has(vp):
+		return _rects_por_viewport[vp]
+	var stage: Node = _nova_stage(vp)
+	var rects: Dictionary = {
+		"modo": stage.modo_botao.rect_botao(),
+		"opcoes": stage.opcoes_botao.rect_botao(),
+		"play": (stage.get_node("CanvasLayer/Play") as Control).get_global_rect(),
+	}
+	_rects_por_viewport[vp] = rects
+	return rects
+
+
+func _nomes_dos_smokes() -> Array[String]:
+	var saida: Array[String] = []
+	var dir := DirAccess.open(PASTA)
+	assert_not_null(dir, "pasta de roteiros abre")
+	if dir == null:
+		return saida
+	for arquivo in dir.get_files():
+		if arquivo.ends_with(".smoke.json"):
+			saida.append(arquivo.trim_suffix(".smoke.json"))
+	saida.sort()
+	return saida
+
+
+func _spec(nome: String) -> Dictionary:
 	var arquivo := FileAccess.open(PASTA + nome + ".smoke.json", FileAccess.READ)
 	assert_not_null(arquivo, "roteiro %s abre" % nome)
-	var saida: Array[Vector2i] = []
 	if arquivo == null:
-		return saida
+		return {}
 	var spec: Variant = JSON.parse_string(arquivo.get_as_text())
 	assert_true(spec is Dictionary, "roteiro %s parseia como objeto" % nome)
 	if not (spec is Dictionary):
-		return saida
-	for passo in (spec as Dictionary).get("steps", []):
-		if passo is Dictionary and (passo as Dictionary).has("click"):
-			var c: Array = (passo as Dictionary)["click"]
-			saida.append(Vector2i(int(c[0]), int(c[1])))
+		return {}
+	return spec as Dictionary
+
+
+func _viewport_do(spec: Dictionary) -> Vector2i:
+	var v: Array = spec.get("viewport", [])
+	return Vector2i(int(v[0]), int(v[1]))
+
+
+## Pontos de tela (px do viewport do roteiro) que um passo toca: click/tap/hold = 1 ponto; drag = inicio e fim; touches = `from` de cada dedo.
+func _pontos(passo: Dictionary) -> Array[Vector2]:
+	var saida: Array[Vector2] = []
+	for chave in ["click", "tap", "hold"]:
+		if passo.has(chave):
+			var c: Array = passo[chave]
+			saida.append(Vector2(float(c[0]), float(c[1])))
+	if passo.has("drag"):
+		var d: Array = passo["drag"]
+		saida.append(Vector2(float(d[0]), float(d[1])))
+		saida.append(Vector2(float(d[2]), float(d[3])))
+	if passo.has("touches"):
+		for dedo in passo["touches"]:
+			var f: Array = (dedo as Dictionary)["from"]
+			saida.append(Vector2(float(f[0]), float(f[1])))
 	return saida
 
 
-func _cliques_de_menu(nome: String) -> Array[Vector2i]:
-	var saida: Array[Vector2i] = []
-	for c in _cliques(nome):
-		if not CLIQUES_DE_OVERLAY.has(c):
-			saida.append(c)
+func _acao(passo: Dictionary) -> String:
+	for chave in ["click", "tap", "hold", "drag", "touches"]:
+		if passo.has(chave):
+			return chave
+	return ""
+
+
+## Entradas de ponteiro feitas com o jogo no menu (antes do 1o `state playing`, e de novo depois de `state menu`/`reload`).
+func _entradas_de_menu(spec: Dictionary) -> Array[Dictionary]:
+	var saida: Array[Dictionary] = []
+	var em_menu: bool = true
+	var passos: Array = spec.get("steps", [])
+	for i in passos.size():
+		var passo: Dictionary = passos[i]
+		if passo.has("expect"):
+			var estado: Variant = (passo["expect"] as Dictionary).get("state", null)
+			if estado is String and estado == "menu":
+				em_menu = true
+			elif estado is String and (estado == "playing" or estado == "lost"):
+				em_menu = false
+			continue
+		if passo.has("reload"):
+			em_menu = true
+			continue
+		if not em_menu:
+			continue
+		for p in _pontos(passo):
+			saida.append({"i": i, "acao": _acao(passo), "px": p})
 	return saida
 
 
-## Alvo do menu cujo retangulo real contem o clique E cujo centro esta a no maximo TOLERANCIA_CENTRO dele; "" se nenhum.
+func _e_overlay(entrada: Dictionary, vp: Vector2i) -> bool:
+	if entrada["acao"] != "click":
+		return false
+	return CLIQUES_DE_OVERLAY.has(Vector2i(_para_logico(vp, entrada["px"] as Vector2).round()))
+
+
+## Alvo do menu cujo retangulo real contem o ponto E cujo centro esta a no maximo TOLERANCIA_CENTRO dele; "" se nenhum.
 ## So estar dentro nao basta: o (180,250) antigo do Modo ainda cai dentro do botao novo, mas longe do centro.
-func _alvo_no_centro(clique: Vector2i) -> String:
-	var p := Vector2(clique)
-	for nome in _rects:
-		var r: Rect2 = _rects[nome]
+func _alvo_no_centro(rects: Dictionary, p: Vector2) -> String:
+	for nome in rects:
+		var r: Rect2 = rects[nome]
 		var centro: Vector2 = r.get_center()
 		if r.has_point(p) and absf(p.x - centro.x) <= TOLERANCIA_CENTRO and absf(p.y - centro.y) <= TOLERANCIA_CENTRO:
 			return nome
 	return ""
 
 
-func _alvo_que_contem(p: Vector2) -> String:
-	for nome in _rects:
-		if (_rects[nome] as Rect2).has_point(p):
+func _alvo_que_contem(rects: Dictionary, p: Vector2) -> String:
+	for nome in rects:
+		if (rects[nome] as Rect2).has_point(p):
 			return nome
 	return ""
 
 
-# C1130: cada click de menu dos roteiros cai no retangulo real do botao instanciado (e no seu centro); (180,250) antigo falha.
+## Entrada que inicia a partida: o ultimo passo de entrada (ponteiro ou tecla) antes do 1o `state playing`, se for toque/clique
+## fora de overlay. {} quando a partida inicia pela tecla (ou nao ha entrada antes).
+func _entrada_que_inicia(spec: Dictionary) -> Dictionary:
+	var passos: Array = spec.get("steps", [])
+	var i_playing: int = -1
+	for i in passos.size():
+		var passo: Dictionary = passos[i]
+		if passo.has("expect"):
+			var estado: Variant = (passo["expect"] as Dictionary).get("state", null)
+			if estado is String and estado == "playing":
+				i_playing = i
+				break
+	if i_playing < 0:
+		return {}
+	var vp: Vector2i = _viewport_do(spec)
+	for i in range(i_playing - 1, -1, -1):
+		var passo: Dictionary = passos[i]
+		if passo.has("down") or passo.has("press"):
+			return {}
+		if passo.has("click") or passo.has("tap"):
+			var entrada: Dictionary = {"i": i, "acao": _acao(passo), "px": _pontos(passo)[0]}
+			if _e_overlay(entrada, vp):
+				return {}
+			return entrada
+	return {}
+
+
+# C1130: cada click/tap/drag de menu de TODOS os roteiros, no viewport de cada um, cai no retangulo real do botao do Stage
+# instanciado naquele viewport (e no seu centro); a coordenada da ordem anterior (Modo (180,272)) falha.
 func test_c1130_cada_click_de_menu_dos_smokes_cai_no_retangulo_real_do_botao() -> void:
-	for nome in ROTEIROS_DE_MENU:
-		var esperados: Array = ROTEIROS_DE_MENU[nome]
-		var cliques: Array[Vector2i] = _cliques_de_menu(nome)
-		assert_gt(cliques.size(), 0, "%s: o roteiro tem click de menu" % nome)
-		var alvos_clicados: Array[String] = []
-		for c in cliques:
-			var alvo: String = _alvo_no_centro(c)
-			assert_ne(alvo, "", "%s: click %s fora do centro de Modo, Opcoes e Play" % [nome, c])
-			if alvo != "":
-				assert_true(esperados.has(alvo), "%s: click %s cai em %s, alvo nao esperado do roteiro (%s)" % [nome, c, alvo, str(esperados)])
-				alvos_clicados.append(alvo)
-		for esperado in esperados:
-			assert_true(alvos_clicados.has(esperado), "%s: nenhum click no alvo %s" % [nome, esperado])
-
-
-# C1131: o click do Play do Diario cai no Play real (estendido); cliques de seletor/pausa seguem fora dos botoes do menu e
-# roteiros sem menu nao clicam em Modo, Opcoes nem Play.
-func test_c1131_cliques_do_play_do_diario_caem_no_play_real_e_os_de_pausa_nao_tocam_o_menu() -> void:
-	var play: Rect2 = _rects["play"]
-	assert_eq(play.size, Vector2(296.0, 72.0), "Play do Diario ja jogado e o estendido 296x72")
-	var no_play: int = 0
-	for c in _cliques_de_menu("modo-diario"):
-		if play.has_point(Vector2(c)):
-			no_play += 1
-	assert_gte(no_play, 1, "modo-diario clica no Play real %s" % play)
-	for c in [Vector2i(328, 240), Vector2i(180, 518), Vector2i(180, 326)]:
-		assert_eq(_alvo_que_contem(Vector2(c)), "", "clique de seletor/pausa %s nao cai em botao do menu" % c)
-	for nome in ROTEIROS_SEM_MENU:
-		for c in _cliques(nome):
-			if CLIQUES_DE_OVERLAY.has(c) or c.x >= VISIVEL.x or c.y >= VISIVEL.y:
+	var smokes: Array[String] = _nomes_dos_smokes()
+	assert_gt(smokes.size(), 40, "a pasta tem os roteiros de smoke")
+	var viewports_vistos: Array[Vector2i] = []
+	for nome in smokes:
+		var spec: Dictionary = _spec(nome)
+		var vp: Vector2i = _viewport_do(spec)
+		if not viewports_vistos.has(vp):
+			viewports_vistos.append(vp)
+		var rects: Dictionary = _rects(vp)
+		var alvos_tocados: Array[String] = []
+		for entrada in _entradas_de_menu(spec):
+			if _e_overlay(entrada, vp):
 				continue
-			assert_eq(_alvo_que_contem(Vector2(c)), "", "%s: click %s cai em botao do menu" % [nome, c])
+			var p: Vector2 = _para_logico(vp, entrada["px"] as Vector2)
+			var alvo: String = _alvo_no_centro(rects, p)
+			assert_ne(alvo, "", "%s (%dx%d): %s %s (logico %s) fora do centro de Modo, Opcoes e Play" % [nome, vp.x, vp.y, entrada["acao"], entrada["px"], p])
+			if alvo != "":
+				var esperados: Array = ALVOS_POR_ROTEIRO.get(nome, [])
+				assert_true(esperados.has(alvo), "%s: %s em %s, alvo nao esperado do roteiro (%s)" % [nome, entrada["acao"], alvo, str(esperados)])
+				alvos_tocados.append(alvo)
+		for esperado in ALVOS_POR_ROTEIRO.get(nome, []):
+			assert_true(alvos_tocados.has(esperado), "%s: nenhuma entrada no alvo %s" % [nome, esperado])
+	for vp in VIEWPORTS_DOS_SMOKES:
+		assert_true(viewports_vistos.has(vp), "algum roteiro usa o viewport %dx%d" % [vp.x, vp.y])
+	assert_eq(viewports_vistos.size(), VIEWPORTS_DOS_SMOKES.size(), "nenhum roteiro usa viewport fora da lista conferida")
+
+
+# C1131: o click do Play do Diario cai no Play real; cliques de seletor/pausa seguem validos (geometria mantida): o seletor
+# nao cai em botao do menu e a pausa so existe com o menu oculto; roteiros sem menu nao tocam Modo, Opcoes nem Play.
+func test_c1131_cliques_do_play_do_diario_caem_no_play_real_e_os_de_pausa_nao_tocam_o_menu() -> void:
+	var vp: Vector2i = Vector2i(360, 640)
+	var stage: Node = _nova_stage(vp)
+	stage._ui_dia_bloqueada = true
+	stage.apply_layout(Vector2(vp), Rect2(Vector2.ZERO, Vector2(vp)))
+	var play: Rect2 = (stage.get_node("CanvasLayer/Play") as Control).get_global_rect()
+	assert_eq(play.size, Vector2(296.0, 72.0), "Play do Diario ja jogado tem a largura de Modo/Opcoes (296x72)")
+	var no_play: int = 0
+	for entrada in _entradas_de_menu(_spec("modo-diario")):
+		var p: Vector2 = _para_logico(vp, entrada["px"] as Vector2)
+		if not _e_overlay(entrada, vp) and play.has_point(p) and absf(p.x - play.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - play.get_center().y) <= TOLERANCIA_CENTRO:
+			no_play += 1
+	assert_gte(no_play, 1, "modo-diario clica no centro do Play real %s" % play)
+	stage._ui_dia_bloqueada = false
+	stage.apply_layout(Vector2(vp), Rect2(Vector2.ZERO, Vector2(vp)))
+	var rects: Dictionary = _rects(vp)
+	for c in [Vector2i(328, 240), Vector2i(180, 518)]:
+		assert_eq(_alvo_que_contem(rects, Vector2(c)), "", "clique de seletor %s nao cai em botao do menu" % c)
+	# Pausa so existe com a partida em curso: o menu (Play, Modo, Opcoes) esta oculto, o clique (180,326) nao o toca
+	stage._mostrar_menu(false)
+	assert_false((stage.get_node("CanvasLayer/Play") as Control).visible, "pausa: Play oculto")
+	for nome in ROTEIROS_SEM_MENU:
+		var spec: Dictionary = _spec(nome)
+		var vp_sem: Vector2i = _viewport_do(spec)
+		var rects_sem: Dictionary = _rects(vp_sem)
+		for entrada in _entradas_de_menu(spec):
+			if _e_overlay(entrada, vp_sem):
+				continue
+			var p_sem: Vector2 = _para_logico(vp_sem, entrada["px"] as Vector2)
+			assert_eq(_alvo_que_contem(rects_sem, p_sem), "", "%s: %s %s cai em botao do menu" % [nome, entrada["acao"], p_sem])
+
+
+# Cada click dos roteiros de Opcoes (menu e pausa) cai no retangulo real do botao-alvo, no estado em que acontece
+# (Opcoes em modo B: sem o slider de Sensibilidade); a geometria antiga (Voltar em y 548, SFX em y 308, Ver tutorial em 468) falha.
+func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> void:
+	var modo_antes: int = Global.get_touch_mode()
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var vp: Vector2i = Vector2i(360, 640)
+	var stage: Node = _nova_stage(vp)
+	var opcoes: OptionsScreen = stage.options_screen
+	var alvos: Dictionary = {
+		"opcoes_menu": stage.opcoes_botao.rect_botao(),
+		"sfx": opcoes.rect_sfx(),
+		"voltar": opcoes.rect_voltar(),
+		"ver_tutorial": opcoes.rect_ver_tutorial(),
+		"tutorial_voltar": stage.tutorial_revisao.rect_pular(),
+		"pausa_opcoes": stage.pause_overlay.rect_opcoes(),
+		"pausa_continuar": stage.pause_overlay.rect_continuar(),
+	}
+	for nome in ALVOS_OPCOES_POR_ROTEIRO:
+		var esperados: Array = ALVOS_OPCOES_POR_ROTEIRO[nome]
+		var cliques: Array[Vector2] = []
+		for passo in _spec(nome).get("steps", []):
+			if (passo as Dictionary).has("click"):
+				cliques.append_array(_pontos(passo as Dictionary))
+		assert_eq(cliques.size(), esperados.size(), "%s: quantidade de cliques do roteiro" % nome)
+		for i in mini(cliques.size(), esperados.size()):
+			var p: Vector2 = _para_logico(vp, cliques[i])
+			var r: Rect2 = alvos[esperados[i]]
+			var dentro: bool = r.has_point(p)
+			if esperados[i] != "sfx":
+				dentro = dentro and absf(p.x - r.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - r.get_center().y) <= TOLERANCIA_CENTRO
+			assert_true(dentro, "%s: clique %d %s (logico %s) fora de %s %s" % [nome, i, cliques[i], p, esperados[i], r])
+	Global.set_touch_mode(modo_antes, false)
+
+
+# C1135: o 1o input de cada roteiro que inicia a partida pelo menu por toque/clique cai no centro do Play real, no viewport do
+# roteiro; roteiro que inicia pela tecla `jump` nao tem entrada de ponteiro iniciando a partida.
+func test_c1135_o_primeiro_input_que_inicia_a_partida_pelo_menu_cai_no_play_real() -> void:
+	var iniciam: Array[String] = []
+	for nome in _nomes_dos_smokes():
+		var spec: Dictionary = _spec(nome)
+		var vp: Vector2i = _viewport_do(spec)
+		var entrada: Dictionary = _entrada_que_inicia(spec)
+		if entrada.is_empty():
+			continue
+		iniciam.append(nome)
+		var p: Vector2 = _para_logico(vp, entrada["px"] as Vector2)
+		assert_eq(_alvo_no_centro(_rects(vp), p), "play", "%s (%dx%d): %s %s (logico %s) que inicia a partida fora do centro do Play" % [nome, vp.x, vp.y, entrada["acao"], entrada["px"], p])
+	iniciam.sort()
+	var esperados: Array[String] = INICIAM_POR_TOQUE.duplicate()
+	esperados.sort()
+	assert_eq(iniciam, esperados, "roteiros que iniciam a partida por toque/clique")

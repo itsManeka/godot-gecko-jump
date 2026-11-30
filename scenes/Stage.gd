@@ -338,10 +338,14 @@ func _ready():
 	# do _input da Stage (nao inicia a partida) e o toque no Play, fora dos retangulos, segue para a Stage
 	modo_botao = ModoBotao.new()
 	modo_botao.acionado.connect(_abrir_modos_do_menu)
+	# Ordem visual e do foco: Modo, Play, Opcoes. O foco nasce no Play: ui_up leva ao Modo, ui_down leva ao Opcoes, e cada
+	# um devolve o foco ao Play na tecla oposta
 	modo_botao.foco_alheio = opcoes_botao.tem_foco
-	# Ordem do foco: Play -> Modo -> Opcoes (ui_down desce, ui_up sobe)
-	modo_botao.foco_abaixo.connect(func() -> void: opcoes_botao.focar(true))
-	opcoes_botao.foco_acima.connect(func() -> void: modo_botao.focar(true))
+	opcoes_botao.foco_alheio = modo_botao.tem_foco
+	# A seta para cima (ui_up) tambem e `jump`: o ui_up que leva o foco ao Modo nao inicia a partida ate soltar a tecla
+	# (o mesmo vale para o ui_up que devolve o foco do Opcoes ao Play e para o ui_up com o foco no Modo)
+	modo_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
+	opcoes_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
 	add_child(modo_botao)
 	modo_botao.definir_modo(GameModes.de_id(Global.get_modo_jogo()))
 	modos_screen = ModosScreen.new()
@@ -451,6 +455,8 @@ func _aplicar_pele_do_menu() -> void:
 	# Rotulo do Play em ink_contorno em todos os estados (corpo claro do CTA, inclusive o disabled do Diario)
 	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_disabled_color"]:
 		playbutton.add_theme_color_override(cor, UiHelpers.COR_ROTULO_BOTAO)
+	# Sem contorno: o preto borra o rotulo escuro na m5x7 (o .tscn traz outline_size 2 so para o Play antigo)
+	playbutton.add_theme_constant_override("outline_size", UiHelpers.CONTORNO_ROTULO_BOTAO)
 	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
 
 # `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
@@ -570,16 +576,13 @@ func _alpha_atual() -> float:
 		return 0.0
 	return snappedf(level_up_frame.alpha(), 0.01)
 
-# Toque de jogo no menu inicia a partida. A TouchControls (filha) recebe o evento antes e ainda esta inerte,
-# entao o toque que inicia nao vira tap de jogo; depois da derrota started segue true e a guarda de
-# _on_Play_button_down faz o toque nao ter efeito.
-func _input(event: InputEvent) -> void:
-	if _inicio_suspenso():
-		return
-	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-		_on_Play_button_down()
+# Tecla de navegacao que tambem e `jump` (seta para cima): a partida nao inicia ate ela ser solta
+func _aguardar_soltar_seta() -> void:
+	_aguardar_soltar_jump = Input.is_action_pressed("jump")
 
-# A partida nao inicia enquanto a tela de Opcoes esta aberta (tecla `jump` e toque ficam suspensos)
+# No menu so o Play (toque, clique ou foco + aceitar) e a acao `jump` iniciam a partida: toque fora dos botoes nao
+# inicia. A TouchControls (filha) recebe o toque antes do Play e ainda esta inerte, entao o toque que inicia pelo Play
+# nao vira tap de jogo. A partida nao inicia enquanto a tela de Opcoes esta aberta (tecla `jump` e toque ficam suspensos)
 func _inicio_suspenso() -> bool:
 	var revisao := tutorial_revisao != null and tutorial_revisao.esta_aberto()
 	var modos := modos_screen != null and modos_screen.esta_aberta()
@@ -740,6 +743,7 @@ func _aplicar_fator_scroll_forcado() -> void:
 	player.fator_scroll_forcado = fator
 
 # Voltar: fecha a tela e devolve o menu (foco no botao Opcoes) ou o overlay de pausa (foco em Opcoes, ainda pausado)
+# (o foco do menu segue a ordem visual Modo, Play, Opcoes)
 func _voltar_opcoes() -> void:
 	UiSfx.back()
 	options_screen.fechar()
@@ -787,6 +791,8 @@ func _aplicar_visibilidade_recorde(menu_visivel: bool) -> void:
 
 func _mostrar_menu(valor: bool) -> void:
 	playbutton.visible = valor
+	# O Logo segue a mesma regra de visibilidade do Play: so no menu
+	logo.visible = valor
 	_aplicar_visibilidade_recorde(valor)
 	if valor:
 		# f619 T2: menu de volta (inclui o fim de _fechar_modos): visibilidade da nevoa reavaliada com o modo de Global

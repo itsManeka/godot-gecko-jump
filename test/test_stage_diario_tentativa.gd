@@ -159,16 +159,41 @@ func test_C777_segunda_tentativa_acao_jump_nao_inicia() -> void:
 	_liberar(stage)
 
 
-# C778: 2a tentativa — o toque no fundo (caminho do _input) nao inicia a partida.
+# C778: 2a tentativa — o toque no fundo nao inicia a partida.
 func test_C778_segunda_tentativa_toque_no_fundo_nao_inicia() -> void:
 	_store().gastar_tentativa(DIA_BASE)
 	var stage := _stage_diario(DIA_BASE)
-	var toque := InputEventScreenTouch.new()
-	toque.pressed = true
-	toque.position = Vector2(180.0, 400.0)
-	stage._input(toque)
-	assert_false(stage.started, "C778: 2a tentativa: o toque no fundo (_input) nao inicia")
+	await _toque_real(stage, true, Vector2(180.0, 400.0))
+	await _toque_real(stage, false, Vector2(180.0, 400.0))
+	assert_false(stage.started, "C778: 2a tentativa: o toque no fundo nao inicia")
 	assert_eq(_recargas.size(), 0, "C778: dia ja jogado: nenhuma recarga pedida")
+	_liberar(stage)
+
+
+# C1134: o toque sobre o Play desabilitado ("Ja jogado hoje") nao inicia a partida.
+func test_c1134_toque_sobre_o_play_desabilitado_do_diario_nao_inicia() -> void:
+	_store().gastar_tentativa(DIA_BASE)
+	var stage := _stage_diario(DIA_BASE)
+	assert_true(stage.playbutton.disabled, "fixture: o Play do Diario ja jogado esta desabilitado")
+	var centro_play: Vector2 = stage.playbutton.get_global_rect().get_center()
+	await _toque_real(stage, true, centro_play)
+	# Janela raiz do GUT headless nao faz o hit-test da GUI: o toque no Play vira o button_down emitido pelo botao
+	stage.playbutton.button_down.emit()
+	await _toque_real(stage, false, centro_play)
+	assert_false(stage.started, "C1134: o toque no Play desabilitado nao inicia")
+	assert_eq(_recargas.size(), 0, "C1134: dia ja jogado: nenhuma recarga pedida")
+	_liberar(stage)
+
+
+# C1134: a acao `jump` no Diario ja jogado segue sem iniciar a partida (comportamento de antes da f560).
+func test_c1134_acao_jump_no_diario_ja_jogado_segue_sem_iniciar() -> void:
+	_store().gastar_tentativa(DIA_BASE)
+	var stage := _stage_diario(DIA_BASE)
+	Input.action_press("jump")
+	stage._process(0.016)
+	Input.action_release("jump")
+	assert_false(stage.started, "C1134: jump no Diario ja jogado nao inicia")
+	assert_eq(_recargas.size(), 0, "C1134: nenhuma recarga pedida")
 	_liberar(stage)
 
 
@@ -321,9 +346,8 @@ func test_C785_relogio_invalido_nada_inicia_e_play_desabilitado_com_texto_do_dia
 	stage._process(0.016)
 	Input.action_release("jump")
 	assert_false(stage.started, "C785: a acao jump nao inicia")
-	var toque := InputEventScreenTouch.new()
-	toque.pressed = true
-	stage._input(toque)
+	await _toque_real(stage, true, Vector2(180.0, 400.0))
+	await _toque_real(stage, false, Vector2(180.0, 400.0))
 	assert_false(stage.started, "C785: o toque no fundo nao inicia")
 	assert_eq(_inicios, 0, "C785: nenhum evento partida_iniciada")
 	assert_eq(_recargas.size(), 0, "C785: relogio invalido nao pede recarga")
@@ -333,10 +357,21 @@ func test_C785_relogio_invalido_nada_inicia_e_play_desabilitado_com_texto_do_dia
 # C786: Classico/Puro/Tempo/Zen — _pode_iniciar() verdadeiro e inicio como hoje (regressao nas tres
 # entradas: Play, acao jump do _process, toque do _input).
 func test_C786_classico_puro_tempo_zen_pode_iniciar_verdadeiro_e_as_tres_entradas_iniciam() -> void:
-	_modo_inicia_como_hoje(GameModes.ID_CLASSICO)
-	_modo_inicia_como_hoje(GameModes.ID_PURO)
-	_modo_inicia_como_hoje(GameModes.ID_TEMPO)
-	_modo_inicia_como_hoje(GameModes.ID_ZEN)
+	await _modo_inicia_como_hoje(GameModes.ID_CLASSICO)
+	await _modo_inicia_como_hoje(GameModes.ID_PURO)
+	await _modo_inicia_como_hoje(GameModes.ID_TEMPO)
+	await _modo_inicia_como_hoje(GameModes.ID_ZEN)
+
+
+# Toque entregue pela cadeia real de entrada (o Play e um Button: o toque nele emula o clique)
+func _toque_real(stage: Node, pressionado: bool, pos: Vector2) -> void:
+	var toque := InputEventScreenTouch.new()
+	toque.index = 0
+	toque.pressed = pressionado
+	toque.position = pos
+	Input.parse_input_event(toque)
+	Input.flush_buffered_events()
+	await wait_frames(2)
 
 
 # As tres entradas de inicio no modo pedido, uma Stage por entrada (started nao volta a false)
@@ -356,10 +391,9 @@ func _modo_inicia_como_hoje(id: StringName) -> void:
 	assert_true(por_jump.started, "C786: %s: a acao jump inicia como hoje" % nome)
 	_liberar(por_jump)
 	var por_toque := _stage_de_modo(id)
-	var toque := InputEventScreenTouch.new()
-	toque.pressed = true
-	por_toque._input(toque)
-	assert_true(por_toque.started, "C786: %s: o toque no fundo inicia como hoje" % nome)
+	# Janela raiz do GUT headless nao faz o hit-test da GUI: o toque no Play e o button_down emitido pelo botao
+	por_toque.playbutton.button_down.emit()
+	assert_true(por_toque.started, "C786: %s: o toque no Play inicia como hoje" % nome)
 	_liberar(por_toque)
 
 

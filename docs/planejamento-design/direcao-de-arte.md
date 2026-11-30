@@ -390,7 +390,7 @@ Todos os controles (`assets/src/refs/_inspiracao-ia/menu-mockup-ref.jpg`) migram
 
 O kit tem **3 peças mestras**: botão pílula `296×52` (padrão), botão CTA `Play` `296×72` e painel 9-slice. Os demais componentes derivam delas ou são peças próprias da tabela.
 
-Ordem de foco do menu: **Play → Modo → Opcoes** (detalhada na seção 5.3).
+Ordem visual e de foco do menu: **Modo → Play → Opcoes**, foco inicial no `Play` (detalhada na seção 5.3).
 
 | Componente | Construção 9-slice / Sprite | Estados e pistas não-cor |
 |---|---|---|
@@ -410,94 +410,107 @@ Ordem de foco do menu: **Play → Modo → Opcoes** (detalhada na seção 5.3).
 
 - **Slot `Remover anuncios` (E8) — Opção A (aprovada):** o menu mantém o **espaço reservado vazio** nas coordenadas da tabela abaixo durante o E6 e a publicação gratuita do E7 no itch.io (evitando exibir um botão morto/desabilitado que confundiria jogadores da versão gratuita), enquanto o ativo visual completo (botão 9-slice + ícone "sem anúncios") já fica pronto no kit UI para ativação direta no E8.
 - **Slot `Ranking` (E5):** segue o mesmo princípio de espaço reservado vazio nas coordenadas fixas abaixo até a entrega do E5, garantindo que tanto E5 quanto E8 ativem seus botões no lugar sem mover `Logo`, `Play`, `Modo`, `CardPlacar` ou `Opcoes`.
-- **Visibilidade do HUD `Pontos` no menu:** durante o estado de menu (`!started`), o rótulo `Pontos` (`x[82, 356], y[s_top, s_top + 60]`) fica **oculto** para não poluir o topo acima do logo `"GECKO JUMP"`, passando a visível assim que a partida inicia (`started == true`).
+- **Visibilidade do `Logo` e do HUD `Pontos`:** o `Logo` só aparece no menu (a mesma regra do `Play`, `Modo` e `Opcoes`). **HUD `Pontos` no menu:** durante o estado de menu (`!started`), o rótulo `Pontos` (`x[82, 356], y[s_top, s_top + 60]`) fica **oculto** para não poluir o topo acima do logo `"GECKO JUMP"`, passando a visível assim que a partida inicia (`started == true`).
 
 #### Regra única de ancoragem (vale para `360×640`, `360×800` e `360×924+`)
 
-Todos os elementos do menu compõem um **bloco unificado centrado** (classe **centro**) de altura total **`H_BLOCO = 556 px`** (`2×` exato de `278 px` na base `180×320`), contido integralmente na `safe_area`:
+Ordem de cima para baixo: `Logo`, `Modo`, `Play`, `Opcoes`, slot `Ranking`, slot `Remover anuncios`, `CardPlacar` (`Last`, `Best`). O **`Play` é a âncora**: fica centrado na altura útil da safe area e só sobe o necessário para que o card caiba com `8 px` de margem inferior; `Logo` e `Modo` são posicionados em relação a ele. `Play`, `Modo`, `Opcoes` e os dois slots têm a **mesma largura `296`**.
 
 - **Símbolos:** `s_top = safe.position.y`, `s_bottom = H - safe.end.y`, `s_left = safe.position.x`, `s_right = 360 - safe.end.x`, altura útil `U = H - s_top - s_bottom`, largura útil `W_util = 360 - s_left - s_right`.
-- **Origem vertical:** `y0 = max(s_top, floor(s_top + (U - 556) / 2))`.
+- **Topo do `Play`:** `play_top = max(s_top + 172, min(s_top + floor((U - 72) / 2), safe_bottom - 368))`, com `safe_bottom = H - s_bottom`. `172` = `Logo` (`96`) + folga (`12`) + `Modo` (`52`) + folga (`12`); `368` = `288` do topo do `Play` ao fim do card + `72` do `Play` + `8` de margem inferior.
+- **Demais blocos (relativos a `play_top`):** `Modo = play_top - 64`; `Opcoes = play_top + 84`; slot `Ranking = Opcoes + 64`; slot `Remover = Ranking + 64`; `CardPlacar = Remover + 64`; `Last = card + 6`; `Best = card + 44`. `Logo y = s_top + floor((modo_top - 12 - s_top - 96) / 2)` (centrado no espaço acima do `Modo`).
 - **Origem horizontal de cada elemento de largura `w`:** `x0 = s_left + floor((W_util - w) / 2)`.
-- **Cobertura garantida de `safe_area`:** como `H_BLOCO = 556 px`, o bloco inteiro cabe folgadamente dentro de:
-  - `360×640` sem entalhe (`U = 640` → `y0 = 42`, fim `y = 598`);
-  - `360×640` com entalhe padrão (`s_top = 40, s_bottom = 12`, `U = 588` → `y0 = 56`, fim `y = 612 <= 628`);
-  - `360×640` com entalhe extremo (`s_top = 60, s_bottom = 0`, `U = 580` → `y0 = 72`, fim `y = 628 <= 640`);
-  - `360×800` sem entalhe (`1080×2400` a `3×` inteiro, `U = 800` → `y0 = 122`, fim `y = 678`);
-  - `360×800` com entalhe (`s_top = 40, s_bottom = 12`, `U = 748` → `y0 = 136`, fim `y = 692 <= 788`);
-  - `360×924` com entalhe (`s_top = 40, s_bottom = 20`, `U = 864` → `y0 = 194`, fim `y = 750 <= 904`).
+- **Cobertura garantida de `safe_area`** (`Logo` a partir de `s_top`, fim do card dentro da safe area):
+  - `360×640` sem entalhe (`U = 640` → `play_top = 272`, fim do card `y = 632`);
+  - `360×640` com entalhe padrão (`s_top = 40, s_bottom = 12` → `play_top = 260`, fim `y = 620 <= 628`);
+  - `360×640` com entalhe extremo (`s_top = 60, s_bottom = 0` → `play_top = 272`, fim `y = 632 <= 640`);
+  - `360×800` sem entalhe (`1080×2400` a `3×` inteiro → `play_top = 364`, `Play` centrado; fim `y = 724`);
+  - `360×800` com entalhe (`s_top = 40, s_bottom = 12` → `play_top = 378`, fim `y = 738 <= 788`);
+  - `360×924` com entalhe (`s_top = 40, s_bottom = 20` → `play_top = 436`, fim `y = 796 <= 904`).
 
 #### Tabela única de coordenadas exatas (px lógicos em `360×640` e `360×800`)
 
-Valores horizontais com `s_left = s_right = 0`. A coluna `360×640` assume `s_top = s_bottom = 0` (`y0 = 42`); a coluna `360×800` assume `s_top = s_bottom = 0` (`y0 = 122`); com entalhe, soma-se apenas a variação de `y0` da fórmula acima. *(Equivalência exata `2×` sobre a grade anterior `180×320` com `y0 = 21` e `180×400` com `y0 = 61`.)*
+Valores horizontais com `s_left = s_right = 0`. A coluna `360×640` assume `s_top = s_bottom = 0` (`play_top = 272`); a coluna `360×800` assume `s_top = s_bottom = 0` (`play_top = 364`); com entalhe, o `play_top` e o `Logo` seguem a fórmula acima (ver a tabela por variante abaixo).
 
-| Elemento | Tamanho (`w×h`) | `y_rel` no bloco | Folga abaixo | `360×640` (`y0 = 42`) | `360×800` (`y0 = 122`) | Estado / Regra |
+| Elemento | Tamanho (`w×h`) | `y` relativo ao `Play` | Folga abaixo | `360×640` (`play_top = 272`) | `360×800` (`play_top = 364`) | Estado / Regra |
 |---|---|---|---:|---|---|---|
-| **Logo `"GECKO JUMP"`** | `312×96` | `[0, 96]` | `20 px` | `x[24, 336] y[42, 138]` | `x[24, 336] y[122, 218]` | Sprite pixel art (não interativo, `assets/src/refs/_inspiracao-ia/menu-mockup-ref.jpg`): letras gordinhas arcade com contorno escuro `#052018`, `"GECKO"` verde-amarelo com `G` em cauda espiral, `"JUMP"` em gradiente quente e gecko chibi empoleirado |
-| **Botão `Play` (normal)** | `248×72` | `[116, 188]` | `16 px` | `x[56, 304] y[158, 230]` | `x[56, 304] y[238, 310]` | CTA `ui_cta_base`, fonte `64 px`; alvo `>= 48×48` |
-| **Botão `Play` (estendido Diário)** | `296×72` | `[116, 188]` | `16 px` | `x[32, 328] y[158, 230]` | `x[32, 328] y[238, 310]` | Texto `"Ja jogado hoje"` em `32 px`, estado `disabled`; mesma altura/faixa `y` do normal |
-| **Botão `Modo: <nome>`** | `296×52` | `[204, 256]` | `16 px` | `x[32, 328] y[246, 298]` | `x[32, 328] y[326, 378]` | Botão padrão `ui_btn_base`, fonte `32 px`; comporta todos os rótulos de `GameModes.gd` |
-| **Card Placar (`FaixaPlacar`)** | `328×84` | `[272, 356]` | `20 px` | `x[16, 344] y[314, 398]` | `x[16, 344] y[394, 478]` | Painel `painel_escuro` (`MOUSE_FILTER_IGNORE`); envolve `Last` e `Best` |
-| └─ **Linha `Last`** *(filho do card)* | `312×34` | `[278, 312]` | `4 px` | `x[24, 336] y[320, 354]` | `x[24, 336] y[400, 434]` | Fonte `32 px`, contorno `#052018`; comporta 4 dígitos (`9999`) |
-| └─ **Linha `Best`** *(filho do card)* | `312×34` | `[316, 350]` | `6 px` *(pad)* | `x[24, 336] y[358, 392]` | `x[24, 336] y[438, 472]` | Fonte `32 px`, contorno `#052018`; oculta no modo Zen sem mover o card |
-| **Botão `Opcoes`** | `264×52` | `[376, 428]` | `12 px` | `x[48, 312] y[418, 470]` | `x[48, 312] y[498, 550]` | Botão padrão `ui_btn_base`, fonte `32 px`; ativo em E6/E7/E5/E8 |
-| **Slot `Ranking` (E5)** | `264×52` | `[440, 492]` | `12 px` | `x[48, 312] y[482, 534]` | `x[48, 312] y[562, 614]` | **Reservado vazio antes do E5**; ativo no E5 no mesmo retângulo |
-| **Slot `Remover anuncios` (E8)** | `296×52` | `[504, 556]` | — | `x[32, 328] y[546, 598]` | `x[32, 328] y[626, 678]` | **Opção A: reservado vazio antes do E8 + ativo pronto no kit UI**; ativo no E8 |
+| **Logo `"GECKO JUMP"`** | `312×96` | centrado acima do `Modo` | `>= 12 px` | `x[24, 336] y[50, 146]` | `x[24, 336] y[96, 192]` | Visível só no menu (oculto com a partida em curso, a pausa, o seletor de modos e as Opções do menu). Sprite pixel art (não interativo, `assets/src/refs/_inspiracao-ia/menu-mockup-ref.jpg`): letras gordinhas arcade com contorno escuro `#052018`, `"GECKO"` verde-amarelo com `G` em cauda espiral, `"JUMP"` em gradiente quente e gecko chibi empoleirado |
+| **Botão `Modo: <nome>`** | `296×52` | `-64` | `12 px` | `x[32, 328] y[208, 260]` | `x[32, 328] y[300, 352]` | Botão padrão `ui_btn_base`, fonte `32 px`; comporta todos os rótulos de `GameModes.gd` |
+| **Botão `Play` (normal)** | `296×72` | `0` | `12 px` | `x[32, 328] y[272, 344]` | `x[32, 328] y[364, 436]` | CTA `ui_cta_base`, fonte `64 px`; alvo `>= 48×48` |
+| **Botão `Play` (estendido Diário)** | `296×72` | `0` | `12 px` | `x[32, 328] y[272, 344]` | `x[32, 328] y[364, 436]` | Texto `"Ja jogado hoje"` em `32 px`, estado `disabled`; mesmo retângulo do normal |
+| **Botão `Opcoes`** | `296×52` | `+84` | `12 px` | `x[32, 328] y[356, 408]` | `x[32, 328] y[448, 500]` | Botão padrão `ui_btn_base`, fonte `32 px`; ativo em E6/E7/E5/E8 |
+| **Slot `Ranking` (E5)** | `296×52` | `+148` | `12 px` | `x[32, 328] y[420, 472]` | `x[32, 328] y[512, 564]` | **Reservado vazio antes do E5**; ativo no E5 no mesmo retângulo |
+| **Slot `Remover anuncios` (E8)** | `296×52` | `+212` | `12 px` | `x[32, 328] y[484, 536]` | `x[32, 328] y[576, 628]` | **Opção A: reservado vazio antes do E8 + ativo pronto no kit UI**; ativo no E8 |
+| **Card Placar (`FaixaPlacar`)** | `328×84` | `+276` | — | `x[16, 344] y[548, 632]` | `x[16, 344] y[640, 724]` | Painel `painel_escuro` (`MOUSE_FILTER_IGNORE`); envolve `Last` e `Best` |
+| └─ **Linha `Last`** *(filho do card)* | `312×34` | `+282` | `4 px` | `x[24, 336] y[554, 588]` | `x[24, 336] y[646, 680]` | Fonte `32 px`, contorno `#052018`; comporta 4 dígitos (`9999`) |
+| └─ **Linha `Best`** *(filho do card)* | `312×34` | `+320` | `6 px` *(pad)* | `x[24, 336] y[592, 626]` | `x[24, 336] y[684, 718]` | Fonte `32 px`, contorno `#052018`; oculta no modo Zen sem mover o card |
+
+Tabela por variante de safe area (`y` de cada bloco; valores literais, coluna `x` como acima):
+
+| Variante (visível, safe y) | Logo | Modo | Play | Opcoes | Ranking | Remover | Card | Last | Best |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `360×640`, `0..640` | 50 | 208 | 272 | 356 | 420 | 484 | 548 | 554 | 592 |
+| `360×640`, `40..628` | 64 | 196 | 260 | 344 | 408 | 472 | 536 | 542 | 580 |
+| `360×640`, `60..640` | 80 | 208 | 272 | 356 | 420 | 484 | 548 | 554 | 592 |
+| `360×800`, `0..800` | 96 | 300 | 364 | 448 | 512 | 576 | 640 | 646 | 684 |
+| `360×800`, `40..788` | 123 | 314 | 378 | 462 | 526 | 590 | 654 | 660 | 698 |
+| `360×924`, `40..904` | 152 | 372 | 436 | 520 | 584 | 648 | 712 | 718 | 756 |
 
 #### Prova matemática de pior caso (zero interseção, folgas e textos em `360×640`)
 
 1. **Disjunção mútua e folga `>= 12 px`:**
-   - Todos os 7 blocos principais ocupam faixas verticais estritamente crescentes e disjuntas: `[0, 96]`, `[116, 188]`, `[204, 256]`, `[272, 356]`, `[376, 428]`, `[440, 492]`, `[504, 556]`.
-   - Folgas verticais entre blocos adjacentes: **`20 px`, `16 px`, `16 px`, `20 px`, `12 px`, `12 px`** — todas `>= 12 px` (mesmo descontando `2 px` externos da moldura de foco em dois botões vizinhos, restam `>= 8 px`).
-   - Dentro do `CardPlacar`, `Last` (`[278, 312]`) e `Best` (`[316, 350]`) são disjuntos com folga exata de **`4 px`** e `6 px` de respiro superior/inferior dentro do painel `[272, 356]`.
-2. **Alvos interativos `>= 48×48`:** `Play` (`248×72` / `296×72`), `Modo` (`296×52`), `Opcoes` (`264×52`), slot `Ranking` (`264×52`) e slot `Remover anuncios` (`296×52`) — todos têm largura `>= 248 px` e altura `>= 52 px` (`>= 48×48`).
+   - Todos os 7 blocos principais ocupam faixas verticais estritamente crescentes e disjuntas (`360×640`, `play_top = 272`): `[50, 146]`, `[208, 260]`, `[272, 344]`, `[356, 408]`, `[420, 472]`, `[484, 536]`, `[548, 632]`.
+   - Folgas verticais entre blocos adjacentes: **`12 px` entre `Modo`, `Play`, `Opcoes`, `Ranking`, `Remover` e `CardPlacar`**, e `>= 12 px` entre o `Logo` e o `Modo` (`62 px` em `360×640`) — todas `>= 12 px` (mesmo descontando `2 px` externos da moldura de foco em dois botões vizinhos, restam `>= 8 px`).
+   - Dentro do `CardPlacar`, `Last` (`+6` a `+40`) e `Best` (`+44` a `+78`) são disjuntos com folga exata de **`4 px`** e `6 px` de respiro superior/inferior dentro do painel.
+2. **Alvos interativos `>= 48×48`:** `Play` (`296×72`), `Modo` (`296×52`), `Opcoes` (`296×52`), slot `Ranking` (`296×52`) e slot `Remover anuncios` (`296×52`) — todos têm largura `296 px` e altura `>= 52 px` (`>= 48×48`).
 3. **Pior caso de largura de texto (`m5x7` a `32 px`: avanço máx. `12 px/caractere`; `64 px`: `24 px/caractere`):**
-   - `"> Play"` em `64 px`: `6 × 24 = 144 px <= 248 px` (sobra `104 px`).
+   - `"> Play"` em `64 px`: `6 × 24 = 144 px <= 296 px` (sobra `152 px`).
    - `"Ja jogado hoje"` em `32 px` (Desafio Diário): `14 × 12 = 168 px <= 296 px` (mesmo em fonte contingência de avanço `14 px`: `196 px <= 296 px`, sobra `100 px`).
    - `"> Modo: Classico"` (rótulo curto mais longo de `scripts/GameModes.gd`): `16 × 12 = 192 px <= 296 px` (sobra `104 px`). Comporta até o hipotético rótulo longo `"> Modo: Contra o tempo"` (`22 × 12 = 264 px <= 296 px`, sobra `32 px`).
    - `"Melhor pontuacao: 9999"` e `"Ultima pontuacao: 9999"` (4 dígitos em `32 px`): `22 × 12 = 264 px <= 312 px` úteis do `CardPlacar` (mesmo em fonte contingência `14 px`: `308 px <= 312 px`).
-   - `"> Opcoes"`: `8 × 12 = 96 px <= 264 px` (sobra `168 px`).
-   - `"> Ranking"`: `9 × 12 = 108 px <= 264 px` (sobra `156 px`).
+   - `"> Opcoes"`: `8 × 12 = 96 px <= 296 px` (sobra `200 px`).
+   - `"> Ranking"`: `9 × 12 = 108 px <= 296 px` (sobra `188 px`).
    - `"> Remover anuncios"`: `18 × 12 = 216 px <= 296 px` (sobra `80 px`).
 
 ```text
- escala aproximada: 1 coluna = 10 px; mostra 360x640 (y0 = 42); vale a tabela (2x de 180x320)
+ escala aproximada: 1 coluna = 10 px; mostra 360x640 (play_top = 272); vale a tabela
  +------------------------------------+  y = 0
  |                                    |
- |   +----------------------------+   |  y 42..138  Logo "GECKO JUMP" (312x96)
+ |   +----------------------------+   |  y 50..146  Logo "GECKO JUMP" (312x96)
  |   |         GECKO JUMP         |   |
  |   +----------------------------+   |
- |                                    |  folga 20 px
- |    [         Play         ]        |  y 158..230 Play (248x72 | estendido 296x72)
- |                                    |  folga 16 px
- |    [    Modo: Classico    ]        |  y 246..298 Modo (296x52)
- |                                    |  folga 16 px
- |  +------------------------------+  |  y 314..398 Card Placar (328x84)
- |  |   Ultima pontuacao: 9999     |  |  y 320..354 Last (32 px)
- |  |   Melhor pontuacao: 9999     |  |  y 358..392 Best (32 px, folga 4 px)
+ |                                    |
+ |    [    Modo: Classico    ]        |  y 208..260 Modo (296x52)
+ |                                    |  folga 12 px
+ |    [         Play         ]        |  y 272..344 Play (296x72, normal e estendido)
+ |                                    |  folga 12 px
+ |    [         Opcoes       ]        |  y 356..408 Opcoes (296x52)
+ |    :       (Ranking E5)    :       |  y 420..472 Slot reservado vazio (E5)
+ |    :   (Remover anuncios E8) :     |  y 484..536 Slot reservado vazio (E8)
+ |  +------------------------------+  |  y 548..632 Card Placar (328x84)
+ |  |   Ultima pontuacao: 9999     |  |  y 554..588 Last (32 px)
+ |  |   Melhor pontuacao: 9999     |  |  y 592..626 Best (32 px, folga 4 px)
  |  +------------------------------+  |
- |                                    |  folga 20 px
- |      [       Opcoes       ]        |  y 418..470 Opcoes (264x52)
- |      :     (Ranking E5)   :        |  y 482..534 Slot reservado vazio (E5)
- |    :   (Remover anuncios E8)  :    |  y 546..598 Slot reservado vazio (E8)
- |                                    |  y 612..640 Base livre (nevoa reativa pendente, ver 4.3)
+ |                                    |  y 632..640 Margem inferior (8 px)
  +------------------------------------+  y = 640
 ```
 
 #### Ordem de foco no menu (teclado / joypad)
 
-- Em **E6 / E7:** ciclo vertical `Play` ↔ `Modo` ↔ `Opcoes` (pula slots vazios reservados).
-- Em **E5:** `Play` ↔ `Modo` ↔ `Opcoes` ↔ `Ranking`.
-- Em **E8:** `Play` ↔ `Modo` ↔ `Opcoes` ↔ `Ranking` ↔ `Remover anuncios`.
+O foco inicial é o `Play`; a ordem visual é `Modo` → `Play` → `Opcoes`. `ui_up` no `Play` leva ao `Modo` e `ui_down` no `Play` leva a `Opcoes`; `ui_down` no `Modo` e `ui_up` em `Opcoes` devolvem o foco ao `Play`. Toque fora dos botões do menu não inicia a partida: só o `Play` (toque, clique ou foco + aceitar) e a ação `jump` iniciam.
+
+- Em **E6 / E7:** `Modo` ↔ `Play` ↔ `Opcoes` (pula slots vazios reservados).
+- Em **E5:** `Modo` ↔ `Play` ↔ `Opcoes` ↔ `Ranking`.
+- Em **E8:** `Modo` ↔ `Play` ↔ `Opcoes` ↔ `Ranking` ↔ `Remover anuncios`.
 
 ### 5.4 Nota de impacto em testes e roteiros de smoke na entrega de UI/Menu
 
 A migração para `360×640`, a remodelagem completa do menu e a troca da fonte `.ttf` nas entregas correspondentes do E6 têm impacto previsto e planejado sobre os seguintes artefatos de validação:
 
 - **Testes GUT de layout, fonte e contraste (`test/`):**
-  - `test/test_stage_hud.gd` — atualizar expectativas de `Rect2` de `Play`, `Last`, `Best` (que migram para o bloco centrado `H_BLOCO = 556` em `360×640`) e validar ocultação de `Pontos` no menu / visibilidade na partida;
+  - `test/test_stage_hud.gd` — atualizar expectativas de `Rect2` de `Play`, `Last`, `Best` (que seguem a tabela da seção 5.3 em `360×640`, com o `Play` como âncora) e validar ocultação de `Pontos` no menu / visibilidade na partida;
   - `test/test_stage_faixa_placar.gd` — atualizar cor/estilo do card do placar (`painel_escuro` / `COR_FUNDO_OVERLAY`) e checagem de não-sobreposição com o novo layout;
-  - `test/test_modo_botao.gd` e `test/test_opcoes_botao.gd` — atualizar constantes de `Rect2` de `ModoBotao` (`296×52`) e `OpcoesBotao` (`264×52`) e a fórmula de centro na `safe_area`;
+  - `test/test_modo_botao.gd` e `test/test_opcoes_botao.gd` — atualizar constantes de `Rect2` de `ModoBotao` (`296×52`) e `OpcoesBotao` (`296×52`) e a fórmula do `play_top` na `safe_area`;
   - `test/test_ui_tamanhos.gd` — apontar `FONTE_IMPORT` para `fonts/m5x7.ttf.import` e os tamanhos escalados (`TAMANHOS_UI = [32, 64]` ou `[16, 32, 64]`, todos múltiplos inteiros de `FONTE_NATIVO = 16`), preservando todas as asserções de `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0` e `antialiasing = 0`.
 - **Roteiros de smoke (`test/smoke/*.smoke.json`):**
   - Todos os roteiros que disparam clique/toque por coordenadas fixas nos botões do menu (`Play`, `Modo`, `Opcoes` — cerca de 10 roteiros, incluindo `modos.smoke.json`, `opcoes.smoke.json`, `opcoes-persistencia.smoke.json`, `modo-puro.smoke.json`, `modo-tempo.smoke.json`, `modo-zen.smoke.json`, `modo-diario.smoke.json` e `tutorial-reabertura.smoke.json`) devem ser atualizados para os centros exatos dos novos retângulos da tabela da seção 5.3 em `360×640`.
