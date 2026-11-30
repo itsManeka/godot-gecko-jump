@@ -71,3 +71,11 @@ mostra o resultado ao jogador.
 - Sem `power_ups.tres` (ou com valor invalido) o jogo usa o fallback do ADR — nunca quebrar o export.
 - O modo de teste so existe em debug; em release o seletor mostra cinco modos.
 - O Desafio diario usa o dia UTC como semente: a fase muda com a virada do dia UTC.
+- A ilustracao do seletor (128x128) e achada pelo **id** do modo em `assets/modos/<id>.png`, nunca pelo rotulo:
+  renomear um id quebra a imagem (e o recorde). Modo sem arquivo (o de teste) mostra o slot neutro do painel, sem erro.
+- As ilustracoes sao composicao de sprites ja aprovados do jogo (gecko, plataforma, icones de power-up e do kit, glifos
+  da m5x7), geradas por um script deterministico por modo em `assets/src/modos/`. Mudou um sprite base? Rode o script
+  de novo; nao edite o PNG a mao. A seta e a linha da dica de toque seguem o mesmo padrao em `assets/src/touchhint/`.
+- A descricao do modo reserva sempre a altura de 4 linhas da fonte real (o OK nao anda de um modo para outro) e nao
+  usa corte de texto. Copy nova que passe de 4 linhas em 360 px some alem da 4a linha e reprova o teste de layout do
+  seletor: encurte o texto em vez de subir o teto.

@@ -62,10 +62,12 @@ já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia 
 ficam salvos e continuam valendo quando você abre o jogo de novo.
 No menu, `↓` leva o foco até **Opções** e `Enter` abre a tela.
 
-Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou em **Pular**). Para vê-lo de novo,
+Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou em **Pular**). Ele mostra o gecko e as
+plataformas do jogo, cada cor com a sua marca e o nome escrito, então dá para ler sem depender da cor. Para vê-lo de novo,
 use **Opções > Ver tutorial**.
 
-No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
+No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Cada modo tem uma ilustração
+própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
 
 ## ⚡ Modos e Power-ups
 
@@ -326,10 +328,12 @@ from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Fli
 mode and sensitivity are saved and still apply the next time you open the game.
 On the menu, `↓` moves the focus to **Opcoes** and `Enter` opens the screen.
 
-In the first match, a card shows the controls and fades out on the first landing (or on **Pular**). To see it again,
-use **Opcoes > Ver tutorial**.
+In the first match, a card shows the controls and fades out on the first landing (or on **Pular**). It shows the gecko
+and the game's platforms, each color with its own mark and written name, so it reads without relying on color. To see
+it again, use **Opcoes > Ver tutorial**.
 
-On the start menu, the **Modo: <name>** button (just above **Play**) opens the modes screen. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
+On the start menu, the **Modo: <name>** button (just above **Play**) opens the modes screen. Each mode has its own
+illustration and its full description. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
 
 ### ⚡ Modes and Power-ups
 
