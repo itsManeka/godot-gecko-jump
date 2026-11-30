@@ -331,7 +331,9 @@ func test_c1191_plataforma_em_escala_1x_96x40_e_caixas_dentro_da_celula_e_do_fun
 			assert_eq(p.size, Vector2(96, 40), "%s size nativo 96x40" % p.name)
 			assert_eq(p.texture.get_size(), p.size, "%s imagem do tamanho da caixa (sem escala)" % p.name)
 			assert_eq(p.scale, Vector2.ONE, "%s sem escala" % p.name)
-		for no in (c.get_child(1) as Control).get_children():
+		var filhos := (c.get_child(1) as Control).get_children()
+		assert_gt(filhos.size(), 6, "[%s] o card monta painel, botao, amostras e legendas" % tamanho)
+		for no in filhos:
 			var ctrl := no as Control
 			assert_true(fundo.encloses(ctrl.get_global_rect()), "[%s] %s %s dentro do fundo %s" % [tamanho, ctrl.name, ctrl.get_global_rect(), fundo])
 			if ctrl.name == "Fundo" or ctrl.name == "Moldura" or ctrl.name == "Pular":
@@ -519,10 +521,13 @@ func test_c1182_texto_botao_e_painel_dentro_do_fundo_e_da_safe_area_em_todas_as_
 		var pular := c.find_child("Pular", true, false) as Control
 		var folga := float(UiHelpers.FOCO_FOLGA)
 		assert_true(fundo.encloses(pular.get_global_rect().grow(folga)), "[%s] botao %s (com moldura) dentro do fundo %s" % [nome, pular.get_global_rect(), fundo])
+		var textos_vistos := 0
 		for l in _labels(c):
 			if not l.is_visible_in_tree():
 				continue
+			textos_vistos += 1
 			assert_true(fundo.encloses(l.get_global_rect()), "[%s] texto '%s' %s dentro do fundo %s" % [nome, l.text, l.get_global_rect(), fundo])
+		assert_gt(textos_vistos, 0, "[%s] ao menos um texto visivel conferido" % nome)
 	Global.set_touch_mode(TouchMode.padrao(), false)
 
 
