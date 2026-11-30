@@ -421,13 +421,17 @@ func test_C787_best_do_menu_mostra_resultado_do_dia_reavaliado_na_troca_de_modo_
 	_liberar(stage)
 
 
-# C788: pausa no Diario — so Continuar/Opcoes (permite_sair_pela_pausa false): o botao Sair fica invisivel
-# e a acao de sair nao faz nada (arvore segue pausada). Contra-prova no Zen (permite_sair true): o mesmo
-# overlay mostra o botao e a acao de sair despausa e recarrega — o teste nao e vacuo.
-func test_C788_pausa_no_diario_so_continuar_e_opcoes_sem_botao_sair() -> void:
-	assert_false(
+# C788 (f665 T1): pausa no Diario — a regra oferece Sair e nao Reiniciar: o botao Sair aparece e a acao de
+# sair despausa e recarrega (sem gravar resultado). Contra-prova no Zen (mesma oferta de Sair): o mesmo
+# overlay e o mesmo efeito — o teste nao e vacuo. O Reiniciar so aparece no overlay a partir da T2.
+func test_C788_pausa_no_diario_oferece_sair_e_nao_reiniciar_no_nivel_da_regra() -> void:
+	assert_true(
 		GameModes.diario().regra.permite_sair_pela_pausa(),
-		"fixture: o Diario nao permite sair pela pausa (D8)"
+		"C788: o Diario oferece Sair pela pausa"
+	)
+	assert_false(
+		GameModes.diario().regra.permite_reiniciar_pela_pausa(),
+		"C788: o Diario nao oferece Reiniciar pela pausa"
 	)
 	var stage := _stage_diario(DIA_BASE)
 	stage._on_Play_button_down()
@@ -439,18 +443,20 @@ func test_C788_pausa_no_diario_so_continuar_e_opcoes_sem_botao_sair() -> void:
 	var segue_pausada := get_tree().paused
 	get_tree().paused = false
 	assert_eq(arvore_pausada, true, "fixture: a arvore pausou com a partida em curso")
-	assert_false(permite_diario, "C788: no Diario o overlay nao permite Sair")
-	assert_eq(rect_diario.size, Vector2.ZERO, "C788: no Diario o botao Sair nao ocupa area (oculto)")
-	assert_eq(segue_pausada, true, "C788: a acao de sair nao faz nada no Diario (arvore segue pausada)")
-	assert_eq(_recargas.size(), 0, "C788: nenhum pedido de recarga pelo Sair no Diario")
+	assert_true(permite_diario, "C788: no Diario o overlay permite Sair")
+	assert_gt(rect_diario.size.x, 0.0, "C788: no Diario o botao Sair ocupa area (visivel)")
+	assert_eq(segue_pausada, false, "C788: a acao de sair despausa a arvore no Diario")
+	assert_eq(_recargas.size(), 1, "C788: o Sair no Diario pede a recarga da Stage")
+	assert_false(_store().tentativa_disponivel(DIA_BASE), "C788: a tentativa do dia segue gasta (Sair nao devolve)")
+	assert_eq(_store().resultado_do(DIA_BASE), 0, "C788: Sair no Diario nao grava resultado")
 	_liberar(stage)
 	# contra-prova no Zen: o mesmo overlay mostra o botao e a acao de sair vale
 	var zen := _stage_de_modo(GameModes.ID_ZEN)
 	zen._on_Play_button_down()
 	assert_true(zen._pausar(), "fixture: a pausa abriu o overlay no Zen")
-	assert_true(zen.pause_overlay.permite_sair, "fixture: no Zen (permite_sair true) o botao Sair aparece")
+	assert_true(zen.pause_overlay.permite_sair, "fixture: no Zen o botao Sair aparece")
 	assert_gt(zen.pause_overlay.rect_sair().size.x, 0.0, "fixture: no Zen o botao Sair ocupa area")
 	zen._sair_da_pausa()
 	assert_eq(get_tree().paused, false, "fixture: no Zen a acao de sair despausa")
-	assert_eq(_recargas.size(), 1, "fixture: no Zen a saida pede a recarga da Stage")
+	assert_eq(_recargas.size(), 2, "fixture: no Zen a saida pede a recarga da Stage")
 	_liberar(zen)

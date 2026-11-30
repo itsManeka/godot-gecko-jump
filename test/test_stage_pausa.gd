@@ -348,9 +348,9 @@ func test_toque_sobre_o_botao_de_pausa_com_overlay_aberto_nao_pausa_nem_retoma()
 	assert_eq(ouvinte.toques, 0, "toque sobre o botao e consumido pelo overlay")
 
 
-# C734 [f527 T6]: Zen abre o overlay com 3 botoes (Continuar, Opcoes, Sair); Classico/Puro/Tempo seguem com 2 —
-# o predicado unico `permite_sair_pela_pausa()` decide a visibilidade (o Stage o injeta ao abrir o overlay).
-func test_c734_zen_abre_o_overlay_com_3_botoes_e_classico_puro_tempo_com_2() -> void:
+# C734 [f527 T6, f665 T1]: todo modo abre o overlay com 3 botoes (Continuar, Opcoes, Sair) — o predicado unico
+# `permite_sair_pela_pausa()` (default true) decide a visibilidade (o Stage o injeta ao abrir o overlay).
+func test_c734_todo_modo_abre_o_overlay_com_3_botoes_com_sair_visivel() -> void:
 	var stage := await _novo_stage_zen()
 	stage._pausar()
 	assert_true(stage.pause_overlay.esta_aberto(), "precondicao: overlay aberto no Zen")
@@ -360,8 +360,8 @@ func test_c734_zen_abre_o_overlay_com_3_botoes_e_classico_puro_tempo_com_2() -> 
 		stage._retomar()
 		stage.regra = par[1] as GameModeRule
 		stage._pausar()
-		assert_eq(_botoes_visiveis(stage.pause_overlay), 2, "C734: overlay do %s segue com 2 botoes" % par[0])
-		assert_false(stage.pause_overlay._paineis[PauseOverlay.Botao.SAIR].visible, "C734: Sair oculto no %s" % par[0])
+		assert_eq(_botoes_visiveis(stage.pause_overlay), 3, "C734: overlay do %s tem 3 botoes" % par[0])
+		assert_true(stage.pause_overlay._paineis[PauseOverlay.Botao.SAIR].visible, "C734: Sair visivel no %s" % par[0])
 
 
 # C735 [f527 T6]: Sair acionado no Zen despausa a arvore e recarrega a Stage — a nova nasce no menu com
