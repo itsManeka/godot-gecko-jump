@@ -21,8 +21,6 @@ enum Modo { PARTIDA, REABERTURA }
 
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
-const COR_BOTAO: Color = Color("#5b8a4a")
-const COR_SEM_FUNDO: Color = Color(0.0, 0.0, 0.0, 0.0)
 # Entre a dica (0) e o botao de pausa (2) na partida; acima de Opcoes (11) na reabertura
 const CAMADA_PARTIDA: int = 1
 const CAMADA_REABERTURA: int = 12
@@ -44,10 +42,8 @@ const CELULA_LARGURA: float = 148.0
 const CELULAS_X: Array[float] = [32.0, 180.0]
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TEXTO: int = 2
-# Bordas (px logicos): amostras e botao 2 (4 pressionado), moldura de foco 4
+# Borda (px logicos) das amostras e da legenda
 const BORDA: int = 2
-const BORDA_PRESSIONADO: int = 4
-const BORDA_MOLDURA: int = 4
 
 const TEXTO_TITULO: String = "Como jogar"
 const TEXTO_PULAR: String = "Pular"
@@ -67,7 +63,7 @@ const CORES_LEGENDA: Array[int] = [Enums.COLOR.AMARELO, Enums.COLOR.VERDE, Enums
 var _raiz: Control
 # Fundo de tela cheia (#000000 a 60%, handoff 9.2) so na reabertura: cobre a partida congelada e o botao de pausa
 var _tela: ColorRect
-var _fundo: ColorRect
+var _fundo: Panel
 var _botao_painel: Panel
 var _botao_rotulo: Label
 var _moldura: Panel
@@ -104,11 +100,8 @@ func _ready() -> void:
 	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_raiz.focus_mode = Control.FOCUS_NONE
 	add_child(_raiz)
-	_fundo = ColorRect.new()
-	_fundo.name = "Fundo"
-	_fundo.color = COR_FUNDO
-	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_fundo.focus_mode = Control.FOCUS_NONE
+	# Painel 9-slice do kit (f561 T8); ocupa exatamente `rect_fundo()`
+	_fundo = _novo_panel("Fundo", UiHelpers.estilo_painel())
 	_fundo.position = FUNDO.position
 	_fundo.size = FUNDO.size
 	_raiz.add_child(_fundo)
@@ -142,8 +135,12 @@ func _ready() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if tratar_evento(event):
-		get_viewport().set_input_as_handled()
+	# `voltar`/`pular` podem tirar este no da arvore: guarda o viewport antes e ignora evento tardio apos a saida.
+	if not is_inside_tree():
+		return
+	var vp := get_viewport()
+	if tratar_evento(event) and vp != null:
+		vp.set_input_as_handled()
 
 
 # Largura (px) de um texto na fonte e tamanho do card.
@@ -353,23 +350,22 @@ func _atualizar_botao() -> void:
 		return
 	var reabertura := _modo == Modo.REABERTURA
 	_moldura.visible = reabertura
-	_botao_painel.add_theme_stylebox_override(
-		"panel", UiHelpers.estilo_opcoes(COR_BOTAO, BORDA_PRESSIONADO if _pressionado else BORDA, COR_CONTORNO, COR_BOTAO)
-	)
+	_botao_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if _pressionado else "normal"))
 	_botao_rotulo.text = ("> " + TEXTO_VOLTAR) if reabertura else TEXTO_PULAR
 	_botao_rotulo.position = Vector2(0.0, 2.0 if _pressionado else 0.0)
 
 
 func _montar_botao() -> void:
-	_moldura = _novo_panel("Moldura", UiHelpers.estilo(COR_SEM_FUNDO, BORDA_MOLDURA, COR_CONTORNO, 0))
-	_moldura.position = BOTAO.position - Vector2(2.0, 2.0)
-	_moldura.size = BOTAO.size + Vector2(4.0, 4.0)
+	# Moldura de foco do kit (300x56 sobre o botao de 296x52: desenha FOCO_FOLGA px alem do retangulo)
+	_moldura = _novo_panel("Moldura", UiHelpers.estilo_botao("focus"))
+	_moldura.position = BOTAO.position
+	_moldura.size = BOTAO.size
 	_raiz.add_child(_moldura)
-	_botao_painel = _novo_panel("Pular", UiHelpers.estilo_opcoes(COR_BOTAO, BORDA, COR_CONTORNO, COR_BOTAO))
+	_botao_painel = _novo_panel("Pular", UiHelpers.estilo_botao())
 	_botao_painel.position = BOTAO.position
 	_botao_painel.size = BOTAO.size
 	_raiz.add_child(_botao_painel)
-	_botao_rotulo = UiHelpers.novo_label(TEXTO_PULAR, TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
+	_botao_rotulo = UiHelpers.novo_rotulo_botao(TEXTO_PULAR, TAMANHO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
 	_botao_rotulo.size = BOTAO.size
 	_botao_painel.add_child(_botao_rotulo)
 
@@ -416,7 +412,7 @@ func _texto(nome: String, texto: String, r: Rect2, alinhamento: HorizontalAlignm
 	return l
 
 
-func _novo_panel(nome: String, estilo: StyleBoxFlat) -> Panel:
+func _novo_panel(nome: String, estilo: StyleBox) -> Panel:
 	var p := Panel.new()
 	p.name = nome
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE

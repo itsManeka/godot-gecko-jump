@@ -421,3 +421,154 @@ func test_fechar_imediato_oculta_no_mesmo_frame() -> void:
 	c.fechar(true)
 	assert_false(c.visible, "oculto sem fade")
 	assert_false(c.esta_aberto(), "fechado")
+
+
+# f561 T8: card no kit UI
+
+# Combinacoes variante x modo x altura (TOQUE modos A e B, TECLADO)
+func _combinacoes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for altura in [640.0, 800.0]:
+		for modo in [TutorialCard.Modo.PARTIDA, TutorialCard.Modo.REABERTURA]:
+			for toque_modo in [TouchMode.Modo.A, TouchMode.Modo.B, -1]:
+				out.append({"altura": altura, "modo": modo, "toque_modo": toque_modo})
+	return out
+
+
+func _nome_combinacao(comb: Dictionary) -> String:
+	var variante := "TECLADO" if int(comb["toque_modo"]) < 0 else "TOQUE-%s" % TouchMode.nome(int(comb["toque_modo"]))
+	var modo := "REABERTURA" if int(comb["modo"]) == TutorialCard.Modo.REABERTURA else "PARTIDA"
+	return "%s/%s/360x%d" % [variante, modo, int(comb["altura"])]
+
+
+func test_c1182_texto_botao_e_painel_dentro_do_fundo_e_da_safe_area_em_todas_as_combinacoes() -> void:
+	for comb in _combinacoes():
+		var nome := _nome_combinacao(comb)
+		var toque_modo := int(comb["toque_modo"])
+		var variante := TutorialCard.Variante.TECLADO if toque_modo < 0 else TutorialCard.Variante.TOQUE
+		if toque_modo >= 0:
+			Global.set_touch_mode(toque_modo, false)
+		var tamanho := Vector2(360.0, float(comb["altura"]))
+		var s_top := 24.0
+		var c := _novo(variante, int(comb["modo"]), tamanho, s_top)
+		var seguro := Rect2(0.0, s_top, tamanho.x, tamanho.y - s_top)
+		var fundo := c.rect_fundo()
+		assert_true(seguro.encloses(fundo), "[%s] fundo %s dentro da safe area %s" % [nome, fundo, seguro])
+		var painel := c.find_child("Fundo", true, false) as Control
+		assert_true(fundo.encloses(painel.get_global_rect()), "[%s] painel %s dentro do fundo %s" % [nome, painel.get_global_rect(), fundo])
+		var pular := c.find_child("Pular", true, false) as Control
+		var folga := float(UiHelpers.FOCO_FOLGA)
+		assert_true(fundo.encloses(pular.get_global_rect().grow(folga)), "[%s] botao %s (com moldura) dentro do fundo %s" % [nome, pular.get_global_rect(), fundo])
+		for l in _labels(c):
+			if not l.is_visible_in_tree():
+				continue
+			assert_true(fundo.encloses(l.get_global_rect()), "[%s] texto '%s' %s dentro do fundo %s" % [nome, l.text, l.get_global_rect(), fundo])
+	Global.set_touch_mode(TouchMode.padrao(), false)
+
+
+func test_c1183_alvo_do_botao_tem_24x24_com_folga_de_2_px_e_mantem_a_medida() -> void:
+	for comb in _combinacoes():
+		var nome := _nome_combinacao(comb)
+		var toque_modo := int(comb["toque_modo"])
+		if toque_modo >= 0:
+			Global.set_touch_mode(toque_modo, false)
+		var tamanho := Vector2(360.0, float(comb["altura"]))
+		var c := _novo(TutorialCard.Variante.TECLADO if toque_modo < 0 else TutorialCard.Variante.TOQUE, int(comb["modo"]), tamanho)
+		var r := c.rect_pular()
+		assert_eq(r, Rect2(216, 88, 112, 48), "[%s] BOTAO preservado (smoke clica em [272,112])" % nome)
+		assert_true(r.has_point(Vector2(272, 112)), "[%s] clique do smoke cai no botao" % nome)
+		assert_gte(r.size.x, 24.0, "[%s] alvo >= 24 de largura" % nome)
+		assert_gte(r.size.y, 24.0, "[%s] alvo >= 24 de altura" % nome)
+		var folga := minf(
+			minf(r.position.x - c.rect_fundo().position.x, c.rect_fundo().end.x - r.end.x),
+			minf(r.position.y - c.rect_fundo().position.y, c.rect_fundo().end.y - r.end.y)
+		)
+		assert_gte(folga, 2.0, "[%s] folga do botao ate a borda do painel >= 2 px (%s)" % [nome, folga])
+	Global.set_touch_mode(TouchMode.padrao(), false)
+
+
+func _estilos_do_botao(c: TutorialCard) -> Array[StyleBox]:
+	var out: Array[StyleBox] = []
+	for nome in ["Fundo", "Pular", "Moldura"]:
+		out.append((c.find_child(nome, true, false) as Panel).get_theme_stylebox("panel"))
+	return out
+
+
+func test_c1184_botao_e_painel_usam_textura_do_kit_sem_stylebox_flat_verde() -> void:
+	var c := _novo(TutorialCard.Variante.TOQUE, TutorialCard.Modo.REABERTURA)
+	for estilo in _estilos_do_botao(c):
+		assert_false(estilo is StyleBoxFlat, "fundo, botao e moldura sem StyleBoxFlat")
+		assert_true(estilo is StyleBoxTexture, "fundo, botao e moldura em textura do kit")
+	var fundo := c.find_child("Fundo", true, false) as Panel
+	assert_eq((fundo.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_PAINEL, "painel do kit")
+	var botao := c.find_child("Pular", true, false) as Panel
+	assert_eq((botao.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["normal"], "estado normal")
+	var moldura := c.find_child("Moldura", true, false) as Panel
+	assert_eq((moldura.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["focus"], "estado focus")
+	c.tratar_evento(_toque(Vector2(260, 112), true))
+	assert_eq((botao.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["pressed"], "estado pressed")
+	var fonte := FileAccess.get_file_as_string("res://scenes/TutorialCard.gd")
+	for proibido in ["estilo_opcoes", "COR_BOTAO", "StyleBoxFlat"]:
+		assert_false(fonte.contains(proibido), "TutorialCard.gd sem '%s' no botao/painel" % proibido)
+
+
+func test_c1185_partida_nao_e_modal_e_reabertura_consome_e_fecha_por_ui_accept_e_pause() -> void:
+	var p := _novo(TutorialCard.Variante.TOQUE, TutorialCard.Modo.PARTIDA)
+	var fora := Vector2(40, 250)
+	assert_false(p.tratar_evento(_toque(fora, true)), "partida: toque fora passa ao jogo")
+	assert_false(p.tratar_evento(_toque(fora, false)), "partida: soltar fora passa ao jogo")
+	assert_false(p.tratar_evento(_clique(fora, true)), "partida: clique fora passa ao jogo")
+	assert_true(p.tratar_evento(_toque(Vector2(260, 112), true)), "partida: so o Pular recebe o toque")
+	p.tratar_evento(_toque(Vector2(260, 112), false))
+	assert_eq(_pulou, 1, "partida: Pular aciona")
+	var r := _novo(TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA)
+	assert_true(r.tratar_evento(_toque(fora, true)), "reabertura: toque fora consumido")
+	assert_true(r.tratar_evento(_clique(fora, true)), "reabertura: clique fora consumido")
+	assert_true(r.tratar_evento(_tecla(KEY_ENTER)), "reabertura: ui_accept consumido")
+	assert_true(r.tratar_evento(_tecla(KEY_ESCAPE)), "reabertura: pause consumido")
+	assert_eq(_voltou, 2, "reabertura: ui_accept e pause fecham")
+
+
+func test_c1186_fade_leva_alpha_a_zero_em_fade_s_e_so_entao_emite_fechado() -> void:
+	var c := _novo(TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA)
+	var raiz := c.get_child(1) as Control
+	var fechou: Array[int] = [0]
+	c.fechado.connect(func() -> void: fechou[0] += 1)
+	c.fechar()
+	assert_eq(fechou[0], 0, "fechado nao sai no mesmo frame")
+	# Tempos literais (0.3 s do handoff): wait_seconds(0) pendura o GUT se alguem zerar FADE_S
+	await wait_seconds(0.12)
+	assert_eq(fechou[0], 0, "fechado nao sai antes do fim do fade de 0.3 s")
+	assert_gt(raiz.modulate.a, 0.0, "alpha ainda positivo no meio do fade")
+	assert_lt(raiz.modulate.a, 1.0, "alpha ja caiu no meio do fade")
+	await wait_seconds(0.3)
+	assert_eq(raiz.modulate.a, 0.0, "alpha chega a 0 ao fim do fade")
+	assert_eq(fechou[0], 1, "fechado emitido uma vez no fim do fade")
+	var d := _novo(TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA)
+	var imediato: Array[int] = [0]
+	d.fechado.connect(func() -> void: imediato[0] += 1)
+	d.fechar(true)
+	assert_eq(imediato[0], 1, "imediato emite fechado no mesmo frame")
+
+
+func test_c1187_camadas_1_e_12_preservadas_e_moldura_de_foco_na_reabertura() -> void:
+	var p := _novo(TutorialCard.Variante.TOQUE, TutorialCard.Modo.PARTIDA)
+	assert_eq(p.layer, 1, "partida na camada 1")
+	assert_false((p.find_child("Moldura", true, false) as Control).visible, "partida sem moldura de foco")
+	var r := _novo(TutorialCard.Variante.TOQUE, TutorialCard.Modo.REABERTURA)
+	assert_eq(r.layer, 12, "reabertura na camada 12")
+	var moldura := r.find_child("Moldura", true, false) as Panel
+	assert_true(moldura.visible, "reabertura mostra a moldura de foco do kit")
+	assert_eq((moldura.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["focus"], "moldura = textura focus do kit")
+
+
+func test_c1188_ui_accept_em_reabertura_fecha_e_evento_tardio_apos_remove_child_nao_erra() -> void:
+	var c := _novo(TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA)
+	var pai := c.get_parent()
+	c.voltar.connect(func() -> void: pai.remove_child(c))
+	c._input(_tecla(KEY_ENTER))
+	assert_eq(_voltou, 1,"ui_accept em reabertura emite voltar uma vez")
+	assert_false(c.is_inside_tree(), "no liberado da arvore pelo handler")
+	c._input(_tecla(KEY_ENTER))
+	c._input(_toque(Vector2(40, 250), true))
+	assert_eq(_voltou, 1, "evento tardio fora da arvore e ignorado")
