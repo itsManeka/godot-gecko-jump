@@ -457,6 +457,111 @@ func test_corr_hint_volta_a_arvore_com_o_modo_trocado_enquanto_fora() -> void:
 	assert_false(Global.dica_toque_mostrada, "a dica e rearmada como o sinal ao vivo faria")
 
 
+func _texturas(bloco: Control) -> Array:
+	var out: Array = []
+	for filho in bloco.get_children():
+		if filho is TextureRect:
+			out.append(filho)
+	return out
+
+
+func test_c1194_modo_a_so_bloco_central_sem_setas_e_sem_linha() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var h := _nova_dica(true)
+	assert_true(h.bloco_visivel(TouchHint.Lado.CENTRO), "A: bloco central visivel")
+	assert_false(h.bloco_visivel(TouchHint.Lado.ESQUERDA), "A: sem bloco esquerdo (sem seta)")
+	assert_false(h.bloco_visivel(TouchHint.Lado.DIREITA), "A: sem bloco direito (sem seta)")
+	assert_eq(_texturas(h._bloco_de(TouchHint.Lado.CENTRO)).size(), 0, "A: o bloco central nao tem seta")
+	assert_false(h._linha.visible, "A: linha divisoria oculta")
+	assert_eq(h.rect_linha(), Rect2(), "A: rect_linha() vazio (Rect2())")
+
+
+func test_c1195_modo_b_linha_em_x_180_com_largura_e_dois_blocos_laterais() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var h := _nova_dica(true)
+	assert_eq(h.rect_linha().position.x, 180.0, "B: linha em x = 180 (handoff 8.2)")
+	assert_eq(h.rect_linha().size.x, 2.0, "B: linha com 2 px de largura")
+	assert_eq(h._linha.position.x, 180.0, "B: o no da linha esta em x = 180")
+	assert_true(h._linha.visible, "B: linha visivel")
+	assert_true(h.bloco_visivel(TouchHint.Lado.ESQUERDA), "B: bloco esquerdo visivel")
+	assert_true(h.bloco_visivel(TouchHint.Lado.DIREITA), "B: bloco direito visivel")
+	assert_false(h.bloco_visivel(TouchHint.Lado.CENTRO), "B: sem bloco central")
+
+
+func test_c1196_fade_de_0_3_s_so_emite_ocultada_ao_terminar() -> void:
+	assert_eq(TouchHint.FADE_S, 0.3, "o fade dura 0.3 s")
+	var h := _nova_dica(true)
+	Global.iniciado = true
+	await wait_process_frames(2)
+	assert_true(h.visible, "pre-condicao: dica visivel")
+	watch_signals(h)
+	h._input(_toque())
+	await wait_seconds(0.1)
+	assert_signal_not_emitted(h, "ocultada", "durante o fade a dica ainda nao emitiu ocultada")
+	assert_true(h.visible, "durante o fade segue visivel")
+	await wait_seconds(0.5)
+	assert_signal_emit_count(h, "ocultada", 1, "terminado o fade ocultada e emitida 1x")
+	assert_false(h.visible, "terminado o fade a dica fica oculta")
+
+
+func test_c1197_layout_dentro_da_safe_area_em_360x640_e_360x800() -> void:
+	for tam in [PEQUENA, GRANDE]:
+		var safe := Rect2(0.0, 24.0, tam.x, tam.y - 24.0 - 16.0)
+		var h := _nova_dica(false)
+		h.aplicar_layout(tam, safe)
+		for lado in [TouchHint.Lado.ESQUERDA, TouchHint.Lado.DIREITA, TouchHint.Lado.CENTRO]:
+			var r: Rect2 = h.rect_bloco(lado)
+			assert_true(safe.encloses(r), "bloco %s dentro da safe area %s em %s" % [r, safe, tam])
+		var linha: Rect2 = h.rect_linha()
+		assert_true(safe.encloses(linha), "linha %s dentro da safe area %s em %s" % [linha, safe, tam])
+
+
+func test_c1198_sem_desenho_por_codigo_e_nenhum_no_recebe_entrada() -> void:
+	var f := FileAccess.open("res://scenes/TouchHint.gd", FileAccess.READ)
+	assert_not_null(f, "TouchHint.gd legivel")
+	var fonte := f.get_as_text()
+	f.close()
+	assert_false(fonte.contains("draw_polyline"), "sem draw_polyline")
+	assert_false(fonte.contains("_desenhar_seta"), "sem _desenhar_seta")
+	assert_false(fonte.contains("_desenhar_linha"), "sem _desenhar_linha")
+	var h := _nova_dica(true)
+	var todos := _controles(h)
+	assert_gt(todos.size(), 6, "a dica monta linha, blocos, setas e textos")
+	for c in todos:
+		var ctl := c as Control
+		assert_eq(ctl.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s ignora o mouse" % ctl.get_class())
+		assert_eq(ctl.focus_mode, Control.FOCUS_NONE, "%s sem foco" % ctl.get_class())
+
+
+func test_c1199_seta_direita_e_a_mesma_textura_da_esquerda_com_flip_h() -> void:
+	var h := _nova_dica(false)
+	var esq := _texturas(h._bloco_de(TouchHint.Lado.ESQUERDA))
+	var dir := _texturas(h._bloco_de(TouchHint.Lado.DIREITA))
+	assert_eq(esq.size(), 1, "uma seta no bloco esquerdo")
+	assert_eq(dir.size(), 1, "uma seta no bloco direito")
+	var seta_e: TextureRect = esq[0]
+	var seta_d: TextureRect = dir[0]
+	assert_not_null(seta_e.texture, "a seta tem textura")
+	assert_same(seta_d.texture, seta_e.texture, "as duas setas usam o mesmo Texture2D")
+	assert_false(seta_e.flip_h, "seta esquerda sem flip_h")
+	assert_true(seta_d.flip_h, "seta direita com flip_h")
+	assert_eq(seta_e.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "seta esquerda com filtro Nearest")
+	assert_eq(seta_d.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "seta direita com filtro Nearest")
+
+
+func test_c1200_linha_repete_o_tile_cobrindo_a_altura_do_rect_linha() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var h := _nova_dica(false)
+	assert_true(h._linha is TextureRect, "a linha e uma TextureRect")
+	var linha := h._linha as TextureRect
+	assert_eq(linha.stretch_mode, TextureRect.STRETCH_TILE, "a linha repete o tile (stretch tile)")
+	assert_eq(linha.texture_repeat, CanvasItem.TEXTURE_REPEAT_ENABLED, "repeat ligado")
+	assert_eq(linha.texture_filter, CanvasItem.TEXTURE_FILTER_NEAREST, "filtro Nearest")
+	assert_gte(linha.size.y, h.rect_linha().size.y, "a linha cobre a altura de rect_linha()")
+	assert_eq(linha.size.x, 2.0, "a linha tem 2 px de largura")
+	assert_eq(linha.texture.get_height(), 8, "tile de 8 px (traco 4 + vazio 4)")
+
+
 func test_c177_dica_visivel_nao_muda_a_classificacao_do_toque() -> void:
 	var sem := await _classificar_tap(false)
 	var com := await _classificar_tap(true)

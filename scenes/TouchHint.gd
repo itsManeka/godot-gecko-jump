@@ -1,8 +1,9 @@
 class_name TouchHint
 extends CanvasLayer
 
-# Dica visual das zonas de toque (handoff 8): linha divisoria tracejada em x = 180 e, na base, um bloco por lado
-# com seta, "pula" e texto de segurar. So desenho: nenhum no recebe entrada (mouse_filter IGNORE, sem foco).
+# Dica visual das zonas de toque (handoff 8): linha divisoria tracejada em x = 180 (tile `touchhint-linha.png`) e, na
+# base, um bloco por lado com seta (`touchhint-seta.png`), "pula" e texto de segurar. So arte: nenhum no recebe
+# entrada (mouse_filter IGNORE, sem foco).
 # Montada por codigo; a Stage a instancia e injeta `player` e o layout (`aplicar_layout`).
 # Visivel so em partida em curso, na 1a partida, em dispositivo de toque; some com fade-out no 1o toque de jogo.
 
@@ -11,9 +12,8 @@ signal ocultada
 
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const FONT_SIZE: int = UiHelpers.TAMANHO_TEXTO
-const COR: Color = Color(1.0, 1.0, 1.0, 1.0)
-const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
-const COR_LINHA: Color = Color(1.0, 1.0, 1.0, 0.6)
+const TEXTURA_SETA: Texture2D = preload("res://assets/touchhint-seta.png")
+const TEXTURA_LINHA: Texture2D = preload("res://assets/touchhint-linha.png")
 # Faixa atras dos textos de cada bloco (legibilidade sobre as plataformas): mesma cor da faixa do placar
 const COR_FAIXA: Color = UiHelpers.COR_FUNDO_OVERLAY
 const OUTLINE_SIZE: int = 2
@@ -29,7 +29,6 @@ const TEXTOS_B_DIR: Array[String] = ["pula", "toque aqui"]
 const DIVISAO_X: float = 180.0
 const LINHA_TOPO: float = 64.0
 const LINHA_LARGURA: float = 2.0
-const TRACO: float = 4.0
 const BLOCO_ALTURA: float = 120.0
 const BLOCO_MARGEM_BASE: float = 80.0
 const ESQ_X_MIN: float = 14.0
@@ -70,8 +69,11 @@ func _ready() -> void:
 	visible = false
 	_raiz = _novo_controle()
 	add_child(_raiz)
-	_linha = _novo_controle()
-	_linha.draw.connect(_desenhar_linha)
+	# Linha tracejada: tile 2x8 repetido na altura da zona (traco 4 + vazio 4)
+	var linha := _novo_textura(TEXTURA_LINHA)
+	linha.stretch_mode = TextureRect.STRETCH_TILE
+	linha.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	_linha = linha
 	_raiz.add_child(_linha)
 	_bloco_esq = _montar_bloco(Lado.ESQUERDA)
 	_bloco_dir = _montar_bloco(Lado.DIREITA)
@@ -131,9 +133,8 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_raiz.position = Vector2.ZERO
 	_raiz.size = visible_size
 	_linha_rect = Rect2(DIVISAO_X, s_top + LINHA_TOPO, LINHA_LARGURA, base - (s_top + LINHA_TOPO))
-	_linha.position = Vector2.ZERO
-	_linha.size = visible_size
-	_linha.queue_redraw()
+	_linha.position = _linha_rect.position
+	_linha.size = _linha_rect.size
 	var esq_x := maxf(ESQ_X_MIN, s_left + MARGEM_SAFE)
 	_posicionar_bloco(_bloco_esq, Rect2(esq_x, y0, ESQ_X_FIM - esq_x, BLOCO_ALTURA))
 	var dir_fim := minf(DIR_X_MAX, visible_size.x - s_right - MARGEM_SAFE)
@@ -264,6 +265,16 @@ func _novo_controle() -> Control:
 	return c
 
 
+func _novo_textura(textura: Texture2D) -> TextureRect:
+	var t := TextureRect.new()
+	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	t.focus_mode = Control.FOCUS_NONE
+	t.texture = textura
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	return t
+
+
 func _montar_bloco(lado: int) -> Control:
 	var bloco := _novo_controle()
 	var faixa := ColorRect.new()
@@ -272,9 +283,11 @@ func _montar_bloco(lado: int) -> Control:
 	faixa.color = COR_FAIXA
 	bloco.add_child(faixa)
 	if lado != Lado.CENTRO:
-		var seta := _novo_controle()
+		# Seta da direita = a mesma textura da esquerda espelhada (sem 2o asset)
+		var seta := _novo_textura(TEXTURA_SETA)
+		seta.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		seta.flip_h = lado == Lado.DIREITA
 		seta.size = Vector2(SETA, SETA)
-		seta.draw.connect(_desenhar_seta.bind(seta, lado))
 		bloco.add_child(seta)
 	bloco.add_child(_novo_label("", SETA + SETA_ESPACO))
 	bloco.add_child(_novo_label("", SETA + SETA_ESPACO + TEXTO_ALTURA))
@@ -301,19 +314,3 @@ func _posicionar_bloco(bloco: Control, r: Rect2) -> void:
 			filho.size = Vector2(r.size.x, TEXTO_ALTURA)
 		else:
 			filho.position = Vector2((r.size.x - SETA) / 2.0, 0.0)
-
-
-func _desenhar_seta(seta: Control, lado: int) -> void:
-	var pontos := PackedVector2Array([Vector2(32.0, 8.0), Vector2(16.0, 24.0), Vector2(32.0, 40.0)])
-	if lado == Lado.DIREITA:
-		pontos = PackedVector2Array([Vector2(16.0, 8.0), Vector2(32.0, 24.0), Vector2(16.0, 40.0)])
-	seta.draw_polyline(pontos, COR_CONTORNO, 10.0)
-	seta.draw_polyline(pontos, COR, 6.0)
-
-
-func _desenhar_linha() -> void:
-	var y := _linha_rect.position.y
-	var fim := _linha_rect.end.y
-	while y < fim:
-		_linha.draw_rect(Rect2(_linha_rect.position.x, y, LINHA_LARGURA, minf(TRACO, fim - y)), COR_LINHA)
-		y += TRACO * 2.0
