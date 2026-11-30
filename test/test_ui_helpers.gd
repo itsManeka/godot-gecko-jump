@@ -72,6 +72,18 @@ func test_estilo_raio_explicito_para_pausa_e_opcoes_botao() -> void:
 	assert_eq(reto.corner_radius_top_left, 0)
 
 
+func test_c1109_estilo_e_estilo_opcoes_seguem_stylebox_flat_e_overlay_mantem_valor() -> void:
+	assert_true(UiHelpers.estilo(COR_BOTAO, 1, PRETO, 0) is StyleBoxFlat, "estilo")
+	assert_true(UiHelpers.estilo_opcoes(COR_BOTAO, 1, PRETO, COR_BOTAO) is StyleBoxFlat, "estilo_opcoes")
+	assert_eq(UiHelpers.COR_FUNDO_OVERLAY, Color(0.0, 0.0, 0.0, 0.6), "COR_FUNDO_OVERLAY")
+
+
+func test_c1110_cor_fundo_tela_e_ink_contorno_a_70_por_cento() -> void:
+	var c: Color = UiHelpers.COR_FUNDO_TELA
+	assert_eq([c.r8, c.g8, c.b8], [5, 32, 24], "ink_contorno #052018")
+	assert_almost_eq(c.a, 0.7, 0.001, "alfa 70%")
+
+
 func test_novo_label_desenho_do_pause_overlay() -> void:
 	var l: Label = autofree(UiHelpers.novo_label("Pausado", 32, 2))
 	assert_eq(l.text, "Pausado")
