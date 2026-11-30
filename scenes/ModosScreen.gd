@@ -56,6 +56,7 @@ var _fundo: ColorRect
 var _painel: Panel
 var _titulo: Label
 var _imagem: Panel
+var _imagem_tex: TextureRect
 var _seta_esq: Panel
 var _seta_dir: Panel
 var _ok: Panel
@@ -125,6 +126,14 @@ func _ready() -> void:
 	# Slot neutro 128x128 do kit (pele "disabled" do botao) ate as ilustracoes entrarem (T7)
 	_imagem = _novo_panel(UiHelpers.estilo_botao("disabled"))
 	add_child(_imagem)
+	# Ilustracao do modo (T7): Nearest, 1:1 (128x128 = escala 1x); sem arquivo (modo de teste) a textura fica nula e o slot aparece
+	_imagem_tex = TextureRect.new()
+	_imagem_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_imagem_tex.focus_mode = Control.FOCUS_NONE
+	_imagem_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_imagem_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_imagem_tex.stretch_mode = TextureRect.STRETCH_SCALE
+	_imagem.add_child(_imagem_tex)
 	_seta_esq = _novo_botao("<")
 	_seta_dir = _novo_botao(">")
 	_nome_lbl = UiHelpers.novo_label("", UiHelpers.TAMANHO_TEXTO, 2, HORIZONTAL_ALIGNMENT_CENTER)
@@ -247,6 +256,11 @@ func rect_marcas() -> Array[Rect2]:
 # Rotulo da descricao do modo exibido (so existe depois do _ready); os testes medem linhas e corte nele.
 func rotulo_descricao() -> Label:
 	return _desc_lbl
+
+
+# TextureRect da ilustracao do modo exibido (so existe depois do _ready); os testes leem textura e filtro nele.
+func imagem_modo() -> TextureRect:
+	return _imagem_tex
 
 
 func modo_exibido() -> GameMode:
@@ -409,6 +423,8 @@ func _posicionar() -> void:
 	_titulo.size = _rect_titulo.size
 	_imagem.position = _rect_imagem.position
 	_imagem.size = _rect_imagem.size
+	_imagem_tex.position = Vector2.ZERO
+	_imagem_tex.size = _rect_imagem.size
 	_colocar_botao(_seta_esq, _rect_seta_esq)
 	_colocar_botao(_seta_dir, _rect_seta_dir)
 	_colocar_botao(_ok, _rect_ok)
@@ -436,6 +452,7 @@ func _atualizar_visual() -> void:
 	var modo := modo_exibido()
 	_nome_lbl.text = modo.nome
 	_desc_lbl.text = modo.descricao
+	_imagem_tex.texture = GameModes.imagem(modo)
 	_estilizar_botao(_seta_esq, _pressionado == Alvo.SETA_ESQ, true)
 	_estilizar_botao(_seta_dir, _pressionado == Alvo.SETA_DIR, true)
 	_estilizar_botao(_ok, _pressionado == Alvo.OK, false)

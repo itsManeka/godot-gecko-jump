@@ -102,6 +102,19 @@ static func lista(incluir_teste := false) -> Array[GameMode]:
 	return modos
 
 
+# Caminho da ilustracao 128x128 do modo: derivado do id estavel (nunca do nome/rotulo).
+static func caminho_imagem(modo: GameMode) -> String:
+	return "res://assets/modos/%s.png" % String(modo.id)
+
+
+# Ilustracao do modo; null para modo sem arquivo (teste, debug), sem erro de carga.
+static func imagem(modo: GameMode) -> Texture2D:
+	var caminho := caminho_imagem(modo)
+	if not ResourceLoader.exists(caminho):
+		return null
+	return load(caminho) as Texture2D
+
+
 # Modo padrao de toda resolucao (Classico).
 static func padrao() -> GameMode:
 	return classico()
