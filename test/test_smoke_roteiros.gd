@@ -1045,8 +1045,8 @@ func test_C846_pausa_foco_pausa_em_hidden_e_blur_e_so_continuar_retoma() -> void
 		assert_lt(i_still_pausa, i_off, "C846: %s: a rajada still de pausa vem antes de %s false" % [nome, chave])
 		var i_still_volta: int = _indice_rajada(passos, i_off, "still")
 		assert_gt(i_still_volta, i_off, "C846: %s: o foco de volta (%s false) segue pausado (rajada still depois)" % [nome, chave])
-		var i_click: int = _indice_click_inteiro(passos, maxi(i_still_volta, i_off), Vector2i(180, 326))
-		assert_gt(i_click, i_still_volta, "C846: %s: Continuar (click 180,326) vem depois do still do foco de volta" % nome)
+		var i_click: int = _indice_click_inteiro(passos, maxi(i_still_volta, i_off), Vector2i(180, 246))
+		assert_gt(i_click, i_still_volta, "C846: %s: Continuar (click 180,246) vem depois do still do foco de volta" % nome)
 		var i_moving: int = _indice_rajada(passos, i_click, "moving")
 		assert_gt(i_moving, i_click, "C846: %s: a rajada moving vem depois de Continuar (%s)" % [nome, chave])
 		inicio = i_moving

@@ -51,6 +51,11 @@ No celular, uma dica discreta mostra como jogar no modo escolhido na primeira pa
 A partida também pausa sozinha quando a janela ou a aba perde o foco, ou quando o app vai para segundo plano. Para
 voltar, use **Continuar**, `Esc` ou `P`. No desktop, o botão de pausa e o menu de pausa também aceitam clique do mouse.
 
+Na pausa há **Continuar**, **Reiniciar**, **Opções** e **Sair**. **Reiniciar** começa uma partida nova no mesmo modo, sem
+passar pelo menu. **Sair** volta ao menu. Nos modos Clássico, Puro e Contra o tempo, sair ou reiniciar grava o recorde
+com os pontos da partida, sem som de derrota; no Zen não grava nada. No Desafio diário não há **Reiniciar** (a tentativa
+já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
+
 **Opções** (botão no menu inicial, entre Play e Last, ou no menu de pausa): volume da música e dos efeitos sonoros, de
 0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
@@ -71,8 +76,8 @@ No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela 
 | **Clássico** | A partida de sempre: pule, suba o máximo que puder e não caia. |
 | **Puro** | O Clássico sem power-ups: só você, o pulo e a cor. |
 | **Contra o tempo** | Pontue o máximo antes do relógio zerar (60 s). |
-| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem Best. Na pausa, o botão **Sair** volta ao menu. |
-| **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups. |
+| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem Best. |
+| **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups e sem **Reiniciar** na pausa. |
 
 Cada modo guarda o seu próprio recorde (o melhor pouso), menos o Zen, que não grava recorde, e o Desafio diário, que
 guarda só o resultado do dia.
@@ -310,6 +315,11 @@ On phones, a subtle hint shows how to play the chosen mode in the first match an
 The match also pauses on its own when the window or tab loses focus, or when the app goes to the background. To resume,
 use **Continuar**, `Esc` or `P`. On desktop, the pause button and the pause menu also accept mouse clicks.
 
+The pause screen has **Continuar**, **Reiniciar**, **Opcoes** and **Sair**. **Reiniciar** starts a new match in the same mode,
+without going through the menu. **Sair** goes back to the menu. In Classico, Puro and Contra o tempo, leaving or restarting
+records the score of the match, with no defeat sound; in Zen it records nothing. In the Desafio diario there is no
+**Reiniciar** (the attempt is already spent on Play), and **Sair** goes back to the menu without recording: the day's result stays at 0.
+
 **Options** (button on the start menu, between Play and Last, or in the pause menu): music and sound effects volume,
 from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
 **Sensibilidade** (sensitivity) setting also shows up (0.5x to 2x; higher = a smaller gesture is enough). Volumes,
@@ -330,8 +340,8 @@ On the start menu, the **Modo: <name>** button (just above **Play**) opens the m
 | **Classico** | The usual run: jump, climb as high as you can and do not fall. |
 | **Puro** | Classico without power-ups: just you, the jump and the color. |
 | **Contra o tempo** | Score as much as you can before the clock runs out (60 s). |
-| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no Best. In the pause screen, the **Sair** button goes back to the menu. |
-| **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups. |
+| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no Best. |
+| **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups and no **Reiniciar** in the pause. |
 
 Each mode keeps its own best score (your best landing), except Zen, which does not keep one, and Desafio diario,
 which only keeps the result of the day.

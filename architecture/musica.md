@@ -44,7 +44,7 @@ API publica de `MusicManager`, igual em qualquer backend:
 - `definir_estagio(estagio: int)`: troca o clipe, com clamp e idempotencia. Chamada pela Stage (`_ready` no menu, inicio
   da partida e `_on_estagio_mudou`).
 - `definir_pausado(pausado: bool)`: atenua ou restaura o `volume_db` do player. Chamada pela Stage em `_pausar` (true),
-  `_retomar` (false) e `_sair_da_pausa` (false, antes de recarregar a cena).
+  `_retomar` (false), `_sair_da_pausa` e `_reiniciar_da_pausa` (false, antes de recarregar a cena).
 - `notificar_gesto_usuario()`: primeiro gesto no Web; chamada idempotente.
 - `estagio_atual() -> int` e `esta_atenuado() -> bool`: leitura para a ponte de debug (`musica.estagio`,
   `musica.atenuado`) usada pelos smokes.

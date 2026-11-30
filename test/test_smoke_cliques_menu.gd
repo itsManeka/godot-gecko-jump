@@ -27,6 +27,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"opcoes": ["opcoes"],
 	"opcoes-persistencia": ["opcoes"],
 	"tutorial-reabertura": ["opcoes"],
+	"pausa-diario": ["modo"],
 	"fundo-nevoa": ["modo"],
 	"toque": ["play"],
 	"toque-modo-a": ["play"],
@@ -44,6 +45,7 @@ const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutor
 const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
 	Vector2i(328, 240), Vector2i(180, 518), Vector2i(20, 320), Vector2i(180, 516), Vector2i(180, 452),
 	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
+	Vector2i(180, 246), Vector2i(180, 486),
 ]
 
 # Ordem dos `click` de cada roteiro que passa pelas Opcoes (modo de toque B, o padrao): alvo de cada um. "sfx" e slider
@@ -309,6 +311,10 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 	var vp: Vector2i = Vector2i(360, 640)
 	var stage: Node = _nova_stage(vp)
 	var opcoes: OptionsScreen = stage.options_screen
+	# Pausa como a Stage a abre (`_pausar`): botoes conforme a regra do modo (Classico: Reiniciar e Sair, bloco de 4)
+	stage.pause_overlay.definir_permite_sair(stage.regra.permite_sair_pela_pausa())
+	stage.pause_overlay.definir_permite_reiniciar(stage.regra.permite_reiniciar_pela_pausa())
+	assert_eq(stage.pause_overlay.rect_conteudo().size.y, 396.0, "pausa do Classico: bloco de 4 botoes")
 	var alvos: Dictionary = {
 		"opcoes_menu": stage.opcoes_botao.rect_botao(),
 		"sfx": opcoes.rect_sfx(),
@@ -333,6 +339,42 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 				dentro = dentro and absf(p.x - r.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - r.get_center().y) <= TOLERANCIA_CENTRO
 			assert_true(dentro, "%s: clique %d %s (logico %s) fora de %s %s" % [nome, i, cliques[i], p, esperados[i], r])
 	Global.set_touch_mode(modo_antes, false)
+
+
+# f665 T4: cliques da pausa (depois do 1o `state playing`) dos roteiros novos caem no centro do botao real da pausa do modo:
+# Classico com 4 botoes (Reiniciar e Sair); Diario com 3 (Sair, sem Reiniciar: o clique no vao nao cai em botao algum)
+func test_f665_cliques_de_pausa_dos_roteiros_novos_caem_no_botao_real_do_modo() -> void:
+	var vp: Vector2i = Vector2i(360, 640)
+	var stage: Node = _nova_stage(vp)
+	var pausa: PauseOverlay = stage.pause_overlay
+	pausa.definir_permite_sair(true)
+	pausa.definir_permite_reiniciar(true)
+	var classico: Dictionary = {"reiniciar": pausa.rect_reiniciar(), "sair": pausa.rect_sair()}
+	pausa.definir_permite_reiniciar(false)
+	var diario: Dictionary = {"sair": pausa.rect_sair()}
+	var cliques_c: Array[Vector2] = _cliques_de_pausa("pausa-sair-reiniciar")
+	assert_eq(cliques_c.size(), 2, "pausa-sair-reiniciar: Reiniciar e Sair")
+	if cliques_c.size() == 2:
+		assert_eq(_alvo_no_centro(classico, cliques_c[0]), "reiniciar", "pausa-sair-reiniciar: 1o clique no centro de Reiniciar")
+		assert_eq(_alvo_no_centro(classico, cliques_c[1]), "sair", "pausa-sair-reiniciar: 2o clique no centro de Sair")
+	var cliques_d: Array[Vector2] = _cliques_de_pausa("pausa-diario")
+	assert_eq(cliques_d.size(), 2, "pausa-diario: vao e Sair")
+	if cliques_d.size() == 2:
+		assert_eq(_alvo_que_contem(diario, cliques_d[0]), "", "pausa-diario: o vao nao cai em botao (sem Reiniciar)")
+		assert_false(pausa.rect_reiniciar().has_point(cliques_d[0]), "pausa-diario: Reiniciar oculto nao tem retangulo")
+		assert_eq(_alvo_no_centro(diario, cliques_d[1]), "sair", "pausa-diario: 2o clique no centro de Sair do bloco de 3")
+
+
+func _cliques_de_pausa(nome: String) -> Array[Vector2]:
+	var saida: Array[Vector2] = []
+	var em_jogo: bool = false
+	for passo in _spec(nome).get("steps", []):
+		var p: Dictionary = passo
+		if p.has("expect") and (p["expect"] as Dictionary).get("state", null) == "playing":
+			em_jogo = true
+		elif em_jogo and p.has("click"):
+			saida.append_array(_pontos(p))
+	return saida
 
 
 # C1135: o 1o input de cada roteiro que inicia a partida pelo menu por toque/clique cai no centro do Play real, no viewport do

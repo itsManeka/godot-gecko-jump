@@ -1,0 +1,33 @@
+{
+  "path": "index.html?seed=665&semderrota=1&tutorial=visto",
+  "viewport": [360, 640],
+  "boot_ms": 6000,
+  "notes": "Pausa de 4 botoes no Classico (f665): bloco de 396 px centrado em 360x640 (y0 122; botoes 224x64 com 16 px de espaco): Continuar [180,246], Reiniciar [180,326], Opcoes [180,406], Sair [180,486]. Reiniciar recarrega a Stage e ja nasce jogando no mesmo modo: state playing e score zerado (lt 1) logo depois do clique; sem o botao o clique em [180,326] cairia no fundo da pausa (nao retoma) e o score seguiria gte 1. Sair volta ao menu no mesmo modo. A ponte nao publica a pausa: still depois de pausar, moving depois de reiniciar.",
+  "steps": [
+    { "expect": { "state": "menu", "modo": "classico" }, "timeout_ms": 3000 },
+    { "down": "Space" },
+    { "wait": 150 },
+    { "up": "Space" },
+    { "expect": { "state": "playing" }, "timeout_ms": 3000 },
+    { "shots": 3, "every": 100, "name": "partida-inicio", "moving": true },
+    { "down": "Space" },
+    { "wait": 150 },
+    { "up": "Space" },
+    { "expect": { "score": { "gte": 1 } }, "timeout_ms": 3000 },
+    { "press": "KeyP" },
+    { "wait": 300 },
+    { "shots": 3, "every": 300, "name": "pausa-4-botoes", "still": true },
+    { "expect": { "state": "playing", "score": { "gte": 1 } }, "timeout_ms": 2000 },
+    { "click": [180, 326] },
+    { "wait": 800 },
+    { "expect": { "state": "playing", "modo": "classico", "score": { "lt": 1 } }, "timeout_ms": 5000 },
+    { "shots": 4, "every": 150, "name": "reiniciado-jogando", "moving": true },
+    { "press": "KeyP" },
+    { "wait": 300 },
+    { "shots": 2, "every": 300, "name": "pausa-apos-reiniciar", "still": true },
+    { "click": [180, 486] },
+    { "wait": 800 },
+    { "expect": { "state": "menu", "modo": "classico" }, "timeout_ms": 5000 },
+    { "shots": 2, "every": 200, "name": "menu-apos-sair", "moving": false }
+  ]
+}

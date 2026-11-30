@@ -12,7 +12,7 @@ este documento tem as regras de disparo e as armadilhas.
 ### Partida
 
 - **jump / lose**: pulo do gecko (`Player`) e derrota (`Stage._encerrar_partida`). Com `Segunda chance` que resgata, toca
-  `second_chance_save` no lugar do `lose`.
+  `second_chance_save` no lugar do `lose`. Sair e Reiniciar da pausa encerram a partida sem `lose`.
 - **land_point**: toca no pouso que pontua (0 -> 1, 1 -> 2...), nunca no pouso inicial (-1 -> 0), nem nos
   reaparecimentos da `Segunda chance` e do Zen, nem depois da derrota (regra pura `SfxRegras.pontua_som`). Pouso que
   coleta power-up toca atenuado em -6 dB (a coleta tem prioridade). Cooldown de 40 ms (`SfxRegras.cooldown_livre`):
@@ -28,7 +28,7 @@ este documento tem as regras de disparo e as armadilhas.
 ### Menus (`UiSfx`)
 
 - Autoload com `process_mode = ALWAYS`: toca tambem com o jogo pausado.
-- `click()`: acao de botao (Play, Modo, Opcoes, Continuar, Sair, OK, Pular, pausa) e passo de slider; cooldown de 70 ms
+- `click()`: acao de botao (Play, Modo, Opcoes, Continuar, Reiniciar, Sair, OK, Pular, pausa) e passo de slider; cooldown de 70 ms
   (arrasto de slider). Botao desabilitado nao toca.
 - `back()`: voltar de Opcoes, Modos e da revisao do tutorial; sem cooldown.
 - `focus()`: troca real de foco por teclado/joypad (`ui_up`/`ui_down`; `ui_left`/`ui_right` na tela de Modos); cooldown

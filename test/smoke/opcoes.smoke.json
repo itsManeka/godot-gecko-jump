@@ -31,7 +31,7 @@
     { "click": [180, 516] },
     { "wait": 300 },
     { "shots": 2, "every": 300, "name": "pausa-volta", "still": true },
-    { "click": [180, 326] },
+    { "click": [180, 246] },
     { "wait": 300 },
     { "expect": { "state": "playing", "volume.sfx": 0 }, "timeout_ms": 2000 },
     { "shots": 3, "every": 150, "name": "retomado", "moving": true }
