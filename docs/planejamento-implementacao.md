@@ -53,7 +53,7 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E3. Controles, dificuldade e pausa/opcoes/tutorial  | Primeiro as issues herdadas do E2; depois toque, dificuldade, pausa, opcoes, tutorial e camera que acompanha o gecko no alto | #36, #37, #39, #40, #42, #11, #10, #12, #44-#48      | entregue em 2026-11-18 (PR do epic) |
 | E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                   | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic)                                  |
 | E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1                                                                    | #29                                                  | planejado                           |
-| E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                       | #18, #13                                             | planejado                           |
+| E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                       | #18, #13                                             | entregue, aguardando merge          |
 | E7. Publicacao                                      | Web no itch.io; build Android                                                                                                | #19, #20                                             | planejado                           |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                            | #30                                                  | planejado                           |
 | ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                 | —                                                    | planejado                           |
@@ -124,7 +124,7 @@ export web de debug e o game-bot nativo contra a `main`. O PR fecha #10, #11, #1
 2. Pausa (#12, [ADR 0008](adr/0008-pausa-por-tree-paused.md)): acao `pause` (Esc, P, start do controle), botao de
    toque no canto superior esquerdo, pausa automatica ao perder o foco e overlay Continuar/Opcoes, por
    `get_tree().paused`. Pausa por foco no web e no Android: verificacao manual no playtest do dono.
-3. Opcoes (#12): buses `Music` e `SFX` (os sons do jogo vao para `SFX`; `Music` sem faixa ate o E6), volumes salvos em
+3. Opcoes (#12): buses `Music` e `SFX` (os sons do jogo vao para `SFX`; `Music` toca a faixa em loop de cada bioma desde o E6), volumes salvos em
    `user://options.cfg` (mesma escrita atomica do recorde) e aplicados no boot e ao mudar. Tela de Opcoes (sliders
    Music/SFX e Voltar) aberta pelo botao Opcoes do menu inicial e pelo overlay de pausa; o arrasto aplica o volume na hora
    e grava ao soltar. Persistencia apos recarga no web: provada pelo smoke do QA do epic; nivel audivel no aparelho:
@@ -209,6 +209,24 @@ aparelho) e o merge do PR.
 8. QA final (f525): suite de smoke do repo (40 roteiros no export web) mais `game-bot` atual x referencia; a QA
    deixou a ponte de cor alvo no smoke (f530) e o residuo de float no excesso da camera (f531), que entraram
    depois no mesmo branch.
+
+## Epic 6 — Arte final e audio
+
+Escopo: arte final em pixel art, sons e musica (#18, #13).
+
+**Estado: entregue, aguardando merge** (branch do epic). O aval da Camada 3 (audio, legibilidade e sensacao no
+aparelho) ainda depende do dono; #18 e #13 seguem abertas ate esse aval.
+
+1. Musica: uma faixa em loop por bioma (4 faixas, CC0), tocada no bus `Music` pelo autoload `MusicManager`; origem e
+   licenca em `sounds/LICENSES.md`.
+2. Efeitos sonoros: 12 SFX autorais no bus `SFX`, reproduziveis a partir de `sounds/*.sfx.json`.
+3. Fonte pixel: `m5x7` (CC0); licenca em `fonts/LICENSES.md`.
+4. Kit de UI em `assets/ui/`: os slots reservados para o E5 (ranking online) e o E8 (monetizacao) ficam vazios; a arte
+   dessas telas entra com cada epic, nao aqui.
+5. Gecko: a arte atual (4 cores) e rascunho aceito pelo dono (decisao de 2026-11-30, #54). O acabamento manual no
+   Aseprite, das plataformas inclusive, fica para um epic de arte manual que o dono abre; #54 segue aberta ate la.
+6. FPS em aparelho real (Android de entrada e navegador do itch.io) e a otimizacao do fundo ficam para o E7
+   (publicacao), com a medicao feita no aparelho.
 
 ## Regras de trabalho
 

@@ -1,5 +1,5 @@
 {
-  "path": "index.html?seed=462&dica=1&tutorial=visto",
+  "path": "index.html?seed=462&dica=1&tutorial=visto&semderrota=1",
   "viewport": [720, 1280],
   "boot_ms": 6000,
   "steps": [

@@ -44,6 +44,7 @@ const ROTEIROS_MODOS: Array[String] = ["modos", "modo-puro", "modo-tempo", "modo
 const ROTEIROS_SEMDERROTA: Array[String] = [
 	"camaleao",
 	"desacelera",
+	"dica-toque",
 	"retrato-pontua-1080x2772",
 	"estagio",
 	"estagio-alto",
