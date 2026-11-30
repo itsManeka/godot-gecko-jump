@@ -236,3 +236,49 @@ func test_c474_bloco_das_opcoes_cabe_na_safe_area_com_e_sem_sensibilidade() -> v
 				assert_true(safe.encloses(r), "%s modo %d: %s dentro da safe area" % [str(tamanho), modo, str(r)])
 			assert_eq(o.item_visivel(OptionsScreen.Item.SENSIBILIDADE), modo == TouchMode.Modo.A, "%s: Sensibilidade so no A" % str(tamanho))
 	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# Luminancia relativa WCAG de uma cor sRGB.
+func _luminancia(c: Color) -> float:
+	var lin: Array[float] = []
+	for canal: float in [c.r, c.g, c.b]:
+		lin.append(canal / 12.92 if canal <= 0.03928 else pow((canal + 0.055) / 1.055, 2.4))
+	return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+func _contraste(a: Color, b: Color) -> float:
+	var la := _luminancia(a)
+	var lb := _luminancia(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+# Cor do miolo da textura do kit (o fundo real sob o rotulo).
+func _miolo(tex: Texture2D) -> Color:
+	var img := tex.get_image()
+	return img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+
+
+# C1168: setas (48x48) e OK >= 24x24 com folga >= 2 px da borda e da safe area; contraste AA >= 4.5:1 do texto sobre a
+# pele do kit (miolo medido na textura real: branco no painel, tinta do botao no botao e na base da seta).
+func test_c1168_alvos_da_modos_screen_tem_tamanho_folga_e_contraste_aa() -> void:
+	var tela: ModosScreen = add_child_autofree(ModosScreen.new())
+	var casos: Array = [
+		[Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA)],
+		[Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 40.0, LARGURA_TELA, 588.0)],
+		[Vector2(LARGURA_TELA, 800.0), Rect2(0.0, 0.0, LARGURA_TELA, 800.0)],
+	]
+	for caso in casos:
+		var tamanho: Vector2 = caso[0]
+		var safe: Rect2 = caso[1]
+		tela.aplicar_layout(tamanho, safe)
+		for par in [["seta esq", tela.rect_seta_esq(), 48.0], ["seta dir", tela.rect_seta_dir(), 48.0], ["OK", tela.rect_ok(), 24.0]]:
+			var r: Rect2 = par[1]
+			assert_gte(r.size.x, par[2], "C1168: %s largura >= %s em %s" % [par[0], par[2], str(safe)])
+			assert_gte(r.size.y, par[2], "C1168: %s altura >= %s em %s" % [par[0], par[2], str(safe)])
+			assert_true(safe.grow(-2.0).encloses(r), "C1168: %s com folga de 2 px da safe area %s (%s)" % [par[0], str(safe), str(r)])
+			assert_true(Rect2(Vector2.ZERO, tamanho).grow(-2.0).encloses(r), "C1168: %s com folga de 2 px da borda da tela %s" % [par[0], str(tamanho)])
+	assert_gte(_contraste(UiHelpers.COR_TEXTO, _miolo(UiHelpers.TEX_PAINEL)), 4.5, "C1168: texto branco sobre o painel AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_BOTAO["normal"])), 4.5, "C1168: rotulo do OK AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_BOTAO["pressed"])), 4.5, "C1168: rotulo do OK pressionado AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_PAUSA["normal"])), 4.5, "C1168: rotulo da seta AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_PAUSA["pressed"])), 4.5, "C1168: rotulo da seta pressionada AA")

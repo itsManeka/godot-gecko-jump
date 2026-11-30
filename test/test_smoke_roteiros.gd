@@ -495,6 +495,50 @@ func test_roteiro_powerup_real_ativa_com_o_nome_e_expira_dentro_da_duracao() -> 
 			assert_gte(int(passos[i_expira].get("timeout_ms", 0)), DURACAO_POWERUP_MS, "%s: a expiracao deve ter timeout_ms >= a duracao de 5 s" % nome)
 
 
+# Centros (seta direita e OK) do seletor de modos em 360x640 (viewport 360x640 = escala 1), lidos dos rects da ModosScreen.
+func _centros_do_seletor() -> Dictionary:
+	var tela := ModosScreen.new()
+	tela.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	var centros: Dictionary = {"seta": tela.rect_seta_dir().get_center(), "ok": tela.rect_ok().get_center()}
+	tela.free()
+	return centros
+
+
+# O clique do roteiro (px do viewport 360x640) cai a no maximo 1 px do centro dado.
+func _click_no_centro(clique: Variant, centro: Vector2) -> bool:
+	if not _coordenadas_ok(clique, 2):
+		return false
+	return Vector2(float(clique[0]), float(clique[1])).distance_to(centro) <= 1.0
+
+
+const ROTEIROS_COM_SELETOR: Array[String] = [
+	"modos", "modo-diario", "modo-puro", "modo-tempo", "modo-zen", "pausa-diario", "fundo-nevoa"
+]
+
+
+# C1171: os cliques de seta e OK dos 7 roteiros que abrem o seletor batem com os rects atuais da ModosScreen (lidos do
+# no, nunca copiados); a coordenada da tela antiga ([328,240] e [180,518]) nao sobra em nenhum deles.
+func test_c1171_cliques_do_seletor_dos_7_roteiros_batem_com_os_rects_da_modos_screen() -> void:
+	var centros: Dictionary = _centros_do_seletor()
+	assert_eq(ROTEIROS_COM_SELETOR.size(), 7, "C1171: 7 roteiros abrem o seletor")
+	for nome in ROTEIROS_COM_SELETOR:
+		assert_eq(_carregar(nome).get("viewport", []), [360.0, 640.0], "C1171: %s joga em 360x640 (escala 1)" % nome)
+		var setas: int = 0
+		var oks: int = 0
+		for passo in _passos(nome):
+			if not passo.has("click"):
+				continue
+			var clique: Array = passo["click"]
+			assert_ne(clique, [328.0, 240.0], "C1171: %s sem a seta da tela antiga" % nome)
+			assert_ne(clique, [180.0, 518.0], "C1171: %s sem o OK da tela antiga" % nome)
+			if _click_no_centro(clique, centros["seta"]):
+				setas += 1
+			elif _click_no_centro(clique, centros["ok"]):
+				oks += 1
+		assert_gt(setas, 0, "C1171: %s clica no centro da seta direita %s" % [nome, centros["seta"]])
+		assert_gt(oks, 0, "C1171: %s clica no centro do OK %s" % [nome, centros["ok"]])
+
+
 func _valores_expect(nome: String, chave: String) -> Array:
 	var out: Array = []
 	for passo in _expects(nome):
@@ -656,6 +700,7 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 			indice_diario = i
 	assert_eq(indice_diario, 4, "o Diario e o 5o modo da lista de debug")
 	var passos := _passos(nome)
+	var centros: Dictionary = _centros_do_seletor()
 	var setas: int = 0
 	var fechou_seletor: bool = false
 	for passo in passos:
@@ -663,16 +708,16 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 			break
 		if not passo.has("click"):
 			continue
-		if passo["click"] == [328.0, 240.0]:
+		if _click_no_centro(passo["click"], centros["seta"]):
 			setas += 1
-		elif passo["click"] == [180.0, 518.0]:
+		elif _click_no_centro(passo["click"], centros["ok"]):
 			fechou_seletor = true
 	assert_true(fechou_seletor, "a selecao fecha com o OK do seletor")
 	assert_eq(setas, indice_diario, "as setas ate o Diario batem com a sua posicao no seletor (4 a partir do classico)")
 	# modos.smoke.json percorre as 6 entradas: 6 confirmacoes (OK) e a ponte passa por cada id da lista de debug
 	var oks: int = 0
 	for passo in _passos("modos"):
-		if passo.has("click") and passo["click"] == [180.0, 518.0]:
+		if passo.has("click") and _click_no_centro(passo["click"], centros["ok"]):
 			oks += 1
 	assert_eq(oks, 6, "C793: modos.smoke.json confirma o seletor 6 vezes (uma por entrada da lista de debug)")
 	var ids_modos: Array = _valores_expect("modos", "modo")

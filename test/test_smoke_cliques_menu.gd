@@ -40,10 +40,10 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "dica-toque", "dica-toque-a"]
 # Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play
 const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutorial", "gecko"]
-# Overlays (geometria mantida): seta e OK do seletor, slider/Voltar/Ver tutorial das Opcoes, Pular do card, Retomar,
-# Opcoes e Sair da pausa, botao de pausa
+# Overlays (geometria mantida): slider/Voltar/Ver tutorial das Opcoes, Pular do card, Retomar, Opcoes e Sair da pausa,
+# botao de pausa. Seta e OK do seletor de modos vem de `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1).
 const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
-	Vector2i(328, 240), Vector2i(180, 518), Vector2i(20, 320), Vector2i(180, 516), Vector2i(180, 452),
+	Vector2i(20, 320), Vector2i(180, 516), Vector2i(180, 452),
 	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
 	Vector2i(180, 246), Vector2i(180, 486),
 ]
@@ -188,10 +188,20 @@ func _entradas_de_menu(spec: Dictionary) -> Array[Dictionary]:
 	return saida
 
 
+# Centros (seta direita e OK) do seletor de modos em 360x640, lidos dos rects da ModosScreen.
+func _cliques_do_seletor() -> Array[Vector2i]:
+	var tela := ModosScreen.new()
+	tela.aplicar_layout(Vector2(LARGURA_LOGICA, ALTURA_LOGICA_BASE), Rect2(0.0, 0.0, LARGURA_LOGICA, ALTURA_LOGICA_BASE))
+	var centros: Array[Vector2i] = [Vector2i(tela.rect_seta_dir().get_center().round()), Vector2i(tela.rect_ok().get_center().round())]
+	tela.free()
+	return centros
+
+
 func _e_overlay(entrada: Dictionary, vp: Vector2i) -> bool:
 	if entrada["acao"] != "click":
 		return false
-	return CLIQUES_DE_OVERLAY.has(Vector2i(_para_logico(vp, entrada["px"] as Vector2).round()))
+	var logico := Vector2i(_para_logico(vp, entrada["px"] as Vector2).round())
+	return CLIQUES_DE_OVERLAY.has(logico) or _cliques_do_seletor().has(logico)
 
 
 ## Alvo do menu cujo retangulo real contem o ponto E cujo centro esta a no maximo TOLERANCIA_CENTRO dele; "" se nenhum.
@@ -287,8 +297,10 @@ func test_c1131_cliques_do_play_do_diario_caem_no_play_real_e_os_de_pausa_nao_to
 	stage._ui_dia_bloqueada = false
 	stage.apply_layout(Vector2(vp), Rect2(Vector2.ZERO, Vector2(vp)))
 	var rects: Dictionary = _rects(vp)
-	for c in [Vector2i(328, 240), Vector2i(180, 518)]:
-		assert_eq(_alvo_que_contem(rects, Vector2(c)), "", "clique de seletor %s nao cai em botao do menu" % c)
+	for c in _cliques_do_seletor():
+		# A seta do seletor (312,230) cai dentro do retangulo do Modo (a tela aberta consome o toque e oculta o menu), mas
+		# nunca no centro de um botao do menu: o roteiro nao a confunde com a entrada do Modo.
+		assert_eq(_alvo_no_centro(rects, Vector2(c)), "", "clique de seletor %s nao cai no centro de botao do menu" % c)
 	# Pausa so existe com a partida em curso: o menu (Play, Modo, Opcoes) esta oculto, o clique (180,326) nao o toca
 	stage._mostrar_menu(false)
 	assert_false((stage.get_node("CanvasLayer/Play") as Control).visible, "pausa: Play oculto")
