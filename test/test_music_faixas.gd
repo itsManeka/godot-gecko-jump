@@ -81,7 +81,7 @@ func test_c1021_cada_ogg_de_sounds_tem_linha_cc0_com_url_do_pack() -> void:
 		if achada.size() == 7:
 			assert_true(achada[3].contains(URL_PACK), nome + ": origem sem a URL do pack")
 			assert_true(achada[4].begins_with("CC0 1.0"), nome + ": licenca deve iniciar por CC0 1.0")
-	assert_true(_prosa_fora_da_tabela(texto).contains("released under CC0 creative commons license"), "trecho literal CC0 do autor ausente da prosa")
+	assert_true(_prosa_fora_da_tabela(texto).contains("has dedicated the work to the public domain"), "trecho literal da licenca CC0 ausente da prosa")
 
 
 func test_c1022_originais_do_pack_em_assets_src_orig() -> void:

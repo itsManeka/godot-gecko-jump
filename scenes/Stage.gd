@@ -538,7 +538,7 @@ func _on_estagio_mudou(novo: int) -> void:
 		return
 	fundo.ao_mudar_estagio(novo)
 	# O clipe segue o bioma do fundo (clamp pos-e3 e Zen sem troca ja resolvidos por ele)
-	MusicManager.definir_estagio(fundo.bioma) # troca por estagio
+	MusicManager.definir_estagio(fundo.bioma)
 	level_up_frame.pulsar(novo)
 	stageupaudio.play()
 
@@ -1074,7 +1074,7 @@ func _on_Play_button_down():
 		store_dia.gastar_tentativa(_dia_da_stage)
 	started = true
 	# Musica da partida: o bioma de agora (estagio vigente com ?progresso=, ou o sorteado do Zen)
-	MusicManager.definir_estagio(fundo.bioma) # inicio da partida
+	MusicManager.definir_estagio(fundo.bioma)
 	partida_iniciada.emit()
 	_mostrar_menu(false)
 	player.visible = true
