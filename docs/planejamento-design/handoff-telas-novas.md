@@ -1,5 +1,9 @@
 # Handoff de design: telas novas (fundacao visual)
 
+> Estado atual: fonte (m5x7, tamanhos da secao 5.4 da [direcao de arte](direcao-de-arte.md)), pele dos botoes, painel e
+> sliders (kit texturizado em `assets/ui/`, `UiHelpers.estilo_*`) foram substituidos; `ressources/Button.tres` nao existe
+> mais. Medidas de fonte e estilo de botao abaixo valem como registro deste handoff, nao como spec vigente.
+
 Design provisorio das telas de pausa, opcoes, tutorial e dica de toque (issues #11 e #12). A arte final e outra
 entrega; este documento fixa so o que as telas compartilham: paleta, fonte, botao, alvo de toque, safe area e ancoragem.
 Legibilidade no aparelho e classe (c) do [ADR 0006](../adr/0006-oraculo-de-jogo-em-3-camadas.md), julgada no QA final do epic, nao aqui.
@@ -48,7 +52,7 @@ cor; isso e uma lacuna do jogo (issue #41), fora deste handoff, e as telas novas
 
 ## 2. Tipografia
 
-- Fonte: `res://fonts/alterebro-pixel-font.ttf`, a unica do projeto.
+- Fonte: `res://fonts/m5x7.ttf`, a unica do projeto.
 - Tamanhos permitidos: **36** (placar, `Stage.tscn:73`), **26** (Play, `Stage.tscn:93`) e **20** (Last/Best,
   `Stage.tscn:106,120`). Nenhum tamanho novo; texto de tela nova usa um desses. Menor que 20 nao e permitido (pixel art
   em 180 px perde legibilidade).

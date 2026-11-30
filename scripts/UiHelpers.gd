@@ -56,7 +56,7 @@ const TEX_PAUSA: Dictionary = {
 	"pressed": preload("res://assets/ui/pausa-pressed.png"),
 }
 
-## Tamanho nativo da fonte em px por em: unitsPerEm 1024, grade de 64 unidades = 1/16 em (docs/fonte-pixel-tamanho-nativo.md).
+## Tamanho nativo da m5x7 em px (docs/fonte-pixel-tamanho-nativo.md); a UI usa so multiplos inteiros dele.
 const FONTE_NATIVO: int = 16
 ## Escala de UI = multiplos inteiros do nativo: titulo/placar = 64, botao = 64 (ou 32), texto = 32.
 const TAMANHOS_UI: Array[int] = [32, 64]

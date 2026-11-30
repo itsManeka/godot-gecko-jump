@@ -79,7 +79,7 @@ Céu, nuvens e folhagem de fundo não levam contorno (seção 1.1). Os botões e
 
 #### Tokens de UI, cenário e rampas legadas de 3 tons
 
-Os tokens abaixo continuam válidos e são os usados na prova de contraste da seção 1.3 (o único token alterado é `ink_contorno`, agora `#052018`; as razões da seção 1.3 que o envolvem foram recalculadas e seguem acima de `4.5:1`). Os tokens de neutros, UI e biomas estão no `palette.gpl`. As rampas legadas de 3 tons de gameplay (`*_luz` / `*_base` / `*_sombra`) seguem referenciadas nas seções 2 e 3 e ficam apenas nesta tabela, fora do `palette.gpl`, até a rampa nova do material correspondente ser pintada; as de terra já estão no `palette.gpl` (rampa acima). A cor histórica de botão `#5b8a4a` (`ressources/Button.tres`) é preservada como chanfro superior/preenchimento de slider (`ui_btn_luz`), enquanto o corpo dos botões evolui para `#3d6b35` (`ui_btn_base`) para atingir contraste WCAG AA `>= 4.5:1` (com `#ffffff`, `#5b8a4a` entregava apenas `4.05:1`).
+Os tokens abaixo continuam válidos e são os usados na prova de contraste da seção 1.3 (o único token alterado é `ink_contorno`, agora `#052018`; as razões da seção 1.3 que o envolvem foram recalculadas e seguem acima de `4.5:1`). Os tokens de neutros, UI e biomas estão no `palette.gpl`. As rampas legadas de 3 tons de gameplay (`*_luz` / `*_base` / `*_sombra`) seguem referenciadas nas seções 2 e 3 e ficam apenas nesta tabela, fora do `palette.gpl`, até a rampa nova do material correspondente ser pintada; as de terra já estão no `palette.gpl` (rampa acima). A cor histórica de botão `#5b8a4a` (do antigo `ressources/Button.tres`, removido com o kit texturizado) é preservada como chanfro superior/preenchimento de slider (`ui_btn_luz`), enquanto o corpo dos botões evolui para `#3d6b35` (`ui_btn_base`) para atingir contraste WCAG AA `>= 4.5:1` (com `#ffffff`, `#5b8a4a` entregava apenas `4.05:1`).
 
 | Grupo | Token | Hex | Luminância relativa (`L`) | Luma BT.709 (0–255) | Uso principal |
 |---|---|---|---:|---:|---|
@@ -103,7 +103,7 @@ Os tokens abaixo continuam válidos e são os usados na prova de contraste da se
 | **Terra / Rocha Orgânica (3)** | `terra_luz` | `#a87349` | `0.2107` | `123` | Relevo iluminado da terra/rocha na base das ilhotas flutuantes |
 | | `terra_base` | `#784b2e` | `0.0922` | `82` | Corpo orgânico da terra/rocha das ilhotas e fragmentos de desmoronamento |
 | | `terra_sombra` | `#472b1b` | `0.0315` | `48` | Sombra profunda sob a cobertura derramando e rachaduras da ilhota |
-| **UI e Destaque (6)** | `ui_btn_luz` | `#5b8a4a` | `0.2090` | `123` | Chanfro superior de botão padrão e preenchimento de slider (herança `Button.tres`) |
+| **UI e Destaque (6)** | `ui_btn_luz` | `#5b8a4a` | `0.2090` | `123` | Chanfro superior de botão padrão e preenchimento de slider (herança do antigo `Button.tres`) |
 | | `ui_btn_base` | `#3d6b35` | `0.1176` | `93` | Corpo dos botões padrão (`Modo`, `Opcoes`, `Pausa`, `Ranking`, `Remover anuncios`) |
 | | `ui_btn_sombra` | `#274a24` | `0.0546` | `64` | Chanfro inferior e estado `pressed` de botão padrão |
 | | `ui_cta_luz` | `#c9772e` | `0.2581` | `131` | Chanfro superior do CTA `Play` e gradiente do `"JUMP"` no logo |
@@ -178,7 +178,8 @@ Imagem gerada por IA entra **só como inspiração** (`assets/src/refs/_inspirac
 | Rascunho do menu | `assets/src/refs/menu-rascunho.aseprite` / `.png` | Rascunho aprovado do menu (seção 5.3); o dono faz o acabamento |
 | Inspiração de clima | `assets/src/refs/_inspiracao/pixel-cozy.png`, `pixel-bg.png` | Só referência (origem/licença desconhecida); não entra no jogo |
 | Inspiração de IA | `assets/src/refs/_inspiracao-ia/` | `gecko-bipede-chibi-ref.jpg` (+ `_stand.png`), `ilhotas-powerups-ref.jpg`, `biomas-4-estagios-ref.jpg`, `menu-mockup-ref.jpg`: composição e clima, não pixel art de produção |
-| Power-ups, tiles de bioma e kit UI | (ainda sem arte) | Ref na feature de execução |
+| Kit UI | `assets/src/ui/*.aseprite` → `assets/ui/*.png` | Logo, botão pílula, CTA, painel 9-slice, slider, pausa e ícones (seção 5.2) |
+| Power-ups e tiles de bioma | (ainda sem arte) | Ref na feature de execução |
 
 O catálogo e a prova cinza das 4 variantes incluem o gecko vermelho promovido; a rampa da plataforma vermelha segue para reconferência.
 
@@ -365,7 +366,7 @@ A névoa reativa saiu da entrega do fundo e HUD (decisão do dono em 2026-11-28:
 
 ### 5.1 Fonte comercial livre substituta
 
-A fonte atual (`fonts/alterebro-pixel-font.ttf`) possui licença **CC BY-NC** (não comercial), incompatível com a distribuição comercial planejada (itch.io **E7** e anúncios/IAP na Play Store **E8**).
+A fonte do jogo é `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a distribuição comercial planejada (itch.io **E7** e anúncios/IAP na Play Store **E8**). Registro na seção 7.
 
 - **Recomendação primária:** **`m5x7`** (autor: Daniel Linssen, licença **CC0 1.0 Universal** — domínio público, uso comercial irrestrito).
   - **Tamanho nativo:** **`16 px`** (`UiHelpers.FONTE_NATIVO = 16`), grade `5×7 px` por maiúscula (avanço típico `5–6 px` em `16 px`, `10–12 px` em `32 px` e `20–24 px` em `64 px`, compatível com `docs/fonte-pixel-tamanho-nativo.md`).
@@ -385,16 +386,20 @@ A fonte atual (`fonts/alterebro-pixel-font.ttf`) possui licença **CC BY-NC** (n
 
 Todos os controles (`assets/src/refs/_inspiracao-ia/menu-mockup-ref.jpg`) migram de `StyleBoxFlat` liso para `StyleBoxTexture` 9-slice em pixel art (`filter = Nearest`, sem antialiasing), garantindo alvos interativos `>= 48×48 px` em `360×640` (`2×` sobre `24×24` da base anterior) e pistas não-cor em todos os estados:
 
-> **Divergência aprovada pelo dono (rascunho do menu, `assets/src/refs/menu-rascunho.png`):** os botões do menu são **pílulas** (cantos totalmente arredondados) cujo contorno tem **`1 px` na própria família de cor do botão** (`menu cta linha`, `menu btn linha`, `menu card linha` da seção 1.2), e não `2 px` de `ink_contorno` `#052018` como na linha de botões abaixo. As demais pistas (corpo, chanfro, sombra, estados e alvo `>= 48×48 px`) valem como especificado. Esse acabamento é o que o dono refina no Aseprite; a tabela abaixo permanece como contrato de estados e dimensões.
+> **Divergência aprovada pelo dono (rascunho do menu, `assets/src/refs/menu-rascunho.png`):** os botões do menu são **pílulas** (cantos totalmente arredondados) cujo contorno tem **`1 px` na própria família de cor do botão** (`menu cta linha`, `menu btn linha`, `menu card linha` da seção 1.2), e não `2 px` de `ink_contorno` `#052018` como na linha de botões abaixo. O **rótulo de todo botão** (padrão e CTA) é `ink_contorno` `#052018` sobre o corpo claro (contraste ~9:1). As demais pistas (estados e alvo `>= 48×48 px`) valem como especificado. A tabela abaixo permanece como contrato de estados e dimensões.
+
+O kit tem **3 peças mestras**: botão pílula `296×52` (padrão), botão CTA `Play` `296×72` e painel 9-slice. Os demais componentes derivam delas ou são peças próprias da tabela.
+
+Ordem de foco do menu: **Play → Modo → Opcoes** (detalhada na seção 5.3).
 
 | Componente | Construção 9-slice / Sprite | Estados e pistas não-cor |
 |---|---|---|
-| **Botão padrão** (`Modo`, `Opcoes`, `Pausa`, `Modos`, `Options`, `Ranking` E5, `Remover anuncios` E8) | Peça mestre `48×48 px`, `patch_margin = 8 px` nos 4 lados. Borda externa `2 px` `ink_contorno`, chanfro superior `2 px` `ui_btn_luz`, corpo `ui_btn_base`, sombra inferior `4 px` `ui_btn_sombra` | **`normal`:** rótulo centrado (`branco_texto`, contorno `ink_contorno`). **`pressed`:** borda `4 px` `ink_contorno`, corpo `ui_btn_sombra`, chanfro invertido, rótulo `+2 px` em Y. **`disabled`:** corpo `ui_desabilitado`, texto `ui_texto_sec`, sem brilho superior. **`focus`:** moldura externa `4 px` `amarelo_base` + `2 px` `ink_contorno` (`2 px` fora do botão) + prefixo `"> "` no rótulo |
-| **Botão CTA `Play`** | Peça mestre `48×48 px`, `patch_margin = 8 px`. Mesma geometria biselada, usando rampa quente `ui_cta_luz` / `ui_cta_base` / `ui_cta_sombra` | Mesmos 4 estados acima; no estado bloqueado do Desafio Diário (`"Ja jogado hoje"`), troca para o estilo `disabled` (`ui_desabilitado` + `ui_texto_sec`) e fonte `32 px` |
+| **Botão padrão** (`Modo`, `Opcoes`, `Modos`, `Options`, `Ranking` E5, `Remover anuncios` E8) | Peça mestre pílula `296×52 px` (`assets/ui/botao-normal.png`), 9-slice com margens `32/32/26/26`, contorno `1 px` na família de cor do botão | **`normal`:** rótulo centrado em `ink_contorno` `#052018`. **`pressed`:** textura `pressed`, rótulo `+2 px` em Y. **`disabled`:** textura `disabled`, sem brilho superior. **`focus`:** moldura amarela externa de `2 px` (botão `300×56`) + prefixo `"> "` no rótulo |
+| **Botão CTA `Play`** | Peça mestre `296×72 px` (`assets/ui/cta-normal.png`), 9-slice com margens `36/36/30/30`, rampa do CTA da seção 1.2 (corpo `#eeb07a`); rótulo em `ink_contorno` `#052018` | Mesmos 4 estados acima; no estado bloqueado do Desafio Diário (`"Ja jogado hoje"`), troca para o estado `disabled`, com fonte `32 px` |
 | **Ativos prontos para E5 e E8** | **`Ranking` (E5):** botão padrão + mini-ícone troféu `24×24 px` (`amarelo_base` + `ink_contorno`). **`Remover anuncios` (E8):** botão padrão + mini-ícone "AD" riscado `24×24 px` (`ui_texto_sec` + `vermelho_base` + `ink_contorno`) | Entregues prontos no kit UI para ativação imediata no E5 e no E8 sem alterar coordenadas; **não são exibidos como botões mortos antes de seus respectivos marcos** (ver seção 5.3) |
-| **Painéis e cards** (`CardPlacar`, `TutorialCard`, telas `Modos` e `Opcoes`) | Peça mestre `48×48 px`, `patch_margin = 8 px`. Borda externa `2 px` `ink_contorno`, filete interno `2 px` `nevoa_brilho`, fundo `painel_escuro` `#1f2738` | `CardPlacar` no menu usa `painel_escuro` sólido (contraste `14.67:1`); fundo de tela cheia dos overlays usa `ink_contorno` `#052018` a `70%` |
+| **Painéis e cards** (`CardPlacar`, `TutorialCard`, telas `Modos` e `Opcoes`) | Peça mestre 9-slice (`assets/ui/painel.png`), margens `27/16/16/18`, filete interno `nevoa_brilho`, miolo `painel_escuro` `#1f2738` | `CardPlacar` no menu usa `painel_escuro` sólido (contraste `14.67:1`); fundo de tela cheia dos overlays usa `ink_contorno` `#052018` a `70%` |
 | **Sliders (`OptionsScreen`)** | Trilho `296×12 px` em `ink_contorno` com borda `2 px` `ui_texto_sec`; preenchimento pixel art em `ui_btn_luz` `#5b8a4a`; cursor `24×32 px` (`28×40 px` ao arrastar) em `branco_texto` com 2 ranhuras verticais `ui_desabilitado` e contorno `ink_contorno` | Mantém proporção `2×` das medidas de `scenes/OptionsScreen.gd`, rótulo `"mudo"` em `0`, cursor alargado ao arrastar e moldura + `"> "` no foco |
-| **`PauseBotao` (`48×48`)** | 9-slice do botão padrão (`48×48`) em `x[s_left + 4, s_left + 52]`, `y[s_top + 4, s_top + 52]` | Glifo pixel art de 2 barras `6×24 px` em `branco_texto` com contorno `ink_contorno` (`+2 px` em Y no `pressed`); oculto fora de partida ativa |
+| **`PauseBotao` (`48×48`)** | Base circular `48×48` (`assets/ui/pausa-normal.png`, sem 9-slice) em `x[s_left + 4, s_left + 52]`, `y[s_top + 4, s_top + 52]` | Glifo pixel art de 2 barras `6×24 px` em `branco_texto` com contorno `ink_contorno` (`+2 px` em Y no `pressed`); oculto fora de partida ativa |
 | **`LevelUpFrame`** | Vinheta de borda (`PROFUNDIDADE = 40 px` dentro da `safe_area`); sem cantoneiras nesta etapa (`16×16 px`, adiadas) | Pulsa `N` vezes (`N = estagio novo`) em `amarelo_luz` / `branco_texto` (`ALPHA_PICO = 0.5`), sem texto, `MOUSE_FILTER_IGNORE` e congelado na pausa (`ADR 0008`) |
 | **`TouchHint`** | Linha divisória em `x = 180` (traço `4 px` liga / `4 px` desliga em `branco_texto` a `60%` com sombra `2 px` `ink_contorno`); setas direcionais pixel art `48×48` (`branco_texto` + contorno `ink_contorno`) | Faixa `COR_FUNDO_OVERLAY` atrás das 2 linhas de texto (`32 px`), preservando proporcionalmente `2×` os retângulos e regras de fade-out de `scenes/TouchHint.gd` |
 | **`TutorialCard`** | Card `328 px` de largura (`296 px` de conteúdo útil em `360×640`) com 9-slice de painel e botão `Pular`/`Voltar` no estilo padrão | Amostras `=` / `X` e legenda `2×2` exibem mini-sprites acessíveis (`#41`, seção 2) com nomes por escrito, mantendo toda linha `<= 296 px` em `32 px` |
@@ -493,7 +498,7 @@ A migração para `360×640`, a remodelagem completa do menu e a troca da fonte 
   - `test/test_stage_hud.gd` — atualizar expectativas de `Rect2` de `Play`, `Last`, `Best` (que migram para o bloco centrado `H_BLOCO = 556` em `360×640`) e validar ocultação de `Pontos` no menu / visibilidade na partida;
   - `test/test_stage_faixa_placar.gd` — atualizar cor/estilo do card do placar (`painel_escuro` / `COR_FUNDO_OVERLAY`) e checagem de não-sobreposição com o novo layout;
   - `test/test_modo_botao.gd` e `test/test_opcoes_botao.gd` — atualizar constantes de `Rect2` de `ModoBotao` (`296×52`) e `OpcoesBotao` (`264×52`) e a fórmula de centro na `safe_area`;
-  - `test/test_ui_tamanhos.gd` — atualizar o caminho `FONTE_IMPORT` de `alterebro-pixel-font.ttf.import` para o arquivo `.import` da fonte comercial (`m5x7`) e os tamanhos escalados (`TAMANHOS_UI = [32, 64]` ou `[16, 32, 64]`, todos múltiplos inteiros de `FONTE_NATIVO = 16`), preservando todas as asserções de `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0` e `antialiasing = 0`.
+  - `test/test_ui_tamanhos.gd` — apontar `FONTE_IMPORT` para `fonts/m5x7.ttf.import` e os tamanhos escalados (`TAMANHOS_UI = [32, 64]` ou `[16, 32, 64]`, todos múltiplos inteiros de `FONTE_NATIVO = 16`), preservando todas as asserções de `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0` e `antialiasing = 0`.
 - **Roteiros de smoke (`test/smoke/*.smoke.json`):**
   - Todos os roteiros que disparam clique/toque por coordenadas fixas nos botões do menu (`Play`, `Modo`, `Opcoes` — cerca de 10 roteiros, incluindo `modos.smoke.json`, `opcoes.smoke.json`, `opcoes-persistencia.smoke.json`, `modo-puro.smoke.json`, `modo-tempo.smoke.json`, `modo-zen.smoke.json`, `modo-diario.smoke.json` e `tutorial-reabertura.smoke.json`) devem ser atualizados para os centros exatos dos novos retângulos da tabela da seção 5.3 em `360×640`.
 
@@ -606,7 +611,7 @@ Todo ativo embarcado no `.pck` (sprites, fontes, SFX, músicas) deve ser 100% co
 
 | Ativo atual no repositório | Tipo | Licença encontrada | Situação comercial (E7/E8) | Ação obrigatória no E6 |
 |---|---|---|---|---|
-| `fonts/alterebro-pixel-font.ttf` | Fonte | **CC BY-NC** (não comercial) | **BLOQUEADO** — incompatível com distribuição comercial, anúncios e IAP | Substituir por `m5x7` (**CC0 1.0**) — ou contingência `m3x6` (CC0) / `Tiny5` / `Silkscreen` (SIL OFL 1.1) — na entrega de UI/Menu e registrar em `fonts/LICENSES.md` |
+| `fonts/m5x7.ttf` | Fonte | **CC0 1.0** (domínio público) | **Liberada** — uso comercial irrestrito | Nenhuma; registrada em `fonts/LICENSES.md` |
 | `sounds/jump.wav` | SFX | **Sem licença registrada** no repositório (provisório de game jam) | **BLOQUEADO** — ausência de licença impede distribuição comercial segura | Cópia histórica mantida em `assets/src/_orig/jump.wav` (isolada por `.gdignore`); substituir por síntese própria (`jsfxr`) + `jump.sfx.json` na entrega de SFX e registrar em `sounds/LICENSES.md` |
 | `sounds/lose.wav` | SFX | **Sem licença registrada** no repositório (provisório de game jam) | **BLOQUEADO** — ausência de licença impede distribuição comercial segura | Cópia histórica mantida em `assets/src/_orig/lose.wav` (isolada por `.gdignore`); substituir por síntese própria (`jsfxr`) + `lose.sfx.json` na entrega de SFX e registrar em `sounds/LICENSES.md` |
 | `assets/Gecko.png` (removido do jogo), `assets/GeckoPlataforma.png`, `icon.png` | Sprites | Autoral do projeto (provisórios de game jam) | Elegível (o gecko já foi substituído pelas folhas `assets/gecko-<cor>.png`; os demais o serão pela arte final E6) | Cópias históricas mantidas em `assets/src/_orig/`; arte final produzida no Aseprite (`ADR 0004`) |
