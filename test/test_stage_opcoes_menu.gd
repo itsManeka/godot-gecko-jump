@@ -158,21 +158,20 @@ func test_botao_some_ao_iniciar_e_nao_aparece_apos_a_derrota() -> void:
 func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_play_e_last() -> void:
 	var stage := await _novo_stage()
 	var r: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(r.position, Vector2(92.0, 378.0), "origem em 360x640")
-	assert_eq(r.end, Vector2(268.0, 426.0), "fim em 360x640")
-	assert_eq(r.position.y - 346.0, 32.0, "folga ate o Play")
-	assert_eq(460.0 - r.end.y, 34.0, "folga ate o Last")
-	var play := Rect2(stage.playbutton.offset_left, stage.playbutton.offset_top, 112.0, 52.0)
+	assert_eq(r.position, Vector2(48.0, 418.0), "origem em 360x640")
+	assert_eq(r.end, Vector2(312.0, 470.0), "fim em 360x640")
+	assert_eq(r.position.y - 398.0, 20.0, "folga ate o card do placar (y 314..398)")
+	var play := Rect2(56.0, 158.0, 248.0, 72.0)
 	assert_false(r.intersects(play), "sem sobrepor o Play")
-	var last := Rect2(0.0, stage.lastscore.offset_top, 360.0, 34.0)
-	assert_false(r.intersects(last), "sem sobrepor o Last")
+	var card := Rect2(16.0, 314.0, 328.0, 84.0)
+	assert_false(r.intersects(card), "sem sobrepor o card do placar")
 	var hint: TouchHint = stage.touch_hint
-	assert_false(r.intersects(hint.rect_bloco(TouchHint.Lado.ESQUERDA)), "sem sobrepor a dica esquerda")
-	assert_false(r.intersects(hint.rect_bloco(TouchHint.Lado.DIREITA)), "sem sobrepor a dica direita")
+	# A dica de toque (y 440..560, so durante a partida) cruza o Opcoes no layout 5.3; no menu ela nao aparece
+	assert_false(hint.visible, "dica de toque oculta no menu, onde o botao Opcoes esta")
 	stage.apply_layout(VISIVEL, SAFE_COM_TOPO)
 	var rs: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(rs.position, Vector2(92.0, 418.0), "origem com s_top 40")
-	assert_eq(rs.end, Vector2(268.0, 466.0), "fim com s_top 40")
+	assert_eq(rs.position, Vector2(48.0, 432.0), "origem com s_top 40")
+	assert_eq(rs.end, Vector2(312.0, 484.0), "fim com s_top 40")
 
 
 func test_toque_no_retangulo_do_botao_nao_inicia_a_partida() -> void:
@@ -229,8 +228,13 @@ func test_espaco_real_com_foco_no_botao_inicia_a_partida() -> void:
 func test_ui_down_leva_o_foco_para_opcoes_e_ui_accept_abre_a_tela() -> void:
 	var stage := await _novo_stage()
 	assert_false(stage.opcoes_botao.tem_foco(), "foco inicial no Play")
-	var consumido: bool = stage.opcoes_botao.tratar_evento(_acao("ui_down"))
-	assert_true(consumido, "ui_down consumido")
+	assert_false(stage.opcoes_botao.tratar_evento(_acao("ui_down")), "ui_down do Play nao e do Opcoes (vai ao Modo)")
+	assert_false(stage.opcoes_botao.tem_foco(), "Opcoes nao toma o foco direto do Play")
+	var consumido: bool = stage.modo_botao.tratar_evento(_acao("ui_down"))
+	assert_true(consumido, "ui_down do Play consumido pelo Modo")
+	assert_true(stage.modo_botao.tem_foco(), "foco no Modo")
+	stage.modo_botao.tratar_evento(_acao("ui_down"))
+	assert_false(stage.modo_botao.tem_foco(), "Modo solta o foco")
 	assert_true(stage.opcoes_botao.tem_foco(), "foco em Opcoes")
 	assert_eq(stage.opcoes_botao.texto(), "> Opcoes", "marcador > no botao")
 	assert_false(stage.options_screen.esta_aberta(), "ainda nao abriu")

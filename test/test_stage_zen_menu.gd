@@ -74,5 +74,5 @@ func test_botao_modo_zen_cabe_em_224_px_e_mostra_zen() -> void:
 	var largura: float = ModoBotao.FONTE.get_string_size(
 		botao.texto(), HORIZONTAL_ALIGNMENT_LEFT, -1, ModoBotao.TAMANHO_TEXTO
 	).x
-	assert_lt(largura + 2.0 * ModoBotao.CONTORNO_TEXTO, ModoBotao.LARGURA, "C733: com foco cabe em 224 px")
-	assert_eq(ModoBotao.LARGURA, 224.0, "C733: o botao tem 224 px de largura (fonte 32)")
+	assert_lt(largura + 2.0 * ModoBotao.CONTORNO_TEXTO, ModoBotao.LARGURA, "C733: com foco cabe em 296 px")
+	assert_eq(ModoBotao.LARGURA, 296.0, "C733: o botao tem 296 px de largura (fonte 32)")

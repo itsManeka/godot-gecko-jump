@@ -1,33 +1,34 @@
 class_name ModoBotao
 extends CanvasLayer
 
-# Botao "Modo: <rotulo curto>" do menu (handoff-power-ups-e-modos.md:133): 112x24 acima do Play, so com o jogo nao
+# Botao "Modo: <rotulo curto>" do menu (direcao de arte 5.3): 296x52 abaixo do Play, so com o jogo nao
 # iniciado. Mesmo padrao do OpcoesBotao: montado por codigo, a Stage o instancia como filho, injeta o layout
 # (`aplicar_layout`) e liga `acionado` a tela de modos. Aciona ao soltar com o dedo dentro do retangulo. Teclado/joypad:
-# `ui_up` leva o foco do Play ate aqui (marcador `>` + moldura), `ui_accept` aciona, `ui_down` devolve o foco ao Play.
+# `ui_down` leva o foco do Play ate aqui (marcador `>` + moldura), `ui_accept` aciona, `ui_up` devolve o foco ao Play e
+# `ui_down` com o foco aqui o passa ao Opcoes (sinal `foco_abaixo`).
 # A Stage controla a visibilidade e o modo exibido (`definir_modo`).
 
 # Disparado ao soltar o dedo dentro do retangulo, ou por `ui_accept` com o foco no botao.
 signal acionado
+# ui_down com o foco no botao: o foco segue para o Opcoes (a Stage liga este sinal ao `focar` dele).
+signal foco_abaixo
 
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
-const COR_FUNDO: Color = Color("#5b8a4a")
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1
 
-# Medidas em px logicos de 360x640 (2x do handoff-power-ups-e-modos.md:133)
-const LARGURA: float = 224.0
-const ALTURA: float = 48.0
-const TOPO: float = 226.0
+# Medidas em px logicos de 360x640: tamanho e y relativo vem do MenuLayout (direcao de arte 5.3)
+const LARGURA: float = MenuLayout.MODO_TAMANHO.x
+const ALTURA: float = MenuLayout.MODO_TAMANHO.y
+const TOPO: float = MenuLayout.Y_MODO
 const LARGURA_TELA: float = 360.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TEXTO: int = 2
-const RAIO: int = 8
 const PREFIXO: String = "Modo: "
 
-var _rect: Rect2 = Rect2((LARGURA_TELA - LARGURA) / 2.0, TOPO, LARGURA, ALTURA)
+var _rect: Rect2 = MenuLayout.modo(Vector2(LARGURA_TELA, 640.0), Rect2(0.0, 0.0, LARGURA_TELA, 640.0))
 var _modo: GameMode = GameModes.padrao()
 var _moldura: Panel
 var _painel: Panel
@@ -45,7 +46,7 @@ func _ready() -> void:
 	_moldura = Panel.new()
 	_moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_moldura.focus_mode = Control.FOCUS_NONE
-	_moldura.add_theme_stylebox_override("panel", UiHelpers.estilo(Color(0, 0, 0, 0), 4, COR_CONTORNO, 0))
+	_moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("focus"))
 	add_child(_moldura)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -72,7 +73,7 @@ func _input(event: InputEvent) -> void:
 
 # Posiciona o botao: x centrado na largura visivel, y de 360x640 deslocado por safe.position.y.
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
-	_rect = Rect2((visible_size.x - LARGURA) / 2.0, safe.position.y + TOPO, LARGURA, ALTURA)
+	_rect = MenuLayout.modo(visible_size, safe)
 	if _painel != null:
 		_aplicar_rect()
 
@@ -156,7 +157,7 @@ func _tratar_acao(event: InputEvent) -> bool:
 		return false
 	if not _foco:
 		var alheio: bool = foco_alheio.is_valid() and bool(foco_alheio.call())
-		if event.is_action_pressed("ui_up") and not alheio:
+		if event.is_action_pressed("ui_down") and not alheio:
 			UiSfx.focus()
 			focar(true)
 			return true
@@ -168,9 +169,14 @@ func _tratar_acao(event: InputEvent) -> bool:
 		UiSfx.click()
 		acionado.emit()
 		return true
+	if event.is_action_pressed("ui_up"):
+		UiSfx.focus()
+		focar(false)
+		return true
 	if event.is_action_pressed("ui_down"):
 		UiSfx.focus()
 		focar(false)
+		foco_abaixo.emit()
 		return true
 	return false
 
@@ -196,8 +202,8 @@ func _ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> bool:
 func _aplicar_rect() -> void:
 	_painel.position = _rect.position
 	_painel.size = _rect.size
-	_moldura.position = _rect.position - Vector2(2.0, 2.0)
-	_moldura.size = _rect.size + Vector2(4.0, 4.0)
+	_moldura.position = _rect.position
+	_moldura.size = _rect.size
 	_rotulo.size = _rect.size
 	_atualizar_visual()
 
@@ -205,7 +211,7 @@ func _aplicar_rect() -> void:
 func _atualizar_visual() -> void:
 	if _painel == null:
 		return
-	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo(COR_FUNDO, 4 if _pressed else 2, COR_CONTORNO, RAIO))
+	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if _pressed else "normal"))
 	_moldura.visible = _foco
 	_rotulo.text = ("> " if _foco else "") + PREFIXO + _modo.rotulo
 	_rotulo.position = Vector2(0.0, 2.0 if _pressed else 0.0)

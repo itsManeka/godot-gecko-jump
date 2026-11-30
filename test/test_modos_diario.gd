@@ -166,7 +166,7 @@ func test_c762_indicador_5_marcas_e_rotulo_do_botao_diario_cabe_em_224px() -> vo
 		).x
 		assert_true(
 			largura <= ModoBotao.LARGURA,
-			"C762: 'Modo: %s' (%.1f px) cabe nos 224 px (mesmo teste de largura dos rotulos existentes)" % [modo.rotulo, largura]
+			"C762: 'Modo: %s' (%.1f px) cabe nos 296 px (mesmo teste de largura dos rotulos existentes)" % [modo.rotulo, largura]
 		)
 
 
