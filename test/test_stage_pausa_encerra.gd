@@ -229,6 +229,18 @@ func test_c1158_sair_nao_liga_a_flag_e_reiniciar_liga_mantendo_o_modo() -> void:
 		assert_eq(reiniciar["modo"], id, "C1158 %s: Reiniciar mantem o modo" % id)
 
 
+func test_sair_zera_a_flag_de_nascer_jogando_sobrada() -> void:
+	var stage := _stage(GameModes.ID_CLASSICO)
+	stage._on_Play_button_down()
+	stage.points = 3
+	assert_true(stage._pausar(), "fixture: a pausa abriu o overlay")
+	Global.iniciar_ao_nascer = true
+	stage._sair_da_pausa()
+	var flag := Global.iniciar_ao_nascer
+	_liberar(stage)
+	assert_false(flag, "Sair zera a flag semeada (sobra de recarga falha)")
+
+
 func test_c1159_flag_e_consumida_uma_vez_e_a_stage_seguinte_nasce_no_menu() -> void:
 	Global.iniciar_ao_nascer = true
 	var primeira := _stage(GameModes.ID_CLASSICO)

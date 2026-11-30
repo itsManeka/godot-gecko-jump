@@ -674,9 +674,11 @@ func _abrir_opcoes_da_pausa() -> void:
 # false`), com o recorde so se a regra grava (f665 T3, `_encerrar_pela_pausa`) e sem som/animacao de derrota.
 # `recarregar_cena` (via `_recarregar_stage`): Callable injetavel em teste (o GUT nao pode trocar a cena do
 # proprio runner); sem injecao vale o reload real do fim da animacao de perda (`_on_animation_end`).
+# Sair zera a flag "iniciar ao nascer" por seguranca: sobra de recarga falha nao faz a proxima Stage nascer jogando.
 func _sair_da_pausa() -> void:
 	if not regra.permite_sair_pela_pausa():
 		return
+	Global.iniciar_ao_nascer = false
 	_encerrar_pela_pausa()
 
 

@@ -41,6 +41,7 @@ const CAMADA: int = 10
 
 const TEXTO_TITULO: String = "Pausado"
 const TEXTOS: Array[String] = ["Continuar", "Reiniciar", "Opcoes", "Sair"]
+const TODOS: Array[int] = [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]
 
 var _fundo: ColorRect
 var _painel: Panel
@@ -352,7 +353,7 @@ func _total_botoes() -> int:
 
 
 func _todos() -> Array[int]:
-	return [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]
+	return TODOS
 
 
 func _visivel(b: int) -> bool:

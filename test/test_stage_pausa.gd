@@ -120,6 +120,7 @@ func test_arvore_pausada_nao_move_fisica_scroll_nem_dificuldade() -> void:
 	assert_true(Global.is_iniciado(), "Global.is_iniciado segue true durante a pausa")
 
 
+# C1163: Continuar/Opcoes inalterados pela f665
 func test_retomar_continua_do_mesmo_estado() -> void:
 	var stage := await _novo_stage()
 	await wait_physics_frames(3)

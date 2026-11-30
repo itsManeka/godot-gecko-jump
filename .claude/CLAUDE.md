@@ -29,7 +29,7 @@ Antes de tocar codigo: [`docs/planejamento-implementacao.md`](../docs/planejamen
 ```
 scenes/    Stage (fluxo, pontuacao), Player, Platform, RunningPlatforms (gerador),
            ScrollLevel (scroll vindo da curva de dificuldade + avanco suavizado quando o gecko sobe acima do limite de topo), PowerUpHud (icone colorido e barra de duracao do power-up ativo, parados, desenho pela fonte unica PowerUpDesenho), TouchControls (toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B padrao; ADR 0013), TouchHint (dica das zonas),
-           PauseBotao / PauseOverlay (pausa por toque, clique e acao `pause`; ADR 0008), OpcoesBotao / OptionsScreen (volumes, modo de toque, sensibilidade do modo Flick (A) com ele ativo, Ver tutorial),
+           PauseBotao / PauseOverlay (pausa por toque, clique e acao `pause`: Continuar/Reiniciar/Opcoes/Sair, Diario sem Reiniciar; ADR 0008), OpcoesBotao / OptionsScreen (volumes, modo de toque, sensibilidade do modo Flick (A) com ele ativo, Ver tutorial),
            TutorialCard (card da 1a partida e reabertura modal), LevelUpFrame (vinheta branca nas 4 bordas da safe area que pulsa N vezes na subida de estagio), ModoBotao / ModosScreen (botao `Modo: <rotulo>` acima do Play e tela de modos em carrossel; so com o jogo nao iniciado)
 scripts/   Global.gd (autoload: plataformas, estado), Enums.gd (cores, tipos de plataforma, COR_INICIAL),
            ScoreKeeper.gd (pontuacao e recorde, sem I/O), BestScoreStore.gd (recorde por modo: `user://best_score_<id>.cfg`; Classico em `user://best_score.cfg`) / OptionsStore.gd (opcoes em user://; buses Music/SFX),
