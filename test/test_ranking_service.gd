@@ -573,8 +573,12 @@ func test_c1256_sucesso_atrasado_depois_do_chamador_desistir_ainda_limpa_e_emite
 # DELETE = 200 `deleted:true`; vazia nos demais = 400), e ao signUp com uma sessao nova.
 class DuploApelido:
 	extends ChumGamesHttp
+	signal liberar
 	var respostas: Array[ChumGamesHttpResponse] = []
 	var chamadas: Array[Dictionary] = []
+	# Resposta por metodo (PUT/GET) com prioridade sobre `respostas`; o metodo em `segurados` espera `liberar`.
+	var por_metodo: Dictionary = {}
+	var segurados: Array[String] = []
 
 	func request(
 		method: String, url: String, headers: PackedStringArray, body: String
@@ -583,6 +587,10 @@ class DuploApelido:
 		if url.contains("accounts:signUp"):
 			var sessao := {"idToken": "tk2", "refreshToken": "rt2", "localId": "uid-novo", "expiresIn": "3600"}
 			return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		if por_metodo.has(method):
+			if segurados.has(method):
+				await liberar
+			return por_metodo[method]
 		if not respostas.is_empty():
 			return respostas.pop_front()
 		if method == "DELETE":
@@ -744,6 +752,59 @@ func test_c1295_carregar_apelido_grava_limpa_e_ignora_falha_de_rede() -> void:
 	assert_eq(servico.apelido_local(), "", "C1295: nickname null limpa o cache")
 	assert_eq(_sinais_apelido, ["Zeca", ""] as Array[String], "C1295: nickname null emite vazio")
 	assert_eq(duplo.chamadas.filter(func(c: Dictionary) -> bool: return c["method"] == "GET").size(), 3, "C1295: GET /v1/me")
+
+
+func _definir_em_voo(servico: Node, nome: String, saida: Array) -> void:
+	saida[0] = await servico.definir_apelido(nome)
+
+
+func _carregar_em_voo(servico: Node, saida: Array) -> void:
+	saida[0] = await servico.carregar_apelido()
+
+
+# Servico com o apagar configurado (caminhos do jogo em user:// de teste) e o metodo `metodo` segurado no duplo.
+func _montar_com_metodo_segurado(duplo: DuploApelido, metodo: String, resposta: ChumGamesHttpResponse) -> Node:
+	duplo.por_metodo[metodo] = resposta
+	duplo.segurados = [metodo] as Array[String]
+	var servico := _montar_apelido(duplo)
+	servico.caminho_enviado = ENVIADO_USER
+	servico.relogio_dia = func() -> int: return 20000
+	return servico
+
+
+func test_definir_apelido_em_voo_nao_regrava_o_cache_depois_de_um_apagar_bem_sucedido() -> void:
+	var duplo := DuploApelido.new()
+	var servico := _montar_com_metodo_segurado(duplo, "PUT", _ok_apelido("Ana"))
+	var saida: Array = [-1]
+	_definir_em_voo.call_deferred(servico, "Ana", saida)
+	await wait_process_frames(3)
+	assert_eq(duplo.nickname_puts().size(), 1, "T3.corr1: o PUT do apelido esta em voo")
+	var apagou: int = await servico.apagar_meus_dados()
+	assert_eq(apagou, ServicoScript.ResultadoApagar.APAGADO, "T3.corr1: apagar com sucesso durante o voo")
+	assert_eq(_sinais_apelido, [""] as Array[String], "T3.corr1: so o vazio do apagar foi emitido ate aqui")
+	duplo.liberar.emit()
+	await wait_until(func() -> bool: return saida[0] != -1, 5.0)
+	assert_eq(servico.apelido_local(), "", "T3.corr1: resposta tardia nao regrava o cache apagado")
+	assert_false(FileAccess.file_exists(APELIDO_USER), "T3.corr1: arquivo do apelido continua inexistente")
+	assert_eq(_sinais_apelido, [""] as Array[String], "T3.corr1: nenhum apelido_alterado(Ana) depois do vazio")
+	assert_eq(saida[0], RankingApelido.ResultadoApelido.ERRO_SERVIDOR, "T3.corr1: resposta descartada -> ERRO_SERVIDOR")
+
+
+func test_carregar_apelido_em_voo_nao_regrava_o_cache_depois_de_um_apagar_bem_sucedido() -> void:
+	var duplo := DuploApelido.new()
+	var servico := _montar_com_metodo_segurado(duplo, "GET", _ok_apelido("Zeca"))
+	var saida: Array = [-1]
+	_carregar_em_voo.call_deferred(servico, saida)
+	await wait_process_frames(3)
+	assert_eq(duplo.chamadas.filter(func(c: Dictionary) -> bool: return c["method"] == "GET").size(), 1, "T3.corr1: o GET esta em voo")
+	var apagou: int = await servico.apagar_meus_dados()
+	assert_eq(apagou, ServicoScript.ResultadoApagar.APAGADO, "T3.corr1: apagar com sucesso durante o voo")
+	duplo.liberar.emit()
+	await wait_until(func() -> bool: return saida[0] != -1, 5.0)
+	assert_eq(servico.apelido_local(), "", "T3.corr1: perfil tardio nao regrava o cache apagado")
+	assert_false(FileAccess.file_exists(APELIDO_USER), "T3.corr1: arquivo do apelido continua inexistente (GET)")
+	assert_eq(_sinais_apelido, [""] as Array[String], "T3.corr1: nenhum apelido_alterado(Zeca) depois do vazio")
+	assert_eq(saida[0], RankingApelido.ResultadoApelido.ERRO_SERVIDOR, "T3.corr1: perfil descartado -> ERRO_SERVIDOR")
 
 
 func test_c1296_nenhuma_chamada_do_apelido_gera_push_error_nem_timer() -> void:

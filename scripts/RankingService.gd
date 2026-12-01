@@ -45,6 +45,8 @@ var motivo_desligado: String = ""
 var ambiente: String = ""
 var flush_disparos: int = 0
 var ready_concluido: bool = false
+# Contador de apagares bem-sucedidos: `definir_apelido`/`carregar_apelido` em voo descartam a resposta se ele mudou.
+var _geracao_apagado: int = 0
 
 
 func _ready() -> void:
@@ -103,6 +105,7 @@ func apagar_meus_dados() -> int:
 	if resultado == null:
 		return ResultadoApagar.ERRO_SERVIDOR
 	if resultado.ok:
+		_geracao_apagado += 1
 		_limpar_dados_locais()
 		dados_apagados.emit()
 		apelido_alterado.emit("")
@@ -121,7 +124,12 @@ func apagar_meus_dados() -> int:
 func definir_apelido(nome: String) -> int:
 	if not ligado:
 		return ResultadoApelido.DESLIGADO
+	var geracao: int = _geracao_apagado
 	var resultado: ChumGamesClient.Result = await ChumGames.set_nickname(RankingApelido.normalizar(nome))
+	# Um apagar bem-sucedido durante o voo limpou o cache: a resposta tardia nao o regrava nem emite o sinal.
+	# ERRO_SERVIDOR (sem estado novo na enum): a UI mostra falha e o jogador pode repetir, o que e sempre seguro.
+	if _apagou_desde(geracao):
+		return ResultadoApelido.ERRO_SERVIDOR
 	if resultado == null:
 		return ResultadoApelido.ERRO_SERVIDOR
 	if not resultado.ok:
@@ -138,11 +146,16 @@ func apelido_local() -> String:
 
 
 # Le o perfil (`GET /v1/me`): `nickname` String grava o cache, null limpa; ambos emitem `apelido_alterado`. Falha
-# (rede, servidor, resposta sem o campo) nao mexe no cache. Devolve SALVO quando o cache foi sincronizado.
+# (rede, servidor, resposta sem o campo) nao mexe no cache. SALVO = cache sincronizado com o servidor, inclusive
+# limpo quando o perfil volta com `nickname: null` (nao quer dizer "apelido gravado"). Perfil que chega depois de um
+# apagar bem-sucedido e descartado (ERRO_SERVIDOR, sem gravar nem emitir).
 func carregar_apelido() -> int:
 	if not ligado:
 		return ResultadoApelido.DESLIGADO
+	var geracao_perfil: int = _geracao_apagado
 	var resultado: ChumGamesClient.Result = await ChumGames.get_profile()
+	if _apagou_desde(geracao_perfil):
+		return ResultadoApelido.ERRO_SERVIDOR
 	if resultado == null:
 		return ResultadoApelido.ERRO_SERVIDOR
 	if not resultado.ok:
@@ -157,6 +170,10 @@ func carregar_apelido() -> int:
 	if apelido is String and not (apelido as String).strip_edges().is_empty():
 		return _guardar_apelido(apelido as String)
 	return ResultadoApelido.ERRO_SERVIDOR
+
+
+func _apagou_desde(geracao: int) -> bool:
+	return geracao != _geracao_apagado
 
 
 func _campo_apelido(dados: Variant) -> Variant:

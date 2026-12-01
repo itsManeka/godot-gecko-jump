@@ -599,6 +599,12 @@ func _inserir_no_campo(key: InputEventKey) -> void:
 		if not key.shift_pressed:
 			letra = letra.to_lower()
 	if not letra.is_empty():
+		# Como as demais letras (`LineEdit` nativo): a selecao e substituida, nao acrescida.
+		if _campo.has_selection():
+			var de: int = _campo.get_selection_from_column()
+			var ate: int = _campo.get_selection_to_column()
+			_campo.delete_text(de, ate)
+			_campo.caret_column = de
 		_campo.insert_text_at_caret(letra)
 		# `insert_text_at_caret` nao emite `text_changed`: o estado e o contador se refazem aqui.
 		_on_texto_mudou(_campo.text)

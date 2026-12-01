@@ -390,6 +390,80 @@ func test_c1321_esc_com_dialogo_e_subtela_nao_dispara_voltar_e_fechar_a_subtela_
 	assert_false(stage.privacidade_screen.entrada_suspensa, "C1321: entrada da subtela liberada")
 
 
+# T6.corr1: transporte duplo do `ChumGamesHttp` (mesmo padrao de `test_ranking_service.gd`) que segura o PUT do apelido
+# ate `liberar` e responde 200 com o `nickname` configurado; o resto (signUp, GET) responde como la.
+class DuploHttpApelido:
+	extends ChumGamesHttp
+	signal liberar
+	var nickname: String = "Ana"
+	var puts: int = 0
+
+	func request(
+		method: String, url: String, _headers: PackedStringArray, _body: String
+	) -> ChumGamesHttpResponse:
+		if method == "PUT":
+			puts += 1
+			await liberar
+			var corpo := {"data": {"uid": "uid-teste", "nickname": nickname}}
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify(corpo))
+		return ChumGamesHttpResponse.from_status(400, "{}")
+
+
+# Liga o autoload `RankingService` real ao duplo (seam `usar`), com sessao valida em disco temporario.
+func _ligar_servico_real(duplo: DuploHttpApelido, dir: String) -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("session", "id_token", "tk")
+	cfg.set_value("session", "refresh_token", "rt")
+	cfg.set_value("session", "uid", "uid-teste")
+	cfg.set_value("session", "expires_at", Time.get_unix_time_from_system() + 3600.0)
+	var sessao := dir.path_join("sessao.cfg")
+	cfg.save(sessao)
+	var config := ChumGamesConfig.for_dev("https://api-teste.exemplo.test/api", "chave-de-teste", "gecko-jump")
+	var caminhos := {"sessao": sessao, "fila": dir.path_join("fila.json")}
+	assert_true(RankingService.usar(config, duplo, caminhos), "T6.corr1: o servico real liga com o duplo")
+
+
+func test_cancelar_com_pedido_em_voo_e_servidor_aceitando_depois_grava_o_cache_e_atualiza_o_rotulo_sem_reabrir() -> void:
+	_limpar_apelido()
+	var motivo_original: String = RankingService.motivo_desligado
+	var dir := OS.get_temp_dir().path_join("gecko_t6_stage_%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(dir)
+	var stage := await _novo_stage_no_menu()
+	var duplo := DuploHttpApelido.new()
+	_ligar_servico_real(duplo, dir)
+	var fechamentos: Array = []
+	stage.apelido_dialogo.fechado.connect(func(salvo: bool, nome: String) -> void: fechamentos.append([salvo, nome]))
+	stage.privacidade_screen.configurar_ranking(true, "dev")
+	stage._abrir_opcoes_do_menu()
+	stage.options_screen.privacidade.emit()
+	stage.privacidade_screen.apelido_pedido.emit()
+	_digitar_apelido(stage, "Ana")
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_salvar())
+	await wait_process_frames(3)
+	assert_eq(stage.apelido_dialogo.estado_atual(), ApelidoDialogo.Estado.VALIDANDO, "T6.corr1: Verificando durante o voo")
+	assert_eq(duplo.puts, 1, "T6.corr1: o PUT do apelido esta em voo no servico real")
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_cancelar())
+	assert_false(stage.apelido_dialogo.esta_aberto(), "T6.corr1: Cancelar fecha o dialogo com o pedido em voo")
+	assert_eq(fechamentos, [[false, ""]], "T6.corr1: 1 fechado, o do cancelamento")
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Definir apelido", "T6.corr1: rotulo ainda sem apelido")
+	duplo.liberar.emit()
+	await wait_until(func() -> bool: return RankingApelidoStore.new().ler() == "Ana", 5.0)
+	assert_eq(RankingApelidoStore.new().ler(), "Ana", "T6.corr1: o servidor aceitou: o cache guarda Ana")
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Ana", "T6.corr1: rotulo reflete o aceite tardio")
+	assert_false(stage.apelido_dialogo.esta_aberto(), "T6.corr1: o dialogo continua fechado")
+	assert_eq(fechamentos.size(), 1, "T6.corr1: nenhum 2o fechado depois da resposta tardia")
+	# Desfaz o ligar do autoload (o resto da suite espera o servico desligado e sem flush).
+	RankingService.ligado = false
+	RankingService.flush_disparos = 0
+	RankingService.motivo_desligado = motivo_original
+	ChumGames.configure(null)
+	await get_tree().process_frame
+	for nome: String in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(nome))
+	DirAccess.remove_absolute(dir)
+	_limpar_apelido()
+
+
 func test_abrir_a_subtela_com_ranking_desligado_nao_produz_erro_e_apagar_fica_desabilitado() -> void:
 	var stage := await _novo_stage_no_menu()
 	stage._abrir_opcoes_do_menu()

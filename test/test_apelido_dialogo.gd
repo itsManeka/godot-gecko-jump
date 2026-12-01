@@ -313,6 +313,31 @@ func test_c1304_tecla_p_entra_no_texto_esc_cancela_espaco_e_enter() -> void:
 	assert_eq(vazio.estado_atual(), ApelidoDialogo.Estado.EDITANDO, "C1304: Enter disabled nao muda o estado")
 
 
+func test_p_com_tudo_selecionado_substitui_o_texto() -> void:
+	var d := _novo(Duplo.new())
+	d.campo().text = "Zeca"
+	d.campo().select_all()
+	assert_true(d.tratar_evento(_tecla(KEY_P, 112)), "T4.corr1: P tratado com selecao")
+	assert_eq(d.campo().text, "p", "T4.corr1: P substitui a selecao inteira (nao acrescenta)")
+
+
+func test_espaco_com_selecao_parcial_substitui_so_o_trecho() -> void:
+	var d := _novo(Duplo.new())
+	d.campo().text = "Zeca Bia"
+	d.campo().select(0, 4)
+	assert_true(d.tratar_evento(_tecla(KEY_SPACE, 32)), "T4.corr1: Espaco tratado com selecao")
+	assert_eq(d.campo().text, "  Bia", "T4.corr1: Espaco substitui so o trecho selecionado")
+
+
+func test_p_com_texto_cheio_e_tudo_selecionado_substitui_sem_ser_bloqueado_pelo_max_length() -> void:
+	var d := _novo(Duplo.new())
+	d.campo().text = "A".repeat(RankingApelido.MAX)
+	d.campo().select_all()
+	assert_true(d.tratar_evento(_tecla(KEY_P, 112)), "T4.corr1: P tratado com texto cheio selecionado")
+	assert_eq(d.campo().text, "p", "T4.corr1: P substitui a selecao mesmo com 24 caracteres")
+	assert_eq(RankingApelido.contador(d.campo().text), "1/24", "T4.corr1: contador refeito apos a substituicao")
+
+
 func test_c1305_toque_no_campo_passa_e_o_resto_e_consumido() -> void:
 	var d := _novo(Duplo.new())
 	var no_campo := CAMPO.get_center()

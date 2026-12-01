@@ -18,10 +18,17 @@ const MSG_IGUAL := "Esse ja e seu apelido."
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 
 
-static func normalizar(texto: String) -> String:
+static var _espacos: RegEx = _compilar_espacos()
+
+
+static func _compilar_espacos() -> RegEx:
 	var rx := RegEx.new()
 	rx.compile("\\s+")
-	return rx.sub(texto, " ", true).strip_edges()
+	return rx
+
+
+static func normalizar(texto: String) -> String:
+	return _espacos.sub(texto, " ", true).strip_edges()
 
 
 static func tamanho(texto: String) -> int:

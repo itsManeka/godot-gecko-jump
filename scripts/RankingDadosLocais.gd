@@ -2,9 +2,9 @@ class_name RankingDadosLocais
 extends RefCounted
 
 # Dados locais do jogo ligados ao ranking online, apagados quando o servidor confirma o apagar (sem cena).
-# Lista: recorde de periodo e "Diario ja enviado" e apelido local (e o .tmp de cada), pelos caminho_padrao() dos stores (respeita
-# o isolamento do GUT). Nao toca recorde geral, opcoes nem desafio diario (regra de jogo); sessao e fila do addon
-# o proprio addon apaga. Ponto de extensao: `acrescentar_caminho` (ex.: arquivo do apelido local).
+# Lista base: recorde de periodo, "Diario ja enviado" e apelido local (e o .tmp de cada), pelos `caminho_padrao()` dos
+# stores (respeita o isolamento do GUT). Nao toca recorde geral, opcoes nem desafio diario (regra de jogo); sessao e
+# fila do addon o proprio addon apaga. Ponto de extensao: `acrescentar_caminho` (arquivo extra de outra feature).
 # Arquivo ausente nao e erro e nao gera log.
 
 const RecordePeriodoScript := preload("res://scripts/RecordePeriodoStore.gd")
