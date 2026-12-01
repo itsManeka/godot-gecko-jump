@@ -139,6 +139,12 @@ var _limite_camera: float = 0.0
 # Relogio da partida em segundos (f524 T3): membro da Stage (nunca da regra, que e instancia reusada); nasce em 0 a cada
 # Stage nova. So corre com a partida iniciada, no delta da fisica (pausa congela a arvore; power-up nao o escala).
 var tempo_partida: float = 0.0
+# f670 T6: melhores de periodo do ranking (dia/semana por modo). Seam de teste: setado ANTES do fim da partida; null =
+# o store do caminho padrao, criado na 1a consulta da Stage (uma leitura por Stage).
+var recorde_periodo: RecordePeriodoStore = null
+# f670 T6: unix (float) das chaves de dia/semana do ranking. Seam de teste; invalido = Global.relogio_do_dia() e, sem
+# ele, o relogio do sistema.
+var relogio_ranking: Callable = Callable()
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
@@ -697,6 +703,8 @@ func _reiniciar_da_pausa() -> void:
 # sem tocar o resultado do dia —, devolve a arvore, fecha overlay/opcoes e a musica e recarrega a Stage.
 func _encerrar_pela_pausa() -> void:
 	if regra.grava_recorde():
+		# f670 T6 (H1): a saida pela pausa tambem manda ao ranking, antes de gravar o recorde (so quando a regra grava)
+		_registrar_no_ranking(maxi(0, points))
 		Global.set_score(maxi(0, points))
 	pause_state.retomar()
 	pause_overlay.fechar()
@@ -947,6 +955,8 @@ func _encerrar_partida(body) -> void:
 	stageupaudio.stop()
 	_sincronizar_tutorial()
 	loseaudio.play()
+	# f670 T6: o ranking decide com os melhores de ANTES de Global.set_score (depois, os pontos nunca batem o geral)
+	_registrar_no_ranking(points)
 	if regra.grava_recorde():
 		Global.set_score(points)
 	# f528 T6 (D7): o resultado do dia vive no DesafioDiarioStore, sempre no DIA DA STAGE — o do inicio:
@@ -979,6 +989,70 @@ func _store_do_dia() -> DesafioDiarioStore:
 	if _store_diario == null:
 		_store_diario = DesafioDiarioStore.new()
 	return _store_diario
+
+# f670 T6: decide e dispara o envio da partida ao ranking. DEVE rodar antes de Global.set_score/gravar_resultado: o
+# melhor geral e o de periodo lidos aqui sao os ANTERIORES a esta partida. Fire-and-forget: a chamada ao
+# RankingService nunca recebe `await` (a derrota/recarga nao espera a rede; a corrotina vive no autoload). Partida de
+# debug nunca envia nem toca os melhores de periodo (H4); so Classico/Puro/Tempo os mantem.
+func _registrar_no_ranking(pontos_brutos: int) -> void:
+	var pontos: int = maxi(0, pontos_brutos)
+	var modo_id: StringName = Global.get_modo_jogo()
+	var debug: bool = Global.partida_de_debug()
+	var de_periodo: bool = (
+		modo_id == GameModes.ID_CLASSICO or modo_id == GameModes.ID_PURO or modo_id == GameModes.ID_TEMPO
+	)
+	var melhor_geral: int = Global.get_best_score()
+	var chave_dia: String = ""
+	var chave_semana: String = ""
+	var melhor_dia: int = 0
+	var melhor_semana: int = 0
+	if de_periodo:
+		var unix: float = _unix_do_ranking()
+		chave_dia = RankingPeriodo.chave_dia(unix)
+		chave_semana = RankingPeriodo.chave_semana(unix)
+		var store: RecordePeriodoStore = _store_recorde_periodo()
+		melhor_dia = store.melhor_do_dia(String(modo_id), chave_dia)
+		melhor_semana = store.melhor_da_semana(String(modo_id), chave_semana)
+	var decisao: Dictionary = PoliticaEnvioRanking.decide(
+		modo_id, pontos, melhor_geral, melhor_dia, melhor_semana, debug, RankingService.ja_enviado_hoje()
+	)
+	if de_periodo and not debug and pontos > 0:
+		_store_recorde_periodo().registrar(String(modo_id), chave_dia, chave_semana, pontos)
+	if not bool(decisao["enviar"]):
+		return
+	var duracao_ms: int = roundi(tempo_partida * 1000.0)
+	# Diario: o dia que a Stage guardou ao nascer (o da seed) e o dia marcado como enviado, nunca o do envio
+	var dia_da_partida: int = _dia_da_stage if modo_id == GameModes.ID_DIARIO else -1
+	RankingService.enviar_partida_sem_esperar(
+		String(modo_id), pontos, duracao_ms, _seed_do_ranking(modo_id), dia_da_partida
+	)
+
+
+# f670 T6: seed enviada. Diario: o dia UTC que ESTA Stage guardou ao nascer (nunca o dia vigente na recarga); os
+# demais modos: a seed da partida validada (null = sem seed, a regra comum).
+func _seed_do_ranking(modo_id: StringName) -> Variant:
+	if modo_id == GameModes.ID_DIARIO:
+		return SeedPartida.validar(_dia_da_stage)
+	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
+	if scroll_level == null:
+		return null
+	return SeedPartida.validar(scroll_level.semente)
+
+
+func _unix_do_ranking() -> float:
+	if relogio_ranking.is_valid():
+		return float(relogio_ranking.call())
+	var relogio_do_dia: Callable = Global.relogio_do_dia()
+	if relogio_do_dia.is_valid():
+		return float(relogio_do_dia.call())
+	return Time.get_unix_time_from_system()
+
+
+func _store_recorde_periodo() -> RecordePeriodoStore:
+	if recorde_periodo == null:
+		recorde_periodo = RecordePeriodoStore.new()
+	return recorde_periodo
+
 
 # Reinicia o jogo após a animação de perda
 func _on_animation_end():

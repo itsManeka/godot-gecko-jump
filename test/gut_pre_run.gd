@@ -6,6 +6,8 @@ extends GutHookScript
 const OPTIONS_TEST_PATH := "user://options_test_suite.cfg"
 const DIARIO_TEST_PATH := "user://desafio_diario_test_suite.cfg"
 const RECORDE_PERIODO_TEST_PATH := "user://recorde_periodo_test_suite.cfg"
+const ENVIO_DIARIO_TEST_PATH := "user://ranking_envio_diario_test_suite.cfg"
+const EnvioDiarioScript := preload("res://scripts/EnvioDiarioStore.gd")
 const DiarioStoreScript := preload("res://scripts/DesafioDiarioStore.gd")
 const RecordePeriodoScript := preload("res://scripts/RecordePeriodoStore.gd")
 
@@ -25,6 +27,9 @@ func run():
 	# o user://recorde_periodo.cfg real.
 	DirAccess.remove_absolute(RECORDE_PERIODO_TEST_PATH)
 	RecordePeriodoScript.isolar_caminho_padrao(RECORDE_PERIODO_TEST_PATH)
+	# Dia do ultimo envio do Diario ao ranking (T6): mesmo padrao; nenhum teste grava o arquivo real.
+	DirAccess.remove_absolute(ENVIO_DIARIO_TEST_PATH)
+	EnvioDiarioScript.isolar_caminho_padrao(ENVIO_DIARIO_TEST_PATH)
 	# Ranking online (T5): o RankingService ja nasce DESLIGADO sob GUT (decisor de desligamento, antes de ler o
 	# arquivo local), entao nenhuma suite cria sessao anonima, fila ou conexao. Defesa extra: sem client no addon.
 	ChumGames.configure(null)

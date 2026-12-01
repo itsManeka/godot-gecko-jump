@@ -201,6 +201,7 @@ func test_ja_enviado_hoje_vale_so_no_dia_marcado() -> void:
 	var dia := [20000]
 	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
 	servico.relogio_dia = func() -> int: return dia[0]
+	servico.caminho_enviado = _caminho("enviado.cfg")
 	assert_false(servico.ja_enviado_hoje(), "antes de marcar: nao enviado")
 	servico.marcar_enviado_hoje()
 	assert_true(servico.ja_enviado_hoje(), "depois de marcar: enviado hoje")

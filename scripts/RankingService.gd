@@ -19,6 +19,8 @@ var http_inicial: ChumGamesHttp = null
 var caminhos_iniciais: Dictionary = {}
 var relogio_dia: Callable = Callable()
 var aviso: Callable = Callable()
+# Arquivo do "ja enviado hoje" do Diario ("" = EnvioDiarioStore.caminho_padrao(), isolado pela suite do GUT).
+var caminho_enviado: String = ""
 
 # Estado observavel.
 var ligado: bool = false
@@ -27,7 +29,6 @@ var flush_disparos: int = 0
 var ready_concluido: bool = false
 
 var _modo_em_envio: String = ""
-var _dia_enviado: int = -1
 
 
 func _ready() -> void:
@@ -51,21 +52,47 @@ func usar(config: ChumGamesConfig, http_duplo: ChumGamesHttp = null, caminhos: D
 # Envia a partida ao ranking. Desligado = Result `NOT_CONFIGURED` (estado ERROR) sem excecao. Quem nao quer esperar
 # chama sem `await` (fire-and-forget): a derrota nunca depende da rede.
 func enviar_partida(
-	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null
+	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1
 ) -> ChumGamesClient.Result:
 	if not ligado:
 		return _nao_configurado()
 	_modo_em_envio = modo_id
-	return await ChumGames.submit_score(modo_id, pontos, duration_ms, seed)
+	# Dia marcado: o dia da partida (Diario: o da Stage, o mesmo da seed) quando informado; senao o do envio, capturado
+	# antes da rede (a resposta pode chegar depois da virada do dia UTC).
+	var dia_do_envio: int = dia_da_partida if dia_da_partida >= 0 else _dia_atual()
+	var resultado: ChumGamesClient.Result = await ChumGames.submit_score(modo_id, pontos, duration_ms, seed)
+	# Diario: so envio aceito (SENT ou QUEUED, que o addon reenvia) marca o dia; DROPPED e ERROR liberam outra tentativa.
+	if modo_id == String(GameModes.ID_DIARIO) and pontos > 0 and resultado != null:
+		if resultado.state == ChumGamesClient.SubmitState.SENT or resultado.state == ChumGamesClient.SubmitState.QUEUED:
+			_marcar_dia(dia_do_envio)
+	return resultado
 
 
-# O Diario so envia a 1a partida do dia UTC. Estado so na memoria do processo; o dia vem de `relogio_dia` (injetavel).
+# Fire-and-forget para a Stage: o envio e adiado para o fim do frame (`call_deferred`), entao quem chama nunca espera
+# a rede. O Godot nao deixa chamar corrotina sem `await` (erro em runtime quando ela suspende): o adiamento roda
+# dentro do motor, sem chamador a esperar o resultado.
+func enviar_partida_sem_esperar(
+	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1
+) -> void:
+	enviar_partida.call_deferred(modo_id, pontos, duration_ms, seed, dia_da_partida)
+
+
+# O Diario so envia a 1a partida do dia UTC. O dia enviado fica em disco (EnvioDiarioStore); o dia vigente vem de
+# `relogio_dia` (injetavel, int) ou de `Global.relogio_do_dia()` (smoke debug `?dia=`) / relogio do sistema.
 func ja_enviado_hoje() -> bool:
-	return _dia_enviado == _dia_atual()
+	return _store_enviado().ja_enviado(_dia_atual())
 
 
 func marcar_enviado_hoje() -> void:
-	_dia_enviado = _dia_atual()
+	_marcar_dia(_dia_atual())
+
+
+func _marcar_dia(dia: int) -> void:
+	_store_enviado().marcar(dia)
+
+
+func _store_enviado() -> EnvioDiarioStore:
+	return EnvioDiarioStore.new(caminho_enviado)
 
 
 func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) -> bool:
@@ -93,7 +120,7 @@ func _nao_configurado() -> ChumGamesClient.Result:
 func _dia_atual() -> int:
 	if relogio_dia.is_valid():
 		return int(relogio_dia.call())
-	return floori(Time.get_unix_time_from_system() / float(SEGUNDOS_POR_DIA))
+	return DiaUtc.new(Global.relogio_do_dia()).dia_atual()
 
 
 # SENT e DROPPED ja chegam por `score_flushed`/`score_dropped` (com o modo certo): repeti-los pelo
