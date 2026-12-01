@@ -53,6 +53,12 @@ const LARGURA_ROTULO_MAX: float = 130.0
 # Pontos de `Verificando...`: um passo a cada 0,4 s (`Verificando`, `.`, `..`, `...`).
 const INTERVALO_PONTOS: float = 0.4
 const PONTOS_MAX: int = 3
+# Layout com teclado virtual aberto (handoff 6.3): sem titulo, y0 = s_top + 24, conteudo de 242 px.
+const COMPACTO_Y0: float = 24.0
+const COMPACTO_ALTURA: float = 242.0
+const COMPACTO_CAMPO_Y: float = 46.0
+const COMPACTO_MENSAGEM_Y: float = 110.0
+const COMPACTO_BOTOES_Y: float = 190.0
 
 const TEXTO_TITULO: String = "Seu apelido"
 const TEXTO_DICA: String = "3 a 24 caracteres"
@@ -64,6 +70,8 @@ const PREFIXO_FOCO: String = "> "
 # Seam de teste: objeto com `definir_apelido(nome) -> int` (enum `RankingApelido.ResultadoApelido`) e, opcional,
 # `apelido_local() -> String`; null = autoload `RankingService`.
 var servico: Object = null
+# Seam de teste do teclado virtual: `func() -> bool`; invalido = `DisplayServer.virtual_keyboard_get_height() > 0`.
+var teclado_aberto: Callable = Callable()
 
 var _estado: int = Estado.EDITANDO
 var _foco: int = Item.CAMPO
@@ -91,6 +99,8 @@ var _rect_contador: Rect2 = Rect2()
 var _rect_mensagem: Rect2 = Rect2()
 var _rect_painel: Rect2 = Rect2()
 var _tamanho: Vector2 = Vector2(LARGURA, 640.0)
+var _safe: Rect2 = Rect2(Vector2.ZERO, Vector2(LARGURA, 640.0))
+var _teclado_ativo: bool = false
 var _toques: Dictionary = {}
 var _pressionado: int = -1
 
@@ -141,7 +151,10 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _aberto or _estado != Estado.VALIDANDO:
+	if not _aberto:
+		return
+	atualizar_teclado()
+	if _estado != Estado.VALIDANDO:
 		return
 	_acumulado += delta
 	if _acumulado >= INTERVALO_PONTOS:
@@ -178,22 +191,70 @@ func tratar_evento(event: InputEvent) -> bool:
 # Centra o bloco de 314 px na altura visivel da safe area: y0 = s_top + floor((U - 314) / 2) (640 -> 163).
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
+	_safe = safe
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var y0 := s_top + floorf((util - BLOCO_ALTURA) / 2.0)
-	_rect_titulo = Rect2(X, y0, CONTEUDO_LARGURA, TITULO_ALTURA)
-	_rect_dica = Rect2(X, y0 + LINHA_Y, DICA_LARGURA, LINHA_ALTURA)
-	_rect_contador = Rect2(CONTADOR_X, y0 + LINHA_Y, CONTADOR_LARGURA, LINHA_ALTURA)
-	_rects[Item.CAMPO] = Rect2(X, y0 + CAMPO_Y, CONTEUDO_LARGURA, BOTAO_ALTURA)
-	_rect_mensagem = Rect2(X, y0 + MENSAGEM_Y, CONTEUDO_LARGURA, MENSAGEM_ALTURA)
-	_rects[Item.SALVAR] = Rect2(X, y0 + BOTOES_Y, BOTAO_LARGURA, BOTAO_ALTURA)
-	_rects[Item.CANCELAR] = Rect2(CANCELAR_X, y0 + BOTOES_Y, BOTAO_LARGURA, BOTAO_ALTURA)
-	_rects[Item.OK] = Rect2(X, y0 + BOTOES_Y, CONTEUDO_LARGURA, BOTAO_ALTURA)
-	_rect_painel = UiHelpers.rect_painel(Rect2(X, y0, CONTEUDO_LARGURA, BLOCO_ALTURA))
+	var y0: float
+	var altura: float
+	var linha_y: float
+	var campo_y: float
+	var mensagem_y: float
+	var botoes_y: float
+	if _teclado_ativo:
+		# Handoff 6.3: sem titulo, bloco ancorado no topo (y0 = s_top + 24, conteudo de 242 px).
+		y0 = s_top + COMPACTO_Y0
+		altura = COMPACTO_ALTURA
+		linha_y = 0.0
+		campo_y = COMPACTO_CAMPO_Y
+		mensagem_y = COMPACTO_MENSAGEM_Y
+		botoes_y = COMPACTO_BOTOES_Y
+		_rect_titulo = Rect2()
+	else:
+		y0 = s_top + floorf((util - BLOCO_ALTURA) / 2.0)
+		altura = BLOCO_ALTURA
+		linha_y = LINHA_Y
+		campo_y = CAMPO_Y
+		mensagem_y = MENSAGEM_Y
+		botoes_y = BOTOES_Y
+		_rect_titulo = Rect2(X, y0, CONTEUDO_LARGURA, TITULO_ALTURA)
+	_rect_dica = Rect2(X, y0 + linha_y, DICA_LARGURA, LINHA_ALTURA)
+	_rect_contador = Rect2(CONTADOR_X, y0 + linha_y, CONTADOR_LARGURA, LINHA_ALTURA)
+	_rects[Item.CAMPO] = Rect2(X, y0 + campo_y, CONTEUDO_LARGURA, BOTAO_ALTURA)
+	_rect_mensagem = Rect2(X, y0 + mensagem_y, CONTEUDO_LARGURA, MENSAGEM_ALTURA)
+	_rects[Item.SALVAR] = Rect2(X, y0 + botoes_y, BOTAO_LARGURA, BOTAO_ALTURA)
+	_rects[Item.CANCELAR] = Rect2(CANCELAR_X, y0 + botoes_y, BOTAO_LARGURA, BOTAO_ALTURA)
+	_rects[Item.OK] = Rect2(X, y0 + botoes_y, CONTEUDO_LARGURA, BOTAO_ALTURA)
+	_rect_painel = UiHelpers.rect_painel(Rect2(X, y0, CONTEUDO_LARGURA, altura))
 	if _fundo != null:
 		_posicionar()
 		_atualizar_visual()
+
+
+# Reavalia o teclado virtual (seam `teclado_aberto` ou o do sistema) e refaz o layout so quando ele abriu ou fechou;
+# texto, foco, estado e mensagem nao mudam.
+func atualizar_teclado() -> void:
+	var aberto := _consultar_teclado()
+	if aberto != _teclado_ativo:
+		_teclado_ativo = aberto
+		aplicar_layout(_tamanho, _safe)
+
+
+func teclado_ativo() -> bool:
+	return _teclado_ativo
+
+
+func titulo_visivel() -> bool:
+	return _titulo != null and _titulo.visible
+
+
+func _consultar_teclado() -> bool:
+	if teclado_aberto.is_valid():
+		return bool(teclado_aberto.call())
+	# Sem suporte (desktop, headless) a chamada imprime erro de engine: so consulta com o recurso presente.
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return false
+	return DisplayServer.virtual_keyboard_get_height() > 0
 
 
 # Largura (px) de um texto na fonte do jogo em fonte 32; usada na decisao do prefixo `"> "` e nos testes.
@@ -331,6 +392,7 @@ func abrir(apelido_atual: String = "") -> void:
 	_campo.text = apelido_atual
 	_campo.caret_column = _campo.text.length()
 	visible = true
+	atualizar_teclado()
 	_atualizar_visual()
 
 
@@ -445,6 +507,7 @@ func _posicionar() -> void:
 	_painel.size = _rect_painel.size
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, _tamanho.y)
+	_titulo.visible = not _teclado_ativo
 	_colocar(_titulo, _rect_titulo)
 	_colocar(_dica, _rect_dica)
 	_colocar(_contador, _rect_contador)
