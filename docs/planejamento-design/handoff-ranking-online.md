@@ -271,7 +271,212 @@ Dentro do top, a linha do jogador na lista fica assim, com faixa de fundo atras:
 
 ## 5. Estados da tela de ranking
 
-a preencher
+Alvo: o HEAD nao tem a tela, logo nao tem estes estados. Todos reusam a geometria e os nomes da secao 4.2 (Voltar,
+Titulo, Seta de modo, Pilula do modo, Escopo `Geral`/`Semana`/`Hoje`, Lista, Rodape do jogador, Botao de apelido): o
+que muda entre estados e so o conteudo da **Lista** (24, 228, 312, 284 com rodape; 330 sem) e a linha do **Rodape do
+jogador** (24, 524, 312, 34).
+
+### 5.1 Regras comuns
+
+- **Voltar nunca bloqueia:** o Voltar (e a acao `pause`, secao 4.1) fica habilitado em todos os estados, com ou sem
+  rede, durante pedido em andamento ou depois de falha. Toque nele cancela o pedido em voo (se houver) e volta a tela de
+  origem (mapeamento na secao 9). Nenhum estado exige resposta do servidor para sair.
+- **Seletores de modo e de escopo ficam ativos** em todos os estados, salvo o escopo no Diario e no Zen (secao 4.1). Trocar
+  modo ou escopo descarta o estado atual e cai em `Carregando` (5.2), exceto ao trocar para o Zen (5.6), que nao faz
+  pedido. Pedido novo cancela o anterior: vale a ultima escolha, e resposta atrasada de uma escolha antiga e ignorada.
+- **Botao de apelido** (secao 4.1) fica visivel e habilitado em todos os estados; a ausencia de rede so se manifesta no
+  dialogo (secao 6).
+- **Mensagens de estado:** texto `COR_TEXTO` com contorno (`scripts/UiHelpers.gd:10-11`), fonte 32
+  (`scripts/UiHelpers.gd:76`), centrado em 312 px, linhas de 34 px (`scripts/MenuLayout.gd:14`). Limite de 26 caracteres
+  por linha (312 px / 12 px no pior caso da estimativa de glifo, secao 1); toda linha literal abaixo cabe nisso.
+  Sem cor nova nem peca de arte nova: a distincao entre estados e o texto e a posicao, nunca a cor
+  (`direcao-de-arte.md:228-245`).
+- **Rodape do jogador:** nos estados 5.2 a 5.6 nao ha linha de jogador (a lista ocupa `330`, ver 4.3). Em 5.7 o
+  retangulo do rodape leva o aviso de "sem posicao". O pedido da lista traz tambem a posicao do jogador, entao nenhum
+  estado mostra a lista de um modo com a posicao de outro.
+- **Posicao dos blocos de mensagem** (classe topo a partir do topo da Lista, y absoluto em 360x640; fixos tambem em
+  360x800+, porque a Lista so cresce para baixo): linha 1 em `+12` (y 240), linha 2 em `+46` (y 274), botao em `+104`
+  (y 332, `x = origem_x(296) = 32`, 296x52, termina em 384). Tudo termina em `+156` e a Lista tem `L_sem = U - 310`
+  (secao 4.3), entao cabe com folga em `U >= 466`; em 360x640 sobram 174 px.
+- **Foco apos mudar de estado:** foco inicial da tela continua no Voltar (secao 4.4). Se o botao focado some (por
+  exemplo `Tentar de novo` apertado), o foco vai para a pilula do modo.
+
+### 5.2 Carregando
+
+Quando: ao entrar na tela, ao trocar de modo/escopo e ao apertar `Tentar de novo`, ate o servidor responder.
+
+```
+|  [ Voltar ]      R a n k i n g           |
+|  (<)  [    > Classico     ]  (>)         |
+|  [ Geral ] [ Semana ] [ Hoje ]           |
+|                                          |
+|              Carregando...               |  +12
+|                                          |
+|  [ Apelido: Jogador ]                    |
+```
+
+- **Texto literal:** `Carregando...`. Os pontos ciclam `Carregando`, `Carregando.`, `Carregando..`, `Carregando...` para mostrar
+  que a tela esta viva, sem peca nova (`token ausente: intervalo do ciclo dos pontos, scripts/UiHelpers.gd nao define
+  animacao de texto; fixar na feature de implementacao`).
+- **Acao disponivel:** nenhuma de lista (nao ha linhas nem rolagem). Voltar, seletores e apelido seguem ativos (5.1).
+- **Fim da espera:** resposta com dados vai para 5.5 (vazio) ou para a lista normal; falha de rede para 5.3; falha do
+  servidor para 5.4. Nenhum estado fica carregando para sempre: `token ausente: prazo maximo do pedido; proposta de 10 s
+  como ponto de partida, a medir e fechar na feature de implementacao`. Passado o prazo, vale 5.3.
+- **Navegacao durante o carregamento:** Voltar cancela o pedido e sai; trocar seletor reinicia o pedido (5.1). Nao ha
+  segundo toque a ignorar: nenhum botao da area de estado existe aqui.
+
+### 5.3 Offline
+
+Quando: o aparelho nao alcanca o servidor (sem rede ou prazo do pedido estourado).
+
+```
+|              Sem conexao                 |  +12
+|          Confira sua internet.           |  +46
+|                                          |
+|          [ Tentar de novo ]              |  +104
+```
+
+- **Texto literal:** `Sem conexao` (linha 1), `Confira sua internet.` (linha 2). Botao padrao 296x52
+  (`scripts/UiHelpers.gd:26`) com rotulo `Tentar de novo`.
+- **Acao:** `Tentar de novo` volta a 5.2 para o mesmo modo e escopo. Entra na ordem de foco depois do escopo e antes do
+  botao de apelido (a lista nao e focavel neste estado); `ui_accept` aciona.
+- **Seletores:** ativos; trocar modo ou escopo tambem tenta de novo, com o modo ou escopo novo.
+- **Voltar:** habilitado (5.1). O estado nao grava nada no aparelho nem apaga cache.
+
+### 5.4 Erro de servidor
+
+Quando: a rede chegou ao servidor, mas a resposta veio como falha ou em formato que a tela nao entende. Diferenca para o
+offline: aqui "a internet esta boa"; o texto nao manda o jogador mexer na conexao.
+
+```
+|           Servidor com problema          |  +12
+|           Tente em instantes.            |  +46
+|                                          |
+|          [ Tentar de novo ]              |  +104
+```
+
+- **Texto literal:** `Servidor com problema` (linha 1), `Tente em instantes.` (linha 2). Mesmo botao e mesmas regras
+  de foco, seletores e Voltar de 5.3.
+- **Acao:** `Tentar de novo` volta a 5.2. Nao ha contagem regressiva nem repeticao automatica (sem timer escondido).
+- Codigo de erro nao aparece na tela: so a mensagem acima (`token ausente: onde registrar o motivo tecnico para o dono;
+  fixar na feature de implementacao, via logger do projeto`).
+
+### 5.5 Vazio (sem scores no escopo)
+
+Quando: o pedido deu certo e a lista veio sem nenhuma linha para o modo e escopo escolhidos (comum em `Hoje` e `Semana` no
+inicio do periodo).
+
+```
+|            Ninguem pontuou ainda         |  +12
+|              Seja o primeiro!            |  +46
+```
+
+- **Texto literal:** `Ninguem pontuou ainda` (linha 1), `Seja o primeiro!` (linha 2). Igual para `Geral`, `Semana` e `Hoje`.
+- **Acao:** nenhum botao de estado. Seletores e Voltar ativos; o jogador volta ao menu para jogar (a tela nao inicia partida).
+- Sem lista, sem barra de rolagem e sem rodape: nao ha posicao a mostrar (o aviso de 5.7 nao aparece aqui, porque a
+  mensagem de vazio ja diz que ninguem pontuou).
+
+### 5.6 Zen sem ranking
+
+Quando: o modo do seletor e Zen. O Zen nao tem derrota nem recorde (`scripts/GameModes.gd:63-70`) e nao tem placar no
+servidor, entao a tela nao faz pedido. O botao do menu fica visivel no Zen e a tela abre neste estado (Decisao 2).
+
+```
+|  (<)  [      > Zen        ]  (>)         |  modo ativo
+|  [ Geral ] [ Semana ] [ Hoje ]           |  tres disabled, sem marca
+|                                          |
+|           Zen nao tem ranking            |  +12
+|         Sem recorde, sem pressa.         |  +46
+```
+
+- **Texto literal:** `Zen nao tem ranking` (linha 1), `Sem recorde, sem pressa.` (linha 2).
+- **Escopo:** `Geral`, `Semana` e `Hoje` com a pele `disabled`, sem marca, fora da ordem de foco (secao 4.1).
+- **Acao:** trocar de modo na pilula ou nas setas sai do estado e cai em 5.2 para o modo novo. Voltar ativo.
+- **Entrada pelo menu com o seletor em Zen:** abre direto neste estado, sem tela de carregamento e sem pedido.
+
+### 5.7 Jogador sem posicao (nunca enviou)
+
+Quando: a lista tem linhas (nao e 5.5), mas o servidor nao tem pontuacao do jogador neste modo e escopo. Como a politica
+de envio e por recorde do periodo (Decisao 4), isso vale tambem para quem jogou, mas nao bateu o melhor do periodo, e para
+`Hoje` antes da 1a partida do dia.
+
+```
+| #19   Duda              1.480            |
+| #20   Caio              1.410            |
+|                                          |
+|   Sem posicao ainda                      |  524..558 aviso (sem faixa, sem "+")
+|                                          |
+| [ Apelido: Jogador ]                     |
+```
+
+- **Texto literal:** `Sem posicao ainda`, alinhado a esquerda na coluna de posicao (x 16 do conteudo), sem o marcador `+`, sem
+  `Voce` e sem a faixa de fundo: aquelas tres pistas pertencem so a linha real do jogador (secao 4.1), entao o aviso nao se
+  confunde com uma posicao.
+- **Geometria:** o aviso usa o retangulo do Rodape do jogador (24, 524, 312, 34); a lista mantem a altura `L_com` da
+  secao 4.3 (8 linhas em 360x640). A regra de 4.1 de que a lista ocupa o espaco do rodape vale quando o jogador esta dentro
+  do top; neste estado o retangulo fica reservado ao aviso.
+- **Acao:** nenhuma. Seletores, rolagem, apelido e Voltar normais.
+
+### 5.8 Diario: ja enviado hoje
+
+Quando: modo Diario, escopo `Hoje` (unico do modo, secao 4.1) e a tentativa do dia ja foi enviada. O Diario aceita um
+envio por dia e dia UTC (`scripts/GameModes.gd:76-84`; o aparelho ja guarda se a tentativa do dia foi gasta e o
+resultado dele, `scripts/DesafioDiarioStore.gd:40` e `:58`). A tela mostra o aviso sobre a lista do dia, com a posicao e
+o resultado do jogador pelas regras de 4.1.
+
+```
+|  [ Geral ] [ Semana ] [ Hoje ]           |  Geral e Semana disabled
+|                                          |
+|            Ja enviado hoje               |  228..262
+|         Proximo envio: amanha            |  262..296
+|                                          |
+| #1    Fulano            2.480            |  308.. lista
+| ...                                      |
+| + #12 Voce              1.240            |  resultado e posicao do dia
+```
+
+- **Texto literal:** `Ja enviado hoje` (linha 1), `Proximo envio: amanha` (linha 2), centrados.
+- **Resultado e posicao do dia:** vem da linha do jogador (destacada no top ou no rodape fixo, secao 4.1), por exemplo
+  `+ #12 Voce 1.240`; a faixa de aviso nao repete o numero.
+- **Geometria:** faixa de aviso (24, 228, 312, 68), 12 px de folga, Lista em (24, 308, 312, L - 80). Linhas inteiras
+  visiveis = `floor((L - 80) / 34)`: 360x640 com rodape 6 (204 px exatos) e sem rodape 7 (250 px); 360x800 com rodape 10
+  e sem rodape 12. O rodape (24, 524, 312, 34) nao muda.
+- **Acao:** nenhuma. A faixa nao e botao. Seletores: modo ativo; escopo desabilitado com `Hoje` escolhido (4.1).
+- **Quando aparece:** so com a lista carregada (5.2 passou). Em 5.3, 5.4 ou 5.2 a faixa fica oculta e manda o estado
+  de rede (a faixa depende de dado local, mas a tela nao divide o espaco com a mensagem de rede).
+- **Posicao nao achada:** se o servidor nao devolve o jogador, a faixa fica no lugar e o rodape mostra 5.7.
+- Risco: o dia e UTC e vira as 21:00 em Brasilia, entao `amanha` pode chegar antes da meia-noite local
+  (`token ausente: texto do proximo envio em hora local; dono decide no QA final do epic`).
+
+### 5.9 Apelido ainda `Jogador`
+
+Quando: nenhum apelido definido (Decisao 3); vale com a lista normal, em qualquer estado de 5.2 a 5.8 em que o botao de
+apelido esta visivel. Nao e estado exclusivo: soma-se aos outros.
+
+```
+| [ Definir apelido ]                      |  rotulo do botao sem apelido
+```
+
+- **Texto literal:** rotulo `Definir apelido` no botao de 296x52 (secao 4.1). Linhas de outros jogadores sem apelido
+  continuam como `Jogador` (Decisao 3); a linha do proprio jogador mostra `Voce`.
+- **Ao entrar:** a tela abre o dialogo de apelido (secao 6) sobre o estado em andamento, sem esperar o carregamento. Cancelar
+  fecha o dialogo e deixa a tela neste estado, sem nova pergunta na mesma visita (`proposta`: perguntar de novo na proxima
+  entrada ate o jogador definir ou o dono decidir outra frequencia).
+- **Acao:** toque no botao (ou `ui_accept` com foco nele) abre o dialogo. Com apelido definido o rotulo vira `Apelido: <nome>`
+  (4.1).
+
+### 5.10 Ordem de precedencia
+
+1 estado de lista por vez, avaliado nesta ordem; 5.9 soma-se a qualquer um:
+
+| Ordem | Condicao | Estado |
+| --- | --- | --- |
+| 1 | modo do seletor e Zen | 5.6 |
+| 2 | pedido em andamento | 5.2 |
+| 3 | sem rede ou prazo estourado | 5.3 |
+| 4 | resposta de falha ou ilegivel | 5.4 |
+| 5 | lista sem linhas | 5.5 |
+| 6 | lista com linhas | lista normal (secao 4); soma 5.8 no Diario ja enviado e 5.7 se o jogador nao esta nela |
 
 ## 6. Dialogo de apelido
 
