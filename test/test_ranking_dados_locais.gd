@@ -7,6 +7,7 @@ extends GutTest
 const RankingDadosScript := preload("res://scripts/RankingDadosLocais.gd")
 const RecordePeriodoScript := preload("res://scripts/RecordePeriodoStore.gd")
 const EnvioDiarioScript := preload("res://scripts/EnvioDiarioStore.gd")
+const ApelidoScript := preload("res://scripts/RankingApelidoStore.gd")
 
 const PRESERVADOS: Array[String] = [
 	"user://best_score.cfg",
@@ -76,7 +77,7 @@ func test_c1245_limpar_com_arquivos_ausentes_nao_gera_erro() -> void:
 	RankingDadosScript.limpar()
 	RankingDadosScript.limpar()
 	assert_no_new_orphans()
-	assert_eq(RankingDadosScript.caminhos().size(), 2, "C1245: lista base segue com 2 caminhos")
+	assert_eq(RankingDadosScript.caminhos().size(), 3, "C1245: lista base segue com 3 caminhos")
 	assert_false(FileAccess.file_exists(RecordePeriodoScript.caminho_padrao()), "C1245: nada foi criado")
 
 
@@ -86,7 +87,7 @@ func test_c1246_entrada_extra_na_lista_tambem_e_apagada() -> void:
 	_escrever_texto(EXTRA + ".tmp", "x")
 	RankingDadosScript.acrescentar_caminho(EXTRA)
 	RankingDadosScript.acrescentar_caminho(EXTRA)
-	assert_eq(RankingDadosScript.caminhos().size(), 3, "C1246: extra entra uma vez na lista")
+	assert_eq(RankingDadosScript.caminhos().size(), 4, "C1246: extra entra uma vez na lista")
 	RankingDadosScript.limpar()
 	assert_false(FileAccess.file_exists(EXTRA), "C1246: arquivo extra apagado")
 	assert_false(FileAccess.file_exists(EXTRA + ".tmp"), "C1246: .tmp do extra apagado")
@@ -115,7 +116,7 @@ func _criar_abs(caminho: String) -> void:
 func _recusa(entrada: String) -> void:
 	assert_false(RankingDadosScript.caminho_permitido(entrada), "'%s' recusado pela guarda" % entrada)
 	RankingDadosScript.acrescentar_caminho(entrada)
-	assert_eq(RankingDadosScript.caminhos().size(), 2, "'%s' nao entra na lista" % entrada)
+	assert_eq(RankingDadosScript.caminhos().size(), 3, "'%s' nao entra na lista" % entrada)
 
 
 func _recusa_ao_apagar(entrada: String, sentinelas: Array[String]) -> void:
@@ -156,7 +157,7 @@ func test_guarda_separador_misto_e_recusado_na_entrada_e_limpar_com_ele_injetado
 	_recusa("user:\\a")
 	_recusa("user://a\\..\\..\\x")
 	_recusa_ao_apagar("user:\\a", [])
-	assert_eq(RankingDadosScript.caminhos().size(), 3, "o caminho injetado so existe no teste de apagar")
+	assert_eq(RankingDadosScript.caminhos().size(), 4, "o caminho injetado so existe no teste de apagar")
 
 
 func test_guarda_string_so_com_espacos_e_recusada_na_entrada_e_limpar_com_ela_injetada_nao_falha() -> void:
@@ -175,7 +176,7 @@ func test_guarda_aceita_user_com_subpasta_e_nome_que_so_comeca_com_pontos() -> v
 
 
 func _apagar_ranking() -> void:
-	for caminho in [RecordePeriodoScript.caminho_padrao(), EnvioDiarioScript.caminho_padrao()]:
+	for caminho in [RecordePeriodoScript.caminho_padrao(), EnvioDiarioScript.caminho_padrao(), ApelidoScript.caminho_padrao()]:
 		_apagar(caminho)
 		_apagar(caminho + ".tmp")
 
