@@ -1,7 +1,7 @@
 extends GutTest
-## Menu real (Stage instanciado) x slots reservados de Ranking (E5) e Remover anuncios (E8): nao-intersecao, folgas, alvos,
-## safe area e contraste do rotulo pelo pixel real dos PNGs do kit. A geometria dos controles vem dos nodes; a MenuLayout
-## so gera os slots.
+## Menu real (Stage instanciado) x slot do Ranking (E5, ocupado pelo RankingBotao) e slot reservado de Remover anuncios (E8):
+## nao-intersecao, folgas, alvos, safe area e contraste do rotulo pelo pixel real dos PNGs do kit. A geometria dos controles
+## vem dos nodes; a MenuLayout so gera os slots.
 
 const STAGE: String = "res://scenes/Stage.tscn"
 const LIMIAR_AA: float = 4.5
@@ -273,7 +273,7 @@ func _visivel_de_e5_e8(no: Node, achados: Array[String]) -> void:
 		_visivel_de_e5_e8(filho, achados)
 
 
-# C1129: nenhum node de E5/E8 existe visivel no menu (Ranking, Remover anuncios, icones trofeu/AD).
+# C1129: nenhum node de E8 existe visivel no menu (Remover anuncios, icones trofeu/AD); o RankingBotao (E5) e pulado.
 func test_c1129_nenhum_node_de_e5_e8_visivel_no_menu() -> void:
 	for v in VARIANTES:
 		_stage.apply_layout(v[1], v[2])

@@ -274,6 +274,16 @@ func test_c1118_retorno_do_seletor_e_das_opcoes_devolve_o_foco_ao_botao_certo_na
 	await _acao_real("ui_down")
 	assert_true(stage.opcoes_botao.tem_foco(), "ui_down do Play vai ao Opcoes")
 	assert_false(stage.modo_botao.tem_foco(), "so um botao com foco")
+	# Cadeia Modo -> Play -> Opcoes -> Ranking pelo roteamento real: ui_down de Opcoes leva ao Ranking
+	await _acao_real("ui_down")
+	assert_false(stage.opcoes_botao.tem_foco(), "ui_down de Opcoes tira o foco de Opcoes")
+	assert_true(stage.ranking_botao.tem_foco(), "ui_down de Opcoes leva o foco ao Ranking")
+	assert_false(stage.modo_botao.tem_foco(), "so um botao com foco (Ranking)")
+	assert_false(stage.started, "ui_down ate o Ranking nao inicia a partida")
+	await _acao_real("ui_up")
+	assert_false(stage.ranking_botao.tem_foco(), "ui_up do Ranking tira o foco do Ranking")
+	assert_true(stage.opcoes_botao.tem_foco(), "ui_up do Ranking devolve o foco a Opcoes, nao ao Play")
+	assert_false(stage.started, "ui_up ate Opcoes nao inicia a partida")
 	# Voltar das Opcoes (menu): o foco volta ao Opcoes; ui_up devolve ao Play
 	stage.opcoes_botao.focar(false)
 	stage._abrir_opcoes_do_menu()
