@@ -657,7 +657,138 @@ Com o teclado virtual aberto (titulo some, bloco no topo), estado Recusado:
 
 ## 7. Resumo do ranking na derrota
 
-a preencher
+Alvo: o HEAD nao tem este overlay (Decisao 7). Hoje a derrota termina assim: `Stage._encerrar_partida` chama
+`Player.lose_game` (`scenes/Player.gd:290-295`, so toca a animacao `lose`), publica `lost` e toca `lose_animation`
+(`scenes/Stage.gd:944-959`); ao fim dela `Stage._on_animation_end` recarrega a cena e o jogador cai no menu com o card
+Last/Best (`scenes/Stage.gd:984-985`). Nenhum botao, texto de ranking nem espera de toque existe nesse trecho.
+
+### 7.1 Onde entra no fluxo e o que muda
+
+- **Entrada (alvo):** o overlay abre quando a animacao de derrota termina, no ponto em que `_on_animation_end` hoje
+  recarrega a cena. A recarga automatica deixa de existir: a Stage so recarrega quando o jogador toca em `Jogar de novo`
+  ou `Menu`. O estado publicado segue `lost` enquanto o overlay esta aberto.
+- **Quando aparece:** em todo encerramento por `_encerrar_partida` (queda sem Segunda chance e fim por regra, como o
+  tempo zerado do Contra o tempo), nos modos Classico, Puro, Tempo e Diario.
+- **Zen: sem overlay.** O Zen nao tem derrota: ao cair, a regra reposiciona o gecko (`scenes/Stage.gd:852-853`,
+  `scripts/GameModes.gd:63-70`) e a partida so acaba pela pausa (`Sair`, sem recorde e sem ranking). Nao ha resumo, nem
+  overlay, nem caminho novo no Zen; a tela de ranking no Zen e o estado 5.6.
+- **Fluxo de derrota muda:** hoje a recarga e automatica, no alvo ela espera o toque. Os roteiros de derrota do
+  `game-smoke` (`test/smoke/*.smoke.json` que esperam `lost` e a volta ao menu: fluxo, Contra o tempo) e os testes GUT
+  que contam com a recarga automatica precisam ser ajustados na implementacao: depois de `lost`, o roteiro toca `Menu`
+  (ou `Jogar de novo`) antes de esperar o menu. O seam de teste `recarregar_cena` da Stage (`scenes/Stage.gd:708-715`) segue
+  valendo para os dois botoes.
+- **O envio nao pertence ao overlay.** O pedido de envio vive fora da Stage (a Stage e recarregada); o overlay so observa
+  o estado e fecha sem cancelar nada. Sair pelo `Menu`, por `Jogar de novo` ou por `Ver ranking` nunca perde o envio em voo
+  (`token ausente: dono do envio e da fila, a fixar na feature de envio; o overlay depende de um servico que sobreviva a
+  recarga da cena`).
+
+### 7.2 Regras do overlay
+
+- **A rede nunca bloqueia (Decisao 7):** `Jogar de novo`, `Ver ranking` e `Menu` ficam habilitados em todos os estados de
+  rede (enviando, fila, descartado, sem conexao, erro de servidor). Nenhum botao espera o envio e nao existe timeout
+  escondido: o overlay fica aberto ate o toque do jogador, sem fechar sozinho.
+- **Padrao de overlay do kit** (como o `PauseOverlay`, `scenes/PauseOverlay.gd:9-10`): fundo `COR_FUNDO_OVERLAY`
+  (`scripts/UiHelpers.gd:19`), painel 9-slice do kit por `rect_painel` (`scripts/UiHelpers.gd:125-132`), todo toque
+  consumido, toque no fundo nao fecha, botao aciona ao soltar com o dedo dentro do retangulo. A acao `pause` (Esc) aciona
+  `Menu`.
+- **Saidas:** `Jogar de novo` recarrega a Stage no mesmo modo e inicia a partida (proposta: o mesmo caminho do `Reiniciar` da
+  pausa, `scenes/PauseOverlay.gd:19-21`); `Menu` recarrega a Stage e cai no menu, como a derrota de hoje; `Ver ranking` abre a
+  tela de ranking (secao 4) no modo da partida, escopo `Hoje`, e o retorno dela e o menu (secao 9).
+- **Diario:** a tentativa do dia ja foi gasta e o Play do menu vira `Ja jogado hoje` (`direcao-de-arte.md:398`; pausa sem
+  `Reiniciar`), entao `Jogar de novo` nao existe: o botao fica oculto e nao ocupa lugar, foco nem toque (a regra do
+  `PauseOverlay` para botao oculto). Sobram `Ver ranking` e `Menu`.
+- **Escopo `Hoje` do atalho:** toda partida enviada bate o melhor de hoje, da semana ou geral (Decisao 4), e o melhor de hoje
+  nunca passa do melhor geral; entao a pontuacao enviada sempre esta no ranking de `Hoje`. E o unico escopo do Diario
+  (Decisao 2) e o que o aviso `Ja enviado hoje` da secao 5.8 ja usa.
+- **Fonte e cor:** fonte 32 no texto, 64 no titulo (`scripts/UiHelpers.gd:74-76`); nenhuma cor nova, o estado e dito por
+  texto (`direcao-de-arte.md:228-245`). Linha do resumo com no maximo 24 caracteres (296 px / 12 px do pior caso da
+  estimativa de glifo, secao 1).
+
+### 7.3 Retangulos em 360x640
+
+Conteudo de 296 de largura, `x = origem_x(296) = 32` (`scripts/MenuLayout.gd:45-49`), centrado na altura: classe centro
+(secao 2), `y0 = s_top + floor((U - h) / 2)`, com `h` = altura do conteudo. Folga de 12 px entre blocos
+(`scripts/MenuLayout.gd:29`). Painel de 344x(h + 34), x de 8 a 352 (margens `scripts/UiHelpers.gd:39-41`). Com os tres
+botoes `h = 398`; no Diario (sem `Jogar de novo`) `h = 314`. Safe area cheia (`s_top = 0`, `U = 640`):
+
+| Elemento | Retangulo completo (x, y, w, h) | Retangulo no Diario | Conta |
+| --- | --- | --- | --- |
+| Painel | (8, 105, 344, 432) | (8, 147, 344, 348) | `rect_painel`; 121 - 16 = 105 e 121 + 398 + 18 = 537; 163 - 16 = 147 e 163 + 314 + 18 = 495 |
+| Titulo `Fim de jogo` | (32, 121, 296, 60) | (32, 163, 296, 60) | offset 0; fonte 64, 11 caracteres = 220 a 264 px |
+| Pontos `Pontos: 1.240` | (32, 193, 296, 34) | (32, 235, 296, 34) | offset 72 |
+| Resumo (2 linhas de 34) | (32, 239, 296, 68) | (32, 281, 296, 68) | offset 118 |
+| `Jogar de novo` (CTA) | (32, 319, 296, 72) | oculto | offset 198; `scripts/UiHelpers.gd:27` |
+| `Ver ranking` | (32, 403, 296, 52) | (32, 361, 296, 52) | offset 282 e 198; `scripts/UiHelpers.gd:26` |
+| `Menu` | (32, 467, 296, 52) | (32, 425, 296, 52) | offset 346 e 262 |
+
+Sobreposicao, pelo y (completo): titulo 121-181, pontos 193-227, resumo 239-307, `Jogar de novo` 319-391, `Ver ranking`
+403-455, `Menu` 467-519, painel 105-537, com 12 px entre blocos e dentro do conteudo. No Diario: 163-223, 235-269,
+281-349, 361-413, 425-477, painel 147-495. A moldura de foco de 2 px por lado (`scripts/UiHelpers.gd:35`) cabe nas folgas de
+12 px. Todos os botoes passam de 48x48 (`direcao-de-arte.md:387`). O estado do envio troca so o texto do resumo: nenhum
+retangulo muda de lugar quando o envio termina.
+
+Em 360x800 (`U = 800`) o bloco e o mesmo, ancorado no centro: completo `y0 = 201` (painel 185-617), Diario `y0 = 243`
+(painel 227-575). Cabe em qualquer safe area com `U >= 432` (completo) ou `U >= 348` (Diario); o aparelho de 360x640 com
+safe cheia sobra 208 px (completo). Sem teclado nem rolagem.
+
+### 7.4 Estados do resumo
+
+O resumo ocupa 2 linhas de 34 px, centradas em 296 px. Estados, na ordem de precedencia (um por vez); o texto troca no mesmo
+lugar quando o envio avanca (enviando -> enviado/fila/descartado). Os textos e a decisao de envio seguem a Decisao 4 e os
+rotulos da secao 5.
+
+| Estado | Quando | Linha 1 | Linha 2 |
+| --- | --- | --- | --- |
+| Enviando | pontuacao enviada ao servidor, sem resposta | `Enviando...` | `Pode jogar de novo.` |
+| Enviado | servidor aceitou e devolveu a posicao | `#12 hoje` | `Recorde enviado!` |
+| Na fila | sem rede ou prazo estourado, envio guardado | `Sem conexao` | `Envio ao reconectar.` |
+| Descartado | servidor recusou ou a fila desistiu | `Nao enviado` | `Pontos salvos so aqui.` |
+| Sem recorde | nao bateu o melhor de hoje, da semana nem geral (Decisao 4) | `Nao foi recorde hoje` | `Nada a enviar.` |
+| Diario ja enviado | a tentativa do dia ja tem envio (Decisao 4) | `Ja enviado hoje` | `Proximo envio: amanha` |
+
+- **Enviando:** os pontos ciclam como em `Carregando...` (secao 5.2). Prazo do pedido: o da secao 5.2 (`token ausente: prazo
+  maximo, proposta de 10 s a fechar na feature de envio`); passado o prazo vale `Na fila`, nunca um estado preso.
+- **Enviado:** `#12` e a posicao devolvida para `Hoje` no modo da partida, com `#` e `.` como na secao 4.1
+  (`token ausente: glifo "#" na m5x7, secao 4.4; se faltar, usar "No 12 hoje"`). No Diario a linha 1 e `#12 hoje` e a linha 2
+  `Diario enviado!`.
+- **Na fila:** so existe se a feature de envio guardar a pontuacao para depois (`token ausente: existencia e regra da fila de
+  envio, a fixar na feature de envio`); sem fila, o offline cai em `Descartado`. A pontuacao nunca e perdida do recorde
+  local (Decisao 6).
+- **Sem recorde:** vale nos modos com recorde; no Diario nao ocorre (a primeira partida do dia sempre envia).
+- **Diario ja enviado:** mesmo texto da secao 5.8; o Diario so ve este estado quando o aparelho ja guarda um envio do dia
+  (`scripts/DesafioDiarioStore.gd:40`, `:58`), o que a tentativa unica por dia torna rara.
+- **Nenhum estado oferece acao de lista ou repeticao no resumo:** o jogador sai por `Ver ranking`, `Menu` ou `Jogar de novo`.
+
+### 7.5 Foco e entrada
+
+- **Ordem de foco (cima para baixo):** `Jogar de novo` (oculto no Diario), `Ver ranking`, `Menu`; `ui_up`/`ui_down` movem em
+  ciclo e `ui_accept` aciona. Foco inicial: o primeiro botao visivel. Foco visual: moldura amarela de 2 px e prefixo `"> "`
+  no rotulo (`direcao-de-arte.md:397`; `"> Jogar de novo"` tem 15 caracteres, 150 a 180 px, cabe nos 232 px de miolo).
+- **Teclas e toque:** `pause` (Esc) = `Menu`; toque no fundo nao fecha; botao aciona ao soltar com o dedo dentro do
+  retangulo, como na secao 6.5.
+- **Camada:** acima do jogo (`token ausente: camada do overlay; o PauseOverlay usa 10, scenes/PauseOverlay.gd:40; fixar na
+  feature de implementacao`).
+
+### 7.6 Desenho
+
+Vale a tabela, nao o desenho. Escala fora de proporcao; 360x640, modo Classico, estado Enviado, foco no primeiro botao.
+
+```
++------------------------------------------+ y=0
+| (jogo escurecido)                        |
+|  +------------------------------------+  | 105
+|  |        F i m  d e  j o g o         |  |  121..181
+|  |          Pontos: 1.240             |  |  193..227
+|  |             #12 hoje               |  |  239..273
+|  |          Recorde enviado!          |  |  273..307
+|  |  [> Jogar de novo            ]     |  |  319..391 (CTA)
+|  |  [   Ver ranking             ]     |  |  403..455
+|  |  [   Menu                    ]     |  |  467..519
+|  +------------------------------------+  | 537
++------------------------------------------+ y=640
+```
+
+No Diario o bloco perde `Jogar de novo` e sobe para 147..495, como o dialogo da secao 6.
 
 ## 8. Bloco de privacidade nas opcoes
 
