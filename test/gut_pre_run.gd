@@ -5,7 +5,9 @@ extends GutHookScript
 
 const OPTIONS_TEST_PATH := "user://options_test_suite.cfg"
 const DIARIO_TEST_PATH := "user://desafio_diario_test_suite.cfg"
+const RECORDE_PERIODO_TEST_PATH := "user://recorde_periodo_test_suite.cfg"
 const DiarioStoreScript := preload("res://scripts/DesafioDiarioStore.gd")
+const RecordePeriodoScript := preload("res://scripts/RecordePeriodoStore.gd")
 
 
 func run():
@@ -19,6 +21,10 @@ func run():
 	# teste grava o user://desafio_diario.cfg real (vale tambem quando T6 ligar a Stage sem caminho injetado).
 	DirAccess.remove_absolute(DIARIO_TEST_PATH)
 	DiarioStoreScript.isolar_caminho_padrao(DIARIO_TEST_PATH)
+	# Melhores de periodo (T3): mesmo padrao do diario — o caminho padrao vira um de teste; nenhum teste grava
+	# o user://recorde_periodo.cfg real.
+	DirAccess.remove_absolute(RECORDE_PERIODO_TEST_PATH)
+	RecordePeriodoScript.isolar_caminho_padrao(RECORDE_PERIODO_TEST_PATH)
 	# Janela da suite com area visivel fixa em 360x640 (content_scale_aspect KEEP): cena instanciada na raiz
 	# le altura e layout de VisibleArea e nao depende do tamanho da janela headless.
 	var raiz := Engine.get_main_loop().root as Window
