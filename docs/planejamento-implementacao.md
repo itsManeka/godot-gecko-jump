@@ -124,8 +124,8 @@ export web de debug e o game-bot nativo contra a `main`. O PR fecha #10, #11, #1
 2. Pausa (#12, [ADR 0008](adr/0008-pausa-por-tree-paused.md)): acao `pause` (Esc, P, start do controle), botao de
    toque no canto superior esquerdo, pausa automatica ao perder o foco e overlay Continuar/Opcoes, por
    `get_tree().paused`. Pausa por foco no web e no Android: verificacao manual no playtest do dono.
-3. Opcoes (#12): buses `Music` e `SFX` (os sons do jogo vao para `SFX`; `Music` toca a faixa em loop de cada bioma desde o E6), volumes salvos em
-   `user://options.cfg` (mesma escrita atomica do recorde) e aplicados no boot e ao mudar. Tela de Opcoes (sliders
+3. Opcoes (#12): buses `Music` e `SFX` (os sons do jogo vao para `SFX`; `Music` toca a faixa em loop de cada
+   bioma desde o E6), volumes salvos em `user://options.cfg` (mesma escrita atomica do recorde) e aplicados no boot e ao mudar. Tela de Opcoes (sliders
    Music/SFX e Voltar) aberta pelo botao Opcoes do menu inicial e pelo overlay de pausa; o arrasto aplica o volume na hora
    e grava ao soltar. Persistencia apos recarga no web: provada pelo smoke do QA do epic; nivel audivel no aparelho:
    verificacao manual no playtest do dono.
