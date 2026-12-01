@@ -1,0 +1,77 @@
+class_name RankingConfigJogo
+extends RefCounted
+
+# f670 T5: config do ranking online do Gecko Jump. Le `res://ranking_local.cfg` (fora do git: a chave web do
+# Firebase nao e commitada; o repo e publico) e monta o `ChumGamesConfig`. Sem arquivo, com arquivo invalido,
+# ambiente `prod`/desconhecido ou `emulador` em release o resultado e null = servico DESLIGADO. Nunca `push_error`;
+# no maximo 1 `push_warning` por chamada (arquivo invalido). Arquivo ausente e o caso normal de quem clona: silencioso.
+
+const CAMINHO_PADRAO := "res://ranking_local.cfg"
+const GAME_ID := "gecko-jump"
+const SECAO := "ranking"
+const AMBIENTE_DEV := "dev"
+const AMBIENTE_EMULADOR := "emulador"
+const AMBIENTE_PROD := "prod"
+# Mesmo formato que o addon grava/le (ChumGamesAuth): so linhas bem formadas chegam ao parser do ConfigFile, que
+# imprime `ERROR:` diante de bytes arbitrarios.
+const PADRAO_SECAO := "^\\[[a-z_]+\\]$"
+const PADRAO_VALOR := "^[a-z_]+=(\"[^\"\\\\]*\"|-?[0-9][0-9.e+-]*)$"
+
+static var _secao_re: RegEx = RegEx.create_from_string(PADRAO_SECAO)
+static var _valor_re: RegEx = RegEx.create_from_string(PADRAO_VALOR)
+
+
+# `aviso`: Callable(String) chamado no maximo 1 vez (padrao: push_warning). `is_debug` injetavel para o teste.
+static func carregar(
+	caminho: String = CAMINHO_PADRAO, is_debug: bool = OS.is_debug_build(), aviso: Callable = Callable()
+) -> ChumGamesConfig:
+	if not FileAccess.file_exists(caminho):
+		return null
+	var texto := FileAccess.get_file_as_string(caminho)
+	if not _bem_formado(texto):
+		_avisar(aviso, "ranking_local.cfg malformado: ranking desligado")
+		return null
+	var cfg := ConfigFile.new()
+	if cfg.parse(texto) != OK:
+		_avisar(aviso, "ranking_local.cfg nao parseia: ranking desligado")
+		return null
+	var ambiente := str(cfg.get_value(SECAO, "ambiente", "")).strip_edges()
+	var url := str(cfg.get_value(SECAO, "api_base_url", "")).strip_edges()
+	var chave := str(cfg.get_value(SECAO, "firebase_api_key", "")).strip_edges()
+	var config: ChumGamesConfig = null
+	match ambiente:
+		AMBIENTE_DEV:
+			if url.to_lower().begins_with("https://") and not chave.is_empty():
+				config = ChumGamesConfig.for_dev(url, chave, GAME_ID)
+		AMBIENTE_EMULADOR:
+			# Emulador so em build debug; url e chave vazias caem nos padroes do emulador.
+			if is_debug:
+				config = ChumGamesConfig.for_emulator(
+					GAME_ID,
+					chave if not chave.is_empty() else ChumGamesConfig.EMULATOR_API_KEY,
+					url if not url.is_empty() else ChumGamesConfig.EMULATOR_API_BASE_URL
+				)
+		_:
+			# `prod` ainda nao existe no jogo; vazio/desconhecido tambem desligam.
+			pass
+	if config == null or not config.is_valid():
+		_avisar(aviso, "ranking_local.cfg invalido (ambiente, api_base_url ou firebase_api_key): ranking desligado")
+		return null
+	return config
+
+
+static func _bem_formado(texto: String) -> bool:
+	for linha_crua: String in texto.split("\n"):
+		var linha := linha_crua.strip_edges()
+		if linha.is_empty() or linha.begins_with(";"):
+			continue
+		if _secao_re.search(linha) == null and _valor_re.search(linha) == null:
+			return false
+	return true
+
+
+static func _avisar(aviso: Callable, mensagem: String) -> void:
+	if aviso.is_valid():
+		aviso.call(mensagem)
+	else:
+		push_warning(mensagem)

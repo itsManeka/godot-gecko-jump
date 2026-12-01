@@ -25,6 +25,7 @@ Global="*res://scripts/Global.gd"
 UiSfx="*res://scripts/UiSfx.gd"
 MusicManager="*res://scripts/MusicManager.gd"
 ChumGames="*res://addons/chumgames/ChumGames.gd"
+RankingService="*res://scripts/RankingService.gd"
 
 [display]
 

@@ -25,6 +25,9 @@ func run():
 	# o user://recorde_periodo.cfg real.
 	DirAccess.remove_absolute(RECORDE_PERIODO_TEST_PATH)
 	RecordePeriodoScript.isolar_caminho_padrao(RECORDE_PERIODO_TEST_PATH)
+	# Ranking online (T5): o RankingService ja nasce DESLIGADO sob GUT (decisor de desligamento, antes de ler o
+	# arquivo local), entao nenhuma suite cria sessao anonima, fila ou conexao. Defesa extra: sem client no addon.
+	ChumGames.configure(null)
 	# Janela da suite com area visivel fixa em 360x640 (content_scale_aspect KEEP): cena instanciada na raiz
 	# le altura e layout de VisibleArea e nao depende do tamanho da janela headless.
 	var raiz := Engine.get_main_loop().root as Window

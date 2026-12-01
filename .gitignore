@@ -12,3 +12,5 @@ mono_crash.*.json
 # Temporarios
 *.tmp
 *.translation
+# Config local do ranking online (chave web do Firebase; nunca no git). So o .example e versionado.
+ranking_local.cfg

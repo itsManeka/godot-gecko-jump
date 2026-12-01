@@ -83,12 +83,31 @@ var cor_gecko: Enums.COLOR = Enums.COR_INICIAL
 # flag. Lida pela regra de colisao da Platform (f522 T3).
 var cor_livre: bool = false
 
+# Seed forcada via SeedSource (so smoke debug): true quando `aplicar_seed` recebeu um inteiro. Lida por `partida_de_debug`.
+var seed_forcada: bool = false
+
 # Aplica a seed do RNG: null = sorteio livre (producao), inteiro = sequencia fixa (smoke debug).
 func aplicar_seed(valor: Variant) -> void:
+	seed_forcada = valor != null
 	if valor == null:
 		randomize()
 	else:
 		seed(int(valor))
+
+# f670 T4: helper unico "partida de debug" — agrega TODAS as flags de debug (nunca envia ao ranking nem atualiza os
+# melhores de periodo). Lido a cada chamada; em release todas as flags ficam nos defaults e o helper devolve false.
+func partida_de_debug() -> bool:
+	return (
+		sem_derrota
+		or progresso_inicial > 0.0
+		or power_up_inicial != ""
+		or tempo_inicial_s > 0.0
+		or dia_inicial != ModoDiaInicial.SEM_OVERRIDE
+		or modos_teste_habilitado
+		or moldura_fixa
+		or moldura_lenta
+		or seed_forcada
+	)
 
 # Dica de toque (TouchHint): so em memoria (volta a cada recarga da pagina). A Stage e recriada a cada partida,
 # entao o estado "ja detectei toque" e "ja mostrei a dica" vive aqui.
