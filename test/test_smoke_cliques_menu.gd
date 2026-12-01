@@ -26,6 +26,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"modo-tempo": ["modo"],
 	"opcoes": ["opcoes"],
 	"opcoes-persistencia": ["opcoes"],
+	"privacidade": ["opcoes"],
 	"tutorial-reabertura": ["opcoes"],
 	"pausa-diario": ["modo"],
 	"fundo-nevoa": ["modo"],
@@ -40,12 +41,12 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "dica-toque", "dica-toque-a"]
 # Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play
 const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutorial", "gecko"]
-# Overlays (geometria mantida): slider/Voltar/Ver tutorial das Opcoes, Pular do card, Retomar, Opcoes e Sair da pausa,
+# Overlays (geometria mantida): slider/Voltar/Ver tutorial/Privacidade das Opcoes, Voltar da subtela Privacidade (180,492), Pular do card, Retomar, Opcoes e Sair da pausa,
 # botao de pausa. Seta e OK do seletor de modos vem de `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1).
 const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
 	Vector2i(20, 270), Vector2i(180, 548), Vector2i(180, 420),
 	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
-	Vector2i(180, 246), Vector2i(180, 486),
+	Vector2i(180, 246), Vector2i(180, 486), Vector2i(180, 484), Vector2i(180, 492),
 ]
 
 # Ordem dos `click` de cada roteiro que passa pelas Opcoes (modo de toque B, o padrao): alvo de cada um. "sfx" e slider
@@ -53,6 +54,7 @@ const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
 const ALVOS_OPCOES_POR_ROTEIRO: Dictionary = {
 	"opcoes": ["opcoes_menu", "sfx", "voltar", "pausa_opcoes", "voltar", "pausa_continuar"],
 	"opcoes-persistencia": ["opcoes_menu", "sfx", "voltar"],
+	"privacidade": ["opcoes_menu", "privacidade", "privacidade_voltar", "voltar"],
 	"tutorial-reabertura": [
 		"opcoes_menu", "ver_tutorial", "tutorial_voltar", "voltar", "pausa_opcoes", "ver_tutorial", "tutorial_voltar", "voltar",
 		"pausa_continuar",
@@ -335,6 +337,8 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 		"tutorial_voltar": stage.tutorial_revisao.rect_pular(),
 		"pausa_opcoes": stage.pause_overlay.rect_opcoes(),
 		"pausa_continuar": stage.pause_overlay.rect_continuar(),
+			"privacidade": opcoes.rect_privacidade(),
+			"privacidade_voltar": stage.privacidade_screen.rect_voltar(),
 	}
 	for nome in ALVOS_OPCOES_POR_ROTEIRO:
 		var esperados: Array = ALVOS_OPCOES_POR_ROTEIRO[nome]
