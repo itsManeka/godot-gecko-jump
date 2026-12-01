@@ -15,11 +15,39 @@ func before_each() -> void:
 	_limpar_recorde()
 
 
+# Estado do autoload `RankingService`/`ChumGames` guardado por `_salvar_estado_ranking` (vazio = o teste nao mexeu).
+var _estado_ranking_salvo: Dictionary = {}
+
+
 func after_each() -> void:
+	_restaurar_estado_ranking()
 	get_tree().paused = false
 	Global.platforms = []
 	Global.iniciado = false
 	_limpar_recorde()
+
+
+func _salvar_estado_ranking() -> void:
+	_estado_ranking_salvo = {
+		"ligado": RankingService.ligado,
+		"flush_disparos": RankingService.flush_disparos,
+		"motivo_desligado": RankingService.motivo_desligado,
+		"config_error": ChumGames._config_error,
+	}
+
+
+# Idempotente: so restaura se o teste chamou `_salvar_estado_ranking`. Limitacao: se o `ChumGames` ja estava configurado
+# antes, o cliente original nao e remontado (a suite roda com o ranking desligado, entao o estado real e "sem config").
+func _restaurar_estado_ranking() -> void:
+	if _estado_ranking_salvo.is_empty():
+		return
+	var salvo := _estado_ranking_salvo
+	_estado_ranking_salvo = {}
+	ChumGames.configure(null)
+	ChumGames._config_error = salvo["config_error"]
+	RankingService.ligado = salvo["ligado"]
+	RankingService.flush_disparos = salvo["flush_disparos"]
+	RankingService.motivo_desligado = salvo["motivo_desligado"]
 
 
 func _limpar_recorde() -> void:
@@ -425,7 +453,7 @@ func _ligar_servico_real(duplo: DuploHttpApelido, dir: String) -> void:
 
 func test_cancelar_com_pedido_em_voo_e_servidor_aceitando_depois_grava_o_cache_e_atualiza_o_rotulo_sem_reabrir() -> void:
 	_limpar_apelido()
-	var motivo_original: String = RankingService.motivo_desligado
+	_salvar_estado_ranking()
 	var dir := OS.get_temp_dir().path_join("gecko_t6_stage_%d" % Time.get_ticks_usec())
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stage := await _novo_stage_no_menu()
@@ -452,11 +480,7 @@ func test_cancelar_com_pedido_em_voo_e_servidor_aceitando_depois_grava_o_cache_e
 	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Ana", "T6.corr1: rotulo reflete o aceite tardio")
 	assert_false(stage.apelido_dialogo.esta_aberto(), "T6.corr1: o dialogo continua fechado")
 	assert_eq(fechamentos.size(), 1, "T6.corr1: nenhum 2o fechado depois da resposta tardia")
-	# Desfaz o ligar do autoload (o resto da suite espera o servico desligado e sem flush).
-	RankingService.ligado = false
-	RankingService.flush_disparos = 0
-	RankingService.motivo_desligado = motivo_original
-	ChumGames.configure(null)
+	# O autoload volta ao estado original no `after_each` (`_restaurar_estado_ranking`), mesmo com assercao falha acima.
 	await get_tree().process_frame
 	for nome: String in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(nome))
