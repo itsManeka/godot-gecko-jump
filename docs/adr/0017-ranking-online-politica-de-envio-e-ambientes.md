@@ -42,7 +42,7 @@ A derrota e a recarga da cena nunca podem esperar a rede.
   estava e nao emite sinal; repetir a chamada e seguro. Um envio de partida em voo durante o apagar pode cair na
   conta nova (anonima e vazia) criada depois: aceito, nao vaza dado. Com o ranking desligado o pedido nao sai do jogo. A Stage
   descarta o cache de periodo no sinal `dados_apagados`, senao o proximo envio regravaria o que foi apagado. A lista de
-  arquivos locais e extensivel (`RankingDadosLocais.acrescentar_caminho`), para o apelido local quando ele existir. So
+  arquivos locais inclui o apelido local e e extensivel (`RankingDadosLocais.acrescentar_caminho`). So
   caminho em `user://` sem segmento `..` e apagado (`RankingDadosLocais.caminho_permitido`), na entrada da lista e no
   momento da remocao; o resto e ignorado.
 - **Politica de privacidade:** URL constante por ambiente em `RankingPrivacidade.gd` (`dev` e `emulador` apontam para a
@@ -54,7 +54,9 @@ A derrota e a recarga da cena nunca podem esperar a rede.
   (`user://ranking_apelido.cfg`, `RankingApelidoStore`) e no sinal `apelido_alterado(nome)`; falha deixa cache e sinal
   como estavam, sem `push_error`. O rotulo da Privacidade le so o cache, sem rede. `RankingService.carregar_apelido()`
   (`GET /v1/me`) sincroniza o cache por pedido explicito: `nickname` null limpa, texto grava. O "apagar meus dados" com
-  sucesso limpa o cache (entra na lista de `RankingDadosLocais`) e emite `apelido_alterado("")`.
+  sucesso limpa o cache (entra na lista de `RankingDadosLocais`) e emite `apelido_alterado("")`; resposta de
+  `definir_apelido`/`carregar_apelido` que chega depois desse apagar e descartada (`ERRO_SERVIDOR`, sem gravar nem
+  emitir), e o proximo `carregar_apelido()` reconcilia com o servidor.
 - **Mapa de erros do apelido** (`RankingApelido.classificar`): ok -> `SALVO`; `PROFANE_NICKNAME` -> `RECUSADO`;
   `INVALID_NICKNAME` -> `INVALIDO`; `OFFLINE`, `TIMEOUT` e `CANCELLED` -> `SEM_CONEXAO`; `NOT_CONFIGURED` -> `DESLIGADO`;
   qualquer outro codigo (`HTTP_<n>`, `INVALID_RESPONSE`, desconhecido) -> `ERRO_SERVIDOR`. Ranking desligado desabilita
