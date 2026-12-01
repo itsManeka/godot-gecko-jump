@@ -105,7 +105,18 @@ func _separacao(a: Rect2, b: Rect2) -> float:
 	return maxf(dx, dy)
 
 
-# C1125: nenhum Control visivel do menu intersecta os slots de Ranking e Remover, nas 4 variantes.
+# C1380: o RankingBotao ocupa exatamente o slot Ranking nas 4 variantes.
+func test_c1380_ranking_botao_ocupa_exatamente_o_slot_ranking() -> void:
+	for v in VARIANTES:
+		_stage.apply_layout(v[1], v[2])
+		var slot_ranking: Rect2 = MenuLayout.slot_ranking(v[1], v[2])
+		assert_eq(_stage.ranking_botao.rect_botao(), slot_ranking, "%s: RankingBotao ocupa exatamente o slot Ranking" % v[0])
+		for c in _controles_visiveis_do_menu():
+			assert_false(c.get_global_rect().intersects(slot_ranking), "%s: %s x slot Ranking" % [v[0], c.name])
+
+
+# C1125 (ajustado por C1380): nenhum Control visivel do menu (fora o RankingBotao, que e o dono do slot Ranking)
+# intersecta os slots de Ranking e Remover, nas 4 variantes.
 func test_c1125_nenhum_control_visivel_do_menu_intersecta_os_slots_ranking_e_remover() -> void:
 	for v in VARIANTES:
 		var vis: Vector2 = v[1]
@@ -238,6 +249,9 @@ func test_nenhum_stylebox_flat_no_menu_na_pausa_e_nas_opcoes() -> void:
 
 
 func _visivel_de_e5_e8(no: Node, achados: Array[String]) -> void:
+	# O botao Ranking e a tela de ranking sao o E5 entregue: so o resto do menu e conferido
+	if no == _stage.ranking_botao or no == _stage.ranking_tela:
+		return
 	if no is CanvasItem and (no as CanvasItem).is_visible_in_tree():
 		var pistas: Array[String] = [String(no.name).to_lower()]
 		if no is Label:

@@ -61,6 +61,9 @@ var options_screen: OptionsScreen = null
 var privacidade_screen: PrivacidadeScreen = null
 var apagar_dialogo: ApagarDadosDialogo = null
 var apelido_dialogo: ApelidoDialogo = null
+# Botao Ranking do menu e tela de ranking (filhos da Stage, criados em _ready); a tela so abre com o jogo nao iniciado
+var ranking_botao: RankingBotao = null
+var ranking_tela: RankingTela = null
 # Botao Opcoes do menu (filho da Stage, criado em _ready) e origem da tela aberta (menu x pausa)
 var opcoes_botao: OpcoesBotao = null
 var _opcoes_do_menu: bool = false
@@ -354,8 +357,15 @@ func _ready():
 	modo_botao.acionado.connect(_abrir_modos_do_menu)
 	# Ordem visual e do foco: Modo, Play, Opcoes. O foco nasce no Play: ui_up leva ao Modo, ui_down leva ao Opcoes, e cada
 	# um devolve o foco ao Play na tecla oposta
-	modo_botao.foco_alheio = opcoes_botao.tem_foco
-	opcoes_botao.foco_alheio = modo_botao.tem_foco
+	# Ranking entra na ordem depois do Opcoes (Modo, Play, Opcoes, Ranking): o foco do Ranking tambem e "alheio" aos outros
+	ranking_botao = RankingBotao.new()
+	ranking_botao.acionado.connect(_abrir_ranking_do_menu)
+	modo_botao.foco_alheio = func() -> bool: return opcoes_botao.tem_foco() or ranking_botao.tem_foco()
+	opcoes_botao.foco_alheio = func() -> bool: return modo_botao.tem_foco() or ranking_botao.tem_foco()
+	opcoes_botao.foco_adiante.connect(func() -> void: ranking_botao.focar(true))
+	ranking_botao.foco_voltou.connect(func() -> void: opcoes_botao.focar(true))
+	ranking_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
+	add_child(ranking_botao)
 	# A seta para cima (ui_up) tambem e `jump`: o ui_up que leva o foco ao Modo nao inicia a partida ate soltar a tecla
 	# (o mesmo vale para o ui_up que devolve o foco do Opcoes ao Play e para o ui_up com o foco no Modo)
 	modo_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
@@ -380,6 +390,12 @@ func _ready():
 	add_child(privacidade_screen)
 	apagar_dialogo = ApagarDadosDialogo.new()
 	add_child(apagar_dialogo)
+	# Tela de ranking (camada 12): depois da Privacidade/apagar e ANTES do dialogo de apelido, para o `_input` do dialogo
+	# (camada 14, ultimo filho) consumir primeiro
+	ranking_tela = RankingTela.new()
+	ranking_tela.voltar.connect(_voltar_ranking)
+	ranking_tela.apelido_pedido.connect(_abrir_apelido_do_ranking)
+	add_child(ranking_tela)
 	# Dialogo de apelido (camada 14): add_child DEPOIS da subtela e do apagar_dialogo, para o `_input` (ordem reversa da
 	# arvore) consumir antes deles
 	apelido_dialogo = ApelidoDialogo.new()
@@ -445,6 +461,10 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 		options_screen.aplicar_layout(visible_size, safe)
 	if privacidade_screen != null:
 		privacidade_screen.aplicar_layout(visible_size, safe)
+	if ranking_botao != null:
+		ranking_botao.aplicar_layout(visible_size, safe)
+	if ranking_tela != null:
+		ranking_tela.aplicar_layout(visible_size, safe)
 	if apagar_dialogo != null:
 		apagar_dialogo.aplicar_layout(visible_size, safe)
 	if apelido_dialogo != null:
@@ -631,7 +651,8 @@ func _inicio_suspenso() -> bool:
 	var revisao := tutorial_revisao != null and tutorial_revisao.esta_aberto()
 	var modos := modos_screen != null and modos_screen.esta_aberta()
 	var privacidade := privacidade_screen != null and privacidade_screen.esta_aberta()
-	return revisao or modos or privacidade or (options_screen != null and options_screen.esta_aberta())
+	var ranking := ranking_tela != null and ranking_tela.esta_aberta()
+	return revisao or modos or privacidade or ranking or (options_screen != null and options_screen.esta_aberta())
 
 # Acao `pause` com a arvore rodando: pausa (ignorada fora de partida ativa). Com o overlay aberto, quem escuta
 # e o proprio overlay (ALWAYS), que consome o evento antes daqui.
@@ -854,15 +875,57 @@ func _abrir_apelido() -> void:
 # apelido salvo e o foco volta ao item Apelido
 func _on_apelido_fechado(salvo: bool, nome: String) -> void:
 	privacidade_screen.entrada_suspensa = false
+	ranking_tela.entrada_suspensa = false
 	if salvo:
 		privacidade_screen.definir_apelido(nome)
+		ranking_tela.definir_apelido(nome)
 	if privacidade_screen.esta_aberta():
 		privacidade_screen.focar(PrivacidadeScreen.Item.APELIDO)
+	if ranking_tela.esta_aberta():
+		ranking_tela.focar(RankingTela.Item.APELIDO)
 
-# Apelido do servico mudou (aceito, carregado ou limpo pelo apagar dados): atualiza o rotulo da subtela
+# Apelido do servico mudou (aceito, carregado ou limpo pelo apagar dados): atualiza o rotulo da subtela e da tela de ranking
 func _on_apelido_alterado(nome: String) -> void:
 	if privacidade_screen != null:
 		privacidade_screen.definir_apelido(nome)
+	if ranking_tela != null:
+		ranking_tela.definir_apelido(nome)
+
+# Ranking pelo botao do menu: modo do menu e escopo Geral. O seletor da tela e local (nao mexe em Global.modo_jogo).
+func _abrir_ranking_do_menu() -> void:
+	abrir_ranking("", RankingTela.ESCOPO_PADRAO)
+
+# Entrada publica da tela de ranking (botao do menu e, depois, o fim da partida): so com o jogo nao iniciado e sem outra
+# tela aberta. `modo_id` vazio = modo do menu. Na entrada o apelido do servidor e pedido sem esperar (o sinal
+# `apelido_alterado` atualiza o rotulo) e, fora do Zen, sem apelido e com o ranking ligado, o dialogo abre 1x por visita.
+func abrir_ranking(modo_id: String = "", escopo: String = RankingTela.ESCOPO_PADRAO) -> void:
+	if started or ranking_tela.esta_aberta() or options_screen.esta_aberta() or modos_screen.esta_aberta():
+		return
+	if privacidade_screen.esta_aberta() or tutorial_revisao.esta_aberto():
+		return
+	_mostrar_menu(false)
+	ranking_tela.abrir(modo_id, escopo)
+	var apelido: String = RankingService.apelido_local()
+	ranking_tela.definir_apelido(apelido)
+	RankingService.carregar_apelido()
+	_republicar_estado()
+	if ranking_tela.modo_id() != "zen" and apelido.is_empty() and ranking_tela.ranking_ligado:
+		_abrir_apelido_do_ranking()
+
+# Voltar (ou pause) da tela: devolve o menu com o mesmo modo e o foco no botao Ranking
+func _voltar_ranking() -> void:
+	UiSfx.back()
+	ranking_tela.fechar()
+	_aguardar_soltar_jump = Input.is_action_pressed("jump")
+	if not started:
+		_mostrar_menu(true)
+		ranking_botao.focar(true)
+	_republicar_estado()
+
+# Apelido pela tela de ranking: o dialogo (camada 14) fica sobre ela, com a entrada da tela suspensa ate `fechado`
+func _abrir_apelido_do_ranking() -> void:
+	ranking_tela.entrada_suspensa = true
+	apelido_dialogo.abrir(RankingService.apelido_local())
 
 func _fechar_privacidade_e_dialogo() -> void:
 	if apelido_dialogo != null and apelido_dialogo.esta_aberto():
@@ -922,9 +985,11 @@ func _mostrar_menu(valor: bool) -> void:
 		_aplicar_ui_dia()
 		opcoes_botao.mostrar()
 		modo_botao.mostrar()
+		ranking_botao.mostrar()
 	else:
 		opcoes_botao.ocultar()
 		modo_botao.ocultar()
+		ranking_botao.ocultar()
 
 # Perda de foco da janela ou da aba pausa a partida (idempotente; fora de partida ativa _pausar ignora). Nao retoma
 # ao recuperar o foco: a retomada e do jogador, por Continuar.
