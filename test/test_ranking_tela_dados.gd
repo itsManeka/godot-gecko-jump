@@ -248,5 +248,26 @@ func test_linhas_de_resposta_invalida_sao_vazias() -> void:
 	assert_eq(RankingTelaDados.linhas(_falha("OFFLINE"), null).size(), 0, "falha")
 
 
-func test_texto_proximo_envio_devolve_a_constante_do_design() -> void:
-	assert_eq(RankingTelaDados.texto_proximo_envio(0, -180), "Proximo envio: amanha", "constante")
+func test_c1337_proximo_envio_em_hora_local_de_brasilia_com_fixture_de_dois_instantes() -> void:
+	# 2026-12-01 00:00 UTC = 1796083200. 02:59 UTC (23:59 local de 30/11) e 03:01 UTC (00:01 local de 01/12),
+	# um antes e um depois da virada local de Brasilia (-180): nos dois, o proximo 00:00 UTC cai as 21:00 local.
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796093940, -180), "Proximo envio: 21:00", "antes da virada local")
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796094060, -180), "Proximo envio: 21:00", "depois da virada local")
+
+
+func test_c1338_bias_entra_no_calculo_e_meia_noite_utc_projeta_o_proximo_dia() -> void:
+	# 2026-12-01 12:00 UTC = 1796126400: o mesmo instante com bias 0 e com bias +60 da horas diferentes.
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796126400, 0), "Proximo envio: 00:00", "bias 0: meia-noite UTC")
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796126400, 60), "Proximo envio: 01:00", "bias +60: uma hora a mais")
+	# Dia seguinte, em Unix: 2026-12-01 00:00 UTC (1796083200) projeta 2026-12-02 00:00 UTC (1796169600); um segundo
+	# antes (1796083199) projeta o proprio 2026-12-01 00:00 UTC.
+	assert_eq(RankingTelaDados.proximo_envio_utc(1796083200), 1796169600, "meia-noite exata projeta o dia seguinte")
+	assert_eq(RankingTelaDados.proximo_envio_utc(1796083199), 1796083200, "um segundo antes da meia-noite projeta ela")
+	assert_eq(RankingTelaDados.proximo_envio_utc(1796126400), 1796169600, "meio-dia projeta a meia-noite seguinte")
+
+
+func test_c1339_texto_tem_no_maximo_20_caracteres() -> void:
+	for utc in [1796083200, 1796093940, 1796126400, 1796094060]:
+		for bias in [-720, -180, 0, 60, 840]:
+			var texto := RankingTelaDados.texto_proximo_envio(utc, bias)
+			assert_true(texto.length() <= 20, "'%s' (utc %d, bias %d) cabe em 20 caracteres" % [texto, utc, bias])

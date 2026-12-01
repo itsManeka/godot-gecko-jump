@@ -28,6 +28,9 @@ const TEXTO_VOCE: String = "Voce"
 const MARCA_VOCE: String = "+"
 const PREFIXO_POSICAO: String = "#"
 const TEXTO_PROXIMO_ENVIO: String = "Proximo envio: amanha"
+const PREFIXO_PROXIMO_ENVIO: String = "Proximo envio: "
+const SEGUNDOS_DIA: int = 86400
+const SEGUNDOS_HORA: int = 3600
 
 # Regra 4.1: acima de 11 caracteres vira os 8 primeiros + "..." (total 11).
 const APELIDO_LINHA_MAX: int = 11
@@ -153,9 +156,19 @@ static func escopo_efetivo(modo_id: String, escopo: String) -> String:
 	return ESCOPO_DIARIO if modo_id == MODO_DIARIO else escopo
 
 
-# Texto do proximo envio do Diario (5.8). Assinatura fixa para a hora local entrar sem mudar os chamadores.
-static func texto_proximo_envio(_utc_unix: int, _bias_min: int) -> String:
-	return TEXTO_PROXIMO_ENVIO
+# Instante Unix do proximo 00:00 UTC estritamente depois de `utc_unix` (a meia-noite exata projeta o dia seguinte).
+static func proximo_envio_utc(utc_unix: int) -> int:
+	return (floori(float(utc_unix) / float(SEGUNDOS_DIA)) + 1) * SEGUNDOS_DIA
+
+
+# Texto do proximo envio do Diario (5.8): o `proximo_envio_utc` em hora local (`bias_min` = minutos a somar, ex.:
+# -180 para Brasilia), formatado `Proximo envio: HH:MM`. Puro: sem relogio.
+static func texto_proximo_envio(utc_unix: int, bias_min: int) -> String:
+	var local: int = proximo_envio_utc(utc_unix) + bias_min * 60
+	var segundos_do_dia: int = posmod(local, SEGUNDOS_DIA)
+	var horas: int = floori(segundos_do_dia / float(SEGUNDOS_HORA))
+	var minutos: int = floori((segundos_do_dia % SEGUNDOS_HORA) / 60.0)
+	return PREFIXO_PROXIMO_ENVIO + "%02d:%02d" % [horas, minutos]
 
 
 # Pontos com `.` de milhar (`1240` -> `1.240`).
