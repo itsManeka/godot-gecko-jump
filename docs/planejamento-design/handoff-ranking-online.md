@@ -205,7 +205,7 @@ A cabeca ocupa 0 a 200 de offset e a base do apelido 52 mais 12 de folga; o roda
 | 360x640 | 640 | 606 | 284 | 8 (e 12 px da proxima) | 330 | 9 (e 24 px) |
 | 360x800 | 800 | 766 | 444 | 13 (e 2 px) | 490 | 14 (e 14 px) |
 | 360x924 | 924 | 890 | 568 | 16 (e 24 px) | 614 | 18 (e 2 px) |
-| 360x1034 | 1034 | 1000 | 678 | 19 (e 32 px) | 724 | 21 (sem rolagem) |
+| 360x1034 | 1034 | 1000 | 678 | 19 (e 32 px) | 724 | 20 (sem rolagem) |
 
 - **Top 20:** 20 linhas = 680 px. Maior que `L` em todas as telas da tabela, menos 360x1034 sem rodape: ali a lista cabe e a
   rolagem fica inerte. Deslocamento maximo = `max(0, 680 - L)` (em 360x640 com rodape: 396 px). A ultima linha sempre chega
@@ -260,7 +260,7 @@ Vale a tabela, nao o desenho. Escala fora de proporcao; lista em 360x640 com rod
 |                                          |
 | + #137 Voce             1.240            |  524..558 rodape fixo
 |                                          |
-| [ Apelido: Jogador ]                     |  570..622
+| [ Definir apelido ]                      |  570..622
 +------------------------------------------+ y=640
 ```
 
@@ -313,7 +313,7 @@ Quando: ao entrar na tela, ao trocar de modo/escopo e ao apertar `Tentar de novo
 |                                          |
 |              Carregando...               |  +12
 |                                          |
-|  [ Apelido: Jogador ]                    |
+|  [ Definir apelido ]                     |
 ```
 
 - **Texto literal:** `Carregando...`. Os pontos ciclam `Carregando`, `Carregando.`, `Carregando..`, `Carregando...` para mostrar
@@ -407,7 +407,7 @@ de envio e por recorde do periodo (Decisao 4), isso vale tambem para quem jogou,
 |                                          |
 |   Sem posicao ainda                      |  524..558 aviso (sem faixa, sem "+")
 |                                          |
-| [ Apelido: Jogador ]                     |
+| [ Definir apelido ]                      |
 ```
 
 - **Texto literal:** `Sem posicao ainda`, alinhado a esquerda na coluna de posicao (x 16 do conteudo), sem o marcador `+`, sem
@@ -460,7 +460,7 @@ apelido esta visivel. Nao e estado exclusivo: soma-se aos outros.
 
 - **Texto literal:** rotulo `Definir apelido` no botao de 296x52 (secao 4.1). Linhas de outros jogadores sem apelido
   continuam como `Jogador` (Decisao 3); a linha do proprio jogador mostra `Voce`.
-- **Ao entrar:** a tela abre o dialogo de apelido (secao 6) sobre o estado em andamento, sem esperar o carregamento. Cancelar
+- **Ao entrar:** fora do Zen (secao 6.1), a tela abre o dialogo de apelido (secao 6) sobre o estado em andamento, sem esperar o carregamento. Cancelar
   fecha o dialogo e deixa a tela neste estado, sem nova pergunta na mesma visita (`proposta`: perguntar de novo na proxima
   entrada ate o jogador definir ou o dono decidir outra frequencia).
 - **Acao:** toque no botao (ou `ui_accept` com foco nele) abre o dialogo. Com apelido definido o rotulo vira `Apelido: <nome>`
@@ -529,9 +529,8 @@ foco do campo (279 a 335) cabe nas folgas de 12 px. Nenhum retangulo se sobrepoe
 em 495, 145 px acima do fim.
 
 - **Alvo de toque:** os dois botoes tem 144x52 e o campo 296x52, todos acima de 48x48 (`direcao-de-arte.md:387`).
-- **Contador:** `<n>/<24>`, `n` = caracteres digitados, contado sem espacos nas pontas (`proposta`). `token ausente: glifo "/"
-  na m5x7, conferir com FontFile.get_string_size (direcao-de-arte.md:381); se faltar, usar "12 de 24" (96 px) e encurtar a
-  dica para "3 a 24"`.
+- **Contador:** `<n>/<24>`, `n` = caracteres digitados, contado sem espacos nas pontas (`proposta`). o glifo "/" esta na cobertura da m5x7
+  (`direcao-de-arte.md:380`); a largura do contador segue a estimativa de glifo da secao 1.
 - **Texto longo no campo:** o miolo da pilula tem 232 px (296 menos 32 de cada lado), cerca de 19 caracteres no pior caso da
   estimativa de glifo (secao 1). Os 24 caracteres nao cabem de uma vez: o campo rola na horizontal e mantem o cursor visivel;
   o contador mostra o total (`token ausente: largura de glifo m5x7, secao 1; quem mede e a feature de implementacao`).
@@ -575,7 +574,8 @@ aberto o dialogo muda de disposicao:
 
 Cancelar fica habilitado em todos os estados. A mensagem usa fonte 32 com contorno, centralizada em 296 px, e nunca depende de
 cor (`direcao-de-arte.md:228-245`): o estado e dito por texto e pela pele `disabled` do botao. Ordem de precedencia:
-validando, sucesso, recusado (ate o texto mudar), depois o estado pelo tamanho do texto.
+validando, sucesso, recusado (ate o texto mudar), offline e erro de servidor (ate a proxima tentativa), igual ao atual,
+depois o estado pelo tamanho do texto.
 
 | Estado | Quando | Mensagem literal | Salvar | Campo |
 | --- | --- | --- | --- | --- |
@@ -631,7 +631,7 @@ Vale a tabela, nao o desenho. Escala fora de proporcao. Sem teclado, em 360x640,
 |  +------------------------------------+  | 147
 |  |          S e u  a p e l i d o      |  |  163..223
 |  |                                    |  |
-|  |  3 a 24 caracteres           5/24  |  |  235..269
+|  |  3 a 24 caracteres           6/24  |  |  235..269
 |  |  [> Fulano                       ] |  |  281..333 campo (foco)
 |  |                                    |  |  345..413 mensagem (vazia)
 |  |                                    |  |
@@ -756,8 +756,10 @@ rotulos da secao 5.
   envio, a fixar na feature de envio`); sem fila, o offline cai em `Descartado`. A pontuacao nunca e perdida do recorde
   local (Decisao 6).
 - **Sem recorde:** vale nos modos com recorde; no Diario nao ocorre (a primeira partida do dia sempre envia).
-- **Diario ja enviado:** mesmo texto da secao 5.8; o Diario so ve este estado quando o aparelho ja guarda um envio do dia
-  (`scripts/DesafioDiarioStore.gd:40`, `:58`), o que a tentativa unica por dia torna rara.
+- **Diario ja enviado:** mesmo texto da secao 5.8; o Diario so ve este estado quando o envio do dia ja foi feito. Hoje o
+  aparelho guarda so a tentativa do dia ja gasta e o resultado (`scripts/DesafioDiarioStore.gd:40`, `:58`), nao a marca de
+  envio ao servidor: `token ausente: marca "envio do dia feito", a criar na feature de envio`. A tentativa unica por dia torna
+  o estado raro.
 - **Nenhum estado oferece acao de lista ou repeticao no resumo:** o jogador sai por `Ver ranking`, `Menu` ou `Jogar de novo`.
 
 ### 7.5 Foco e entrada
@@ -848,7 +850,7 @@ botao 56) em 360x640 com safe area cheia (`s_top = 0`, `U = 640`):
 
 ### 8.3 Subtela Privacidade
 
-Titulo `Privacidade` (fonte 64, 11 caracteres = 220 a 264 px, cabe nos 296). Cinco blocos, 12 px entre eles; conteudo de 396 px,
+Titulo `Privacidade` (fonte 64, 11 caracteres = 220 a 264 px, cabe nos 296). Seis blocos, 12 px entre eles; conteudo de 396 px,
 `y0 = floor((640 - 396) / 2) = 122`, painel de 106 a 536 (122 - 16 e 518 + 18):
 
 | Elemento | Retangulo (x, y, w, h) | Texto |
@@ -937,7 +939,7 @@ positiva, nenhum arquivo do aparelho muda. A mensagem usa fonte 32 com contorno,
   `Definir apelido` e a lista do ranking recarrega na proxima visita. O recorde local continua o mesmo.
 - **Sem conexao e Erro de servidor:** nada local muda. `Tentar de novo` repete o pedido sem repetir a confirmacao (o jogador ja
   confirmou os dois passos) e volta a `Apagando`; Cancelar fecha. Os dois textos dizem `Nada foi apagado.` para o jogador saber
-  que o aparelho esta como estava. Textos de rede e de servidor iguais aos das secoes 5.3 e 5.4.
+  que o aparelho esta como estava. A linha 1 dos textos de rede e de servidor e igual a das secoes 5.3 e 5.4; a linha 2 e `Nada foi apagado.`.
 - **Offline desde o inicio:** sem rede o passo 1 e o 2 abrem normalmente; o aviso aparece depois de `Apagar mesmo`, nunca antes
   (a tela nao sonda a rede por conta propria).
 
@@ -949,7 +951,7 @@ Vale a tabela, nao o desenho. Escala fora de proporcao; 360x640, Opcoes no modo 
 Opcoes (modo B)                         Privacidade
 +--------------------------+            +--------------------------+
 |         Opcoes           | 64..124    |       Privacidade        | 122..182
-|  Music  ======o          |            |  [ Apelido: Jogador ]    | 194..246
+|  Music  ======o          |            |  [ Definir apelido ]     | 194..246
 |  SFX    ====o            |            |  [ Ver politica     ]    | 258..310
 |  [ Toque: Joy invisivel ]| 328..384   |   So dados do ranking.   | 322..390
 |  [ Ver tutorial         ]| 392..448   |   Seu recorde fica aqui. |
@@ -993,7 +995,7 @@ Vale a tabela, nao o desenho.
 
 | Origem | Gatilho | Destino | Estado inicial | Retorno |
 | --- | --- | --- | --- | --- |
-| Menu | botao `Ranking` (slot do menu) | Tela de ranking (secao 4) | modo selecionado no menu, escopo `Geral`; no Zen abre em `Zen sem ranking` (5.6), sem pedido; sem apelido, abre o dialogo da secao 6 (5.9) | `Voltar` ou `pause` (Esc): menu, com o mesmo modo selecionado |
+| Menu | botao `Ranking` (slot do menu) | Tela de ranking (secao 4) | modo selecionado no menu, escopo `Geral`; no Zen abre em `Zen sem ranking` (5.6), sem pedido e sem abrir o dialogo de apelido (6.1); fora do Zen, sem apelido, abre o dialogo da secao 6 (5.9) | `Voltar` ou `pause` (Esc): menu, com o mesmo modo selecionado |
 | Overlay de derrota (secao 7) | `Ver ranking` | Tela de ranking | modo da partida, escopo `Hoje`; Diario: `Hoje` desabilitado e escolhido | `Voltar` ou `pause`: menu (a Stage ja foi recarregada para abrir o ranking) |
 | Overlay de derrota | `Jogar de novo` | Partida nova no mesmo modo | partida em andamento; oculto no Diario | n/a (pausa e derrota como hoje) |
 | Overlay de derrota | `Menu` ou `pause` | Menu | menu com o card Last/Best | n/a |
@@ -1024,11 +1026,13 @@ O que cada implementacao herda deste handoff, por tema. Nenhum tema aqui mexe em
   o formato e a virada de dia e de semana (dia UTC, secao 5.8) sao da implementacao. O envio vive num servico que sobrevive a
   recarga da cena (secao 7.1). `token ausente` a fixar aqui: dono do envio e da fila, existencia e regra da fila de envio
   (7.4), prazo maximo do pedido (5.2), contrato do servidor para apagar dados (8.5), motivo tecnico no logger (5.4),
-  conjunto de caracteres aceito no apelido (6.2).
+  conjunto de caracteres aceito no apelido (6.2). Limite de taxa e plausibilidade da pontuacao sao do servidor; o cliente
+  nunca reenvia a mesma partida.
 - **Apelido.** Dialogo da secao 6 (retangulos, estados, teclado virtual, foco) e linha `Definir apelido`/`Apelido: <nome>`
   em dois lugares (tela de ranking e Privacidade). Offline pede conexao e nao guarda para depois (6.4). `token ausente` a
-  medir: pilula de 144x52 (6.2), glifo `/` (6.2), altura real do teclado e comportamento na versao web (6.3), mapeamento da
-  acao `pause` com o foco no campo (6.5), camada do dialogo (6.2).
+  medir: pilula de 144x52 (6.2), altura real do teclado e comportamento na versao web (6.3), mapeamento da
+  acao `pause` com o foco no campo (6.5), camada do dialogo (6.2). A validacao do cliente e so UX: o servidor e a fonte de
+  verdade e deve normalizar Unicode e recusar caractere de controle e de direcao de texto (bidi).
 - **Tela de ranking.** Secoes 4 e 5: seletores de modo e escopo, lista rolavel do top 20, rodape fixo, os estados de
   conteudo (5.2 a 5.9) e botao do menu no slot reservado (secao 9). `token ausente` a medir: largura de glifo m5x7 em 32 e 64 px (1),
   glifo `#` (4.4), limiar de arrasto e inercia, barra de rolagem vertical e moldura de foco da lista (4.4), estado `focus` do
@@ -1042,7 +1046,8 @@ O que cada implementacao herda deste handoff, por tema. Nenhum tema aqui mexe em
   dialogo de apagar em 2 passos (8.3 a 8.5). O apagar leva so os dados do ranking e o recorde local fica (Decisao 6). `token
   ausente` a fixar: URL da politica de prod e onde a URL por ambiente mora, comportamento de `OS.shell_open` no export web
   (8.3), lista das chaves locais de ranking (8.4), safe area real dos aparelhos alvo para o modo Flick (8.1), camadas da
-  subtela e dos dialogos (8.2).
+  subtela e dos dialogos (8.2). O pedido de apagar e autenticado pela sessao do jogador e idempotente (repetir apos erro nao
+  falha); a URL da politica e constante `https://` embutida no build por ambiente, nunca lida de arquivo editavel pelo jogador.
 - **QA.** Revisao final do epic com o dono no aparelho: legibilidade das linhas e do apelido, toque no campo e no teclado
   virtual (6.3), rolagem da lista, texto do proximo envio em hora local (5.8), frequencia da pergunta de apelido (5.9, 6.1) e
   o modo Flick nas Opcoes em safe area com recorte (8.1). Cada `token ausente` acima que a implementacao nao fechar chega aqui
