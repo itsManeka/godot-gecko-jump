@@ -12,8 +12,12 @@ const ROTEIROS: Array[String] = [
 	"dica-toque",
 	"estagio",
 	"estagio-alto",
+	"fundo-e3",
+	"fundo-nevoa",
 	"gecko",
 	"janela-larga-1280x720",
+	"musica",
+	"pausa-foco",
 	"power-up",
 	"retrato-1080x2400",
 	"retrato-1080x2772",
@@ -22,6 +26,7 @@ const ROTEIROS: Array[String] = [
 	"retrato-pontua-1080x2772",
 	"retrato-queda-720x1280",
 	"toque",
+	"toque-modo-a",
 	"toque-modo-b",
 ]
 const ROTEIROS_LONGOS: Array[String] = [
@@ -39,11 +44,16 @@ const ROTEIROS_MODOS: Array[String] = ["modos", "modo-puro", "modo-tempo", "modo
 const ROTEIROS_SEMDERROTA: Array[String] = [
 	"camaleao",
 	"desacelera",
+	"dica-toque",
 	"retrato-pontua-1080x2772",
 	"estagio",
 	"estagio-alto",
 	"gecko",
+	"musica",
+	"pausa-foco",
 	"power-up",
+	"toque",
+	"toque-modo-a",
 	"toque-modo-b",
 	"retrato-1080x2400",
 	"retrato-1080x2772",
@@ -206,9 +216,9 @@ func test_expect_usa_so_chaves_e_operadores_do_contrato() -> void:
 						assert_true(OPERADORES.has(str(operador)), "o operador deve ser eq/ne/gt/gte/lt/lte")
 
 
-# Um `down Space` ou um `click` (toque no Play) inicia a partida quando, depois dele, so `wait`/`up` precedem um `expect` com state eq "playing".
+# Um `down Space`, um `click` ou um `tap` (toque no Play) inicia a partida quando, depois dele, so `wait`/`up` precedem um `expect` com state eq "playing".
 func _inicia_partida(passos: Array, i: int) -> bool:
-	if passos[i].get("down", "") != "Space" and not passos[i].has("click"):
+	if passos[i].get("down", "") != "Space" and not passos[i].has("click") and not passos[i].has("tap"):
 		return false
 	var j: int = i + 1
 	while j < passos.size() and (passos[j].has("wait") or passos[j].has("up")):
@@ -486,6 +496,50 @@ func test_roteiro_powerup_real_ativa_com_o_nome_e_expira_dentro_da_duracao() -> 
 			assert_gte(int(passos[i_expira].get("timeout_ms", 0)), DURACAO_POWERUP_MS, "%s: a expiracao deve ter timeout_ms >= a duracao de 5 s" % nome)
 
 
+# Centros (seta direita e OK) do seletor de modos em 360x640 (viewport 360x640 = escala 1), lidos dos rects da ModosScreen.
+func _centros_do_seletor() -> Dictionary:
+	var tela := ModosScreen.new()
+	tela.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	var centros: Dictionary = {"seta": tela.rect_seta_dir().get_center(), "ok": tela.rect_ok().get_center()}
+	tela.free()
+	return centros
+
+
+# O clique do roteiro (px do viewport 360x640) cai a no maximo 1 px do centro dado.
+func _click_no_centro(clique: Variant, centro: Vector2) -> bool:
+	if not _coordenadas_ok(clique, 2):
+		return false
+	return Vector2(float(clique[0]), float(clique[1])).distance_to(centro) <= 1.0
+
+
+const ROTEIROS_COM_SELETOR: Array[String] = [
+	"modos", "modo-diario", "modo-puro", "modo-tempo", "modo-zen", "pausa-diario", "fundo-nevoa"
+]
+
+
+# C1171: os cliques de seta e OK dos 7 roteiros que abrem o seletor batem com os rects atuais da ModosScreen (lidos do
+# no, nunca copiados); a coordenada da tela antiga ([328,240] e [180,518]) nao sobra em nenhum deles.
+func test_c1171_cliques_do_seletor_dos_7_roteiros_batem_com_os_rects_da_modos_screen() -> void:
+	var centros: Dictionary = _centros_do_seletor()
+	assert_eq(ROTEIROS_COM_SELETOR.size(), 7, "C1171: 7 roteiros abrem o seletor")
+	for nome in ROTEIROS_COM_SELETOR:
+		assert_eq(_carregar(nome).get("viewport", []), [360.0, 640.0], "C1171: %s joga em 360x640 (escala 1)" % nome)
+		var setas: int = 0
+		var oks: int = 0
+		for passo in _passos(nome):
+			if not passo.has("click"):
+				continue
+			var clique: Array = passo["click"]
+			assert_ne(clique, [328.0, 240.0], "C1171: %s sem a seta da tela antiga" % nome)
+			assert_ne(clique, [180.0, 518.0], "C1171: %s sem o OK da tela antiga" % nome)
+			if _click_no_centro(clique, centros["seta"]):
+				setas += 1
+			elif _click_no_centro(clique, centros["ok"]):
+				oks += 1
+		assert_gt(setas, 0, "C1171: %s clica no centro da seta direita %s" % [nome, centros["seta"]])
+		assert_gt(oks, 0, "C1171: %s clica no centro do OK %s" % [nome, centros["ok"]])
+
+
 func _valores_expect(nome: String, chave: String) -> Array:
 	var out: Array = []
 	for passo in _expects(nome):
@@ -647,6 +701,7 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 			indice_diario = i
 	assert_eq(indice_diario, 4, "o Diario e o 5o modo da lista de debug")
 	var passos := _passos(nome)
+	var centros: Dictionary = _centros_do_seletor()
 	var setas: int = 0
 	var fechou_seletor: bool = false
 	for passo in passos:
@@ -654,16 +709,16 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 			break
 		if not passo.has("click"):
 			continue
-		if passo["click"] == [328.0, 240.0]:
+		if _click_no_centro(passo["click"], centros["seta"]):
 			setas += 1
-		elif passo["click"] == [180.0, 518.0]:
+		elif _click_no_centro(passo["click"], centros["ok"]):
 			fechou_seletor = true
 	assert_true(fechou_seletor, "a selecao fecha com o OK do seletor")
 	assert_eq(setas, indice_diario, "as setas ate o Diario batem com a sua posicao no seletor (4 a partir do classico)")
 	# modos.smoke.json percorre as 6 entradas: 6 confirmacoes (OK) e a ponte passa por cada id da lista de debug
 	var oks: int = 0
 	for passo in _passos("modos"):
-		if passo.has("click") and passo["click"] == [180.0, 518.0]:
+		if passo.has("click") and _click_no_centro(passo["click"], centros["ok"]):
 			oks += 1
 	assert_eq(oks, 6, "C793: modos.smoke.json confirma o seletor 6 vezes (uma por entrada da lista de debug)")
 	var ids_modos: Array = _valores_expect("modos", "modo")
@@ -696,11 +751,11 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 	# menu bloqueado: clicar no Play desabilitado mantem state menu
 	var cliques_no_play: int = 0
 	for i in range(inicio_menu, passos.size()):
-		if not (passos[i].has("click") and passos[i]["click"] == [180.0, 324.0]):
+		if not (passos[i].has("click") and passos[i]["click"] == [180.0, 308.0]):
 			continue
 		cliques_no_play += 1
 		assert_eq(_estado_do_proximo_expect(passos, i), "menu", "clicar no Play desabilitado mantem state menu")
-	assert_gte(cliques_no_play, 1, "o roteiro clica no botao Play desabilitado (centro logico (90,162) da Stage)")
+	assert_gte(cliques_no_play, 1, "o roteiro clica no botao Play desabilitado (centro logico (180,308) do Play da Stage)")
 	# o jump no menu bloqueado: um antes do reload e outro depois, ambos mantem state menu
 	var i_primeiro_jump: int = -1
 	var i_ultimo_jump: int = -1
@@ -718,13 +773,7 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 	assert_gte(i_reload, i_primeiro_jump, "o reload vem depois do 1o jump bloqueado")
 	assert_lt(i_reload, i_ultimo_jump, "o ultimo jump bloqueado acontece depois do reload (dia jogado lido do disco)")
 	# passos validos (contrato do game-smoke): cada passo declara exatamente uma acao do runner
-	var acoes: Array[String] = ["down", "up", "press", "click", "tap", "hold", "drag", "touches", "wait", "shots", "expect", "reload", "blur", "hidden"]
-	for i in passos.size():
-		var declaradas: int = 0
-		for acao in acoes:
-			if passos[i].has(acao):
-				declaradas += 1
-		assert_eq(declaradas, 1, "o passo %d declara exatamente uma acao do runner" % i)
+	assert_eq(_erros_do_roteiro(nome), [], "todo passo do Diario e valido no contrato do runner")
 
 
 func test_nome_de_powerup_invalido_reprova() -> void:
@@ -763,8 +812,9 @@ func test_C1_expect_player_on_floor_e_aceito_pelo_validador() -> void:
 	assert_eq(_chaves_nao_publicadas(expect_pousado).size(), 0, "C1: expect player.on_floor passa pelo validador")
 
 
-# f530 T5: corte de player.y em repouso apos cruzar o limite (medido na T1: antes 169-180, depois 145-152).
-const CORTE_Y_CRUZOU: float = 160.0
+# f530 T5: corte de player.y em repouso apos cruzar o limite (medido na T1 em 180x320: antes 169-180, depois 145-152).
+# f565 T9: 2x do valor de 180x320 (160 -> 320) em 360x640; limite de topo da camera = 256.
+const CORTE_Y_CRUZOU: float = 320.0
 
 
 func test_C810_camera_cruza_limite_esta_registrado_com_seed_e_regra_real() -> void:
@@ -799,7 +849,7 @@ func test_C811_camera_cruza_limite_prova_alinhado_corte_e_termina_vivo() -> void
 	assert_gte(alinhados, 4, "C811: varios pousos alinhados antes de cruzar o limite")
 	var i_corte: int = _indice_expect(nome, "player.y", "lt")
 	assert_gte(i_corte, 0, "C811: ha expect player.y lt <corte>")
-	assert_eq(passos[i_corte]["expect"]["player.y"]["lt"], CORTE_Y_CRUZOU, "C811: o corte e o medido na T1 (repouso apos cruzar < 160)")
+	assert_eq(passos[i_corte]["expect"]["player.y"]["lt"], CORTE_Y_CRUZOU, "C811: o corte e 2x o medido na T1 (repouso apos cruzar < 320, de < 160 em 180x320)")
 	var ultimo_expect: Dictionary = {}
 	for i in range(passos.size() - 1, -1, -1):
 		if passos[i].has("expect"):
@@ -813,8 +863,316 @@ func test_C811_camera_cruza_limite_prova_alinhado_corte_e_termina_vivo() -> void
 func test_C812_camera_cruza_limite_usa_retrato_720x1280_e_tem_shots_do_cruzamento() -> void:
 	var nome: String = "camera-cruza-limite"
 	var spec := _carregar(nome)
-	assert_eq(spec.get("viewport", null), [720.0, 1280.0], "C812: viewport 720x1280 (altura logica 320, limite 128)")
+	assert_eq(spec.get("viewport", null), [720.0, 1280.0], "C812: viewport 720x1280 (altura logica 640, limite 256)")
 	var i_corte: int = _indice_expect(nome, "player.y", "lt")
 	var i_shots: int = _indice_shots(nome, "cruzou-limite")
 	assert_gt(i_shots, i_corte, "C812: o print do cruzamento vem depois do expect do corte")
 	assert_gt(_indice_shots(nome, "camera-cruza-fim"), i_shots, "C812: o print final vem depois do do cruzamento")
+
+
+# C840 (f565 T9): os roteiros de toque em viewport 720x1280 sao 2x o logico 360x640; cada arrasto convertido para px
+# logicos respeita a zona morta (12) e o flick vertical (48), os valores de TouchTuning dobrados (ajuste 1.0).
+const ZONA_MORTA_LOGICA: float = 12.0
+const FLICK_LOGICO: float = 48.0
+const LARGURA_LOGICA: float = 360.0
+
+
+func test_C840_drags_dos_roteiros_720x1280_respeitam_zona_morta_e_flick_2x() -> void:
+	for nome in ["dica-toque-a", "toque-modo-a", "toque-modo-b"]:
+		var spec := _carregar(nome)
+		var vp: Array = spec.get("viewport", [])
+		assert_eq(vp.size(), 2, "C840: %s declara viewport" % nome)
+		if vp.size() != 2:
+			continue
+		var escala: float = float(vp[0]) / LARGURA_LOGICA
+		var total_movimentos: int = 0
+		assert_eq(escala, 2.0, "C840: %s usa viewport 720 = 2x o logico 360" % nome)
+		var passos: Array = spec.get("steps", [])
+		for passo in passos:
+			var movimentos: Array = []
+			if passo.has("drag"):
+				var d: Array = passo["drag"]
+				movimentos.append([d[0], d[1], d[2], d[3]])
+			if passo.has("touches"):
+				for toque in passo["touches"]:
+					if toque.has("from") and toque.has("to"):
+						movimentos.append([toque["from"][0], toque["from"][1], toque["to"][0], toque["to"][1]])
+			total_movimentos += movimentos.size()
+			for m in movimentos:
+				var dx: float = absf(float(m[2]) - float(m[0])) / escala
+				var dy: float = absf(float(m[3]) - float(m[1])) / escala
+				var dist: float = maxf(dx, dy)
+				assert_gte(dist, ZONA_MORTA_LOGICA, "C840: %s arrasto de %.1f px logicos abaixo da zona morta 12" % [nome, dist])
+				if dy > dx:
+					assert_gte(dy, FLICK_LOGICO, "C840: %s flick vertical de %.1f px logicos abaixo do flick 48" % [nome, dy])
+		assert_gt(total_movimentos, 0, "C840: %s sem nenhum arrasto" % nome)
+
+
+# --- f568 T5: passos de toque/foco (tap, hold, hidden, blur, still) e roteiros toque/toque-modo-*/pausa-foco ---
+
+# Acoes do runner (game-smoke.mjs validateSpec): cada passo declara exatamente uma.
+const ACOES_RUNNER: Array[String] = ["down", "up", "press", "click", "tap", "hold", "drag", "touches", "wait", "shots", "expect", "reload", "blur", "hidden"]
+const ROTEIROS_DE_TOQUE_E_FOCO: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "pausa-foco"]
+const SEED_PAUSA_FOCO: int = 568
+# Limite de pulo do toque.smoke.json: medido no export debug (pousado em 375-377, no ar apos o pulo y cai para 304).
+const LIMITE_Y_PULO_TOQUE: float = 340.0
+
+
+func _numero(valor: Variant) -> bool:
+	return typeof(valor) == TYPE_FLOAT or typeof(valor) == TYPE_INT
+
+
+func _coordenadas_ok(valor: Variant, tamanho: int) -> bool:
+	if typeof(valor) != TYPE_ARRAY or (valor as Array).size() != tamanho:
+		return false
+	for item in valor:
+		if not _numero(item):
+			return false
+	return true
+
+
+# Erros de um passo no contrato do runner (uma mensagem por violacao); vazio = passo valido.
+func _erros_do_passo(passo: Dictionary) -> Array[String]:
+	var erros: Array[String] = []
+	var declaradas: int = 0
+	for acao in ACOES_RUNNER:
+		if passo.has(acao):
+			declaradas += 1
+	if declaradas != 1:
+		erros.append("o passo deve declarar exatamente uma acao do runner (declara %d)" % declaradas)
+	if passo.has("tap") and not _coordenadas_ok(passo["tap"], 2):
+		erros.append("tap exige [x, y] numericos")
+	if passo.has("hold") and not (_coordenadas_ok(passo["hold"], 3) and float(passo["hold"][2]) >= 0.0):
+		erros.append("hold exige [x, y, ms] numericos com ms >= 0")
+	for chave in ["hidden", "blur"]:
+		if passo.has(chave) and typeof(passo[chave]) != TYPE_BOOL:
+			erros.append("%s exige booleano" % chave)
+	if passo.has("still"):
+		if typeof(passo["still"]) != TYPE_BOOL:
+			erros.append("still exige booleano")
+		elif not passo.has("shots"):
+			erros.append("still so vale em passo shots")
+		elif passo["still"] == true and passo.get("moving", null) == true:
+			erros.append("still nao combina com moving true")
+		elif passo["still"] and not (_numero(passo["shots"]) and float(passo["shots"]) == floorf(float(passo["shots"])) and float(passo["shots"]) >= 2.0):
+			erros.append("still exige shots >= 2")
+	return erros
+
+
+func _erros_do_roteiro(nome: String) -> Array[String]:
+	var erros: Array[String] = []
+	var passos := _passos(nome)
+	if passos.is_empty():
+		erros.append("%s: roteiro sem passos" % nome)
+	for i in passos.size():
+		for erro in _erros_do_passo(passos[i]):
+			erros.append("%s steps[%d]: %s" % [nome, i, erro])
+	return erros
+
+
+func test_C841_passo_invalido_reprova_com_a_mensagem_do_caso() -> void:
+	var casos: Array = [
+		[{"tap": []}, "tap exige [x, y] numericos"],
+		[{"tap": [10]}, "tap exige [x, y] numericos"],
+		[{"hold": [10, 20]}, "hold exige [x, y, ms] numericos com ms >= 0"],
+		[{"hold": [10, 20, -1]}, "hold exige [x, y, ms] numericos com ms >= 0"],
+		[{"hidden": "true"}, "hidden exige booleano"],
+		[{"hidden": 1}, "hidden exige booleano"],
+		[{"blur": "true"}, "blur exige booleano"],
+		[{"blur": 1}, "blur exige booleano"],
+		[{"shots": 1, "still": true}, "still exige shots >= 2"],
+		[{"shots": 2.5, "still": true}, "still exige shots >= 2"],
+		[{"shots": 2, "still": "true"}, "still exige booleano"],
+		[{"wait": 100, "still": true}, "still so vale em passo shots"],
+		[{"shots": 2, "still": true, "moving": true}, "still nao combina com moving true"],
+		[{"tap": [10, 20], "wait": 100}, "o passo deve declarar exatamente uma acao do runner (declara 2)"],
+	]
+	for caso in casos:
+		assert_eq(_erros_do_passo(caso[0]), [caso[1]], "C841: %s deve reprovar com '%s'" % [str(caso[0]), caso[1]])
+
+
+func test_C842_passo_valido_de_cada_tipo_e_aceito() -> void:
+	var validos: Array = [
+		{"tap": [10, 20]},
+		{"hold": [10, 20, 0]},
+		{"hidden": true},
+		{"blur": false},
+		{"shots": 2, "every": 100, "name": "rajada", "still": true},
+	]
+	for passo in validos:
+		assert_eq(_erros_do_passo(passo), [], "C842: %s e um passo valido" % str(passo))
+
+
+func test_C843_roteiros_de_toque_e_foco_passam_no_validador_de_uma_acao_por_passo() -> void:
+	for nome in ROTEIROS_DE_TOQUE_E_FOCO:
+		assert_gt(_passos(nome).size(), 0, "C843: %s existe e tem passos" % nome)
+		assert_eq(_erros_do_roteiro(nome), [], "C843: todo passo de %s e valido no contrato do runner" % nome)
+
+
+func test_C844_toque_usa_tap_e_hold_sem_click_e_confere_player_y() -> void:
+	var nome: String = "toque"
+	var passos := _passos(nome)
+	var i_tap_play: int = -1
+	var taps_de_jogo: int = 0
+	var holds_de_jogo: int = 0
+	for i in passos.size():
+		assert_false(passos[i].has("click"), "C844: %s nao tem click (passo %d)" % [nome, i])
+		var e_tap: bool = passos[i].has("tap")
+		if not e_tap and not passos[i].has("hold"):
+			continue
+		if e_tap and i_tap_play < 0:
+			i_tap_play = i
+			assert_eq(_estado_do_proximo_expect(passos, i), "playing", "C844: o tap no Play e seguido de expect state playing")
+			continue
+		if e_tap:
+			taps_de_jogo += 1
+		else:
+			holds_de_jogo += 1
+		var seguinte: Dictionary = passos[i + 1] if i + 1 < passos.size() else {}
+		var exigencia: Dictionary = seguinte.get("expect", {})
+		assert_eq(exigencia.get("player.y", null), {"lt": LIMITE_Y_PULO_TOQUE}, "C844: o passo %d e seguido de expect player.y lt %.0f (medido no export)" % [i, LIMITE_Y_PULO_TOQUE])
+	assert_gte(i_tap_play, 0, "C844: o Play e por tap")
+	assert_gte(taps_de_jogo, 1, "C844: ao menos 1 tap de jogo")
+	assert_gte(holds_de_jogo, 1, "C844: ao menos 1 hold de jogo")
+
+
+func test_C845_inicia_partida_reconhece_tap_e_reinicia_o_orcamento_da_rajada() -> void:
+	var curta: Dictionary = {"shots": 4, "every": 400, "name": "apos-tap", "moving": true}
+	var spec_tap: Dictionary = {"steps": [{"wait": 2000}, {"tap": [360, 640]}, {"expect": {"state": "playing"}}, curta]}
+	assert_eq(_estouros_do_spec("s", spec_tap).size(), 0, "C845: o tap no Play reinicia o orcamento (1200 ms desde o tap, nao 3200 desde o inicio)")
+	var longa: Dictionary = {"shots": 4, "every": 600, "name": "apos-tap-longa", "moving": true}
+	var spec_longa: Dictionary = {"steps": [{"tap": [360, 640]}, {"expect": {"state": "playing"}}, longa]}
+	var estouros := _estouros_do_spec("s", spec_longa)
+	assert_eq(estouros.size(), 1, "C845: rajada moving de 1800 ms depois do tap estoura o orcamento de 1500 ms")
+	assert_true(estouros.size() == 1 and (estouros[0] as String).begins_with("s/apos-tap-longa:"), "C845: a falha cita roteiro e rajada")
+
+
+# Indice do 1o passo depois de `desde` com `chave` igual a `valor`; -1 quando nao ha.
+func _indice_passo_com(passos: Array, desde: int, chave: String, valor: Variant) -> int:
+	for i in range(desde + 1, passos.size()):
+		if passos[i].has(chave) and passos[i][chave] == valor:
+			return i
+	return -1
+
+
+# Indice da 1a rajada (`shots`) depois de `desde` com `marca` (`still`/`moving`) true; -1 quando nao ha.
+func _indice_rajada(passos: Array, desde: int, marca: String) -> int:
+	for i in range(desde + 1, passos.size()):
+		if passos[i].has("shots") and passos[i].get(marca, false) == true:
+			return i
+	return -1
+
+
+# Indice do 1o passo depois de `desde` cujo `click` tem as coordenadas inteiras (x, y); -1 quando nao ha.
+func _indice_click_inteiro(passos: Array, desde: int, alvo: Vector2i) -> int:
+	for i in range(desde + 1, passos.size()):
+		if not passos[i].has("click"):
+			continue
+		var c: Array = passos[i]["click"]
+		if c.size() == 2 and Vector2i(int(c[0]), int(c[1])) == alvo:
+			return i
+	return -1
+
+
+func test_C846_pausa_foco_pausa_em_hidden_e_blur_e_so_continuar_retoma() -> void:
+	var nome: String = "pausa-foco"
+	var passos := _passos(nome)
+	var inicio: int = -1
+	var rajadas_moving: Array[int] = []
+	for chave in ["hidden", "blur"]:
+		var i_on: int = _indice_passo_com(passos, inicio, chave, true)
+		assert_gte(i_on, 0, "C846: %s tem {%s: true}" % [nome, chave])
+		var i_off: int = _indice_passo_com(passos, i_on, chave, false)
+		assert_gt(i_off, i_on, "C846: %s: {%s: false} vem depois do true" % [nome, chave])
+		if i_on < 0 or i_off <= i_on:
+			return
+		var i_still_pausa: int = _indice_rajada(passos, i_on, "still")
+		assert_gt(i_still_pausa, i_on, "C846: %s: a rajada still vem depois de %s true" % [nome, chave])
+		assert_lt(i_still_pausa, i_off, "C846: %s: a rajada still de pausa vem antes de %s false" % [nome, chave])
+		var i_still_volta: int = _indice_rajada(passos, i_off, "still")
+		assert_gt(i_still_volta, i_off, "C846: %s: o foco de volta (%s false) segue pausado (rajada still depois)" % [nome, chave])
+		var i_click: int = _indice_click_inteiro(passos, maxi(i_still_volta, i_off), Vector2i(180, 246))
+		assert_gt(i_click, i_still_volta, "C846: %s: Continuar (click 180,246) vem depois do still do foco de volta" % nome)
+		var i_moving: int = _indice_rajada(passos, i_click, "moving")
+		assert_gt(i_moving, i_click, "C846: %s: a rajada moving vem depois de Continuar (%s)" % [nome, chave])
+		inicio = i_moving
+		rajadas_moving.append(i_moving)
+	assert_eq(passos[passos.size() - 1].get("moving", null), true, "C846: o roteiro fecha com rajada moving")
+	assert_eq(rajadas_moving[1], passos.size() - 1, "C846: a rajada moving do ultimo par e o passo final")
+
+
+func test_C847_pausa_foco_esta_registrado_com_seed_568_unica() -> void:
+	var nome: String = "pausa-foco"
+	assert_true(ROTEIROS.has(nome), "C847: pausa-foco esta em ROTEIROS")
+	_checar_roteiro_com_seed(nome)
+	var caminho: String = str(_carregar(nome).get("path", ""))
+	assert_eq(_valor_query_int(caminho, "seed"), SEED_PAUSA_FOCO, "C847: seed 568")
+	assert_true("tutorial=visto" in caminho, "C847: pula o tutorial")
+	assert_eq("semderrota=1" in caminho, ROTEIROS_SEMDERROTA.has(nome), "C847: semderrota=1 so se esta na lista explicita")
+	var dono_da_seed: Array[String] = []
+	var pasta := DirAccess.open(PASTA)
+	assert_not_null(pasta, "C847: a pasta de roteiros abre")
+	if pasta == null:
+		return
+	for arquivo in pasta.get_files():
+		if not arquivo.ends_with(".smoke.json"):
+			continue
+		var outro: String = arquivo.trim_suffix(".smoke.json")
+		if _valor_query_int(str(_carregar(outro).get("path", "")), "seed") == SEED_PAUSA_FOCO:
+			dono_da_seed.append(outro)
+	assert_eq(dono_da_seed, ["pausa-foco"], "C847: a seed 568 e so do pausa-foco")
+
+
+func test_C848_toque_modo_a_com_semderrota_esta_nas_duas_listas() -> void:
+	var nome: String = "toque-modo-a"
+	_checar_roteiro_com_seed(nome)
+	var tem_semderrota: bool = "semderrota=1" in str(_carregar(nome).get("path", ""))
+	assert_eq(ROTEIROS.has(nome), tem_semderrota, "C848: toque-modo-a esta em ROTEIROS quando mantem semderrota=1")
+	assert_eq(ROTEIROS_SEMDERROTA.has(nome), tem_semderrota, "C848: toque-modo-a esta em ROTEIROS_SEMDERROTA quando mantem semderrota=1")
+
+
+func test_c963_fundo_nevoa_esta_listado_e_tem_shots_em_360x640() -> void:
+	var nome: String = "fundo-nevoa"
+	assert_true(ROTEIROS.has(nome), "C963: fundo-nevoa esta em ROTEIROS")
+	_checar_roteiro_com_seed(nome)
+	var spec := _carregar(nome)
+	var caminho: String = str(spec.get("path", ""))
+	assert_true("tutorial=visto" in caminho, "C963: pula o tutorial")
+	assert_false("semderrota" in caminho, "C963: partida sem semderrota (a nevoa reage perto da borda)")
+	var viewport: Array = spec.get("viewport", [])
+	assert_eq(viewport.size(), 2, "C963: o roteiro declara viewport")
+	if viewport.size() == 2:
+		assert_eq(float(viewport[0]), 360.0, "C963: shots em 360 de largura")
+		assert_eq(float(viewport[1]), 640.0, "C963: shots em 640 de altura")
+	var nomes_de_shots: Array = []
+	for passo in _passos(nome):
+		if passo.has("shots"):
+			nomes_de_shots.append(str(passo.get("name", "")))
+	assert_eq(nomes_de_shots, ["menu-classico-nevoa", "menu-zen-sem-nevoa", "menu-classico-volta", "perigo-classico"], "C963: os 4 quadros do roteiro")
+	assert_true(_valores_expect(nome, "modo").has("zen"), "C963: o roteiro confere o modo zen pela ponte")
+	assert_eq(_erros_do_roteiro(nome), [], "C963: todo passo do roteiro e valido no contrato do runner")
+
+
+func test_C1056_roteiro_musica_sobe_estagio_atenua_na_pausa_e_solta_na_retomada() -> void:
+	var nome: String = "musica"
+	assert_true(ROTEIROS.has(nome), "C1056: musica esta em ROTEIROS")
+	_checar_roteiro_com_seed(nome)
+	assert_eq(_erros_do_roteiro(nome), [], "C1056: todo passo e valido no contrato do runner")
+	var passos := _passos(nome)
+	var i_sobe: int = _indice_expect(nome, "musica.estagio", "gte")
+	assert_gte(i_sobe, 0, "C1056: ha expect musica.estagio gte")
+	assert_eq(passos[i_sobe]["expect"]["musica.estagio"]["gte"], 1.0, "C1056: o estagio da musica sobe a >= 1")
+	var i_pausa: int = -1
+	var i_retoma: int = -1
+	for i in range(i_sobe + 1, passos.size()):
+		if not passos[i].has("expect"):
+			continue
+		var atenuado: Variant = passos[i]["expect"].get("musica.atenuado", null)
+		if i_pausa < 0 and atenuado == true:
+			i_pausa = i
+		elif i_pausa >= 0 and i_retoma < 0 and atenuado == false:
+			i_retoma = i
+	assert_gt(i_pausa, i_sobe, "C1056: musica.atenuado true (pausa) vem depois de subir o estagio")
+	assert_gt(i_retoma, i_pausa, "C1056: musica.atenuado false (retomada) vem depois da pausa")
+	assert_true(CHAVES_PUBLICADAS.has("musica.estagio"), "C1056: musica.estagio e chave publicada")
+	assert_true(CHAVES_PUBLICADAS.has("musica.atenuado"), "C1056: musica.atenuado e chave publicada")

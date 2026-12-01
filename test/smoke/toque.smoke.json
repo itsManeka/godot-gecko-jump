@@ -1,13 +1,20 @@
 {
-  "path": "index.html?seed=461&tutorial=visto",
+  "path": "index.html?seed=461&semderrota=1&tutorial=visto",
   "viewport": [720, 1280],
   "boot_ms": 6000,
+  "notes": "Com semderrota=1 (sem ele o gecko morre por scroll sob CPU disputada e o jogo volta ao menu). Play por toque (tap no centro do Play: logico 180,308, fisico 360,616). Metade direita (x >= 360 fisico = 180 logico) e o pulo do esquema B padrao: tap e hold provam um pulo cada um (player.y sobe). O pulo tem forca fixa (Player.gd JUMP_POWER), entao a altura de tap x hold nao e comparada. Medido no export debug (HEAD, seed 461): pousado em player.y 375-377; no ar apos o tap o y cai para 304 ao subir; limite de pulo lt 340 (mesmo estilo de toque-modo-b). Margem do hold: o pulo dispara no inicio do toque (Player.gd linha 109-113: velocity.y = JUMP_POWER = -500 quando a acao jump esta pressionada e o gecko esta no chao). A GRAVITY = 20 e somada por tick de fisica (linha 116, velocity.y += GRAVITY, em _physics_process; Godot padrao = 60 ticks/s), logo sobe e cai em ~2*500/20 = 50 ticks = ~0,83 s em chao plano, maior que os 600 ms do hold: ao fim do hold o gecko ainda esta no ar. O expect player.on_floor antes do tap e do hold sincroniza o gesto com o gecko pousado (so pula com on_ground). Ordem: tap e hold logo depois do Play, rajada de prints so no fim. O limite lt 340 e absoluto e o scroll desce o gecko pousado ~40 px/s; sob carga a rajada de 3 prints levava ~1,6 s e o tap saia de y ~440, de onde o pulo (~100 px) nao cruza 340 (final da f559 run 6, 2x: lido 472/475; prints mostram o gecko ~65 px abaixo ja no fim da rajada).",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
-    { "click": [360, 640] },
+    { "tap": [360, 616] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
-    { "shots": 3, "every": 100, "name": "toque-inicio", "moving": true },
+    { "expect": { "player.on_floor": true }, "timeout_ms": 3000 },
+    { "tap": [540, 1000] },
+    { "expect": { "player.y": { "lt": 340 } }, "timeout_ms": 3000 },
+    { "expect": { "player.on_floor": true }, "timeout_ms": 3000 },
+    { "hold": [540, 1000, 600] },
+    { "expect": { "player.y": { "lt": 340 } }, "timeout_ms": 3000 },
+    { "shots": 3, "every": 100, "name": "toque-apos-pulos", "moving": true },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 }
   ]
 }

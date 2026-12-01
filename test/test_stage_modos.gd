@@ -1,13 +1,17 @@
 extends GutTest
 
-# f523 T8: botao Modo e tela Modos na Stage real. Valores de layout do handoff (Modo 113-137, Play 147-173), nunca
-# recalculados da implementacao.
+# f523 T8: botao Modo e tela Modos na Stage real. Valores de layout da direcao de arte 5.3 em 360x640 sem entalhe
+# (Modo y208-260, Play y272-344, Opcoes y356-408, card do placar y548-632), nunca recalculados da implementacao.
 const STAGE_SCENE := "res://scenes/Stage.tscn"
-const VISIVEL := Vector2(180.0, 320.0)
-const SAFE_TOTAL := Rect2(0.0, 0.0, 180.0, 320.0)
-const ALTO := Vector2(180.0, 400.0)
-const SAFE_ALTO := Rect2(0.0, 0.0, 180.0, 400.0)
-const PLAY_CENTRO := Vector2(90.0, 160.0)
+const VISIVEL := Vector2(360.0, 640.0)
+const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
+const ALTO := Vector2(360.0, 800.0)
+const SAFE_ALTO := Rect2(0.0, 0.0, 360.0, 800.0)
+const PLAY_CENTRO := Vector2(180.0, 308.0)
+# Card FaixaPlacar do HUD (5.3): 328x84, x 16..344, y 548..632
+const FAIXA_PLACAR := Rect2(16.0, 548.0, 328.0, 84.0)
+# Play 296x72 (5.3): x 32..328, y 272..344
+const PLAY_RECT := Rect2(32.0, 272.0, 296.0, 72.0)
 
 var _modo_original: StringName = GameModes.ID_CLASSICO
 var _teste_original: bool = false
@@ -31,6 +35,15 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	# Teclas reais do teste (seta para cima e Espaco): solta no Input global para nao vazar aos arquivos seguintes
+	for tecla in [KEY_UP, KEY_SPACE]:
+		var solta := InputEventKey.new()
+		solta.keycode = tecla
+		solta.pressed = false
+		Input.parse_input_event(solta)
+	Input.flush_buffered_events()
+	for acao in ["jump", "ui_up", "ui_down"]:
+		Input.action_release(acao)
 	Input.action_release("jump")
 	get_tree().paused = false
 	Global.platforms = []
@@ -95,7 +108,7 @@ func test_c603_botao_modo_abre_a_tela_oculta_o_menu_e_suspende_o_inicio() -> voi
 	await wait_process_frames(3)
 	assert_false(stage.started, "jump nao inicia com a tela aberta")
 	Input.action_release("jump")
-	stage._input(_toque(true, Vector2(20.0, 100.0)))
+	await _toque_real(true, Vector2(20.0, 100.0))
 	assert_false(stage.started, "toque no fundo da Stage nao inicia com a tela aberta")
 	await _toque_real(true, PLAY_CENTRO)
 	assert_false(stage.started, "toque real na area do Play nao inicia com a tela aberta")
@@ -130,8 +143,10 @@ func test_c605_play_inicia_apos_fechar_e_toque_no_modo_nao_inicia() -> void:
 	_apertar_ok(stage)
 	assert_false(stage.modos_screen.esta_aberta(), "OK fechou a tela")
 	assert_false(stage.started, "fechar a tela nao inicia")
-	await _toque_real(true, PLAY_CENTRO)
-	assert_true(stage.started, "toque no Play (y 147-173) inicia a partida depois de fechar")
+	assert_false(stage.modo_botao.tratar_evento(_toque(true, PLAY_CENTRO)), "o toque no Play (y 272-344) nao e do Modo")
+	# A janela raiz do GUT headless nao faz o hit-test da GUI: o toque no Play vira button_down emitido direto
+	stage.playbutton.button_down.emit()
+	assert_true(stage.started, "o Play inicia a partida depois de fechar")
 
 
 func test_c606_telas_modos_e_opcoes_se_excluem_e_modos_nao_abre_com_started() -> void:
@@ -151,19 +166,127 @@ func test_c606_telas_modos_e_opcoes_se_excluem_e_modos_nao_abre_com_started() ->
 	assert_false(stage.modos_screen.esta_aberta(), "Modos nao abre com a partida iniciada")
 
 
-func test_ui_up_com_foco_no_opcoes_volta_ao_play() -> void:
-	var stage := await _novo_stage()
-	stage.modo_botao.focar(false)
-	stage.opcoes_botao.focar(true)
-	# Acao `ui_up` (a seta para cima tambem e `jump` e iniciaria a partida): passa pelo `_input` dos filhos na ordem real
+# C831: "Modo: <nome>" de todos os modos cabe em ModoBotao.LARGURA (fonte 32 medida) e os botoes ficam centrados
+# em x = 180 sem tocar o card FaixaPlacar (y 548..632)
+func test_c831_rotulos_de_modo_cabem_no_botao_e_botoes_centrados_sem_sobrepor_a_faixa_placar() -> void:
+	assert_eq(ModoBotao.LARGURA, 296.0, "C831: ModoBotao.LARGURA = 296")
+	for modo in GameModes.lista(true):
+		var texto: String = "> " + ModoBotao.PREFIXO + modo.rotulo
+		var largura := UiHelpers.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, ModoBotao.TAMANHO_TEXTO).x
+		assert_lte(largura, ModoBotao.LARGURA, "C831: '%s' (%s px) cabe em 296" % [texto, largura])
+	var modo_botao := ModoBotao.new()
+	add_child_autofree(modo_botao)
+	modo_botao.aplicar_layout(VISIVEL, SAFE_TOTAL)
+	var opcoes := OpcoesBotao.new()
+	add_child_autofree(opcoes)
+	opcoes.aplicar_layout(VISIVEL, SAFE_TOTAL)
+	assert_eq(modo_botao.rect_botao().get_center().x, 180.0, "C831: Modo centrado em x = 180")
+	assert_eq(opcoes.rect_botao().get_center().x, 180.0, "C831: Opcoes centrado em x = 180")
+	assert_eq(modo_botao.rect_botao().get_center().y, 234.0, "C831: Modo com centro visual em y = 234")
+	assert_eq(opcoes.rect_botao().get_center().y, 382.0, "C831: Opcoes com centro visual em y = 382")
+	assert_false(modo_botao.rect_botao().intersects(FAIXA_PLACAR), "C831: Modo nao sobrepoe a FaixaPlacar")
+	assert_false(opcoes.rect_botao().intersects(FAIXA_PLACAR), "C831: Opcoes nao sobrepoe a FaixaPlacar")
+
+
+func _acao_real(nome: String) -> void:
+	# Acao `ui_*` (a seta para cima tambem e `jump` e iniciaria a partida): passa pelo `_input` dos filhos na ordem real
 	var ev := InputEventAction.new()
-	ev.action = "ui_up"
+	ev.action = nome
 	ev.pressed = true
 	Input.parse_input_event(ev)
 	Input.flush_buffered_events()
 	await wait_frames(2)
-	assert_false(stage.opcoes_botao.tem_foco(), "ui_up tira o foco do Opcoes (volta ao Play)")
-	assert_false(stage.modo_botao.tem_foco(), "Modo nao toma o foco do ui_up que era do Opcoes")
+
+
+# Tecla real (keycode do project.godot), entregue pelo roteamento do Input: atualiza `Input.is_action_pressed` e passa
+# pelo `_input` dos botoes. A seta para cima e `ui_up` e `jump` ao mesmo tempo.
+func _tecla_real(keycode: Key, pressionada: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = keycode
+	ev.pressed = pressionada
+	Input.parse_input_event(ev)
+	Input.flush_buffered_events()
+	await wait_frames(3)
+
+
+func test_seta_para_cima_real_no_play_vai_ao_modo_e_nao_inicia_enquanto_segura_nem_ao_soltar() -> void:
+	var stage := await _novo_stage()
+	await _tecla_real(KEY_UP, true)
+	assert_true(Input.is_action_pressed("jump"), "fixture: a seta real liga a acao jump")
+	assert_true(stage.modo_botao.tem_foco(), "seta para cima do Play leva o foco ao Modo")
+	assert_false(stage.started, "a partida nao inicia enquanto a seta esta segurada")
+	await _tecla_real(KEY_UP, false)
+	assert_false(stage.started, "a partida nao inicia ao soltar a seta")
+	assert_true(stage.modo_botao.tem_foco(), "o foco segue no Modo")
+
+
+func test_seta_para_cima_real_no_opcoes_devolve_o_foco_ao_play_e_nao_inicia() -> void:
+	var stage := await _novo_stage()
+	stage.modo_botao.focar(false)
+	stage.opcoes_botao.focar(true)
+	await _tecla_real(KEY_UP, true)
+	assert_true(Input.is_action_pressed("jump"), "fixture: a seta real liga a acao jump")
+	assert_false(stage.opcoes_botao.tem_foco(), "seta para cima do Opcoes devolve o foco ao Play")
+	assert_false(stage.modo_botao.tem_foco(), "a seta do Opcoes nao leva ao Modo")
+	assert_false(stage.started, "a partida nao inicia enquanto a seta esta segurada")
+	await _tecla_real(KEY_UP, false)
+	assert_false(stage.started, "a partida nao inicia ao soltar a seta")
+
+
+func test_seta_para_cima_real_com_foco_no_modo_nao_inicia_a_partida() -> void:
+	var stage := await _novo_stage()
+	stage.modo_botao.focar(true)
+	await _tecla_real(KEY_UP, true)
+	assert_false(stage.started, "a seta com o foco no Modo nao inicia a partida")
+	await _tecla_real(KEY_UP, false)
+	assert_false(stage.started, "nem ao soltar")
+	assert_true(stage.modo_botao.tem_foco(), "o foco segue no Modo")
+
+
+func test_espaco_real_com_o_foco_no_play_inicia_a_partida_depois_de_soltar_a_seta() -> void:
+	var stage := await _novo_stage()
+	await _tecla_real(KEY_UP, true)
+	await _tecla_real(KEY_UP, false)
+	stage.modo_botao.focar(false)
+	assert_false(stage.started, "fixture: seta solta sem iniciar")
+	await _tecla_real(KEY_SPACE, true)
+	assert_true(stage.started, "Espaco (jump) inicia a partida com o foco no Play")
+	await _tecla_real(KEY_SPACE, false)
+
+
+func test_ui_up_com_foco_no_opcoes_devolve_o_foco_ao_play_sem_passar_pelo_modo() -> void:
+	var stage := await _novo_stage()
+	stage.modo_botao.focar(false)
+	stage.opcoes_botao.focar(true)
+	await _acao_real("ui_up")
+	assert_false(stage.opcoes_botao.tem_foco(), "ui_up tira o foco do Opcoes")
+	assert_false(stage.modo_botao.tem_foco(), "ui_up do Opcoes devolve o foco ao Play, nao ao Modo")
+
+
+# C1117/C1118 na Stage real: ordem visual Modo -> Play -> Opcoes pela cadeia de entrada, e o retorno do seletor e das Opcoes
+func test_c1118_retorno_do_seletor_e_das_opcoes_devolve_o_foco_ao_botao_certo_na_ordem_nova() -> void:
+	var stage := await _novo_stage()
+	await _acao_real("ui_up")
+	assert_true(stage.modo_botao.tem_foco(), "ui_up do Play vai ao Modo")
+	await _acao_real("ui_down")
+	assert_false(stage.modo_botao.tem_foco(), "ui_down do Modo devolve o foco ao Play")
+	assert_false(stage.opcoes_botao.tem_foco(), "ui_down do Modo nao pula o Play para o Opcoes")
+	await _acao_real("ui_down")
+	assert_true(stage.opcoes_botao.tem_foco(), "ui_down do Play vai ao Opcoes")
+	assert_false(stage.modo_botao.tem_foco(), "so um botao com foco")
+	# Voltar das Opcoes (menu): o foco volta ao Opcoes; ui_up devolve ao Play
+	stage.opcoes_botao.focar(false)
+	stage._abrir_opcoes_do_menu()
+	stage.options_screen.voltar.emit()
+	assert_true(stage.opcoes_botao.tem_foco(), "Voltar das Opcoes devolve o foco ao Opcoes")
+	await _acao_real("ui_up")
+	assert_false(stage.opcoes_botao.tem_foco(), "ui_up do Opcoes devolve o foco ao Play")
+	assert_false(stage.modo_botao.tem_foco(), "ui_up do Opcoes nao leva ao Modo")
+	# OK do seletor: o foco volta ao Modo
+	_abrir_pelo_botao(stage)
+	_apertar_ok(stage)
+	assert_true(stage.modo_botao.tem_foco(), "OK do seletor devolve o foco ao Modo")
+	assert_false(stage.opcoes_botao.tem_foco(), "so um botao com foco")
 
 
 func test_c607_ordem_dos_filhos_nao_rouba_o_play_e_layout_repassado_aos_dois() -> void:
@@ -175,10 +298,17 @@ func test_c607_ordem_dos_filhos_nao_rouba_o_play_e_layout_repassado_aos_dois() -
 	assert_gt(modos_i, modo_i, "ModosScreen depois do ModoBotao")
 	assert_lt(modos_i, stage.options_screen.get_index(), "ModosScreen antes da tela de Opcoes")
 	assert_lt(modos_i, stage.tutorial_revisao.get_index(), "ModosScreen antes da revisao do tutorial")
-	var play := Rect2(stage.playbutton.offset_left, stage.playbutton.offset_top, 56.0, 26.0)
-	assert_false(stage.modo_botao.rect_botao().intersects(play), "botao Modo nao cobre o Play")
+	assert_false(stage.modo_botao.rect_botao().intersects(PLAY_RECT), "botao Modo nao cobre o Play")
 	stage.apply_layout(ALTO, SAFE_ALTO)
-	assert_eq(stage.modo_botao.rect_botao(), Rect2(34.0, 113.0, 112.0, 24.0), "botao Modo com 180x400")
-	assert_eq(stage.modos_screen.rect_ok(), Rect2(34.0, 283.0, 112.0, 32.0), "OK da tela com 180x400 (bloco centrado)")
-	await _toque_real(true, PLAY_CENTRO)
-	assert_true(stage.started, "o toque no Play nao e roubado pelo botao Modo")
+	assert_eq(stage.modo_botao.rect_botao(), Rect2(32.0, 300.0, 296.0, 52.0), "botao Modo com 360x800 (Play centrado)")
+	var ok_alto: Rect2 = stage.modos_screen.rect_ok()
+	assert_eq(ok_alto.size, Vector2(224.0, 56.0), "OK da tela com 360x800 (pele do botao do kit, 224x56)")
+	assert_eq(ok_alto.position.x, 68.0, "OK centrado na largura em 360x800")
+	assert_almost_eq(stage.modos_screen.rect_painel().get_center().y, 400.0, 1.0, "painel da tela centrado em 360x800 (bloco centrado)")
+	assert_true(SAFE_ALTO.encloses(ok_alto), "OK dentro da safe area em 360x800")
+	var centro_play_alto := Vector2(180.0, 400.0)
+	assert_eq(stage.playbutton.get_global_rect().get_center(), centro_play_alto, "fixture: centro do Play em 360x800")
+	assert_false(stage.modo_botao.tratar_evento(_toque(true, centro_play_alto)), "o toque no Play nao e roubado pelo botao Modo")
+	assert_false(stage.opcoes_botao.tratar_evento(_toque(true, centro_play_alto)), "nem pelo botao Opcoes")
+	stage.playbutton.button_down.emit()
+	assert_true(stage.started, "o Play inicia a partida")

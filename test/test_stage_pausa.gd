@@ -120,6 +120,7 @@ func test_arvore_pausada_nao_move_fisica_scroll_nem_dificuldade() -> void:
 	assert_true(Global.is_iniciado(), "Global.is_iniciado segue true durante a pausa")
 
 
+# C1163: Continuar/Opcoes inalterados pela f665
 func test_retomar_continua_do_mesmo_estado() -> void:
 	var stage := await _novo_stage()
 	await wait_physics_frames(3)
@@ -138,20 +139,20 @@ func test_press_antes_da_pausa_solto_depois_nao_aciona_nada() -> void:
 	var stage := await _novo_stage()
 	stage.touch_controls.relogio = Callable(self, "_relogio")
 	_agora_ms = 1000
-	_toque(stage, true, Vector2(45.0, 100.0))
+	_toque(stage, true, Vector2(90.0, 200.0))
 	assert_true(stage.touch_controls.gesto_ativo(), "precondicao: o press e um gesto em curso")
 	stage._pausar()
 	stage._retomar()
 	assert_false(stage.touch_controls.gesto_ativo(), "a pausa descartou o press pendente")
 	_agora_ms = 1500
-	_toque(stage, false, Vector2(45.0, 100.0))
+	_toque(stage, false, Vector2(90.0, 200.0))
 	assert_false(_alguma_acao_pressionada(), "release apos a retomada nao aciona nenhuma acao")
 	assert_false(stage.touch_controls.gesto_ativo(), "sem press pendente")
 
 
 func test_pausa_cancela_o_gesto_em_curso_e_solta_as_acoes() -> void:
 	var stage := await _novo_stage()
-	_toque(stage, true, Vector2(45.0, 100.0))
+	_toque(stage, true, Vector2(90.0, 200.0))
 	assert_true(stage.touch_controls.gesto_ativo(), "precondicao: gesto em curso")
 	stage._pausar()
 	assert_false(stage.touch_controls.gesto_ativo(), "gesto em curso cancelado pela pausa")
@@ -160,18 +161,18 @@ func test_pausa_cancela_o_gesto_em_curso_e_solta_as_acoes() -> void:
 
 func test_toque_no_botao_de_pausa_nunca_vira_gesto_de_jogo() -> void:
 	var stage := await _novo_stage()
-	var safe := Rect2(0.0, 20.0, 180.0, 294.0)
-	stage.apply_layout(Vector2(180.0, 320.0), safe)
+	var safe := Rect2(0.0, 40.0, 360.0, 588.0)
+	stage.apply_layout(Vector2(360.0, 640.0), safe)
 	var alvo: Vector2 = stage.pause_botao.rect_botao().get_center()
-	assert_eq(stage.pause_botao.rect_botao().position.y, 22.0, "botao deslocado por s_top")
+	assert_eq(stage.pause_botao.rect_botao().position.y, 44.0, "botao deslocado por s_top")
 	_toque(stage, true, alvo)
 	assert_false(stage.touch_controls.gesto_ativo(), "toque no botao nao vira press de jogo")
 	assert_false(_alguma_acao_pressionada(), "toque no botao nao aciona nenhuma acao de jogo")
 	_toque(stage, false, alvo)
 	# Fora da zona (mesmo x/y sem deslocamento de s_top) o toque ainda e de jogo
-	_toque(stage, true, Vector2(14.0, 60.0))
+	_toque(stage, true, Vector2(28.0, 120.0))
 	assert_true(stage.touch_controls.gesto_ativo(), "toque fora do botao segue sendo gesto de jogo")
-	_toque(stage, false, Vector2(14.0, 60.0))
+	_toque(stage, false, Vector2(28.0, 120.0))
 	assert_false(stage.touch_controls.gesto_ativo(), "soltar encerra o gesto")
 
 
@@ -322,7 +323,7 @@ func test_toque_no_fundo_com_overlay_aberto_nao_chega_ao_jogo() -> void:
 	stage.partida_iniciada.connect(func() -> void: partidas.append(1))
 	await _acao_pause()
 	assert_true(stage.pause_overlay.esta_aberto(), "precondicao: overlay aberto")
-	var fundo := Vector2(170.0, 300.0)
+	var fundo := Vector2(340.0, 600.0)
 	await _toque_real(fundo, true)
 	await _toque_real(fundo, false)
 	assert_false(stage.touch_controls.gesto_ativo(), "toque no fundo com overlay aberto nao gera gesto de jogo")
@@ -348,9 +349,9 @@ func test_toque_sobre_o_botao_de_pausa_com_overlay_aberto_nao_pausa_nem_retoma()
 	assert_eq(ouvinte.toques, 0, "toque sobre o botao e consumido pelo overlay")
 
 
-# C734 [f527 T6]: Zen abre o overlay com 3 botoes (Continuar, Opcoes, Sair); Classico/Puro/Tempo seguem com 2 —
-# o predicado unico `permite_sair_pela_pausa()` decide a visibilidade (o Stage o injeta ao abrir o overlay).
-func test_c734_zen_abre_o_overlay_com_3_botoes_e_classico_puro_tempo_com_2() -> void:
+# C734 [f527 T6, f665 T1]: todo modo abre o overlay com 3 botoes (Continuar, Opcoes, Sair) — o predicado unico
+# `permite_sair_pela_pausa()` (default true) decide a visibilidade (o Stage o injeta ao abrir o overlay).
+func test_c734_todo_modo_abre_o_overlay_com_3_botoes_com_sair_visivel() -> void:
 	var stage := await _novo_stage_zen()
 	stage._pausar()
 	assert_true(stage.pause_overlay.esta_aberto(), "precondicao: overlay aberto no Zen")
@@ -360,8 +361,8 @@ func test_c734_zen_abre_o_overlay_com_3_botoes_e_classico_puro_tempo_com_2() -> 
 		stage._retomar()
 		stage.regra = par[1] as GameModeRule
 		stage._pausar()
-		assert_eq(_botoes_visiveis(stage.pause_overlay), 2, "C734: overlay do %s segue com 2 botoes" % par[0])
-		assert_false(stage.pause_overlay._paineis[PauseOverlay.Botao.SAIR].visible, "C734: Sair oculto no %s" % par[0])
+		assert_eq(_botoes_visiveis(stage.pause_overlay), 3, "C734: overlay do %s tem 3 botoes" % par[0])
+		assert_true(stage.pause_overlay._paineis[PauseOverlay.Botao.SAIR].visible, "C734: Sair visivel no %s" % par[0])
 
 
 # C735 [f527 T6]: Sair acionado no Zen despausa a arvore e recarrega a Stage — a nova nasce no menu com

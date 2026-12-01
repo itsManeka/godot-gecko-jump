@@ -3,10 +3,10 @@ extends GutTest
 # Botao Modo do menu isolado (sem Stage). Valores de layout do handoff-power-ups-e-modos.md:133, nunca recalculados
 # da implementacao.
 const STAGE_SCRIPT := preload("res://scenes/Stage.gd")
-const SAFE_TOTAL := Rect2(0.0, 0.0, 180.0, 320.0)
+const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
 
 
-func _novo(visivel: Vector2 = Vector2(180.0, 320.0), safe: Rect2 = SAFE_TOTAL) -> ModoBotao:
+func _novo(visivel: Vector2 = Vector2(360.0, 640.0), safe: Rect2 = SAFE_TOTAL) -> ModoBotao:
 	var botao := ModoBotao.new()
 	add_child_autofree(botao)
 	botao.aplicar_layout(visivel, safe)
@@ -39,25 +39,25 @@ func _modo(rotulo: String) -> GameMode:
 	return GameMode.new(StringName(rotulo.to_lower()), rotulo, rotulo, "descricao", ClassicoRule.new())
 
 
-func test_c592_retangulo_do_botao_bate_com_o_handoff_em_180x320_e_180x400() -> void:
+func test_c592_retangulo_do_botao_bate_com_o_handoff_em_360x640_e_360x800() -> void:
 	var r: Rect2 = _novo().rect_botao()
-	assert_eq(r.position, Vector2(34.0, 113.0), "origem em 180x320")
-	assert_eq(r.end, Vector2(146.0, 137.0), "fim em 180x320")
-	var alto: Rect2 = _novo(Vector2(180.0, 400.0), Rect2(0.0, 0.0, 180.0, 400.0)).rect_botao()
-	assert_eq(alto.position, Vector2(34.0, 113.0), "origem em 180x400 (mesmo y)")
-	assert_eq(alto.end, Vector2(146.0, 137.0), "fim em 180x400 (mesmo y)")
-	var com_topo: Rect2 = _novo(Vector2(180.0, 320.0), Rect2(0.0, 20.0, 180.0, 294.0)).rect_botao()
-	assert_eq(com_topo.position.y, 133.0, "y deslocado por safe.position.y")
+	assert_eq(r.position, Vector2(32.0, 208.0), "origem em 360x640")
+	assert_eq(r.end, Vector2(328.0, 260.0), "fim em 360x640")
+	var alto: Rect2 = _novo(Vector2(360.0, 800.0), Rect2(0.0, 0.0, 360.0, 800.0)).rect_botao()
+	assert_eq(alto.position, Vector2(32.0, 300.0), "origem em 360x800 (Play centrado)")
+	assert_eq(alto.end, Vector2(328.0, 352.0), "fim em 360x800 (Play centrado)")
+	var com_topo: Rect2 = _novo(Vector2(360.0, 640.0), Rect2(0.0, 40.0, 360.0, 588.0)).rect_botao()
+	assert_eq(com_topo.position.y, 196.0, "y deslocado pelo entalhe (Play em 260)")
 
 
-func test_c593_botao_nao_intersecta_play_nem_opcoes_e_a_folga_ate_o_play_e_10() -> void:
+func test_c593_botao_nao_intersecta_play_nem_opcoes_e_a_folga_ate_o_play_e_12() -> void:
 	var r: Rect2 = _novo().rect_botao()
-	var play := Rect2(62.0, STAGE_SCRIPT.PLAY_TOP, 56.0, STAGE_SCRIPT.PLAY_BOTTOM - STAGE_SCRIPT.PLAY_TOP)
+	var play: Rect2 = MenuLayout.play(Vector2(360.0, 640.0), SAFE_TOTAL)
 	assert_false(r.intersects(play), "sem sobrepor o Play")
-	assert_eq(STAGE_SCRIPT.PLAY_TOP - r.end.y, 10.0, "folga de 10 px ate o Play")
+	assert_eq(play.position.y - r.end.y, 12.0, "folga de 12 px entre o Modo (acima) e o Play (spec 5.3)")
 	var opcoes := OpcoesBotao.new()
 	add_child_autofree(opcoes)
-	opcoes.aplicar_layout(Vector2(180.0, 320.0), SAFE_TOTAL)
+	opcoes.aplicar_layout(Vector2(360.0, 640.0), SAFE_TOTAL)
 	assert_false(r.intersects(opcoes.rect_botao()), "sem sobrepor o botao Opcoes")
 
 
@@ -70,10 +70,10 @@ func test_c594_soltar_dentro_dispara_e_fora_ou_arrasto_para_fora_nao() -> void:
 	assert_true(botao.tratar_evento(_toque(false, centro)), "soltar dentro e consumido")
 	assert_eq(disparos[0], 1, "soltar dentro dispara")
 	botao.tratar_evento(_toque(true, centro))
-	botao.tratar_evento(_toque(false, Vector2(5.0, 5.0)))
+	botao.tratar_evento(_toque(false, Vector2(10.0, 10.0)))
 	assert_eq(disparos[0], 1, "soltar fora nao dispara")
 	botao.tratar_evento(_toque(true, centro))
-	botao.tratar_evento(_arrasto(Vector2(5.0, 5.0)))
+	botao.tratar_evento(_arrasto(Vector2(10.0, 10.0)))
 	botao.tratar_evento(_toque(false, centro))
 	assert_eq(disparos[0], 1, "arrasto que saiu do retangulo nao dispara")
 	assert_false(botao.tratar_evento(_toque(true, Vector2(5.0, 5.0))), "toque fora nao e consumido")
@@ -103,17 +103,63 @@ func test_c596_texto_muda_com_o_modo_exibido_e_nao_fala_em_toque() -> void:
 	assert_eq(botao.texto(), "> Modo: Diario", "marcador de foco antes do texto")
 
 
-func test_c597_foco_ui_up_do_play_vai_ao_modo_e_ui_down_do_modo_volta_ao_play() -> void:
+func test_c1117_foco_play_ui_up_vai_ao_modo_ui_down_vai_a_opcoes_e_cada_um_devolve_ao_play() -> void:
 	var botao := _novo()
 	var opcoes := OpcoesBotao.new()
 	add_child_autofree(opcoes)
-	opcoes.aplicar_layout(Vector2(180.0, 320.0), SAFE_TOTAL)
-	assert_false(botao.tem_foco(), "foco inicial no Play")
-	assert_true(botao.tratar_evento(_acao("ui_up")), "ui_up consumido")
+	opcoes.aplicar_layout(Vector2(360.0, 640.0), SAFE_TOTAL)
+	# a Stage liga o `foco_alheio` dos dois; o slot Ranking (E5) e o Remover (E8) sao vazios e nao entram na cadeia
+	botao.foco_alheio = opcoes.tem_foco
+	opcoes.foco_alheio = botao.tem_foco
+	assert_false(botao.tem_foco(), "foco inicial no Play: Modo sem foco")
+	assert_false(opcoes.tem_foco(), "foco inicial no Play: Opcoes sem foco")
+	assert_false(opcoes.tratar_evento(_acao("ui_up")), "ui_up do Play nao e do Opcoes")
+	assert_true(botao.tratar_evento(_acao("ui_up")), "ui_up do Play consumido pelo Modo")
 	assert_true(botao.tem_foco(), "foco no Modo")
+	assert_false(opcoes.tem_foco(), "Opcoes sem foco")
 	assert_true(botao.tratar_evento(_acao("ui_down")), "ui_down do Modo consumido")
-	assert_false(botao.tem_foco(), "foco de volta ao Play")
-	# ui_down do Play: o Modo nao consome e o Opcoes assume o foco
-	assert_false(botao.tratar_evento(_acao("ui_down")), "ui_down do Play nao e do Modo")
-	assert_true(opcoes.tratar_evento(_acao("ui_down")), "ui_down do Play continua no Opcoes")
+	assert_false(botao.tem_foco(), "ui_down do Modo devolve o foco ao Play")
+	assert_false(opcoes.tem_foco(), "ui_down do Modo nao pula o Play para o Opcoes")
+	assert_false(botao.tratar_evento(_acao("ui_down")), "Modo sem foco ignora ui_down")
+	assert_true(opcoes.tratar_evento(_acao("ui_down")), "ui_down do Play consumido pelo Opcoes")
 	assert_true(opcoes.tem_foco(), "foco em Opcoes")
+	assert_false(botao.tratar_evento(_acao("ui_up")), "Modo ignora o ui_up com o foco no Opcoes")
+	assert_false(opcoes.tratar_evento(_acao("ui_down")), "ui_down do Opcoes nao leva a slot vazio")
+	assert_true(opcoes.tem_foco(), "foco segue no Opcoes (ultimo da ordem)")
+	assert_true(opcoes.tratar_evento(_acao("ui_up")), "ui_up do Opcoes consumido")
+	assert_false(opcoes.tem_foco(), "ui_up do Opcoes devolve o foco ao Play")
+	assert_false(botao.tem_foco(), "ui_up do Opcoes nao leva ao Modo")
+
+
+func test_c1119_botoes_do_menu_tem_tamanho_do_layout_pele_de_textura_pressed_e_foco() -> void:
+	var modo := _novo()
+	var opcoes := OpcoesBotao.new()
+	add_child_autofree(opcoes)
+	opcoes.aplicar_layout(Vector2(360.0, 640.0), SAFE_TOTAL)
+	assert_eq(modo.rect_botao().size, Vector2(296.0, 52.0), "ModoBotao 296x52")
+	assert_eq(opcoes.rect_botao().size, Vector2(296.0, 52.0), "OpcoesBotao 296x52")
+	assert_eq(ModoBotao.TOPO, MenuLayout.Y_MODO, "TOPO do Modo vem do MenuLayout")
+	assert_eq(OpcoesBotao.TOPO, MenuLayout.Y_OPCOES, "TOPO do Opcoes vem do MenuLayout")
+	assert_eq(modo.rect_botao(), MenuLayout.modo(Vector2(360.0, 640.0), SAFE_TOTAL), "Modo no rect do MenuLayout")
+	assert_eq(opcoes.rect_botao(), MenuLayout.opcoes(Vector2(360.0, 640.0), SAFE_TOTAL), "Opcoes no rect do MenuLayout")
+	for botao in [modo, opcoes]:
+		var painel: Panel = botao._painel
+		var moldura: Panel = botao._moldura
+		var rotulo: Label = botao._rotulo
+		var normal := painel.get_theme_stylebox("panel") as StyleBoxTexture
+		assert_not_null(normal, "painel com StyleBoxTexture")
+		assert_eq(normal.texture, UiHelpers.TEX_BOTAO["normal"], "estado normal usa a textura normal")
+		assert_eq(rotulo.position.y, 0.0, "rotulo em repouso em y 0")
+		assert_false(moldura.visible, "sem foco a moldura esta oculta")
+		var centro: Vector2 = botao.rect_botao().get_center()
+		botao.tratar_evento(_toque(true, centro))
+		var pressed := painel.get_theme_stylebox("panel") as StyleBoxTexture
+		assert_eq(pressed.texture, UiHelpers.TEX_BOTAO["pressed"], "pressed usa a textura pressed")
+		assert_eq(rotulo.position.y, 2.0, "pressed move o rotulo +2 px em Y")
+		botao.tratar_evento(_toque(false, Vector2(1.0, 1.0)))
+		assert_eq(rotulo.position.y, 0.0, "soltar fora volta o rotulo")
+		botao.focar(true)
+		var foco := moldura.get_theme_stylebox("panel") as StyleBoxTexture
+		assert_eq(foco.texture, UiHelpers.TEX_BOTAO["focus"], "foco usa a textura focus")
+		assert_true(moldura.visible, "foco mostra a moldura")
+		assert_true(rotulo.text.begins_with("> "), "foco usa o prefixo '> '")

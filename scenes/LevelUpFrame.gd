@@ -10,13 +10,17 @@ extends CanvasLayer
 const COR: Color = Color(1.0, 1.0, 1.0, 1.0)
 # Vinheta (D1 = A): alpha de pico na borda da safe area e profundidade do gradiente para dentro, em px logicos
 const ALPHA_PICO: float = 0.5
-const PROFUNDIDADE: float = 20.0
+const PROFUNDIDADE: float = 40.0
 # Um pulso dura 0,3 s: acende rapido, apaga em fade, pausa curta entre pulsos (3 pulsos < 1 s)
 const SUBIDA_S: float = 0.06
 const QUEDA_S: float = 0.19
 const INTERVALO_S: float = 0.05
-# Multiplicador das duracoes do pulso com `lenta` (so smoke debug); com `lenta` o teto de ~1 s nao se aplica
+# Multiplicador das duracoes do pulso com `lenta` (so smoke debug; a lenta tambem segura o pico); com `lenta` o teto
+# de ~1 s nao se aplica
 const LENTA_VEZES: float = 6.0
+# Com `lenta` cada pico fica segurado em alpha 1 por este tempo antes da queda (o print do runner relê o expect
+# depois da captura; com o quadro lento o pulso so multiplicado ja teria apagado)
+const PICO_LENTA_S: float = 1.0
 # Acima do jogo, abaixo do HUD (CanvasLayer da Stage, layer 1)
 const CAMADA: int = 0
 
@@ -27,8 +31,8 @@ var _tween: Tween = null
 var _pulsando: bool = false
 # Smoke debug (`?moldura=fixa`): o pulso acende direto e fica aceso ate `interromper` (o print do runner chega tarde)
 var fixa: bool = false
-# Smoke debug (`?moldura=lenta`): pulso em camera lenta (duracoes multiplicadas por LENTA_VEZES) para o print do
-# runner pegar o Tween real no meio do pulso. Nunca liga em release (decisor `ModoMolduraLenta`).
+# Smoke debug (`?moldura=lenta`): pulso em camera lenta (duracoes multiplicadas por LENTA_VEZES e pico segurado por
+# PICO_LENTA_S) para o print do runner pegar o Tween real no meio do pulso. Nunca liga em release (decisor `ModoMolduraLenta`).
 var lenta: bool = false
 
 
@@ -103,6 +107,8 @@ func pulsar(n: int) -> void:
 	_tween = create_tween()
 	for i in n:
 		_tween.tween_property(_raiz, "modulate:a", 1.0, subida).from(0.0)
+		if lenta:
+			_tween.tween_interval(PICO_LENTA_S)
 		_tween.tween_property(_raiz, "modulate:a", 0.0, queda)
 		if i < n - 1:
 			_tween.tween_interval(intervalo)

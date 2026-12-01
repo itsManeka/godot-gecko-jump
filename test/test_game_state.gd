@@ -195,8 +195,8 @@ func _nova_stage() -> Node:
 func test_stage_republica_so_quando_par_arredondado_muda() -> void:
 	var stage: Node = _nova_stage()
 	stage._on_Play_button_down()
-	# y abaixo do limite de topo da camera (f489): acima dele a Stage devolveria o gecko ao limite
-	stage.player.global_position = Vector2(50.0, 180.0)
+	# y abaixo do limite de topo da camera (f489, 0,40 de 640 = 256): acima dele a Stage devolveria o gecko ao limite
+	stage.player.global_position = Vector2(50.0, 360.0)
 	stage._physics_process(0.016)
 	assert_eq((stage.ultimo_estado["player"] as Dictionary)["x"], 50, "publicou x inicial")
 	# parado: mesmo par -> nao republica (o dicionario publicado e o mesmo objeto)
@@ -204,15 +204,15 @@ func test_stage_republica_so_quando_par_arredondado_muda() -> void:
 	stage._physics_process(0.016)
 	assert_same(stage.ultimo_estado, antes, "parado nao republica")
 	# mudanca sub-pixel que nao troca o arredondado: nao republica
-	stage.player.global_position = Vector2(50.2, 180.0)
+	stage.player.global_position = Vector2(50.2, 360.0)
 	stage._physics_process(0.016)
 	assert_same(stage.ultimo_estado, antes, "mesmo par arredondado nao republica")
 	# par muda -> republica
-	stage.player.global_position = Vector2(53.0, 181.0)
+	stage.player.global_position = Vector2(53.0, 361.0)
 	stage._physics_process(0.016)
 	var jogador: Dictionary = stage.ultimo_estado["player"] as Dictionary
 	assert_eq(jogador["x"], 53, "republicou x")
-	assert_eq(jogador["y"], 181, "republicou y")
+	assert_eq(jogador["y"], 361, "republicou y")
 
 
 func test_stage_fora_de_partida_nao_publica_posicao() -> void:
@@ -282,6 +282,52 @@ func test_C802_build_publica_alvo_padrao_e_valores_informados_inteiros() -> void
 	var volta: Dictionary = JSON.parse_string(JSON.stringify(mirando)) as Dictionary
 	assert_eq((volta["alvo"] as Dictionary)["alinhado"], true, "C802: round-trip preserva alinhado")
 	assert_eq(int((volta["alvo"] as Dictionary)["dx"]), -37, "C802: round-trip preserva dx -37")
+
+
+func _valor_por_caminho(estado: Dictionary, chave: String) -> Variant:
+	var atual: Variant = estado
+	for parte in chave.split("."):
+		if typeof(atual) != TYPE_DICTIONARY or not (atual as Dictionary).has(parte):
+			return null
+		atual = (atual as Dictionary)[parte]
+	return atual
+
+
+func test_C1054_chaves_publicadas_incluem_musica_e_build_publica_cada_uma() -> void:
+	assert_true(GameState.chave_publicada("musica.estagio"), "C1054: musica.estagio e chave publicada")
+	assert_true(GameState.chave_publicada("musica.atenuado"), "C1054: musica.atenuado e chave publicada")
+	var estado: Dictionary = GameState.build(0, 0, "menu", true)
+	for chave in GameState.CHAVES_PUBLICADAS:
+		assert_ne(_valor_por_caminho(estado, chave), null, "C1054: build publica a chave %s" % chave)
+	# padroes: estagio 0 (int) e sem atenuacao
+	var musica: Dictionary = estado["musica"] as Dictionary
+	assert_eq(musica["estagio"], 0, "C1054: musica.estagio padrao 0")
+	assert_eq(typeof(musica["estagio"]), TYPE_INT, "C1054: musica.estagio e int")
+	assert_eq(musica["atenuado"], false, "C1054: musica.atenuado padrao false")
+
+
+func test_C1055_build_publica_musica_com_os_valores_informados() -> void:
+	var estado: Dictionary = GameState.build(1, 2, "playing", true, 100, 100, false, 0, false, 0.0, 0.0, 0.0, "", 0.0, 0, "classico", 0, false, 0, false, 2, true)
+	assert_eq(_valor_por_caminho(estado, "musica.estagio"), 2, "C1055: build publica musica.estagio 2")
+	assert_eq(_valor_por_caminho(estado, "musica.atenuado"), true, "C1055: build publica musica.atenuado true")
+
+
+func test_C1055_stage_publica_musica_igual_ao_music_manager() -> void:
+	var stage: Node = _nova_stage()
+	MusicManager.definir_estagio(2)
+	MusicManager.definir_pausado(true)
+	stage._republicar_estado()
+	var publicado: Dictionary = stage.ultimo_estado["musica"] as Dictionary
+	assert_eq(publicado["estagio"], MusicManager.estagio_atual(), "C1055: ponte musica.estagio igual ao MusicManager")
+	assert_eq(publicado["estagio"], 2, "C1055: musica.estagio 2 publicado pela Stage")
+	assert_eq(publicado["atenuado"], MusicManager.esta_atenuado(), "C1055: ponte musica.atenuado igual ao MusicManager")
+	assert_eq(publicado["atenuado"], true, "C1055: musica.atenuado true publicado pela Stage")
+	MusicManager.definir_estagio(0)
+	MusicManager.definir_pausado(false)
+	stage._republicar_estado()
+	var solto: Dictionary = stage.ultimo_estado["musica"] as Dictionary
+	assert_eq(solto["estagio"], 0, "C1055: musica.estagio volta a 0")
+	assert_eq(solto["atenuado"], false, "C1055: musica.atenuado volta a false")
 
 
 func test_C803_campos_anteriores_iguais_com_e_sem_alvo_e_publicacao_inalterada() -> void:

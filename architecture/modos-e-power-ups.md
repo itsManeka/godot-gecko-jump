@@ -22,6 +22,12 @@ mostra o resultado ao jogador.
   habilitados, recorde, reposicionamento ao cair, scroll forcado, relogio e seed do dia.
 - Gravam recorde: Classico, Puro e Contra o tempo. Zen nao grava (o menu mostra so os pontos da partida, sem Best).
   O Desafio diario tambem nao grava no `best_score_*`: o resultado do dia vive no `DesafioDiarioStore`.
+- Pausa (regra por modo): `permite_sair_pela_pausa()` e `permite_reiniciar_pela_pausa()` decidem se os botoes
+  **Sair** e **Reiniciar** aparecem e agem. Ambos sao true em todo modo, exceto o Desafio diario, onde
+  `permite_reiniciar_pela_pausa()` e false (a tentativa ja foi gasta no Play). `grava_recorde()` decide o que a saida
+  grava: Classico, Puro, Contra o tempo e modo de teste gravam Last/Best com os pontos atuais (nunca negativo), sem
+  som de derrota; Zen e Desafio diario nao gravam. Sair no Desafio diario volta ao menu com o dia em 0, sem gravar.
+  Reiniciar recarrega a partida no mesmo modo, sem passar pelo menu e sem gastar nova tentativa.
 - Recorde por modo em `user://best_score_<id>.cfg`; o Classico continua no `user://best_score.cfg` (compatibilidade).
 - **Desafio diario**: uma tentativa por dia UTC; a semente da partida e o dia, entao a fase e a mesma para todo mundo.
   Registro em `user://desafio_diario.cfg` com dia, tentativa gasta e resultado; a virada do dia zera a tentativa sem
@@ -29,7 +35,7 @@ mostra o resultado ao jogador.
 - **Contra o tempo**: 60 s (duracao em `ressources/tempo.tres`, fallback de 60 quando ausente ou invalido). O relogio
   vive na Stage e a partida acaba quando ele zera.
 - **Zen**: o mundo para (fator de scroll forcado 0), cair reposiciona o gecko na ultima plataforma pisada, nao ha
-  power-ups e nao ha Best. Na pausa, o botao **Sair** volta ao menu.
+  power-ups e nao ha Best. Sair e Reiniciar na pausa nao gravam nada.
 - **Puro**: o Classico sem power-ups.
 
 ### Power-ups
@@ -65,3 +71,11 @@ mostra o resultado ao jogador.
 - Sem `power_ups.tres` (ou com valor invalido) o jogo usa o fallback do ADR — nunca quebrar o export.
 - O modo de teste so existe em debug; em release o seletor mostra cinco modos.
 - O Desafio diario usa o dia UTC como semente: a fase muda com a virada do dia UTC.
+- A ilustracao do seletor (128x128) e achada pelo **id** do modo em `assets/modos/<id>.png`, nunca pelo rotulo:
+  renomear um id quebra a imagem (e o recorde). Modo sem arquivo (o de teste) mostra o slot neutro do painel, sem erro.
+- As ilustracoes sao composicao de sprites ja aprovados do jogo (gecko, plataforma, icones de power-up e do kit, glifos
+  da m5x7), geradas por um script deterministico por modo em `assets/src/modos/`. Mudou um sprite base? Rode o script
+  de novo; nao edite o PNG a mao. A seta e a linha da dica de toque seguem o mesmo padrao em `assets/src/touchhint/`.
+- A descricao do modo reserva sempre a altura de 4 linhas da fonte real (o OK nao anda de um modo para outro) e nao
+  usa corte de texto. Copy nova que passe de 4 linhas em 360 px some alem da 4a linha e reprova o teste de layout do
+  seletor: encurte o texto em vez de subir o teto.

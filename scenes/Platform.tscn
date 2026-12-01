@@ -1,35 +1,65 @@
-[gd_scene load_steps=5 format=2]
+[gd_scene load_steps=6 format=2]
 
-[ext_resource path="res://assets/GeckoPlataforma.png" type="Texture2D" id=1]
+[ext_resource path="res://assets/plataforma-amarelo.png" type="Texture2D" id=1]
 [ext_resource path="res://scenes/Platform.gd" type="Script" id=2]
+[ext_resource path="res://sounds/platform_crack.wav" type="AudioStream" id=3]
 
 [sub_resource type="RectangleShape2D" id=1]
-size = Vector2( 59.474, 10.86262 )
+size = Vector2( 118.948, 21.72524 )
 
 [sub_resource type="RectangleShape2D" id=2]
-size = Vector2( 60.297, 10.24324 )
+size = Vector2( 120.594, 20.48648 )
 
 [node name="Platform" type="CharacterBody2D"]
 collision_layer = 2
 collision_mask = 0
 script = ExtResource( 2 )
 
-[node name="Sprite2D" type="Sprite2D" parent="."]
+[node name="Visual" type="Node2D" parent="."]
+
+[node name="Corpo" type="NinePatchRect" parent="Visual"]
+mouse_filter = 2
+focus_mode = 0
+offset_left = -60.0
+offset_top = -16.0
+offset_right = 60.0
+offset_bottom = 24.0
 texture = ExtResource( 1 )
+patch_margin_left = 20
+patch_margin_right = 20
+axis_stretch_horizontal = 1
+
+[node name="OverlayRachadura" type="NinePatchRect" parent="Visual"]
+visible = false
+mouse_filter = 2
+focus_mode = 0
+offset_left = -60.0
+offset_top = -16.0
+offset_right = 60.0
+offset_bottom = 24.0
+patch_margin_left = 20
+patch_margin_right = 20
+axis_stretch_horizontal = 1
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
-position = Vector2( 0.10511, 0.42045 )
+position = Vector2( 0.21022, 0.8409 )
 shape = SubResource( 1 )
 one_way_collision = true
 
 [node name="VisibleOnScreenNotifier2D" type="VisibleOnScreenNotifier2D" parent="."]
-position = Vector2( 0.157669, 0.438627 )
-scale = Vector2( 3.2021, 0.570859 )
+position = Vector2( 0.315338, 0.877254 )
+scale = Vector2( 6.4042, 2.5 )
 
 [node name="AreaCheck" type="Area2D" parent="."]
 collision_layer = 4
 collision_mask = 4
 
 [node name="CollisionPolygon2D" type="CollisionShape2D" parent="AreaCheck"]
+position = Vector2( -0.025216, 0.72774 )
 shape = SubResource( 2 )
+
+[node name="CrackAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 3 )
+bus = &"SFX"
+max_polyphony = 2
 [connection signal="screen_exited" from="VisibleOnScreenNotifier2D" to="." method="_on_VisibilityNotifier2D_screen_exited"]

@@ -5,7 +5,7 @@ extends GameModeRule
 # (usa_seed_do_dia true; a seed entra na Stage em T5) e nenhum icone de power-up nasce, com qualquer raridade.
 # O resultado do dia nunca vai ao best_score_* do modo — grava_recorde false: o recorde proprio vive no
 # DesafioDiarioStore, gravado ao fim da partida (T6). `pode_iniciar` (tentativa unica) e ligado por T6; a
-# pausa segue so Continuar/Opcoes (default) e a queda encerra como no Classico (default). Sem estado proprio:
+# pausa oferece Sair e nao Reiniciar (f665) e a queda encerra como no Classico (default). Sem estado proprio:
 # a mesma instancia serve a todas as partidas.
 
 func power_ups_habilitados() -> bool:
@@ -18,6 +18,11 @@ func grava_recorde() -> bool:
 
 func usa_seed_do_dia() -> bool:
 	return true
+
+
+# f665 T1: a pausa do Diario oferece Sair (default) mas nao Reiniciar: a tentativa e unica por dia.
+func permite_reiniciar_pela_pausa() -> bool:
+	return false
 
 
 # f528 T6: uma tentativa por dia UTC (ADR 0014). O ctx da Stage traz o dia vigente (DIA), o dia que ela

@@ -2,7 +2,7 @@ extends GutTest
 
 # f528 T6 (C775-C788): bloqueio de inicio, gasto da tentativa, resultado do dia e UI do menu no Diario.
 # Mesmo padrao do test_stage_diario_seed.gd: modo e relogio injetados ANTES do add_child (o _enter_tree le
-# os dois), Stage na raiz com layout fixo 180x320 e a recarga espiada pela seam `recarregar_cena` (o GUT
+# os dois), Stage na raiz com layout fixo 360x640 e a recarga espiada pela seam `recarregar_cena` (o GUT
 # nao pode trocar a cena do proprio runner; a Stage que o reload real instanciaria e simulada instanciando
 # outra com o modo persistido). O store do dia vive no caminho isolado pelo gut_pre_run (como o options
 # store): cada teste comeca com ele limpo e nenhum teste grava o user://desafio_diario.cfg real.
@@ -16,10 +16,10 @@ const STAGE_SCENE := "res://scenes/Stage.tscn"
 const DIA_BASE := 19675
 # Caminho isolado pelo gut_pre_run (nenhum teste grava o user:// real); limpo em before_each/after_each
 const CAMINHO_STORE := "user://desafio_diario_test_suite.cfg"
-const VISIVEL := Vector2(180.0, 320.0)
-const SAFE := Rect2(0.0, 0.0, 180.0, 320.0)
-const X_QUEDA := 20.0
-const Y_QUEDA := 360.0
+const VISIVEL := Vector2(360.0, 640.0)
+const SAFE := Rect2(0.0, 0.0, 360.0, 640.0)
+const X_QUEDA := 40.0
+const Y_QUEDA := 720.0
 
 var _modo_original: StringName
 var _dia_inicial_original: int
@@ -159,16 +159,41 @@ func test_C777_segunda_tentativa_acao_jump_nao_inicia() -> void:
 	_liberar(stage)
 
 
-# C778: 2a tentativa — o toque no fundo (caminho do _input) nao inicia a partida.
+# C778: 2a tentativa — o toque no fundo nao inicia a partida.
 func test_C778_segunda_tentativa_toque_no_fundo_nao_inicia() -> void:
 	_store().gastar_tentativa(DIA_BASE)
 	var stage := _stage_diario(DIA_BASE)
-	var toque := InputEventScreenTouch.new()
-	toque.pressed = true
-	toque.position = Vector2(90.0, 200.0)
-	stage._input(toque)
-	assert_false(stage.started, "C778: 2a tentativa: o toque no fundo (_input) nao inicia")
+	await _toque_real(stage, true, Vector2(180.0, 400.0))
+	await _toque_real(stage, false, Vector2(180.0, 400.0))
+	assert_false(stage.started, "C778: 2a tentativa: o toque no fundo nao inicia")
 	assert_eq(_recargas.size(), 0, "C778: dia ja jogado: nenhuma recarga pedida")
+	_liberar(stage)
+
+
+# C1134: o toque sobre o Play desabilitado ("Ja jogado hoje") nao inicia a partida.
+func test_c1134_toque_sobre_o_play_desabilitado_do_diario_nao_inicia() -> void:
+	_store().gastar_tentativa(DIA_BASE)
+	var stage := _stage_diario(DIA_BASE)
+	assert_true(stage.playbutton.disabled, "fixture: o Play do Diario ja jogado esta desabilitado")
+	var centro_play: Vector2 = stage.playbutton.get_global_rect().get_center()
+	await _toque_real(stage, true, centro_play)
+	# Janela raiz do GUT headless nao faz o hit-test da GUI: o toque no Play vira o button_down emitido pelo botao
+	stage.playbutton.button_down.emit()
+	await _toque_real(stage, false, centro_play)
+	assert_false(stage.started, "C1134: o toque no Play desabilitado nao inicia")
+	assert_eq(_recargas.size(), 0, "C1134: dia ja jogado: nenhuma recarga pedida")
+	_liberar(stage)
+
+
+# C1134: a acao `jump` no Diario ja jogado segue sem iniciar a partida (comportamento de antes da f560).
+func test_c1134_acao_jump_no_diario_ja_jogado_segue_sem_iniciar() -> void:
+	_store().gastar_tentativa(DIA_BASE)
+	var stage := _stage_diario(DIA_BASE)
+	Input.action_press("jump")
+	stage._process(0.016)
+	Input.action_release("jump")
+	assert_false(stage.started, "C1134: jump no Diario ja jogado nao inicia")
+	assert_eq(_recargas.size(), 0, "C1134: nenhuma recarga pedida")
 	_liberar(stage)
 
 
@@ -183,7 +208,7 @@ func test_C779_play_desabilitado_com_texto_do_dia_seguindo_o_predicado_nos_dois_
 	assert_eq(stage.playbutton.text, "Ja jogado hoje", "C779: com o texto do dia (D3)")
 	assert_eq(stage.playbutton.disabled, not stage._pode_iniciar(), "C779: o estado do botao e o mesmo predicado da acao")
 	var largura_texto: float = stage.playbutton.get_theme_font("font").get_string_size(
-		"Ja jogado hoje", HORIZONTAL_ALIGNMENT_LEFT, -1, 16
+		"Ja jogado hoje", HORIZONTAL_ALIGNMENT_LEFT, -1, 32
 	).x
 	assert_true(
 		largura_texto <= stage.playbutton.size.x,
@@ -321,9 +346,8 @@ func test_C785_relogio_invalido_nada_inicia_e_play_desabilitado_com_texto_do_dia
 	stage._process(0.016)
 	Input.action_release("jump")
 	assert_false(stage.started, "C785: a acao jump nao inicia")
-	var toque := InputEventScreenTouch.new()
-	toque.pressed = true
-	stage._input(toque)
+	await _toque_real(stage, true, Vector2(180.0, 400.0))
+	await _toque_real(stage, false, Vector2(180.0, 400.0))
 	assert_false(stage.started, "C785: o toque no fundo nao inicia")
 	assert_eq(_inicios, 0, "C785: nenhum evento partida_iniciada")
 	assert_eq(_recargas.size(), 0, "C785: relogio invalido nao pede recarga")
@@ -333,10 +357,21 @@ func test_C785_relogio_invalido_nada_inicia_e_play_desabilitado_com_texto_do_dia
 # C786: Classico/Puro/Tempo/Zen — _pode_iniciar() verdadeiro e inicio como hoje (regressao nas tres
 # entradas: Play, acao jump do _process, toque do _input).
 func test_C786_classico_puro_tempo_zen_pode_iniciar_verdadeiro_e_as_tres_entradas_iniciam() -> void:
-	_modo_inicia_como_hoje(GameModes.ID_CLASSICO)
-	_modo_inicia_como_hoje(GameModes.ID_PURO)
-	_modo_inicia_como_hoje(GameModes.ID_TEMPO)
-	_modo_inicia_como_hoje(GameModes.ID_ZEN)
+	await _modo_inicia_como_hoje(GameModes.ID_CLASSICO)
+	await _modo_inicia_como_hoje(GameModes.ID_PURO)
+	await _modo_inicia_como_hoje(GameModes.ID_TEMPO)
+	await _modo_inicia_como_hoje(GameModes.ID_ZEN)
+
+
+# Toque entregue pela cadeia real de entrada (o Play e um Button: o toque nele emula o clique)
+func _toque_real(stage: Node, pressionado: bool, pos: Vector2) -> void:
+	var toque := InputEventScreenTouch.new()
+	toque.index = 0
+	toque.pressed = pressionado
+	toque.position = pos
+	Input.parse_input_event(toque)
+	Input.flush_buffered_events()
+	await wait_frames(2)
 
 
 # As tres entradas de inicio no modo pedido, uma Stage por entrada (started nao volta a false)
@@ -356,10 +391,9 @@ func _modo_inicia_como_hoje(id: StringName) -> void:
 	assert_true(por_jump.started, "C786: %s: a acao jump inicia como hoje" % nome)
 	_liberar(por_jump)
 	var por_toque := _stage_de_modo(id)
-	var toque := InputEventScreenTouch.new()
-	toque.pressed = true
-	por_toque._input(toque)
-	assert_true(por_toque.started, "C786: %s: o toque no fundo inicia como hoje" % nome)
+	# Janela raiz do GUT headless nao faz o hit-test da GUI: o toque no Play e o button_down emitido pelo botao
+	por_toque.playbutton.button_down.emit()
+	assert_true(por_toque.started, "C786: %s: o toque no Play inicia como hoje" % nome)
 	_liberar(por_toque)
 
 
@@ -387,13 +421,17 @@ func test_C787_best_do_menu_mostra_resultado_do_dia_reavaliado_na_troca_de_modo_
 	_liberar(stage)
 
 
-# C788: pausa no Diario — so Continuar/Opcoes (permite_sair_pela_pausa false): o botao Sair fica invisivel
-# e a acao de sair nao faz nada (arvore segue pausada). Contra-prova no Zen (permite_sair true): o mesmo
-# overlay mostra o botao e a acao de sair despausa e recarrega — o teste nao e vacuo.
-func test_C788_pausa_no_diario_so_continuar_e_opcoes_sem_botao_sair() -> void:
-	assert_false(
+# C788 (f665 T1): pausa no Diario — a regra oferece Sair e nao Reiniciar: o botao Sair aparece e a acao de
+# sair despausa e recarrega (sem gravar resultado). Contra-prova no Zen (mesma oferta de Sair): o mesmo
+# overlay e o mesmo efeito — o teste nao e vacuo. O Reiniciar so aparece no overlay a partir da T2.
+func test_C788_pausa_no_diario_oferece_sair_e_nao_reiniciar_no_nivel_da_regra() -> void:
+	assert_true(
 		GameModes.diario().regra.permite_sair_pela_pausa(),
-		"fixture: o Diario nao permite sair pela pausa (D8)"
+		"C788: o Diario oferece Sair pela pausa"
+	)
+	assert_false(
+		GameModes.diario().regra.permite_reiniciar_pela_pausa(),
+		"C788: o Diario nao oferece Reiniciar pela pausa"
 	)
 	var stage := _stage_diario(DIA_BASE)
 	stage._on_Play_button_down()
@@ -405,18 +443,20 @@ func test_C788_pausa_no_diario_so_continuar_e_opcoes_sem_botao_sair() -> void:
 	var segue_pausada := get_tree().paused
 	get_tree().paused = false
 	assert_eq(arvore_pausada, true, "fixture: a arvore pausou com a partida em curso")
-	assert_false(permite_diario, "C788: no Diario o overlay nao permite Sair")
-	assert_eq(rect_diario.size, Vector2.ZERO, "C788: no Diario o botao Sair nao ocupa area (oculto)")
-	assert_eq(segue_pausada, true, "C788: a acao de sair nao faz nada no Diario (arvore segue pausada)")
-	assert_eq(_recargas.size(), 0, "C788: nenhum pedido de recarga pelo Sair no Diario")
+	assert_true(permite_diario, "C788: no Diario o overlay permite Sair")
+	assert_gt(rect_diario.size.x, 0.0, "C788: no Diario o botao Sair ocupa area (visivel)")
+	assert_eq(segue_pausada, false, "C788: a acao de sair despausa a arvore no Diario")
+	assert_eq(_recargas.size(), 1, "C788: o Sair no Diario pede a recarga da Stage")
+	assert_false(_store().tentativa_disponivel(DIA_BASE), "C788: a tentativa do dia segue gasta (Sair nao devolve)")
+	assert_eq(_store().resultado_do(DIA_BASE), 0, "C788: Sair no Diario nao grava resultado")
 	_liberar(stage)
 	# contra-prova no Zen: o mesmo overlay mostra o botao e a acao de sair vale
 	var zen := _stage_de_modo(GameModes.ID_ZEN)
 	zen._on_Play_button_down()
 	assert_true(zen._pausar(), "fixture: a pausa abriu o overlay no Zen")
-	assert_true(zen.pause_overlay.permite_sair, "fixture: no Zen (permite_sair true) o botao Sair aparece")
+	assert_true(zen.pause_overlay.permite_sair, "fixture: no Zen o botao Sair aparece")
 	assert_gt(zen.pause_overlay.rect_sair().size.x, 0.0, "fixture: no Zen o botao Sair ocupa area")
 	zen._sair_da_pausa()
 	assert_eq(get_tree().paused, false, "fixture: no Zen a acao de sair despausa")
-	assert_eq(_recargas.size(), 1, "fixture: no Zen a saida pede a recarga da Stage")
+	assert_eq(_recargas.size(), 2, "fixture: no Zen a saida pede a recarga da Stage")
 	_liberar(zen)

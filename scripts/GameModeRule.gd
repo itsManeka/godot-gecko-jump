@@ -50,10 +50,16 @@ func tem_relogio() -> bool:
 	return false
 
 
-# f527 T6: se o overlay de pausa oferece saida da partida (botao Sair: despausa e volta ao menu sem
-# gravar nada). false = o overlay segue so com Continuar/Opcoes; o Zen permite.
+# f527 T6 / f665 T1: se o overlay de pausa oferece saida da partida (botao Sair: despausa e volta ao menu).
+# Default true: todo modo oferece Sair, inclusive o Diario.
 func permite_sair_pela_pausa() -> bool:
-	return false
+	return true
+
+
+# f665 T1: se o overlay de pausa oferece Reiniciar (recria a partida no mesmo modo). Default true; o Diario
+# nega (tentativa unica por dia).
+func permite_reiniciar_pela_pausa() -> bool:
+	return true
 
 
 # f528 T4: se a partida pode ser iniciada com o ctx vigente (default neutro: sempre pode, como hoje).

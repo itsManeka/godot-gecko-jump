@@ -1,14 +1,20 @@
-[gd_scene load_steps=12 format=2]
+[gd_scene load_steps=15 format=2]
 
 [ext_resource path="res://scenes/Player.tscn" type="PackedScene" id=1]
 [ext_resource path="res://scenes/ScrollLevel.tscn" type="PackedScene" id=2]
 [ext_resource path="res://scenes/Stage.gd" type="Script" id=3]
-[ext_resource path="res://fonts/alterebro-pixel-font.ttf" type="FontFile" id=4]
-[ext_resource path="res://ressources/Button.tres" type="StyleBox" id=5]
+[ext_resource path="res://fonts/m5x7.ttf" type="FontFile" id=4]
+[ext_resource path="res://assets/ui/logo.png" type="Texture2D" id=5]
 [ext_resource path="res://sounds/lose.wav" type="AudioStream" id=6]
+[ext_resource path="res://sounds/land_point.wav" type="AudioStream" id=7]
+[ext_resource path="res://sounds/stage_up.wav" type="AudioStream" id=8]
+[ext_resource path="res://sounds/platform_break.wav" type="AudioStream" id=9]
+[ext_resource path="res://sounds/powerup_collect.wav" type="AudioStream" id=10]
+[ext_resource path="res://sounds/powerup_expire.wav" type="AudioStream" id=11]
+[ext_resource path="res://sounds/second_chance_save.wav" type="AudioStream" id=12]
 
 [sub_resource type="RectangleShape2D" id=1]
-size = Vector2( 180, 20 )
+size = Vector2( 360, 40 )
 
 [sub_resource type="Animation" id=2]
 resource_name = "lose_animation"
@@ -23,7 +29,7 @@ tracks/0/keys = {
 "times": PackedFloat32Array( 0, 0.4, 1.1, 1.5 ),
 "transitions": PackedFloat32Array( 1, 1, 1, 1 ),
 "update": 0,
-"values": [ Vector2( 0, 0 ), Vector2( 0, -160 ), Vector2( 0, -160 ), Vector2( 0, 0 ) ]
+"values": [ Vector2( 0, 0 ), Vector2( 0, -320 ), Vector2( 0, -320 ), Vector2( 0, 0 ) ]
 }
 tracks/1/type = "method"
 tracks/1/path = NodePath(".")
@@ -48,13 +54,13 @@ script = ExtResource( 3 )
 [node name="Node2D" type="Node2D" parent="."]
 
 [node name="Player" parent="Node2D" instance=ExtResource( 1 )]
-position = Vector2( 95.4619, 168.452 )
+position = Vector2( 190.9238, 336.904 )
 
 [node name="CheckPlayer" type="Area2D" parent="."]
 collision_layer = 0
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="CheckPlayer"]
-position = Vector2( 90, 330 )
+position = Vector2( 180, 660 )
 shape = SubResource( 1 )
 
 [node name="AnimationPlayer" type="AnimationPlayer" parent="."]
@@ -62,15 +68,24 @@ anims/lose_animation = SubResource( 2 )
 
 [node name="CanvasLayer" type="CanvasLayer" parent="."]
 
+[node name="Logo" type="TextureRect" parent="CanvasLayer"]
+mouse_filter = 2
+offset_left = 24.0
+offset_top = 42.0
+offset_right = 336.0
+offset_bottom = 138.0
+focus_mode = 0
+texture = ExtResource( 5 )
+
 [node name="Pontos" type="Label" parent="CanvasLayer"]
-offset_left = 41.1225
-offset_top = -4.0
-offset_right = 178.122
-offset_bottom = 26.0
+offset_left = 82.245
+offset_top = -8.0
+offset_right = 356.244
+offset_bottom = 52.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
-theme_override_constants/outline_size = 2
+theme_override_constants/outline_size = 4
 theme_override_fonts/font = ExtResource( 4 )
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 64
 text = "0"
 horizontal_alignment = 2
 __meta__ = {
@@ -78,40 +93,36 @@ __meta__ = {
 }
 
 [node name="Play" type="Button" parent="CanvasLayer"]
-offset_left = 62.0
-offset_top = 147.0
-offset_right = 118.0
-offset_bottom = 177.0
-theme_override_styles/hover = ExtResource( 5 )
-theme_override_styles/pressed = ExtResource( 5 )
-theme_override_styles/focus = ExtResource( 5 )
-theme_override_styles/disabled = ExtResource( 5 )
-theme_override_styles/normal = ExtResource( 5 )
+offset_left = 56.0
+offset_top = 158.0
+offset_right = 304.0
+offset_bottom = 230.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
-theme_override_constants/outline_size = 1
+theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource( 4 )
-theme_override_font_sizes/font_size = 32
+theme_override_font_sizes/font_size = 64
 text = "Play"
 __meta__ = {
 "_edit_use_anchors_": false
 }
 
-[node name="FaixaPlacar" type="ColorRect" parent="CanvasLayer"]
+[node name="FaixaPlacar" type="Panel" parent="CanvasLayer"]
 mouse_filter = 2
-offset_top = 230.0
-offset_right = 180.0
-offset_bottom = 265.0
+offset_left = 16.0
+offset_top = 314.0
+offset_right = 344.0
+offset_bottom = 398.0
 focus_mode = 0
-color = Color( 0, 0, 0, 0.6 )
 
 [node name="Last" type="Label" parent="CanvasLayer"]
-offset_top = 230.0
-offset_right = 180.0
-offset_bottom = 247.0
+offset_left = 24.0
+offset_top = 320.0
+offset_right = 336.0
+offset_bottom = 354.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
-theme_override_constants/outline_size = 1
+theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource( 4 )
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 32
 text = "Ultima pontuacao: 10"
 horizontal_alignment = 1
 __meta__ = {
@@ -119,13 +130,14 @@ __meta__ = {
 }
 
 [node name="Best" type="Label" parent="CanvasLayer"]
-offset_top = 248.0
-offset_right = 180.0
-offset_bottom = 265.0
+offset_left = 24.0
+offset_top = 358.0
+offset_right = 336.0
+offset_bottom = 392.0
 theme_override_colors/font_outline_color = Color( 0, 0, 0, 1 )
-theme_override_constants/outline_size = 1
+theme_override_constants/outline_size = 2
 theme_override_fonts/font = ExtResource( 4 )
-theme_override_font_sizes/font_size = 16
+theme_override_font_sizes/font_size = 32
 text = "Melhor pontuacao: 10"
 horizontal_alignment = 1
 __meta__ = {
@@ -134,6 +146,31 @@ __meta__ = {
 
 [node name="LoseAudio" type="AudioStreamPlayer" parent="."]
 stream = ExtResource( 6 )
+bus = &"SFX"
+
+[node name="LandPointAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 7 )
+bus = &"SFX"
+max_polyphony = 2
+
+[node name="StageUpAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 8 )
+bus = &"SFX"
+
+[node name="PlatformBreakAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 9 )
+bus = &"SFX"
+
+[node name="PowerUpCollectAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 10 )
+bus = &"SFX"
+
+[node name="PowerUpExpireAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 11 )
+bus = &"SFX"
+
+[node name="SecondChanceSaveAudio" type="AudioStreamPlayer" parent="."]
+stream = ExtResource( 12 )
 bus = &"SFX"
 [connection signal="body_exited" from="CheckPlayer" to="." method="_on_CheckPlayer_body_exited"]
 [connection signal="button_down" from="CanvasLayer/Play" to="." method="_on_Play_button_down"]

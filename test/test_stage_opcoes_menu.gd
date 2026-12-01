@@ -1,11 +1,11 @@
 extends GutTest
 
-# Origem menu da tela de Opcoes na Stage real: botao Opcoes entre Play e Last, inicio suspenso com a tela aberta,
+# Origem menu da tela de Opcoes na Stage real: botao Opcoes abaixo do Play, inicio suspenso com a tela aberta,
 # Voltar devolve o menu com foco no botao. Valores de layout do handoff (secao 11), nunca recalculados da implementacao.
 const STAGE_SCENE := "res://scenes/Stage.tscn"
-const VISIVEL := Vector2(180.0, 320.0)
-const SAFE_TOTAL := Rect2(0.0, 0.0, 180.0, 320.0)
-const SAFE_COM_TOPO := Rect2(0.0, 20.0, 180.0, 294.0)
+const VISIVEL := Vector2(360.0, 640.0)
+const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
+const SAFE_COM_TOPO := Rect2(0.0, 40.0, 360.0, 588.0)
 
 
 var _modo_original: TouchMode.Modo = TouchMode.padrao()
@@ -83,9 +83,7 @@ func test_com_a_tela_aberta_jump_e_toque_nao_iniciam() -> void:
 	await wait_process_frames(3)
 	assert_false(stage.started, "jump nao inicia com a tela aberta")
 	Input.action_release("jump")
-	stage._input(_toque(true, Vector2(20.0, 100.0)))
-	assert_false(stage.started, "toque na Stage nao inicia com a tela aberta")
-	await _toque_real(true, Vector2(20.0, 100.0))
+	await _toque_real(true, Vector2(40.0, 200.0))
 	assert_false(stage.started, "toque real nao inicia com a tela aberta")
 
 
@@ -108,7 +106,7 @@ func test_voltar_restaura_o_menu_com_foco_no_botao_e_o_inicio_volta() -> void:
 func test_toque_real_em_ver_tutorial_abre_o_tutorial_reaberto_sem_iniciar() -> void:
 	var stage := await _novo_stage()
 	_abrir_pelo_botao(stage)
-	assert_true(stage.options_screen.rect_ver_tutorial() == Rect2(34, 218, 112, 32), "Ver tutorial y[218,250] em 180x320")
+	assert_true(stage.options_screen.rect_ver_tutorial() == Rect2(68, 424, 224, 56), "Ver tutorial y[424,480] em 360x640")
 	var centro: Vector2 = stage.options_screen.rect_ver_tutorial().get_center()
 	await _toque_real(true, centro)
 	await _toque_real(false, centro)
@@ -155,24 +153,23 @@ func test_botao_some_ao_iniciar_e_nao_aparece_apos_a_derrota() -> void:
 	assert_false(stage.options_screen.esta_aberta(), "tela nao abre com a partida iniciada")
 
 
-func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_play_e_last() -> void:
+func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_o_play() -> void:
 	var stage := await _novo_stage()
 	var r: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(r.position, Vector2(46.0, 189.0), "origem em 180x320")
-	assert_eq(r.end, Vector2(134.0, 213.0), "fim em 180x320")
-	assert_eq(r.position.y - 173.0, 16.0, "folga ate o Play")
-	assert_eq(230.0 - r.end.y, 17.0, "folga ate o Last")
-	var play := Rect2(stage.playbutton.offset_left, stage.playbutton.offset_top, 56.0, 26.0)
+	assert_eq(r.position, Vector2(32.0, 356.0), "origem em 360x640")
+	assert_eq(r.end, Vector2(328.0, 408.0), "fim em 360x640")
+	assert_eq(r.position.y - 344.0, 12.0, "folga ate o Play (y 272..344)")
+	var play := Rect2(32.0, 272.0, 296.0, 72.0)
 	assert_false(r.intersects(play), "sem sobrepor o Play")
-	var last := Rect2(0.0, stage.lastscore.offset_top, 180.0, 17.0)
-	assert_false(r.intersects(last), "sem sobrepor o Last")
+	var card := Rect2(16.0, 548.0, 328.0, 84.0)
+	assert_false(r.intersects(card), "sem sobrepor o card do placar")
 	var hint: TouchHint = stage.touch_hint
-	assert_false(r.intersects(hint.rect_bloco(TouchHint.Lado.ESQUERDA)), "sem sobrepor a dica esquerda")
-	assert_false(r.intersects(hint.rect_bloco(TouchHint.Lado.DIREITA)), "sem sobrepor a dica direita")
+	# A dica de toque (so durante a partida) nunca coexiste com o botao Opcoes: no menu ela nao aparece
+	assert_false(hint.visible, "dica de toque oculta no menu, onde o botao Opcoes esta")
 	stage.apply_layout(VISIVEL, SAFE_COM_TOPO)
 	var rs: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(rs.position, Vector2(46.0, 209.0), "origem com s_top 20")
-	assert_eq(rs.end, Vector2(134.0, 233.0), "fim com s_top 20")
+	assert_eq(rs.position, Vector2(32.0, 344.0), "origem com s_top 40")
+	assert_eq(rs.end, Vector2(328.0, 396.0), "fim com s_top 40")
 
 
 func test_toque_no_retangulo_do_botao_nao_inicia_a_partida() -> void:
@@ -229,8 +226,10 @@ func test_espaco_real_com_foco_no_botao_inicia_a_partida() -> void:
 func test_ui_down_leva_o_foco_para_opcoes_e_ui_accept_abre_a_tela() -> void:
 	var stage := await _novo_stage()
 	assert_false(stage.opcoes_botao.tem_foco(), "foco inicial no Play")
+	assert_false(stage.modo_botao.tratar_evento(_acao("ui_down")), "ui_down do Play nao e do Modo (vai ao Opcoes)")
+	assert_false(stage.modo_botao.tem_foco(), "Modo nao toma o foco do ui_down do Play")
 	var consumido: bool = stage.opcoes_botao.tratar_evento(_acao("ui_down"))
-	assert_true(consumido, "ui_down consumido")
+	assert_true(consumido, "ui_down do Play consumido pelo Opcoes")
 	assert_true(stage.opcoes_botao.tem_foco(), "foco em Opcoes")
 	assert_eq(stage.opcoes_botao.texto(), "> Opcoes", "marcador > no botao")
 	assert_false(stage.options_screen.esta_aberta(), "ainda nao abriu")

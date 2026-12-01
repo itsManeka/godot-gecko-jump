@@ -17,13 +17,17 @@ _Um jogo de plataforma colorido e dinâmico desenvolvido em Godot Engine!_
 
 ### 🎯 Objetivo
 
-- **Pular apenas nas plataformas da mesma cor** que o Gecko
+- **Pular apenas nas plataformas da mesma cor** que o Gecko — cada cor tem também um padrão próprio (mel e flores,
+  grama, gelo e cristais, cobertura e cogumelos), para dar para jogar sem depender só da cor
 - **Ganhar pontos** a cada plataforma nova que tocar
 - **Mudar de cor automaticamente** após cada pulo bem-sucedido — a cor nova sempre existe numa plataforma da linha de cima
 - **Sobreviver** o máximo de tempo possível descendo pelas plataformas
 - **Aguentar a dificuldade**: com o tempo as plataformas ficam mais estreitas e, mais adiante, desmoronam pouco depois
-  do pouso (tremem antes de cair); no estagio mais alto algumas trocam de cor sozinhas, piscando na proxima cor logo
+  do pouso (tremem e racham antes de cair em pedaços); no estagio mais alto algumas trocam de cor sozinhas, piscando na proxima cor logo
   antes da troca (enquanto o gecko esta em cima, a cor fica parada); mais adiante, as linhas passam a andar em velocidades diferentes e algumas plataformas oscilam para os lados
+- **Ver o cenário mudar**: cada estágio tem seu fundo em parallax (floresta e cachoeira, céu azul e nuvens, pôr do sol,
+  noite estrelada com aurora), que passa para o seguinte num esmaecimento quando o estágio sobe; no Zen o cenário é
+  sorteado e fica o mesmo a partida inteira
 - **Bater o recorde**: a maior pontuação fica salva e continua lá quando você abre o jogo de novo
 
 ## 🎮 Controles
@@ -47,16 +51,23 @@ No celular, uma dica discreta mostra como jogar no modo escolhido na primeira pa
 A partida também pausa sozinha quando a janela ou a aba perde o foco, ou quando o app vai para segundo plano. Para
 voltar, use **Continuar**, `Esc` ou `P`. No desktop, o botão de pausa e o menu de pausa também aceitam clique do mouse.
 
+Na pausa há **Continuar**, **Reiniciar**, **Opções** e **Sair**. **Reiniciar** começa uma partida nova no mesmo modo, sem
+passar pelo menu. **Sair** volta ao menu. Nos modos Clássico, Puro e Contra o tempo, sair ou reiniciar grava o recorde
+com os pontos da partida, sem som de derrota; no Zen não grava nada. No Desafio diário não há **Reiniciar** (a tentativa
+já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
+
 **Opções** (botão no menu inicial, entre Play e Last, ou no menu de pausa): volume da música e dos efeitos sonoros, de
 0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
 ficam salvos e continuam valendo quando você abre o jogo de novo.
 No menu, `↓` leva o foco até **Opções** e `Enter` abre a tela.
 
-Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou em **Pular**). Para vê-lo de novo,
+Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou em **Pular**). Ele mostra o gecko e as
+plataformas do jogo, cada cor com a sua marca e o nome escrito, então dá para ler sem depender da cor. Para vê-lo de novo,
 use **Opções > Ver tutorial**.
 
-No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
+No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Cada modo tem uma ilustração
+própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
 
 ## ⚡ Modos e Power-ups
 
@@ -67,8 +78,8 @@ No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela 
 | **Clássico** | A partida de sempre: pule, suba o máximo que puder e não caia. |
 | **Puro** | O Clássico sem power-ups: só você, o pulo e a cor. |
 | **Contra o tempo** | Pontue o máximo antes do relógio zerar (60 s). |
-| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem Best. Na pausa, o botão **Sair** volta ao menu. |
-| **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups. |
+| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem Best. |
+| **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups e sem **Reiniciar** na pausa. |
 
 Cada modo guarda o seu próprio recorde (o melhor pouso), menos o Zen, que não grava recorde, e o Desafio diário, que
 guarda só o resultado do dia.
@@ -118,8 +129,8 @@ Para gerar a versão web (sem threads):
 
 - **Engine:** Godot Engine 4.7.2
 - **Linguagem:** GDScript
-- **Resolução:** retrato, 180 px de largura e altura que acompanha a tela do aparelho (mínimo 320), com escala inteira para manter o pixel quadrado; em janela mais larga (desktop, navegador), a área de jogo fica centralizada com barras laterais
-- **Áudio:** Efeitos sonoros integrados
+- **Resolução:** retrato, 360 px de largura e altura que acompanha a tela do aparelho (mínimo 640), com escala inteira para manter o pixel quadrado; em janela mais larga (desktop, navegador), a área de jogo fica centralizada com barras laterais
+- **Áudio:** efeitos sonoros retrô no bus `SFX` (pulo, derrota, pouso que pontua, subida de estágio, plataforma que racha e cai, power-ups e cliques e foco de menu), todos autorais e reproduzíveis (`sounds/*.sfx.json`), com licença em `sounds/LICENSES.md`
 
 ## 📁 Estrutura do Projeto
 
@@ -137,7 +148,7 @@ godot-gecko-jump/
 
 ## 📱 Compatibilidade
 
-A tela é pensada para celular (retrato, 180 px de largura) e o jogo aceita toque (dois modos), além de teclado.
+A tela é pensada para celular (retrato, 360 px de largura) e o jogo aceita toque (dois modos), além de teclado.
 
 **Requisitos:**
 
@@ -185,8 +196,12 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
 - `?seed=<numero>` no `path` do roteiro fixa o sorteio de cores e plataformas. Todo roteiro leva uma seed.
 - `?semderrota=1` liga o modo sem derrota (plataformas na cor inicial e paradas, sem desmoronar; a largura do estagio
   vale; a queda pela borda ainda encerra a partida), usado pelos roteiros `retrato-pontua-1080x2772.smoke.json` (conferir que o gecko pontua),
-  `estagio.smoke.json` (conferir que a dificuldade sobe) e pelos roteiros longos (`gecko` e os `retrato-*` de cada
-  tamanho), para o gecko nao morrer por cor errada entre os pulos (#39).
+  `estagio.smoke.json` (conferir que a dificuldade sobe), pelos roteiros longos (`gecko` e os `retrato-*` de cada
+  tamanho) e pelos de gesto (`toque`, `toque-modo-{a,b}`, `pausa-foco`), para o gecko nao morrer por cor errada entre
+  os pulos (#39) nem por scroll quando a CPU esta disputada.
+- `toque.smoke.json` joga a partida so por toque (`tap` no Play, `tap` e `hold` na metade direita, cada um conferido
+  por `player.y`); `pausa-foco.smoke.json` esconde a aba (`hidden`) e tira o foco da janela (`blur`), confere com
+  rajadas `"still": true` que o jogo pausa e continua pausado com o foco de volta, e so retoma com Continuar.
 - `?progresso=<0 a 1>` comeca a partida no ponto da curva de dificuldade indicado (valor invalido vale 0), usado pelos
   roteiros `estagio.smoke.json` e `estagio-alto.smoke.json` (estagio 3, plataformas estreitas e que trocam de cor; o
   roteiro tira um print antes e outro depois de uma troca e aceita o fim da partida por queda, que o modo sem derrota
@@ -250,6 +265,15 @@ Plano e fases: [`docs/planejamento-implementacao.md`](docs/planejamento-implemen
 
 Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - uma game jam focada em mecânicas baseadas em cores.
 
+### 🎵 Música, fontes e sons
+
+- **Música:** Juhani Junkala, pack [Chiptune Adventures](https://opengameart.org/content/4-chiptunes-adventure), licença
+  [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domínio público, sem atribuição obrigatória). Uma faixa
+  por bioma; detalhes em [`sounds/LICENSES.md`](sounds/LICENSES.md).
+- **Fonte pixel:** m5x7, de Daniel Linssen (managore), disponível em [managore.itch.io/m5x7](https://managore.itch.io/m5x7),
+  licença CC0 1.0. Detalhes em [`fonts/LICENSES.md`](fonts/LICENSES.md).
+- **Efeitos sonoros:** autorais, feitos para o jogo; licença em [`sounds/LICENSES.md`](sounds/LICENSES.md).
+
 ### 👨‍💻 Autor
 
 **Emanuel Ozorio**
@@ -276,6 +300,9 @@ Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - u
 - **Handle the difficulty**: over time platforms get narrower and, later on, crumble shortly after you land (they shake
   before falling); at the highest stage some of them change color on their own, flashing the next color right before
   the change (while the gecko stands on one, its color holds); further on, the lines start moving at different speeds and some platforms sway sideways
+- **Watch the scenery change**: each stage has its own parallax background (forest and waterfall, blue sky and clouds,
+  sunset, starry night with aurora) that fades into the next when the stage goes up; in Zen the scenery is drawn at
+  random and stays for the whole run
 - **Beat your best score**: it is saved and still there the next time you open the game
 
 ### 🎮 Controls
@@ -299,16 +326,23 @@ On phones, a subtle hint shows how to play the chosen mode in the first match an
 The match also pauses on its own when the window or tab loses focus, or when the app goes to the background. To resume,
 use **Continuar**, `Esc` or `P`. On desktop, the pause button and the pause menu also accept mouse clicks.
 
+The pause screen has **Continuar**, **Reiniciar**, **Opcoes** and **Sair**. **Reiniciar** starts a new match in the same mode,
+without going through the menu. **Sair** goes back to the menu. In Classico, Puro and Contra o tempo, leaving or restarting
+records the score of the match, with no defeat sound; in Zen it records nothing. In the Desafio diario there is no
+**Reiniciar** (the attempt is already spent on Play), and **Sair** goes back to the menu without recording: the day's result stays at 0.
+
 **Options** (button on the start menu, between Play and Last, or in the pause menu): music and sound effects volume,
 from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
 **Sensibilidade** (sensitivity) setting also shows up (0.5x to 2x; higher = a smaller gesture is enough). Volumes,
 mode and sensitivity are saved and still apply the next time you open the game.
 On the menu, `↓` moves the focus to **Opcoes** and `Enter` opens the screen.
 
-In the first match, a card shows the controls and fades out on the first landing (or on **Pular**). To see it again,
-use **Opcoes > Ver tutorial**.
+In the first match, a card shows the controls and fades out on the first landing (or on **Pular**). It shows the gecko
+and the game's platforms, each color with its own mark and written name, so it reads without relying on color. To see
+it again, use **Opcoes > Ver tutorial**.
 
-On the start menu, the **Modo: <name>** button (just above **Play**) opens the modes screen. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
+On the start menu, the **Modo: <name>** button (just above **Play**) opens the modes screen. Each mode has its own
+illustration and its full description. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
 
 ### ⚡ Modes and Power-ups
 
@@ -319,8 +353,8 @@ On the start menu, the **Modo: <name>** button (just above **Play**) opens the m
 | **Classico** | The usual run: jump, climb as high as you can and do not fall. |
 | **Puro** | Classico without power-ups: just you, the jump and the color. |
 | **Contra o tempo** | Score as much as you can before the clock runs out (60 s). |
-| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no Best. In the pause screen, the **Sair** button goes back to the menu. |
-| **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups. |
+| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no Best. |
+| **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups and no **Reiniciar** in the pause. |
 
 Each mode keeps its own best score (your best landing), except Zen, which does not keep one, and Desafio diario,
 which only keeps the result of the day.
@@ -410,7 +444,7 @@ more, 4 by default) must end within 1500 ms of Play (`wait` + `(shots-1)*every`)
 
 ### 📱 Compatibility
 
-The screen is designed for phones (portrait, 180 px wide) and the game accepts touch (two modes) as well as a keyboard.
+The screen is designed for phones (portrait, 360 px wide) and the game accepts touch (two modes) as well as a keyboard.
 
 **Requirements:**
 

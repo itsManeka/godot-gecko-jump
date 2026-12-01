@@ -1,5 +1,9 @@
 # Handoff de design: power-ups e modos de jogo (mockups em 180 px)
 
+> Estado atual: o fundo de botao `#5b8a4a` de `ressources/Button.tres` foi substituido pelo kit texturizado de UI
+> (`assets/ui/`, `UiHelpers.estilo_*`; secao 5.2 da [direcao de arte](direcao-de-arte.md)) e o `Button.tres` nao existe
+> mais. As citacoes a ele abaixo valem como registro deste handoff.
+
 Design provisorio dos 3 mockups do E4: icone de power-up sobre a plataforma, duracao no HUD e seletor de modo
 (issues #16 e #17). As regras de jogo (efeito, raridade, acumulo, seed, recorde por modo) estao no
 [ADR 0014](../adr/0014-power-ups-e-modos-de-jogo.md); este documento fixa so onde cada elemento desenha, em 180 px.
@@ -18,7 +22,7 @@ area e as zonas ocupadas do [handoff de telas novas](handoff-telas-novas.md) (se
 
 ### 1.1 Fontes: 16/32 (o handoff anterior esta defasado)
 
-- Fonte: `res://fonts/alterebro-pixel-font.ttf`, a unica do projeto (`scripts/UiHelpers.gd:9`).
+- Fonte: `res://fonts/m5x7.ttf`, a unica do projeto (`scripts/UiHelpers.gd:9`).
 - Tamanhos deste handoff: **16** (texto, segundos, nome, descricao) e **32** (titulo/placar), os multiplos inteiros
   do tamanho nativo de 16 px por em (`docs/fonte-pixel-tamanho-nativo.md`; `scripts/UiHelpers.gd:9-23`).
 - O [handoff de telas novas](handoff-telas-novas.md) secao 2 usa **36/26/20** e esta defasado nisso: nenhum valor

@@ -1,10 +1,10 @@
 extends GutTest
 ## Escala de fontes da UI (multiplos do nativo, 16 e 32): import da fonte, varredura de tamanhos literais e layout.
 
-const FONTE_IMPORT: String = "res://fonts/alterebro-pixel-font.ttf.import"
+const FONTE_IMPORT: String = "res://fonts/m5x7.ttf.import"
 const STAGE: String = "res://scenes/Stage.tscn"
-const LARGURA_TELA: float = 180.0
-const ALTURA_TELA: float = 320.0
+const LARGURA_TELA: float = 360.0
+const ALTURA_TELA: float = 640.0
 
 var _re_tscn: RegEx
 var _re_override: RegEx
@@ -73,7 +73,7 @@ func test_c344_stage_tscn_tem_quatro_tamanhos_da_escala() -> void:
 	var valores: Array[int] = []
 	for m in _re_tscn.search_all(texto):
 		valores.append(int(m.get_string(1)))
-	assert_eq(valores, [32, 32, 16, 16] as Array[int], "Pontos, Play, Last, Best")
+	assert_eq(valores, [64, 64, 32, 32] as Array[int], "Pontos, Play, Last, Best")
 
 
 # C346: import da fonte com os valores provados (sem hinting nem subpixel, oversampling 1).
@@ -86,6 +86,30 @@ func test_c346_import_da_fonte_sem_hinting_nem_subpixel() -> void:
 	assert_eq(int(cfg.get_value("params", "antialiasing")), 0)
 
 
+# C1104: cada chave do import da m5x7 tem o valor provado (um assert por chave).
+func test_c1104_import_da_m5x7_mantem_cada_chave_pixel_perfeita() -> void:
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load(FONTE_IMPORT), OK, "carrega o .import da m5x7")
+	assert_eq(int(cfg.get_value("params", "antialiasing")), 0, "antialiasing = 0")
+	assert_eq(int(cfg.get_value("params", "hinting")), 0, "hinting = 0")
+	assert_eq(int(cfg.get_value("params", "subpixel_positioning")), 0, "subpixel_positioning = 0")
+	assert_almost_eq(float(cfg.get_value("params", "oversampling")), 1.0, 0.0001, "oversampling = 1.0")
+	assert_false(bool(cfg.get_value("params", "generate_mipmaps")), "generate_mipmaps = false")
+
+
+# C1105: os 4 preloads e o ext_resource da Stage apontam para a m5x7 (um assert por consumidor).
+func test_c1105_consumidores_da_fonte_apontam_para_a_m5x7() -> void:
+	var alvo := "res://fonts/m5x7.ttf"
+	assert_eq(UiHelpers.FONTE.resource_path, alvo, "UiHelpers.FONTE")
+	for caminho in ["res://scenes/ModoBotao.gd", "res://scenes/OpcoesBotao.gd", "res://scenes/TouchHint.gd"]:
+		var texto := FileAccess.get_file_as_string(caminho)
+		assert_true(texto.contains("preload(\"%s\")" % alvo), "%s precarrega a m5x7" % caminho)
+	assert_eq(ModoBotao.FONTE.resource_path, alvo, "ModoBotao.FONTE")
+	assert_eq(OpcoesBotao.FONTE.resource_path, alvo, "OpcoesBotao.FONTE")
+	assert_eq(TouchHint.FONTE.resource_path, alvo, "TouchHint.FONTE")
+	assert_true(FileAccess.get_file_as_string(STAGE).contains("[ext_resource path=\"%s\" type=\"FontFile\"" % alvo), "Stage.tscn aponta para a m5x7")
+
+
 # C347: com a fonte em 16 o texto mais longo cabe e nenhum retangulo passa da viewport.
 func test_c347_tutorial_e_dica_cabem_na_viewport_180x320() -> void:
 	var card: TutorialCard = add_child_autofree(TutorialCard.new())
@@ -94,7 +118,7 @@ func test_c347_tutorial_e_dica_cabem_na_viewport_180x320() -> void:
 	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
 		textos.append_array(TutorialCard.linhas_controle_toque(modo))
 	for t in textos:
-		assert_lte(TutorialCard.largura_texto(t), TutorialCard.LARGURA_CONTEUDO, "'%s' cabe em 148 px" % t)
+		assert_lte(TutorialCard.largura_texto(t), TutorialCard.LARGURA_CONTEUDO, "'%s' cabe em 296 px" % t)
 	var tela := Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA)
 	assert_true(tela.encloses(card.rect_fundo()), "card dentro de 180x320")
 	assert_true(tela.encloses(card.rect_pular()), "botao Pular dentro de 180x320")
@@ -135,10 +159,15 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 		assert_lte(l, (par[1] as Rect2).size.x, "'%s' cabe no botao da pausa" % par[0])
 	# f527 T6 (D5): o terceiro botao do Zen no mesmo estilo dos atuais e o rotulo cabe nele
 	pausa.definir_permite_sair(true)
-	assert_eq(pausa.rect_sair().size, Vector2(112.0, 32.0), "Sair no estilo 112x32 dos botoes atuais")
+	assert_eq(pausa.rect_sair().size, Vector2(224.0, 64.0), "Sair no estilo 224x64 dos botoes atuais")
 	assert_eq(pausa.rect_sair().size, pausa.rect_opcoes().size, "Sair do mesmo tamanho que Opcoes")
 	var l_sair := UiHelpers.FONTE.get_string_size("> Sair", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
 	assert_lte(l_sair, pausa.rect_sair().size.x, "'> Sair' cabe no botao da pausa")
+	# f665 T2: o quarto botao (Reiniciar) no mesmo estilo 224x64 e o rotulo cabe nele
+	pausa.definir_permite_reiniciar(true)
+	assert_eq(pausa.rect_reiniciar().size, Vector2(224.0, 64.0), "Reiniciar no estilo 224x64 dos botoes atuais")
+	var l_reiniciar := UiHelpers.FONTE.get_string_size("> Reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+	assert_lte(l_reiniciar, pausa.rect_reiniciar().size.x, "'> Reiniciar' cabe no botao da pausa")
 
 	var botao: OpcoesBotao = add_child_autofree(OpcoesBotao.new())
 	botao.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
@@ -159,12 +188,12 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 func test_c516_rotulo_do_toque_de_cada_nome_cabe_no_botao_e_na_tela() -> void:
 	var opcoes: OptionsScreen = add_child_autofree(OptionsScreen.new())
 	opcoes.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
-	assert_eq(opcoes.rect_toque().size.x, 112.0, "botao Toque tem 112 px de largura")
+	assert_eq(opcoes.rect_toque().size.x, 224.0, "botao Toque tem 224 px de largura")
 	assert_gt(TouchMode.NOMES.size(), 0, "ha pelo menos um nome de modo de toque")
 	for nome in TouchMode.NOMES:
 		var largura := UiHelpers.FONTE.get_string_size("> Toque: %s" % nome, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
-		assert_lte(largura, opcoes.rect_toque().size.x, "'> Toque: %s' cabe nos 112 px do botao" % nome)
-		assert_lte(largura, LARGURA_TELA, "'> Toque: %s' cabe nos 180 px da tela" % nome)
+		assert_lte(largura, opcoes.rect_toque().size.x, "'> Toque: %s' cabe nos 224 px do botao" % nome)
+		assert_lte(largura, LARGURA_TELA, "'> Toque: %s' cabe nos 360 px da tela" % nome)
 
 
 # T2 corr1: o Play da Stage usa o papel TAMANHO_BOTAO da escala.
@@ -186,7 +215,7 @@ func test_c349_ultima_e_melhor_pontuacao_de_4_digitos_cabem_em_180() -> void:
 func test_c474_bloco_das_opcoes_cabe_na_safe_area_com_e_sem_sensibilidade() -> void:
 	var casos: Array = [
 		[Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA)],
-		[Vector2(LARGURA_TELA, 400.0), Rect2(0.0, 20.0, LARGURA_TELA, 374.0)],
+		[Vector2(LARGURA_TELA, 800.0), Rect2(0.0, 40.0, LARGURA_TELA, 748.0)],
 	]
 	for caso in casos:
 		for modo in [TouchMode.Modo.B, TouchMode.Modo.A]:
@@ -195,7 +224,7 @@ func test_c474_bloco_das_opcoes_cabe_na_safe_area_com_e_sem_sensibilidade() -> v
 			var tamanho: Vector2 = caso[0]
 			var safe: Rect2 = caso[1]
 			o.aplicar_layout(tamanho, safe)
-			var altura := 311.0 if modo == TouchMode.Modo.A else 260.0
+			var altura := 538.0 if modo == TouchMode.Modo.A else 448.0
 			assert_almost_eq(o.rect_bloco().size.y, altura, 0.0001, "%s modo %d: bloco de %s px" % [str(tamanho), modo, str(altura)])
 			assert_true(safe.encloses(o.rect_bloco()), "%s modo %d: bloco inteiro dentro da safe area" % [str(tamanho), modo])
 			var rets: Array[Rect2] = [
@@ -207,3 +236,49 @@ func test_c474_bloco_das_opcoes_cabe_na_safe_area_com_e_sem_sensibilidade() -> v
 				assert_true(safe.encloses(r), "%s modo %d: %s dentro da safe area" % [str(tamanho), modo, str(r)])
 			assert_eq(o.item_visivel(OptionsScreen.Item.SENSIBILIDADE), modo == TouchMode.Modo.A, "%s: Sensibilidade so no A" % str(tamanho))
 	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# Luminancia relativa WCAG de uma cor sRGB.
+func _luminancia(c: Color) -> float:
+	var lin: Array[float] = []
+	for canal: float in [c.r, c.g, c.b]:
+		lin.append(canal / 12.92 if canal <= 0.03928 else pow((canal + 0.055) / 1.055, 2.4))
+	return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+func _contraste(a: Color, b: Color) -> float:
+	var la := _luminancia(a)
+	var lb := _luminancia(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+# Cor do miolo da textura do kit (o fundo real sob o rotulo).
+func _miolo(tex: Texture2D) -> Color:
+	var img := tex.get_image()
+	return img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+
+
+# C1168: setas (48x48) e OK >= 24x24 com folga >= 2 px da borda e da safe area; contraste AA >= 4.5:1 do texto sobre a
+# pele do kit (miolo medido na textura real: branco no painel, tinta do botao no botao e na base da seta).
+func test_c1168_alvos_da_modos_screen_tem_tamanho_folga_e_contraste_aa() -> void:
+	var tela: ModosScreen = add_child_autofree(ModosScreen.new())
+	var casos: Array = [
+		[Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA)],
+		[Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 40.0, LARGURA_TELA, 588.0)],
+		[Vector2(LARGURA_TELA, 800.0), Rect2(0.0, 0.0, LARGURA_TELA, 800.0)],
+	]
+	for caso in casos:
+		var tamanho: Vector2 = caso[0]
+		var safe: Rect2 = caso[1]
+		tela.aplicar_layout(tamanho, safe)
+		for par in [["seta esq", tela.rect_seta_esq(), 48.0], ["seta dir", tela.rect_seta_dir(), 48.0], ["OK", tela.rect_ok(), 24.0]]:
+			var r: Rect2 = par[1]
+			assert_gte(r.size.x, par[2], "C1168: %s largura >= %s em %s" % [par[0], par[2], str(safe)])
+			assert_gte(r.size.y, par[2], "C1168: %s altura >= %s em %s" % [par[0], par[2], str(safe)])
+			assert_true(safe.grow(-2.0).encloses(r), "C1168: %s com folga de 2 px da safe area %s (%s)" % [par[0], str(safe), str(r)])
+			assert_true(Rect2(Vector2.ZERO, tamanho).grow(-2.0).encloses(r), "C1168: %s com folga de 2 px da borda da tela %s" % [par[0], str(tamanho)])
+	assert_gte(_contraste(UiHelpers.COR_TEXTO, _miolo(UiHelpers.TEX_PAINEL)), 4.5, "C1168: texto branco sobre o painel AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_BOTAO["normal"])), 4.5, "C1168: rotulo do OK AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_BOTAO["pressed"])), 4.5, "C1168: rotulo do OK pressionado AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_PAUSA["normal"])), 4.5, "C1168: rotulo da seta AA")
+	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_PAUSA["pressed"])), 4.5, "C1168: rotulo da seta pressionada AA")

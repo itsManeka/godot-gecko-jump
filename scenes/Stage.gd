@@ -7,31 +7,21 @@ var points = -1
 # Estado se o jogo foi iniciado
 var started = false
 # Espessura da faixa de derrota (abaixo da borda inferior visivel)
-const CHECK_THICKNESS: float = 20.0
-# Medidas do HUD (as de 180x320 do Stage.tscn); y do menu relativo ao topo da safe area
-const HUD_RIGHT_MARGIN: float = 2.0
-const POINTS_WIDTH: float = 137.0
-const POINTS_HEIGHT: float = 30.0
-const PLAY_WIDTH: float = 56.0
-const PLAY_TOP: float = 147.0
-const PLAY_BOTTOM: float = 173.0
-const LAST_TOP: float = 230.0
-const LAST_BOTTOM: float = 247.0
-const BEST_TOP: float = 248.0
-const BEST_BOTTOM: float = 265.0
+const CHECK_THICKNESS: float = 40.0
+# Medidas do HUD (as de 360x640 do Stage.tscn); y do menu relativo ao topo da safe area
+const HUD_RIGHT_MARGIN: float = 4.0
+const POINTS_WIDTH: float = 274.0
+const POINTS_HEIGHT: float = 60.0
 # f528 T6 (D3): Play desabilitado com o texto do dia ("Ja jogado hoje", sem contagem regressiva), no estilo
-# existente de Play desabilitado. O texto do dia usa a fonte 16 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
-# para caber (o rotulo "Play" em 32 nao cabe nos 56 px do Play normal).
+# existente de Play desabilitado. O texto do dia usa a fonte 32 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
+# (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
 const TEXTO_DIA_JA_JOGADO: String = "Ja jogado hoje"
-const TAMANHO_TEXTO_DIA: int = 16
-const PLAY_WIDTH_DIA: float = 132.0
-const COR_TEXTO_DIA: Color = Color(0.93, 0.96, 0.9)
+const TAMANHO_TEXTO_DIA: int = 32
+const COR_TEXTO_DIA: Color = UiHelpers.COR_ROTULO_BOTAO
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA
 const CTX_DIA_DA_STAGE: String = PartidaCtx.DIA_DA_STAGE
 const CTX_STORE_DIARIO: String = PartidaCtx.STORE_DIARIO
-# Faixa escura atras do bloco Last/Best (legibilidade sobre as plataformas); cor e alfa = fundo do overlay de pausa
-const COR_FAIXA_PLACAR: Color = UiHelpers.COR_FUNDO_OVERLAY
 # Curva de producao (estagios da dificuldade); o estado de cada partida e criado em _ready a partir dela
 const CURVA_DIFICULDADE: DifficultyCurve = preload("res://ressources/curva_dificuldade.tres")
 # f530 T4: script do Player (nao tem class_name), so para ler ESPERA_MAXIMA_S — a mesma espera maxima do
@@ -43,6 +33,12 @@ const CTX_INICIADO: String = PartidaCtx.INICIADO
 const CTX_TEMPO: String = PartidaCtx.TEMPO
 # Disparado a cada inicio efetivo da partida (a guarda de started impede repeticao)
 signal partida_iniciada
+# Fundo de gameplay (f559 T5, filho da Stage, criado em _ready)
+var fundo: Fundo = null
+# Nevoa reativa na base (f619 T2, filha da Stage, criada em _ready)
+var nevoa: Nevoa = null
+# Fonte do sorteio de bioma do Zen (f559 T6): seam de teste, setada ANTES do add_child; null = o Fundo cria a propria
+var fundo_rng: RandomNumberGenerator = null
 # Camada de toque (filha da Stage, criada em _ready)
 var touch_controls: TouchControls = null
 # Dica visual das zonas de toque (filha da Stage, criada em _ready)
@@ -79,7 +75,7 @@ var _card_partida_escondido: bool = false
 # Safe area (coordenadas logicas) da ultima apply_layout; usada pelo HUD (T4)
 var safe_area: Rect2 = Rect2()
 # Tamanho visivel da ultima apply_layout (f526 T5): area de candidatura do reaparecimento da Segunda chance
-var _tamanho_visivel: Vector2 = Vector2(180.0, 320.0)
+var _tamanho_visivel: Vector2 = Vector2(360.0, 640.0)
 # Ultimo estado montado para a ponte do smoke (ver GameState); lido pelos testes sem JavaScriptBridge
 var ultimo_estado: Dictionary = {}
 # Dificuldade da partida (DifficultyState): nasce em _ready, zera a cada Stage nova (reload da cena). Consumidores leem o snapshot
@@ -133,6 +129,8 @@ var _relogio_publicado: int = 0
 # f530 T4: campo `alvo` ({alinhado, dx}) da ultima publicacao: a movel da linha de cima anda sem mover o gecko,
 # entao a mudanca do par tem gatilho proprio junto do de posicao (ver _physics_process), nunca por frame
 var _alvo_publicado: Dictionary = {"alinhado": false, "dx": 0}
+# f563 T9: campo `musica` ({estagio, atenuado}) da ultima publicacao; a troca de clipe por estagio republica 1x
+var _musica_publicada: Dictionary = {"estagio": 0, "atenuado": false}
 # Correcao f530: o campo `alvo` so e calculado (varredura de Global.platforms) quando a ponte publica de fato (web
 # debug, o mesmo decisor de GameState.publish); release/headless/desktop ficam no padrao sem varrer plataformas
 var _alvo_ativo: bool = GameState.deve_publicar(OS.has_feature("web"), OS.is_debug_build())
@@ -144,13 +142,34 @@ var tempo_partida: float = 0.0
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
+@onready var logo: TextureRect = $CanvasLayer/Logo
 @onready var pointslabel = $CanvasLayer/Pontos
 @onready var player = $Node2D/Player
 @onready var playbutton = $CanvasLayer/Play
 @onready var lastscore = $CanvasLayer/Last
 @onready var bestscore = $CanvasLayer/Best
-@onready var faixaplacar: ColorRect = $CanvasLayer/FaixaPlacar
+@onready var faixaplacar: Panel = $CanvasLayer/FaixaPlacar
 @onready var loseaudio = $LoseAudio
+# f562 T3: cue do pouso que pontua (sem tipo: o teste troca por um espiao)
+@onready var landpointaudio = $LandPointAudio
+# f562 T4: cue do aviso de subida de estagio (sem tipo: o teste troca por um espiao)
+@onready var stageupaudio = $StageUpAudio
+# f562 T5 (D5): cue do colapso de plataforma (sem tipo: o teste troca por um espiao); vive na Stage para sobreviver
+# a plataforma, que se libera no colapso
+@onready var platformbreakaudio = $PlatformBreakAudio
+# f562 T6: cues de power-up (coleta, expiracao do temporizado, resgate da Segunda chance); sem tipo: o teste troca por espiao
+@onready var powerupcollectaudio = $PowerUpCollectAudio
+@onready var powerupexpireaudio = $PowerUpExpireAudio
+@onready var secondchancesaveaudio = $SecondChanceSaveAudio
+# f562 T3 (D4): atenuacao do land_point quando o mesmo pouso coletou um power-up (cue de menor prioridade, -6 dB)
+const LAND_POINT_ATENUADO_DB: float = -6.0
+# f562 T3 (D4): o pouso em curso coletou um power-up (a coleta e emitida antes do ponto); consumida em add_point
+var _coleta_no_pouso: bool = false
+# f562 T3: cooldown de 40 ms do land_point; relogio em ms injetavel (teste), invalido = Time.get_ticks_msec()
+const LAND_POINT_COOLDOWN_MS: int = 40
+const LAND_POINT_SEM_PLAY_MS: int = -1000000
+var relogio_ms: Callable = Callable()
+var _ultimo_land_point_ms: int = LAND_POINT_SEM_PLAY_MS
 
 # Repassa a seed da partida ao ScrollLevel em _enter_tree (f517 T4, D1): roda antes do _ready de qualquer filho,
 # entao as linhas do .tscn ja recebem os rngs no _enter_tree do ScrollLevel. Quem seta semente_partida e o chamador,
@@ -184,6 +203,8 @@ func _dia_utc_atual() -> int:
 # seguinte nao herda o efeito de uma partida que ja acabou (mesmo padrao do Player com Global.cor_gecko)
 func _exit_tree() -> void:
 	Global.cor_livre = false
+	if Global.plataforma_adicionada.is_connected(_conectar_plataforma):
+		Global.plataforma_adicionada.disconnect(_conectar_plataforma)
 
 # Inicializa a tela do jogo
 func _ready():
@@ -191,12 +212,19 @@ func _ready():
 	# filhos), entao a Stage precisa de prioridade 1 de physics para ler o y do gecko ja movido neste frame
 	process_physics_priority = 1
 
+	# f562 T5: plataformas que nascem depois (sinal) e as ja presentes agora (uma vez)
+	Global.plataforma_adicionada.connect(_conectar_plataforma)
+	for plataforma in Global.platforms:
+		_conectar_plataforma(plataforma)
+
 	# Atualiza displays de pontuação
 	lastscore.text = "Last Score: " + str(Global.get_last_score())
 	bestscore.text = "Best Score: " + str(Global.get_best_score())
 	
 	# Configura estado inicial
 	Global.set_iniciado(false)
+	_aplicar_pele_do_menu()
+	_aplicar_visibilidade_pontos()
 	if regra == null:
 		regra = GameModes.de_id(Global.get_modo_jogo()).regra
 	# f528 T6: store do dia quando o modo pede (Diario) e o rotulo original do Play para a UI do dia restaurar
@@ -208,6 +236,8 @@ func _ready():
 	dificuldade = DifficultyState.new(CURVA_DIFICULDADE)
 	# Estado de power-up zerado a cada Stage nova (ativo e carga vazios; nunca em Global)
 	power_up_estado = PowerUpState.new()
+	# f562 T6 (D2): cue da expiracao ligado ao sinal do estado (nunca varrendo por tick)
+	power_up_estado.expirou.connect(_on_power_up_expirou)
 	# Progresso inicial de debug (?progresso=, 0.0 fora do web debug): a partida ja nasce nesse ponto da curva
 	dificuldade.progresso_inicial = Global.progresso_inicial
 	# Linhas do .tscn e as de ScrollLevel._ready ja nasceram (estagio 0); as novas recebem o estado
@@ -240,6 +270,26 @@ func _ready():
 		check.body_exited.disconnect(ao_sair_da_faixa)
 	check.body_exited.connect(ao_sair_da_faixa, CONNECT_DEFERRED)
 
+	# Fundo (CanvasLayer layer -1: abaixo do jogo, do level_up_frame e do HUD); le o delta de position_scrolled
+	fundo = Fundo.new()
+	fundo.scroll_level = scroll_level
+	# Bioma: estagio da dificuldade (inclui ?progresso=) ou, no Zen, 1 sorteado na partida (f559 T6)
+	fundo.dificuldade = dificuldade
+	fundo.sorteia_bioma = regra is ZenRule
+	fundo.rng = fundo_rng
+	add_child(fundo)
+	# Musica (autoload): a Stage nova nasce no menu em e0 e sem a atenuacao da pausa (a que sobrou de um Sair ou de um
+	# reload). A faixa vigente continua tocando; so a troca de clipe e o volume mudam.
+	MusicManager.definir_estagio(0)
+	MusicManager.definir_pausado(false)
+	# f563 T9: o estado do menu ja foi publicado acima; repete com a musica zerada (sem herdar a da Stage anterior)
+	_republicar_estado()
+	# Nevoa reativa na base (f619 T2/T6, CanvasLayer na layer do fundo): logo depois dele, entao acima do fundo e abaixo
+	# do mundo (plataformas, gecko), da dica, da moldura, do HUD e da pausa; visibilidade lida de Global (Zen e
+	# sem_derrota ocultam), reavaliada em _mostrar_menu(true)
+	nevoa = Nevoa.new()
+	nevoa.jogador = player
+	add_child(nevoa)
 	# Camada de toque de um polegar (criada por codigo; inerte fora de partida em curso)
 	touch_controls = TouchControls.new()
 	touch_controls.player = player
@@ -279,6 +329,7 @@ func _ready():
 	pause_overlay.retomar.connect(_retomar)
 	pause_overlay.opcoes.connect(_abrir_opcoes_da_pausa)
 	pause_overlay.sair.connect(_sair_da_pausa)
+	pause_overlay.reiniciar.connect(_reiniciar_da_pausa)
 	add_child(pause_overlay)
 	# Botao Opcoes do menu: filho da Stage, entao o toque nele e consumido antes do _input da Stage (nao inicia a partida)
 	opcoes_botao = OpcoesBotao.new()
@@ -288,7 +339,14 @@ func _ready():
 	# do _input da Stage (nao inicia a partida) e o toque no Play, fora dos retangulos, segue para a Stage
 	modo_botao = ModoBotao.new()
 	modo_botao.acionado.connect(_abrir_modos_do_menu)
+	# Ordem visual e do foco: Modo, Play, Opcoes. O foco nasce no Play: ui_up leva ao Modo, ui_down leva ao Opcoes, e cada
+	# um devolve o foco ao Play na tecla oposta
 	modo_botao.foco_alheio = opcoes_botao.tem_foco
+	opcoes_botao.foco_alheio = modo_botao.tem_foco
+	# A seta para cima (ui_up) tambem e `jump`: o ui_up que leva o foco ao Modo nao inicia a partida ate soltar a tecla
+	# (o mesmo vale para o ui_up que devolve o foco do Opcoes ao Play e para o ui_up com o foco no Modo)
+	modo_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
+	opcoes_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
 	add_child(modo_botao)
 	modo_botao.definir_modo(GameModes.de_id(Global.get_modo_jogo()))
 	modos_screen = ModosScreen.new()
@@ -311,6 +369,11 @@ func _ready():
 	_on_viewport_size_changed()
 	# f528 T6: UI do dia do menu avaliada ao nascer (o _on_viewport_size_changed acima ja deixou o layout pronto)
 	_aplicar_ui_dia()
+	# f665 T3: Stage recarregada pelo Reiniciar da pausa nasce jogando (flag consumida uma vez, antes de iniciar:
+	# a Stage seguinte volta a nascer no menu); o Play so gasta tentativa no Diario, que nunca reinicia
+	if Global.iniciar_ao_nascer:
+		Global.iniciar_ao_nascer = false
+		_on_Play_button_down()
 
 # Reaplica o layout com o tamanho/safe area atuais do viewport
 func _on_viewport_size_changed() -> void:
@@ -318,7 +381,7 @@ func _on_viewport_size_changed() -> void:
 
 # Posiciona a faixa de derrota logo abaixo da borda inferior visivel (topo em y = altura, espessura 20)
 # e com a largura visivel. Tamanho injetado: testavel sem janela. Chamavel de novo (resize em runtime).
-# Sobrescreve a shape e a posicao literais da CollisionShape2D do Stage.tscn (a cena guarda so o valor de 180x320).
+# Sobrescreve a shape e a posicao literais da CollisionShape2D do Stage.tscn (a cena guarda so o valor de 360x640).
 func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	safe_area = safe
 	_tamanho_visivel = visible_size
@@ -363,26 +426,48 @@ func _atualizar_zonas_mortas() -> void:
 		mortas.append(tutorial_card.rect_pular())
 	touch_controls.zonas_mortas = mortas
 
-# HUD no topo da safe area: Pontos junto a borda direita visivel, menu com o y de 180x320 deslocado por safe.position.y
+# HUD no topo da safe area: Pontos junto a borda direita visivel, menu com o y de 360x640 deslocado por safe.position.y
 # e centrado na largura visivel. Posicao calculada do tamanho injetado (o pai Control so reflete o viewport real).
 func _layout_hud(visible_size: Vector2, safe: Rect2) -> void:
 	var top := safe.position.y
 	var right := minf(visible_size.x, safe.end.x) - HUD_RIGHT_MARGIN
 	_place(pointslabel, right - POINTS_WIDTH, top, right, top + POINTS_HEIGHT)
-	# f528 T6: o Play alarga no estado do dia (o texto "Ja jogado hoje" nao cabe nos 56 px do rotulo)
-	var play_width := PLAY_WIDTH_DIA if _ui_dia_bloqueada else PLAY_WIDTH
-	var play_left := (visible_size.x - play_width) / 2.0
-	_place(playbutton, play_left, top + PLAY_TOP, play_left + play_width, top + PLAY_BOTTOM)
-	_place(lastscore, 0.0, top + LAST_TOP, visible_size.x, top + LAST_BOTTOM)
-	_place(bestscore, 0.0, top + BEST_TOP, visible_size.x, top + BEST_BOTTOM)
-	faixaplacar.color = COR_FAIXA_PLACAR
-	_place(faixaplacar, 0.0, top + LAST_TOP, visible_size.x, top + BEST_BOTTOM)
+	# Menu: bloco unico centrado da spec 5.3 (MenuLayout). f528 T6: o Play alarga no estado do dia
+	_place_rect(logo, MenuLayout.logo(visible_size, safe))
+	_place_rect(playbutton, MenuLayout.play(visible_size, safe, _ui_dia_bloqueada))
+	_place_rect(faixaplacar, MenuLayout.faixa_placar(visible_size, safe))
+	_place_rect(lastscore, MenuLayout.last(visible_size, safe))
+	_place_rect(bestscore, MenuLayout.best(visible_size, safe))
 
 func _place(control: Control, left: float, top: float, right: float, bottom: float) -> void:
 	control.offset_left = left
 	control.offset_top = top
 	control.offset_right = right
 	control.offset_bottom = bottom
+
+func _place_rect(control: Control, rect: Rect2) -> void:
+	_place(control, rect.position.x, rect.position.y, rect.end.x, rect.end.y)
+
+# Pele texturizada do Play (CTA, 5 estados) e do card do placar (painel). A margem de conteudo do CTA zera: o 9-slice
+# so desenha (margens 30/36), e sem isso o Button cresceria alem dos 72 px do slot ao medir o texto de 64 px.
+func _aplicar_pele_do_menu() -> void:
+	var estados := {
+		"normal": "normal", "hover": "normal", "pressed": "pressed", "disabled": "disabled", "focus": "focus"
+	}
+	for estado in estados:
+		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(estados[estado])
+		estilo.set_content_margin_all(0.0)
+		playbutton.add_theme_stylebox_override(estado, estilo)
+	# Rotulo do Play em ink_contorno em todos os estados (corpo claro do CTA, inclusive o disabled do Diario)
+	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_disabled_color"]:
+		playbutton.add_theme_color_override(cor, UiHelpers.COR_ROTULO_BOTAO)
+	# Sem contorno: o preto borra o rotulo escuro na m5x7 (o .tscn traz outline_size 2 so para o Play antigo)
+	playbutton.add_theme_constant_override("outline_size", UiHelpers.CONTORNO_ROTULO_BOTAO)
+	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
+
+# `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
+func _aplicar_visibilidade_pontos() -> void:
+	pointslabel.visible = started
 
 # Processa input para iniciar o jogo
 func _process(delta):
@@ -436,6 +521,7 @@ func _physics_process(delta: float) -> void:
 		or _alpha_atual() != _alpha_publicado
 		or _powerup_atual() != _powerup_publicado
 		or _relogio_atual() != _relogio_publicado
+		or _musica_atual() != _musica_publicada
 	):
 		_republicar_estado()
 		return
@@ -448,6 +534,16 @@ func _physics_process(delta: float) -> void:
 		and (_posicao_atual() != _posicao_publicada or _alvo_atual(GameState.STATE_PLAYING) != _alvo_publicado)
 	):
 		_republicar_estado()
+
+# f562 T5 (D5): liga o sinal `colapsou` da plataforma no momento em que ela entra em Global.platforms (o gerador as
+# cria fora do Stage.gd); idempotente.
+func _conectar_plataforma(plataforma: Platform) -> void:
+	var ouvinte := Callable(self, "_on_plataforma_colapsou")
+	if is_instance_valid(plataforma) and not plataforma.colapsou.is_connected(ouvinte):
+		plataforma.colapsou.connect(ouvinte)
+
+func _on_plataforma_colapsou() -> void:
+	platformbreakaudio.play()
 
 # Aplica o avanco da camera do topo (issue #46) no ScrollLevel, que sobe o mundo quando o gecko passa do limite.
 # A guarda de partida iniciada e a do proprio ScrollLevel (a mesma do scroll da curva); sem ScrollLevel (Stage
@@ -466,9 +562,16 @@ func _posicao_atual() -> Vector2i:
 
 # Subida de estagio em partida: a moldura pulsa N vezes (N = estagio novo). Depois da derrota nao pulsa.
 func _on_estagio_mudou(novo: int) -> void:
-	if ultimo_estado.get("state", "") == GameState.STATE_LOST:
+	if _partida_perdida():
 		return
+	fundo.ao_mudar_estagio(novo)
+	# O clipe segue o bioma do fundo (clamp pos-e3 e Zen sem troca ja resolvidos por ele)
+	MusicManager.definir_estagio(fundo.bioma)
 	level_up_frame.pulsar(novo)
+	stageupaudio.play()
+
+func _partida_perdida() -> bool:
+	return ultimo_estado.get("state", "") == GameState.STATE_LOST
 
 func _aviso_atual() -> bool:
 	return level_up_frame != null and level_up_frame.pulsando()
@@ -479,16 +582,13 @@ func _alpha_atual() -> float:
 		return 0.0
 	return snappedf(level_up_frame.alpha(), 0.01)
 
-# Toque de jogo no menu inicia a partida. A TouchControls (filha) recebe o evento antes e ainda esta inerte,
-# entao o toque que inicia nao vira tap de jogo; depois da derrota started segue true e a guarda de
-# _on_Play_button_down faz o toque nao ter efeito.
-func _input(event: InputEvent) -> void:
-	if _inicio_suspenso():
-		return
-	if event is InputEventScreenTouch and (event as InputEventScreenTouch).pressed:
-		_on_Play_button_down()
+# Tecla de navegacao que tambem e `jump` (seta para cima): a partida nao inicia ate ela ser solta
+func _aguardar_soltar_seta() -> void:
+	_aguardar_soltar_jump = Input.is_action_pressed("jump")
 
-# A partida nao inicia enquanto a tela de Opcoes esta aberta (tecla `jump` e toque ficam suspensos)
+# No menu so o Play (toque, clique ou foco + aceitar) e a acao `jump` iniciam a partida: toque fora dos botoes nao
+# inicia. A TouchControls (filha) recebe o toque antes do Play e ainda esta inerte, entao o toque que inicia pelo Play
+# nao vira tap de jogo. A partida nao inicia enquanto a tela de Opcoes esta aberta (tecla `jump` e toque ficam suspensos)
 func _inicio_suspenso() -> bool:
 	var revisao := tutorial_revisao != null and tutorial_revisao.esta_aberto()
 	var modos := modos_screen != null and modos_screen.esta_aberta()
@@ -541,8 +641,11 @@ func _pausar() -> bool:
 	touch_controls.cancelar_tudo()
 	pause_botao.cancelar()
 	pause_overlay.definir_permite_sair(regra.permite_sair_pela_pausa())
+	pause_overlay.definir_permite_reiniciar(regra.permite_reiniciar_pela_pausa())
 	pause_overlay.abrir()
 	_atualizar_card_partida()
+	MusicManager.definir_pausado(true)
+	_republicar_estado()
 	return true
 
 func _retomar() -> void:
@@ -550,6 +653,8 @@ func _retomar() -> void:
 	pause_overlay.fechar()
 	options_screen.fechar()
 	_atualizar_card_partida()
+	MusicManager.definir_pausado(false)
+	_republicar_estado()
 
 # Regra unica do card da 1a partida (handoff 12.5): visivel = aberto, sem pausa e sem a reabertura por cima.
 # Aberto/fechado (`esta_aberto()`, fade, flag) nao mudam.
@@ -566,15 +671,37 @@ func _abrir_opcoes_da_pausa() -> void:
 
 # f527 T6 (D5): Sair da pausa — so a regra do modo permite (o mesmo predicado `permite_sair_pela_pausa()` que
 # decide a visibilidade do botao). Despausa a arvore e recarrega a Stage: a nova nasce no menu (`started ==
-# false`), sem `Global.set_score` (recorde do modo intacto) e sem som/animacao de derrota (a derrota nunca roda).
+# false`), com o recorde so se a regra grava (f665 T3, `_encerrar_pela_pausa`) e sem som/animacao de derrota.
 # `recarregar_cena` (via `_recarregar_stage`): Callable injetavel em teste (o GUT nao pode trocar a cena do
 # proprio runner); sem injecao vale o reload real do fim da animacao de perda (`_on_animation_end`).
+# Sair zera a flag "iniciar ao nascer" por seguranca: sobra de recarga falha nao faz a proxima Stage nascer jogando.
 func _sair_da_pausa() -> void:
 	if not regra.permite_sair_pela_pausa():
 		return
+	Global.iniciar_ao_nascer = false
+	_encerrar_pela_pausa()
+
+
+# f665 T3: Reiniciar da pausa — so a regra do modo permite (o mesmo predicado `permite_reiniciar_pela_pausa()` que
+# mostra o botao; falso no Diario: acao ignorada, nada muda). Liga a flag "iniciar ao nascer" de Global e encerra como
+# o Sair: a Stage recarregada (mesmo modo, `Global.modo_jogo` intacto) nasce jogando, sem gastar tentativa nova.
+func _reiniciar_da_pausa() -> void:
+	if not regra.permite_reiniciar_pela_pausa():
+		return
+	Global.iniciar_ao_nascer = true
+	_encerrar_pela_pausa()
+
+
+# f665 T3: encerramento comum de Sair e Reiniciar: grava Last/Best com os pontos atuais so se a regra grava recorde
+# (Classico/Puro/Tempo/teste; Zen e Diario nao; nunca negativo, points inicia em -1) — sem som nem animacao de derrota e
+# sem tocar o resultado do dia —, devolve a arvore, fecha overlay/opcoes e a musica e recarrega a Stage.
+func _encerrar_pela_pausa() -> void:
+	if regra.grava_recorde():
+		Global.set_score(maxi(0, points))
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
+	MusicManager.definir_pausado(false)
 	_recarregar_stage()
 
 
@@ -608,12 +735,15 @@ func _abrir_modos_do_menu() -> void:
 # fundo nasce da seed do dia (ou sorteada) sem reload no Play; trocas entre modos sem seed do dia (inclusive
 # reconfirmar o Diario) seguem sem recarga, atualizando tudo in place como antes.
 func _fechar_modos(modo: GameMode) -> void:
+	UiSfx.back()
 	modos_screen.fechar()
 	Global.set_modo_jogo(modo.id)
 	var atual: GameMode = GameModes.de_id(Global.get_modo_jogo())
 	# Fronteira antes de trocar a regra: `regra` ainda e a do modo anterior ao OK
 	var recarregar := atual.regra.usa_seed_do_dia() != regra.usa_seed_do_dia()
 	regra = atual.regra
+	# f559 T6: entrar no Zen sorteia o bioma, sair volta ao do estagio (so quando o valor muda)
+	fundo.definir_sorteio(regra is ZenRule)
 	power_ups_habilitados = _power_ups_base and regra.power_ups_habilitados()
 	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
 	if scroll_level != null:
@@ -641,7 +771,9 @@ func _aplicar_fator_scroll_forcado() -> void:
 	player.fator_scroll_forcado = fator
 
 # Voltar: fecha a tela e devolve o menu (foco no botao Opcoes) ou o overlay de pausa (foco em Opcoes, ainda pausado)
+# (o foco do menu segue a ordem visual Modo, Play, Opcoes)
 func _voltar_opcoes() -> void:
+	UiSfx.back()
 	options_screen.fechar()
 	_republicar_estado()
 	if _opcoes_do_menu:
@@ -665,6 +797,7 @@ func _abrir_tutorial_revisao() -> void:
 
 # Voltar (ou Esc/P) do card reaberto: devolve o card da 1a partida e Opcoes, com foco em Ver tutorial
 func _fechar_tutorial_revisao() -> void:
+	UiSfx.back()
 	tutorial_revisao.fechar(true)
 	_card_partida_escondido = false
 	_atualizar_card_partida()
@@ -686,8 +819,12 @@ func _aplicar_visibilidade_recorde(menu_visivel: bool) -> void:
 
 func _mostrar_menu(valor: bool) -> void:
 	playbutton.visible = valor
+	# O Logo segue a mesma regra de visibilidade do Play: so no menu
+	logo.visible = valor
 	_aplicar_visibilidade_recorde(valor)
 	if valor:
+		# f619 T2: menu de volta (inclui o fim de _fechar_modos): visibilidade da nevoa reavaliada com o modo de Global
+		nevoa.reavaliar()
 		# f528 T6: menu de volta a aparecer (Opcoes/Modos fecharam): UI do dia reavaliada (C787/C779)
 		_aplicar_ui_dia()
 		opcoes_botao.mostrar()
@@ -799,6 +936,7 @@ func _tentar_reaparecimento(body) -> bool:
 		return false
 	body.reaparecer_sobre(escolha["entrada"]["plataforma"], int(escolha["cor"]))
 	power_up_estado.consumir_carga()
+	secondchancesaveaudio.play()
 	_publicar_estado(GameState.STATE_PLAYING, true) # f526 T5: carga 0 na ponte no mesmo frame do consumo
 	return true
 
@@ -806,6 +944,7 @@ func _tentar_reaparecimento(body) -> bool:
 func _encerrar_partida(body) -> void:
 	body.lose_game()
 	level_up_frame.interromper()
+	stageupaudio.stop()
 	_sincronizar_tutorial()
 	loseaudio.play()
 	if regra.grava_recorde():
@@ -861,6 +1000,15 @@ func _coletar_power_up(tipo: StringName) -> void:
 	if power_up == null:
 		return
 	power_up_estado.coletar(power_up)
+	_coleta_no_pouso = true
+	powerupcollectaudio.play()
+
+
+# f562 T6 (D2): expiracao do temporizado (Camaleao/Desacelera) so toca em partida em curso
+func _on_power_up_expirou(_power_up: PowerUp) -> void:
+	if str(ultimo_estado.get("state", "")) != GameState.STATE_PLAYING:
+		return
+	powerupexpireaudio.play()
 
 # Power-up inicial de debug (`?powerup=`, Global.power_up_inicial) ao iniciar a partida. "" = nenhum; o PowerUpDeTeste
 # nao esta no registro de producao, entao e resolvido aqui; os demais nomes passam pelo registro (desconhecido = nada).
@@ -885,6 +1033,12 @@ func _powerup_atual() -> Dictionary:
 		"restante": ceili(power_up_estado.restante()),
 		"carga": power_up_estado.carga(),
 	}
+
+# f563 T9: campo `musica` da ponte ({estagio, atenuado}) lido do MusicManager (autoload): o clipe vigente e a
+# atenuacao da pausa. A pausa congela a fisica, entao _pausar/_retomar/_sair_da_pausa republicam por conta propria.
+func _musica_atual() -> Dictionary:
+	return {"estagio": MusicManager.estagio_atual(), "atenuado": MusicManager.esta_atenuado()}
+
 
 # Relogio restante do Contra o tempo (f524 T5): max(0, limite - tempo) para cima, inteiro. Fora do modo `tempo` e 0
 # (o campo nunca muda nos outros modos). Le o limite a cada chamada (Global.limite_tempo_s: seam ou .tres).
@@ -925,6 +1079,9 @@ func _relogio_para_hud() -> Dictionary:
 func add_point():
 	# points inicia em -1: o pouso inicial na plataforma de partida leva a 0 e nao conta; o 1o ponto real leva 0 -> 1
 	var primeiro_ponto: bool = points == 0
+	var points_antes: int = points
+	var coleta_no_pouso: bool = _coleta_no_pouso
+	_coleta_no_pouso = false
 	if points < 0:
 		# Ponto de partida: vira 0 sem consultar a regra do modo (a regra de pontuacao nunca ve esse ponto)
 		points = 0
@@ -935,6 +1092,14 @@ func add_point():
 		_concluir_tutorial()
 	dificuldade.set_pontos(points)
 	pointslabel.text = str(points)
+	# f562 T3: som do pouso que pontua (0 -> 1...; nao no pouso inicial nem depois da derrota); com coleta no mesmo pouso atenua (D4)
+	if SfxRegras.pontua_som(points_antes, str(ultimo_estado.get("state", ""))):
+		var agora_ms: int = int(relogio_ms.call()) if relogio_ms.is_valid() else Time.get_ticks_msec()
+		# Suprimido pelo cooldown: nao muda volume nem toca
+		if SfxRegras.cooldown_livre(agora_ms, _ultimo_land_point_ms, LAND_POINT_COOLDOWN_MS):
+			_ultimo_land_point_ms = agora_ms
+			landpointaudio.volume_db = LAND_POINT_ATENUADO_DB if coleta_no_pouso else 0.0
+			landpointaudio.play()
 	# Ponto tardio depois da derrota nao republica: o estado publicado segue `lost`, com o score do instante da queda.
 	if ultimo_estado.get("state", "") == GameState.STATE_LOST:
 		return
@@ -952,10 +1117,15 @@ func _on_Play_button_down():
 	if not _pode_iniciar():
 		_bloquear_inicio()
 		return
+	# f562 T7: cue do Play (button_down, jump e toque passam por aqui); so depois do predicado, o botao desabilitado nao toca
+	UiSfx.click()
 	var store_dia: DesafioDiarioStore = _store_do_dia()
 	if store_dia != null:
 		store_dia.gastar_tentativa(_dia_da_stage)
 	started = true
+	_aplicar_visibilidade_pontos()
+	# Musica da partida: o bioma de agora (estagio vigente com ?progresso=, ou o sorteado do Zen)
+	MusicManager.definir_estagio(fundo.bioma)
 	partida_iniciada.emit()
 	_mostrar_menu(false)
 	player.visible = true
@@ -1008,12 +1178,8 @@ func _aplicar_ui_dia() -> void:
 	if bloqueado:
 		playbutton.text = TEXTO_DIA_JA_JOGADO
 		playbutton.add_theme_font_size_override("font_size", TAMANHO_TEXTO_DIA)
-		# Texto claro so neste estado: a cor padrao do Play desabilitado fica escura sobre o verde (ilegivel)
-		playbutton.add_theme_color_override("font_disabled_color", COR_TEXTO_DIA)
 	else:
 		playbutton.text = _texto_play_original
-		if playbutton.has_theme_color_override("font_disabled_color"):
-			playbutton.remove_theme_color_override("font_disabled_color")
 		# Devolve o tamanho que a cena dava ao Play (o override do .tscn, ex. TAMANHO_BOTAO), nunca o do tema
 		if _play_tinha_tamanho_proprio:
 			playbutton.add_theme_font_size_override("font_size", _tamanho_play_original)
@@ -1038,6 +1204,7 @@ func _publicar_estado(state: String, alive: bool) -> void:
 	_powerup_publicado = _powerup_atual()
 	_relogio_publicado = _relogio_atual()
 	_alvo_publicado = _alvo_atual(state)
+	_musica_publicada = _musica_atual()
 	ultimo_estado = GameState.build(
 		maxi(points, 0),
 		Global.get_best_score(),
@@ -1059,5 +1226,7 @@ func _publicar_estado(state: String, alive: bool) -> void:
 		bool(_alvo_publicado["alinhado"]),
 		int(_alvo_publicado["dx"]),
 		player.is_on_floor(),
+		int(_musica_publicada["estagio"]),
+		bool(_musica_publicada["atenuado"]),
 	)
 	GameState.publish(ultimo_estado)

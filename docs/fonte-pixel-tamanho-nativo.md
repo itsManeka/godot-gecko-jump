@@ -1,23 +1,29 @@
 # Fonte pixel: tamanho nativo e escala de UI
 
-Fonte: `fonts/alterebro-pixel-font.ttf`. Constantes: `UiHelpers.FONTE_NATIVO` e `UiHelpers.TAMANHOS_UI`.
+Fonte: `fonts/m5x7.ttf` (CC0 1.0, ver `fonts/LICENSES.md`). Constantes: `UiHelpers.FONTE_NATIVO`, `UiHelpers.TAMANHOS_UI`
+e os papeis `UiHelpers.TAMANHO_TITULO`, `TAMANHO_BOTAO` e `TAMANHO_TEXTO`.
 
-## Medicao (metricas do TTF, `fontTools`)
+## Tamanho nativo e escala
 
-- `head.unitsPerEm = 1024`; ascent/descent = 704/-128; altura de maiuscula = 448; x-height = 320.
-- Todas as coordenadas Y e X dos contornos caem em multiplos de 64 unidades; advance = 320 (5 px) por glifo.
-- 1 pixel da fonte = 64/1024 em = 1/16 em, entao o **tamanho nativo e 16 px por em** (maiuscula = 7 px, x-height = 5 px).
+- Tamanho nativo: **16 px por em** (`UiHelpers.FONTE_NATIVO = 16`), o tamanho recomendado pela pagina da fonte, que lista 16, 32 e 48.
+- Todo tamanho de UI e multiplo inteiro do nativo, para que cada pixel da fonte caia em um numero inteiro de pixels de tela:
+  `UiHelpers.TAMANHOS_UI = [32, 64]`.
 
-## Escala
+| Papel | Constante | Tamanho | Multiplo do nativo |
+|---|---|---:|---:|
+| Titulo e placar | `TAMANHO_TITULO` | 64 | 4x |
+| Botao (CTA `Play`) | `TAMANHO_BOTAO` | 64 | 4x |
+| Texto | `TAMANHO_TEXTO` | 32 | 2x |
 
-- Multiplos inteiros: 16, 32, 48. Os tamanhos antigos 20 (1,25x), 26 (1,625x) e 36 (2,25x) nao sao multiplos: cada
-  pixel da fonte cai em fracao de pixel de tela e as hastes alternam 1 e 2 px.
-- Escala aprovada: **titulo/placar = 32, botao = 32 (ou 16 se a altura nao comportar), texto/Last/Best/Opcoes = 16**.
-  48 nao e necessario; 32 em "Melhor pontuacao: 1000" estoura os 180 px.
-- Import aplicado em `fonts/alterebro-pixel-font.ttf.import`: hinting 0 (None), subpixel_positioning 0 (Disabled),
-  oversampling 1.0, antialiasing 0. Papeis: `UiHelpers.TAMANHO_TITULO` 32, `TAMANHO_BOTAO` 32 (Play), `TAMANHO_TEXTO` 16.
+## Import
+
+`fonts/m5x7.ttf.import` usa `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0` e `antialiasing = 0`
+(`generate_mipmaps = false`). `test/test_ui_tamanhos.gd` confere esses parametros.
 
 ## Prova
 
-A medicao vem do TTF (acima). O render headless de uma palavra em cada tamanho candidato nao foi feito nesta task
-(ver nota de entrega); o GUT `test_ui_helpers.gd` trava a escala.
+- Cobertura de glifos: `test/test_ui_glifos.gd` confirma, via `FontFile.has_char`, que todo caractere dos literais de
+  UI de `scenes/` e `scripts/` e os acentos do portugues existem na fonte.
+- Largura: `test/test_ui_glifos.gd` mede com `FontFile.get_string_size` o texto mais largo do placar
+  (`Ultima pontuacao: 9999`, em 32 px) e confirma que ele cabe nos 312 px do placar. As larguras dos demais textos
+  de tela sao provadas pelos testes de `get_string_size` das proprias telas.
