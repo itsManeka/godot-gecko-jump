@@ -13,9 +13,20 @@ const EnvioDiarioScript := preload("res://scripts/EnvioDiarioStore.gd")
 static var _extras: Array[String] = []
 
 
-# Caminhos extras (alem dos stores base) a apagar no limpar; repetido nao duplica.
+# Guarda de caminho: so apaga dentro de `user://`, sem segmento `..` (nem com barra invertida). Vale na entrada da lista
+# e no ponto onde o arquivo e removido (`_apagar`), inclusive para quem apaga fora da lista (`RankingService`).
+static func caminho_permitido(caminho: String) -> bool:
+	if not caminho.begins_with("user://"):
+		return false
+	var resto := caminho.substr("user://".length()).replace("\\", "/")
+	if resto.strip_edges().is_empty():
+		return false
+	return not resto.split("/").has("..")
+
+
+# Caminhos extras (alem dos stores base) a apagar no limpar; repetido nao duplica; caminho fora da guarda e ignorado.
 static func acrescentar_caminho(caminho: String) -> void:
-	if caminho != "" and not _extras.has(caminho):
+	if caminho_permitido(caminho) and not _extras.has(caminho):
 		_extras.append(caminho)
 
 
@@ -41,5 +52,7 @@ static func limpar() -> void:
 
 
 static func _apagar(caminho: String) -> void:
+	if not caminho_permitido(caminho):
+		return
 	if FileAccess.file_exists(caminho):
 		DirAccess.remove_absolute(caminho)

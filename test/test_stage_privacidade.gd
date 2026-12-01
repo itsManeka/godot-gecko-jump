@@ -90,6 +90,88 @@ func test_dados_apagados_descarta_o_cache_e_o_proximo_registrar_so_grava_a_parti
 	assert_eq(lido.melhor_da_semana(MODO, SEMANA_ANTIGA), 30, "semana so com a partida nova")
 
 
+class DuploApagar:
+	extends RefCounted
+	var chamadas: int = 0
+
+	func apagar_meus_dados() -> int:
+		chamadas += 1
+		return RankingService.ResultadoApagar.APAGADO
+
+
+# Tecla real (pressed + released) pelo roteamento global: o dialogo (camada 13) e a subtela (12) dividem ui_up/ui_accept.
+func _tecla(keycode: Key) -> void:
+	for pressionada in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = keycode
+		ev.physical_keycode = keycode
+		ev.pressed = pressionada
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+	await wait_process_frames(1)
+
+
+# Menu -> Opcoes -> Privacidade com o ranking ligado (injetado), foco em Apagar meus dados, sem abrir o dialogo.
+func _ir_para_apagar(stage: Node, duplo: DuploApagar) -> void:
+	stage.privacidade_screen.configurar_ranking(true, "dev")
+	stage.apagar_dialogo.servico = duplo
+	stage._abrir_opcoes_do_menu()
+	stage.options_screen.privacidade.emit()
+	for _i in 4:
+		if stage.privacidade_screen.foco_atual() == PrivacidadeScreen.Item.APAGAR:
+			break
+		await _tecla(KEY_DOWN)
+
+
+func test_cancelar_e_ok_do_dialogo_devolvem_o_foco_e_as_teclas_a_subtela_privacidade() -> void:
+	var stage := await _novo_stage_no_menu()
+	var duplo := DuploApagar.new()
+	await _ir_para_apagar(stage, duplo)
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APAGAR, "foco em Apagar meus dados")
+	await _tecla(KEY_ENTER)
+	assert_true(stage.apagar_dialogo.esta_aberta(), "ui_accept em Apagar abre o dialogo")
+	# Cancelar (foco inicial do dialogo)
+	await _tecla(KEY_ENTER)
+	assert_false(stage.apagar_dialogo.esta_aberta(), "Cancelar fecha o dialogo")
+	assert_true(stage.privacidade_screen.esta_aberta(), "subtela segue aberta apos Cancelar")
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APAGAR, "foco segue em Apagar apos Cancelar")
+	await _tecla(KEY_UP)
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.VER_POLITICA, "ui_up atua na subtela")
+	await _tecla(KEY_DOWN)
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APAGAR, "ui_down volta a Apagar")
+	await _tecla(KEY_ENTER)
+	assert_true(stage.apagar_dialogo.esta_aberta(), "ui_accept seguinte atua na subtela e reabre o dialogo")
+	# Continuar -> Apagar mesmo -> sucesso -> OK
+	await _tecla(KEY_DOWN)
+	await _tecla(KEY_ENTER)
+	await _tecla(KEY_DOWN)
+	await _tecla(KEY_ENTER)
+	await wait_process_frames(2)
+	assert_eq(duplo.chamadas, 1, "o duplo recebeu 1 pedido")
+	assert_eq(stage.apagar_dialogo.estado_atual(), ApagarDadosDialogo.Estado.SUCESSO, "dialogo em sucesso")
+	await _tecla(KEY_ENTER)
+	assert_false(stage.apagar_dialogo.esta_aberta(), "OK fecha o dialogo")
+	assert_true(stage.privacidade_screen.esta_aberta(), "subtela segue aberta apos OK")
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APAGAR, "foco em Apagar apos OK")
+	await _tecla(KEY_UP)
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.VER_POLITICA, "ui_up apos OK atua na subtela")
+	assert_eq(duplo.chamadas, 1, "nenhum pedido a mais")
+
+
+func test_stage_fora_da_arvore_desconecta_dados_apagados_e_o_sinal_seguinte_nao_da_erro() -> void:
+	var stage: Node = load(STAGE_SCENE).instantiate()
+	add_child(stage)
+	await wait_frames(2)
+	assert_true(RankingService.dados_apagados.is_connected(stage._on_dados_apagados), "conectado com a Stage na arvore")
+	remove_child(stage)
+	assert_false(RankingService.dados_apagados.is_connected(stage._on_dados_apagados), "desconectado ao sair da arvore")
+	stage.queue_free()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	RankingService.dados_apagados.emit()
+	assert_push_error_count(0, "emitir apos liberar a Stage nao gera erro")
+
+
 func test_abrir_a_subtela_com_ranking_desligado_nao_produz_erro_e_apagar_fica_desabilitado() -> void:
 	var stage := await _novo_stage_no_menu()
 	stage._abrir_opcoes_do_menu()

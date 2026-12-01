@@ -227,3 +227,13 @@ func test_c1277_desligado_recebido_mesmo_assim_mostra_sem_conexao() -> void:
 	await _apagar_mesmo(d)
 	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.SEM_CONEXAO, "C1277: DESLIGADO -> Sem conexao")
 	assert_eq(d.texto_linha1(), "Sem conexao", "C1277: linha 1 do DESLIGADO")
+
+
+func test_servico_sem_apagar_meus_dados_vira_servidor_com_problema_sem_erro_de_engine() -> void:
+	var d := ApagarDadosDialogo.new()
+	add_child_autofree(d)
+	d.servico = RefCounted.new()
+	d.abrir()
+	await _apagar_mesmo(d)
+	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.ERRO_SERVIDOR, "servico sem o metodo: ERRO_SERVIDOR")
+	assert_eq(d.texto_linha1(), "Servidor com problema", "servico sem o metodo: texto de erro de servidor")

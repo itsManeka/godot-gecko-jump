@@ -92,6 +92,88 @@ func test_c1246_entrada_extra_na_lista_tambem_e_apagada() -> void:
 	assert_false(FileAccess.file_exists(EXTRA + ".tmp"), "C1246: .tmp do extra apagado")
 
 
+# Guarda de caminho (so `user://` sem `..`): recusada na entrada da lista E no momento de apagar. `injetar` poe a entrada
+# direto em `_extras` (como se tivesse passado pela entrada), para provar que `limpar()`/`_apagar` tambem recusam.
+const SENTINELA := "user://gecko_t2_sentinela.cfg"
+const SENTINELA_PAI := "gecko_t2_sentinela_pai.cfg"
+
+
+func _abs(caminho: String) -> String:
+	return ProjectSettings.globalize_path(caminho)
+
+
+func _abs_pai() -> String:
+	return ProjectSettings.globalize_path("user://").path_join("..").path_join(SENTINELA_PAI)
+
+
+func _criar_abs(caminho: String) -> void:
+	var f := FileAccess.open(caminho, FileAccess.WRITE)
+	f.store_string("sentinela")
+	f.close()
+
+
+func _recusa(entrada: String) -> void:
+	assert_false(RankingDadosScript.caminho_permitido(entrada), "'%s' recusado pela guarda" % entrada)
+	RankingDadosScript.acrescentar_caminho(entrada)
+	assert_eq(RankingDadosScript.caminhos().size(), 2, "'%s' nao entra na lista" % entrada)
+
+
+func _recusa_ao_apagar(entrada: String, sentinelas: Array[String]) -> void:
+	RankingDadosScript._extras.append(entrada)
+	RankingDadosScript.limpar()
+	for s in sentinelas:
+		assert_true(FileAccess.file_exists(s), "limpar() com '%s' deixa %s intacto" % [entrada, s])
+
+
+func test_guarda_res_project_godot_e_recusado_sem_tocar_o_arquivo() -> void:
+	_recusa("res://project.godot")
+	assert_true(FileAccess.file_exists("res://project.godot"), "project.godot segue no lugar")
+
+
+func test_guarda_user_ponto_ponto_e_recusado_na_entrada_e_ao_apagar() -> void:
+	_criar_abs(_abs_pai())
+	_recusa("user://../" + SENTINELA_PAI)
+	_recusa_ao_apagar("user://../" + SENTINELA_PAI, [_abs_pai()])
+	DirAccess.remove_absolute(_abs_pai())
+
+
+func test_guarda_user_subpasta_com_dois_ponto_ponto_e_recusado_na_entrada_e_ao_apagar() -> void:
+	_criar_abs(_abs_pai())
+	_recusa("user://a/../../" + SENTINELA_PAI)
+	_recusa_ao_apagar("user://a/../../" + SENTINELA_PAI, [_abs_pai()])
+	DirAccess.remove_absolute(_abs_pai())
+
+
+func test_guarda_caminho_absoluto_do_so_e_recusado_na_entrada_e_ao_apagar() -> void:
+	var absoluto := _abs(SENTINELA)
+	_criar_abs(absoluto)
+	_recusa(absoluto)
+	_recusa_ao_apagar(absoluto, [absoluto])
+	DirAccess.remove_absolute(absoluto)
+
+
+func test_guarda_separador_misto_e_recusado_na_entrada_e_limpar_com_ele_injetado_nao_falha() -> void:
+	_recusa("user:\\a")
+	_recusa("user://a\\..\\..\\x")
+	_recusa_ao_apagar("user:\\a", [])
+	assert_eq(RankingDadosScript.caminhos().size(), 3, "o caminho injetado so existe no teste de apagar")
+
+
+func test_guarda_string_so_com_espacos_e_recusada_na_entrada_e_limpar_com_ela_injetada_nao_falha() -> void:
+	_recusa("   ")
+	_recusa_ao_apagar("   ", [])
+
+
+func test_guarda_string_vazia_e_recusada_na_entrada_e_limpar_com_ela_injetada_nao_falha() -> void:
+	_recusa("")
+	_recusa_ao_apagar("", [])
+
+
+func test_guarda_aceita_user_com_subpasta_e_nome_que_so_comeca_com_pontos() -> void:
+	assert_true(RankingDadosScript.caminho_permitido("user://a/b.cfg"), "subpasta de user:// permitida")
+	assert_true(RankingDadosScript.caminho_permitido("user://..x.cfg"), "'..x.cfg' nao e o segmento '..'")
+
+
 func _apagar_ranking() -> void:
 	for caminho in [RecordePeriodoScript.caminho_padrao(), EnvioDiarioScript.caminho_padrao()]:
 		_apagar(caminho)

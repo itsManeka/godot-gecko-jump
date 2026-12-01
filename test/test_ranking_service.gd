@@ -72,6 +72,9 @@ class DuploApagar:
 const RecordePeriodoScript := preload("res://scripts/RecordePeriodoStore.gd")
 const BEST_PRESERVADO := "user://best_score_puro.cfg"
 const SENTINELA_BEST := "[sentinela]\nvalor=\"best\"\n"
+# "Ja enviado" do teste do apagar: dentro de user:// (a guarda de caminho so apaga la).
+const ENVIADO_USER := "user://gecko_t3_enviado_teste.cfg"
+const SENTINELA_FORA := "user://gecko_t3_sentinela_fora.cfg"
 
 var _best_original: Variant = null
 var _best_guardado: bool = false
@@ -92,6 +95,9 @@ func after_each():
 		DirAccess.remove_absolute(_dir.path_join(nome))
 	DirAccess.remove_absolute(_dir)
 	_restaurar_best()
+	for caminho: String in [ENVIADO_USER, ENVIADO_USER + ".tmp", ProjectSettings.globalize_path(SENTINELA_FORA), ProjectSettings.globalize_path(SENTINELA_FORA) + ".tmp"]:
+		if FileAccess.file_exists(caminho):
+			DirAccess.remove_absolute(caminho)
 	for caminho: String in [RecordePeriodoScript.caminho_padrao(), RecordePeriodoScript.caminho_padrao() + ".tmp"]:
 		if FileAccess.file_exists(caminho):
 			DirAccess.remove_absolute(caminho)
@@ -347,7 +353,7 @@ func _montar(duplo: DuploApagar) -> Node:
 	cfg.save(_caminhos()["sessao"])
 	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
 	assert_true(servico.usar(_config(), duplo, _caminhos()), "servico liga com o duplo")
-	servico.caminho_enviado = _caminho("enviado.cfg")
+	servico.caminho_enviado = ENVIADO_USER
 	servico.relogio_dia = func() -> int: return 20000
 	servico.dados_apagados.connect(func() -> void: _sinais_apagado[0] += 1)
 	assert_true(ChumGames.client.queue.enqueue("gecko-jump", "classico", 5, 1000, null, ""), "fila com 1 item")
@@ -517,6 +523,22 @@ func test_c1255_prazo_e_do_transporte_e_o_servico_nao_cria_timer() -> void:
 	await wait_until(func() -> bool: return saida[0] != -1, 5.0)
 	assert_eq(saida[0], ServicoScript.ResultadoApagar.SEM_CONEXAO, "C1255: TIMEOUT do transporte -> SEM_CONEXAO")
 	assert_eq(_timers(), antes, "C1255: nenhum Timer proprio depois")
+
+
+func test_apagar_nao_remove_caminho_enviado_fora_de_user_nem_o_tmp_dele() -> void:
+	var duplo := DuploApagar.new()
+	var servico := _montar(duplo)
+	var fora := ProjectSettings.globalize_path(SENTINELA_FORA)
+	for caminho: String in [fora, fora + ".tmp"]:
+		var f := FileAccess.open(caminho, FileAccess.WRITE)
+		f.store_string("sentinela")
+		f.close()
+	servico.caminho_enviado = fora
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.APAGADO, "apagar com caminho_enviado adversario segue APAGADO")
+	assert_true(FileAccess.file_exists(fora), "caminho_enviado fora de user:// intacto (guarda no ponto de uso)")
+	assert_true(FileAccess.file_exists(fora + ".tmp"), ".tmp do caminho_enviado fora de user:// intacto")
+	assert_false(_local(servico)["recorde_periodo"], "o resto do local foi limpo mesmo assim")
 
 
 func test_c1256_sucesso_atrasado_depois_do_chamador_desistir_ainda_limpa_e_emite() -> void:

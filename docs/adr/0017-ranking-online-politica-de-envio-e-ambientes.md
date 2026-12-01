@@ -39,9 +39,12 @@ A derrota e a recarga da cena nunca podem esperar a rede.
   recorde de periodo (`user://recorde_periodo.cfg`) e o "Diario ja enviado" (`user://ranking_envio_diario.cfg`), com os
   `.tmp` de cada. Ficam o recorde geral (`best_score*.cfg`), as opcoes e o desafio diario, que sao regra de jogo e nao
   dado do ranking. Qualquer falha (offline, timeout, erro de servidor, resposta sem `deleted:true`) deixa tudo como
-  estava e nao emite sinal; repetir a chamada e seguro. Com o ranking desligado o pedido nao sai do jogo. A Stage
+  estava e nao emite sinal; repetir a chamada e seguro. Um envio de partida em voo durante o apagar pode cair na
+  conta nova (anonima e vazia) criada depois: aceito, nao vaza dado. Com o ranking desligado o pedido nao sai do jogo. A Stage
   descarta o cache de periodo no sinal `dados_apagados`, senao o proximo envio regravaria o que foi apagado. A lista de
-  arquivos locais e extensivel (`RankingDadosLocais.acrescentar_caminho`), para o apelido local quando ele existir.
+  arquivos locais e extensivel (`RankingDadosLocais.acrescentar_caminho`), para o apelido local quando ele existir. So
+  caminho em `user://` sem segmento `..` e apagado (`RankingDadosLocais.caminho_permitido`), na entrada da lista e no
+  momento da remocao; o resto e ignorado.
 - **Politica de privacidade:** URL constante por ambiente em `RankingPrivacidade.gd` (`dev` e `emulador` apontam para a
   politica de dev; `prod`, desligado ou desconhecido nao tem URL e o botao fica desabilitado). Abre pelo `OS.shell_open`
   atras de um Callable injetavel; a URL nunca vem de arquivo editavel.

@@ -278,6 +278,9 @@ func _executar(id: int) -> void:
 	var alvo: Object = servico
 	if alvo == null:
 		alvo = RankingService
+	if not alvo.has_method("apagar_meus_dados"):
+		_mudar_estado(Estado.ERRO_SERVIDOR)
+		return
 	var resultado: Variant = await alvo.apagar_meus_dados()
 	# Cancelado, reaberto ou refeito enquanto esperava: a resposta antiga nao muda nada.
 	if id != _pedido or _estado != Estado.APAGANDO:

@@ -213,6 +213,8 @@ func _exit_tree() -> void:
 	Global.cor_livre = false
 	if Global.plataforma_adicionada.is_connected(_conectar_plataforma):
 		Global.plataforma_adicionada.disconnect(_conectar_plataforma)
+	if RankingService.dados_apagados.is_connected(_on_dados_apagados):
+		RankingService.dados_apagados.disconnect(_on_dados_apagados)
 
 # Inicializa a tela do jogo
 func _ready():

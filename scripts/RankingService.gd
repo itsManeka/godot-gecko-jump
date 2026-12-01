@@ -110,7 +110,7 @@ func _limpar_dados_locais() -> void:
 	RankingDadosLocais.limpar()
 	if caminho_enviado != "":
 		for caminho: String in [caminho_enviado, caminho_enviado + ".tmp"]:
-			if FileAccess.file_exists(caminho):
+			if RankingDadosLocais.caminho_permitido(caminho) and FileAccess.file_exists(caminho):
 				DirAccess.remove_absolute(caminho)
 
 
