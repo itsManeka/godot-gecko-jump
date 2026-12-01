@@ -21,3 +21,4 @@ antigo como "superado por".
 | [0014](0014-power-ups-e-modos-de-jogo.md)              | 3 power-ups e 5 modos de jogo no seletor; seed do Desafio diario por data UTC     | aceito                                                     |
 | [0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md) | Direcao de arte, fonte comercial livre (`m5x7`), menu remodelado e audio dinamico | aceito                                                     |
 | [0016](0016-visual-da-plataforma-ninepatch.md)         | Visual da plataforma em `NinePatchRect`, cor por textura e canais visuais por dono | aceito; evolui o visual de 0009 e 0012                     |
+| [0017](0017-ranking-online-politica-de-envio-e-ambientes.md) | Ranking online: politica de envio, fire-and-forget e ambiente por `ranking_local.cfg` | aceito                                                     |

@@ -1,0 +1,44 @@
+# 0017 — Ranking online: politica de envio e ambientes
+
+- **Status:** aceito
+- **Data:** 2026-12-01
+- **Decisores:** dono do projeto
+
+## Contexto
+
+O Gecko Jump passa a enviar pontuacoes ao ChumGames (backend de ranking compartilhado da Chumpress), pelo addon
+oficial `addons/chumgames/` (vendorizado, nao editar). O repo e publico: a chave web do Firebase nao pode ir ao git.
+Testes, bots e smokes nao podem criar usuarios anonimos nem gravar score no ambiente de desenvolvimento do backend.
+A derrota e a recarga da cena nunca podem esperar a rede.
+
+## Decisao
+
+- **Quem envia:** Classico, Puro, Contra o tempo e Desafio diario. Zen, o modo de teste e qualquer partida com flag de
+  debug (`Global.partida_de_debug()`) nunca enviam. Pontuacao 0 nunca envia.
+- **Classico, Puro e Contra o tempo:** a partida envia quando bate o melhor geral do modo, o melhor da semana UTC ou o
+  melhor do dia UTC (comparacao estrita; empate nao envia). Os melhores de periodo ficam em `user://`
+  (`RecordePeriodoStore`); a decisao usa os valores anteriores a partida, lidos antes de gravar o recorde.
+- **Desafio diario:** so a 1a partida do dia UTC envia, com a seed do dia da Stage. O dia so conta como enviado com
+  envio aceito (enviado ou enfileirado); descartado pelo servidor libera outra tentativa.
+- **Fire-and-forget:** o envio e adiado para o fim do frame e nunca recebe `await` da Stage. Sem rede o addon enfileira
+  (1 item por modo, o de maior pontuacao) e reenvia na proxima partida ou no proximo `flush_queue`.
+- **Ambiente por arquivo local:** `ranking_local.cfg` na raiz do projeto (ignorado pelo git; so o
+  `ranking_local.cfg.example` e versionado) escolhe `dev` ou `emulador` (so em build debug). Sem arquivo, arquivo
+  invalido, `prod` ou ambiente desconhecido: ranking desligado, sem erro. O build de publicacao gera esse arquivo a
+  partir de um secret/variable do repo antes do `--export-release`.
+- **Desligamento automatico:** execucao sob GUT, headless, `game-bot` (variavel `GAME_BOT_SPEC`) ou navegador
+  automatizado (`navigator.webdriver`) desliga o servico antes de ler o arquivo de config.
+
+## Consequencias
+
+- **Positivas:** partida e recarga identicas com ou sem rede; nenhum segredo no git; suites e smokes nunca tocam o
+  backend; a regra de envio e uma funcao pura testavel.
+- **Negativas / trade-offs:** o recorde enfileirado de um dia pode cair no periodo do dia do reenvio, pois o servidor
+  usa a hora do envio; o envio real ao backend de desenvolvimento so e conferido a mao, em jogo com janela.
+- **Riscos aceitos:** `prod` fica desligado ate existir ambiente de producao no jogo.
+
+## Alternativas consideradas
+
+- **Enviar toda partida:** gasta cota e enche o ranking de pontuacoes que nao sao recorde.
+- **Chave no codigo ou no `project.godot`:** o repo e publico.
+- **Esperar a resposta antes da recarga:** a derrota passaria a depender da rede.

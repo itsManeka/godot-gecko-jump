@@ -179,6 +179,21 @@ GODOT_PATH=/caminho/para/Godot_v4.7.2-stable_linux.x86_64 node .verify.mjs ci
 
 No Windows, defina `GODOT_PATH` com o caminho do executavel antes de rodar o mesmo comando.
 
+### Ranking online
+
+O jogo envia pontuacoes ao ranking online (ChumGames) nos modos Classico, Puro, Contra o tempo e Desafio diario; o Zen
+e partidas com parametro de debug nunca enviam. Sem rede, a pontuacao fica numa fila local e e reenviada na proxima
+partida; a derrota e a recarga nunca esperam a rede. Decisao completa em [`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md).
+
+O ranking so liga com um arquivo local `ranking_local.cfg` na raiz do projeto (fora do git: o repositorio e publico e o
+arquivo leva a chave web do Firebase). Copie `ranking_local.cfg.example` para `ranking_local.cfg`, escolha o
+`ambiente` (`dev`, ou `emulador` so em build de debug) e preencha `api_base_url` e `firebase_api_key`. Sem o arquivo, ou
+com ele invalido, o ranking fica desligado e o jogo funciona normalmente. Testes, `game-bot` e smokes desligam o
+ranking sozinhos.
+
+Para publicar com ranking, o build de publicacao precisa gerar o `ranking_local.cfg` a partir de um secret ou variable
+do repositorio antes do `--export-release`; sem ele o jogo publicado sai com o ranking desligado.
+
 ### Jogar no celular fora de casa
 
 Para testar o export web no celular sem deploy, suba-o por um túnel HTTPS temporário. Passo a passo em
