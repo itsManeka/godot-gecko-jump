@@ -58,6 +58,8 @@ var pause_overlay: PauseOverlay = null
 var pause_state: PauseState = null
 # Tela de Opcoes (filha da Stage, criada em _ready)
 var options_screen: OptionsScreen = null
+var privacidade_screen: PrivacidadeScreen = null
+var apagar_dialogo: ApagarDadosDialogo = null
 # Botao Opcoes do menu (filho da Stage, criado em _ready) e origem da tela aberta (menu x pausa)
 var opcoes_botao: OpcoesBotao = null
 var _opcoes_do_menu: bool = false
@@ -362,7 +364,17 @@ func _ready():
 	options_screen = OptionsScreen.new()
 	options_screen.voltar.connect(_voltar_opcoes)
 	options_screen.ver_tutorial.connect(_abrir_tutorial_revisao)
+	options_screen.privacidade.connect(_abrir_privacidade)
 	add_child(options_screen)
+	# Subtela Privacidade (camada 12) e dialogo de apagar (camada 13), ALWAYS: Privacidade fecha as Opcoes e abre a
+	# subtela; Voltar devolve as Opcoes com foco em Privacidade
+	privacidade_screen = PrivacidadeScreen.new()
+	privacidade_screen.voltar.connect(_voltar_privacidade)
+	privacidade_screen.apagar_pedido.connect(_abrir_apagar_dados)
+	add_child(privacidade_screen)
+	apagar_dialogo = ApagarDadosDialogo.new()
+	add_child(apagar_dialogo)
+	RankingService.dados_apagados.connect(_on_dados_apagados)
 	# Reabertura do tutorial (ALWAYS, camada acima de Opcoes): ultimo filho, consome todo toque antes do resto
 	tutorial_revisao = TutorialCard.new()
 	tutorial_revisao.voltar.connect(_fechar_tutorial_revisao)
@@ -419,6 +431,10 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 		modos_screen.aplicar_layout(visible_size, safe)
 	if options_screen != null:
 		options_screen.aplicar_layout(visible_size, safe)
+	if privacidade_screen != null:
+		privacidade_screen.aplicar_layout(visible_size, safe)
+	if apagar_dialogo != null:
+		apagar_dialogo.aplicar_layout(visible_size, safe)
 	if tutorial_revisao != null:
 		tutorial_revisao.aplicar_layout(visible_size, safe)
 
@@ -481,6 +497,8 @@ func _process(delta):
 	# (a origem menu roda sem pausa: ela e fechada so pelo Voltar)
 	if options_screen != null and options_screen.esta_aberta() and not _opcoes_do_menu and not get_tree().paused:
 		options_screen.fechar()
+	if privacidade_screen != null and privacidade_screen.esta_aberta() and not _opcoes_do_menu and not get_tree().paused:
+		_fechar_privacidade_e_dialogo()
 	if _aguardar_soltar_jump and not Input.is_action_pressed("jump"):
 		_aguardar_soltar_jump = false
 	if not started and not _inicio_suspenso() and not _aguardar_soltar_jump:
@@ -598,7 +616,8 @@ func _aguardar_soltar_seta() -> void:
 func _inicio_suspenso() -> bool:
 	var revisao := tutorial_revisao != null and tutorial_revisao.esta_aberto()
 	var modos := modos_screen != null and modos_screen.esta_aberta()
-	return revisao or modos or (options_screen != null and options_screen.esta_aberta())
+	var privacidade := privacidade_screen != null and privacidade_screen.esta_aberta()
+	return revisao or modos or privacidade or (options_screen != null and options_screen.esta_aberta())
 
 # Acao `pause` com a arvore rodando: pausa (ignorada fora de partida ativa). Com o overlay aberto, quem escuta
 # e o proprio overlay (ALWAYS), que consome o evento antes daqui.
@@ -658,6 +677,7 @@ func _retomar() -> void:
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
+	_fechar_privacidade_e_dialogo()
 	_atualizar_card_partida()
 	MusicManager.definir_pausado(false)
 	_republicar_estado()
@@ -709,6 +729,7 @@ func _encerrar_pela_pausa() -> void:
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
+	_fechar_privacidade_e_dialogo()
 	MusicManager.definir_pausado(false)
 	_recarregar_stage()
 
@@ -724,7 +745,7 @@ func _recarregar_stage() -> void:
 
 # Opcoes pelo menu (so com o jogo nao iniciado): Play, Last, Best e o botao saem de cena; a arvore nao esta pausada
 func _abrir_opcoes_do_menu() -> void:
-	if started or options_screen.esta_aberta() or modos_screen.esta_aberta():
+	if started or options_screen.esta_aberta() or modos_screen.esta_aberta() or privacidade_screen.esta_aberta():
 		return
 	_opcoes_do_menu = true
 	_mostrar_menu(false)
@@ -791,6 +812,34 @@ func _voltar_opcoes() -> void:
 			opcoes_botao.focar(true)
 		return
 	pause_overlay.abrir(PauseOverlay.Botao.OPCOES)
+
+# Privacidade: Opcoes some e a subtela assume a entrada (a origem pausa x menu nao muda)
+func _abrir_privacidade() -> void:
+	options_screen.fechar()
+	privacidade_screen.abrir()
+	_republicar_estado()
+
+# Voltar (ou Esc/P) da subtela: devolve Opcoes com foco em Privacidade
+func _voltar_privacidade() -> void:
+	UiSfx.back()
+	privacidade_screen.fechar()
+	options_screen.abrir(OptionsScreen.Item.PRIVACIDADE)
+	_republicar_estado()
+
+# Apagar meus dados: o dialogo (camada acima) fica sobre a subtela, que segue aberta por baixo
+func _abrir_apagar_dados() -> void:
+	apagar_dialogo.abrir()
+
+func _fechar_privacidade_e_dialogo() -> void:
+	if apagar_dialogo != null and apagar_dialogo.esta_aberta():
+		apagar_dialogo.fechar()
+	if privacidade_screen != null:
+		privacidade_screen.fechar()
+
+# Dados do ranking apagados no servidor: o cache de periodo da Stage nao pode regravar o que foi removido
+func _on_dados_apagados() -> void:
+	if recorde_periodo != null:
+		recorde_periodo.limpar()
 
 # Ver tutorial: Opcoes some, o card da 1a partida (se aberto) fica oculto e o card reaberto assume a entrada. A origem
 # (pausa x menu) e a flag `tutorial/visto` nao mudam.

@@ -221,6 +221,12 @@ func abrir() -> void:
 	_atualizar_visual()
 
 
+# Fecha por fora (a Stage encerra a pausa): so esconde, nao apaga nada.
+func fechar() -> void:
+	if _aberta:
+		_fechar(false)
+
+
 func _textos(estado: int) -> Array[String]:
 	match estado:
 		Estado.CONFIRMACAO:
