@@ -12,6 +12,8 @@ signal acionado
 # `ui_up` devolveu o foco ao Play. A seta para cima tambem e `jump`: a Stage usa o sinal para nao iniciar a partida
 # com essa mesma tecla segurada.
 signal foco_por_tecla
+# `ui_down` com foco levou ao proximo botao da ordem (Ranking); a Stage faz `ranking.focar(true)`.
+signal foco_adiante
 
 const FONTE: Font = preload("res://fonts/m5x7.ttf")
 const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
@@ -151,6 +153,12 @@ func _tratar_acao(event: InputEvent) -> bool:
 		UiSfx.focus()
 		focar(false)
 		foco_por_tecla.emit()
+		return true
+	# `ui_down` com foco leva ao Ranking (proximo da ordem): perde o foco e avisa a Stage, que foca o Ranking.
+	if event.is_action_pressed("ui_down"):
+		UiSfx.focus()
+		focar(false)
+		foco_adiante.emit()
 		return true
 	# Espaco e `jump` e `ui_accept` ao mesmo tempo: com foco no botao ele inicia a partida (Stage), nao reabre Opcoes.
 	if event.is_action("jump"):

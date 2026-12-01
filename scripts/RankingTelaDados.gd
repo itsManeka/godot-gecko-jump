@@ -1,0 +1,223 @@
+class_name RankingTelaDados
+extends RefCounted
+
+# Modelo puro da tela de ranking (handoff 4 e 5): classifica o `ChumGamesClient.Result` de `get_leaderboard` e de
+# `get_my_rank` em estado de lista, linhas e posicao do jogador, e formata os textos (pontos com milhar, apelido,
+# rotulo do botao de apelido). Sem cena, sem rede, sem `await`: a tela (cena) so aplica o que sai daqui.
+# Itens de `data["items"]`: `rank|nickname|score|updatedAt`. `my_rank.data` = `null` (sem posicao) ou
+# `{rank, score, nickname, scope, periodKey}`; o `uid` nunca vem na resposta, entao "jogador dentro do top" = o
+# `rank` do `my_rank` bate com o `rank` de um item. JSON devolve numero como float: todo numero passa por `int()`.
+
+# Estado da lista (5.2 a 5.6 e a lista em si). `SEM_MUDANCA` = resposta ignorada (cancelamento proprio).
+enum Estado { CARREGANDO, OFFLINE, ERRO, VAZIO, ZEN, LISTA }
+const SEM_MUDANCA: int = -1
+
+# Onde o jogador esta em relacao a lista.
+enum Posicao { SEM_POSICAO, NO_TOP, FORA_DO_TOP }
+
+# Aviso do Diario sobre a lista (5.7 sem posicao, 5.8 ja enviado hoje).
+enum AvisoDiario { NENHUM, SEM_POSICAO, JA_ENVIADO }
+
+const MODO_ZEN: String = "zen"
+const MODO_DIARIO: String = "diario"
+const ESCOPO_DIARIO: String = "daily"
+const ROTULO_ESCOPO_DIARIO: String = "Hoje"
+
+const TEXTO_JOGADOR: String = "Jogador"
+const TEXTO_VOCE: String = "Voce"
+const MARCA_VOCE: String = "+"
+const PREFIXO_POSICAO: String = "#"
+const TEXTO_PROXIMO_ENVIO: String = "Proximo envio: amanha"
+
+# Regra 4.1: acima de 11 caracteres vira os 8 primeiros + "..." (total 11).
+const APELIDO_LINHA_MAX: int = 11
+const APELIDO_LINHA_CORTE: int = 8
+const RETICENCIAS: String = "..."
+
+const CODIGOS_OFFLINE: Array[String] = ["OFFLINE", "TIMEOUT", "NOT_CONFIGURED"]
+const CODIGO_CANCELADO: String = "CANCELLED"
+
+
+# Classifica um `error_code`: OFFLINE/TIMEOUT/NOT_CONFIGURED -> OFFLINE; CANCELLED -> SEM_MUDANCA; demais -> ERRO.
+static func classificar_erro(error_code: String) -> int:
+	if error_code == CODIGO_CANCELADO:
+		return SEM_MUDANCA
+	if CODIGOS_OFFLINE.has(error_code):
+		return Estado.OFFLINE
+	return Estado.ERRO
+
+
+# Estado da resposta de `get_leaderboard` (sem Zen nem carregando): falha -> `classificar_erro`; sucesso sem
+# `data["items"]` Array -> ERRO (nunca VAZIO); `[]` -> VAZIO; senao LISTA.
+static func estado_da_resposta(resultado: ChumGamesClient.Result) -> int:
+	if resultado == null:
+		return Estado.ERRO
+	if not resultado.ok:
+		return classificar_erro(resultado.error_code)
+	var itens: Variant = _itens(resultado)
+	if not (itens is Array):
+		return Estado.ERRO
+	return Estado.VAZIO if (itens as Array).is_empty() else Estado.LISTA
+
+
+# Precedencia 5.10: Zen > carregando > offline > erro > vazio > lista (as flags podem vir todas juntas).
+static func precedencia(zen: bool, carregando: bool, offline: bool, erro: bool, vazio: bool) -> int:
+	if zen:
+		return Estado.ZEN
+	if carregando:
+		return Estado.CARREGANDO
+	if offline:
+		return Estado.OFFLINE
+	if erro:
+		return Estado.ERRO
+	if vazio:
+		return Estado.VAZIO
+	return Estado.LISTA
+
+
+# Estado final da tela: Zen e carregando vencem a resposta; resposta cancelada devolve SEM_MUDANCA.
+static func estado_da_tela(zen: bool, carregando: bool, resultado: ChumGamesClient.Result) -> int:
+	if zen:
+		return Estado.ZEN
+	if carregando:
+		return Estado.CARREGANDO
+	var estado := estado_da_resposta(resultado)
+	if estado == SEM_MUDANCA:
+		return SEM_MUDANCA
+	return precedencia(false, false, estado == Estado.OFFLINE, estado == Estado.ERRO, estado == Estado.VAZIO)
+
+
+# Rank do jogador (`my_rank.data.rank`), ou 0 quando sem posicao (resultado nulo, falho, `data == null` ou sem rank).
+static func rank_do_jogador(meu_rank: ChumGamesClient.Result) -> int:
+	if meu_rank == null or not meu_rank.ok or not (meu_rank.data is Dictionary):
+		return 0
+	var rank := _inteiro((meu_rank.data as Dictionary).get("rank", 0))
+	return rank if rank > 0 else 0
+
+
+# Pontos do jogador em `my_rank.data.score` (0 sem posicao).
+static func pontos_do_jogador(meu_rank: ChumGamesClient.Result) -> int:
+	if rank_do_jogador(meu_rank) == 0:
+		return 0
+	return _inteiro((meu_rank.data as Dictionary).get("score", 0))
+
+
+# Posicao do jogador: sem posicao (5.7), dentro do top (um item tem o mesmo rank) ou fora do top (rodape `#N`).
+static func posicao_do_jogador(lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Result) -> int:
+	var rank := rank_do_jogador(meu_rank)
+	if rank == 0:
+		return Posicao.SEM_POSICAO
+	for linha in linhas(lista, meu_rank):
+		if (linha as Dictionary)["rank"] == rank:
+			return Posicao.NO_TOP
+	return Posicao.FORA_DO_TOP
+
+
+# Linhas da lista (`rank`, `rank_texto`, `apelido`, `pontos`, `voce`); vazio se a resposta nao e uma lista valida.
+# Apenas o item cujo `rank` e igual ao do jogador e marcado `voce` (apelido `Voce`).
+static func linhas(lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Result) -> Array[Dictionary]:
+	var saida: Array[Dictionary] = []
+	if lista == null or not lista.ok:
+		return saida
+	var itens: Variant = _itens(lista)
+	if not (itens is Array):
+		return saida
+	var meu := rank_do_jogador(meu_rank)
+	for bruto in itens as Array:
+		var item: Dictionary = bruto if bruto is Dictionary else {}
+		var rank := _inteiro(item.get("rank", 0))
+		var voce := meu > 0 and rank == meu
+		saida.append(
+			{
+				"rank": rank,
+				"rank_texto": texto_posicao(rank),
+				"apelido": TEXTO_VOCE if voce else formatar_apelido(str(item.get("nickname", ""))),
+				"pontos": formatar_pontos(_inteiro(item.get("score", 0))),
+				"voce": voce,
+			}
+		)
+	return saida
+
+
+# Aviso do Diario: ja enviado hoje = 5.8; senao sem posicao = 5.7; senao nenhum.
+static func aviso_diario(ja_enviado_hoje: bool, lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Result) -> int:
+	if ja_enviado_hoje:
+		return AvisoDiario.JA_ENVIADO
+	if posicao_do_jogador(lista, meu_rank) == Posicao.SEM_POSICAO:
+		return AvisoDiario.SEM_POSICAO
+	return AvisoDiario.NENHUM
+
+
+# Escopo efetivo do pedido: o Diario e sempre `daily` (`Hoje`); os demais usam o escopo pedido.
+static func escopo_efetivo(modo_id: String, escopo: String) -> String:
+	return ESCOPO_DIARIO if modo_id == MODO_DIARIO else escopo
+
+
+# Texto do proximo envio do Diario (5.8). Assinatura fixa para a hora local entrar sem mudar os chamadores.
+static func texto_proximo_envio(_utc_unix: int, _bias_min: int) -> String:
+	return TEXTO_PROXIMO_ENVIO
+
+
+# Pontos com `.` de milhar (`1240` -> `1.240`).
+static func formatar_pontos(pontos: int) -> String:
+	var digitos := str(absi(pontos))
+	var saida := ""
+	for i in digitos.length():
+		if i > 0 and (digitos.length() - i) % 3 == 0:
+			saida += "."
+		saida += digitos[i]
+	return ("-" if pontos < 0 else "") + saida
+
+
+# Posicao sem milhar (`#137`, `#1000`).
+static func texto_posicao(rank: int) -> String:
+	return PREFIXO_POSICAO + str(rank)
+
+
+# Apelido na linha: vazio -> `Jogador`; mais de 11 caracteres -> 8 + `...`.
+static func formatar_apelido(apelido: String) -> String:
+	var limpo := apelido.strip_edges()
+	if limpo.is_empty():
+		return TEXTO_JOGADOR
+	if limpo.length() > APELIDO_LINHA_MAX:
+		return limpo.substr(0, APELIDO_LINHA_CORTE) + RETICENCIAS
+	return limpo
+
+
+# Apelido na linha com corte por pixel: aplica `formatar_apelido` e, se o texto medido passar de `largura`, encurta o
+# prefixo ate `prefixo + "..."` caber (11 `W` = 176 px na m5x7 em 32 px, coluna de 140 px).
+static func formatar_apelido_px(apelido: String, fonte: Font, tamanho: int, largura: float) -> String:
+	var base := formatar_apelido(apelido)
+	if _largura_texto(base, fonte, tamanho) <= largura:
+		return base
+	var prefixo := base.substr(0, base.length() - RETICENCIAS.length()) if base.ends_with(RETICENCIAS) else base
+	while not prefixo.is_empty() and _largura_texto(prefixo + RETICENCIAS, fonte, tamanho) > largura:
+		prefixo = prefixo.substr(0, prefixo.length() - 1)
+	return prefixo + RETICENCIAS
+
+
+static func _largura_texto(texto: String, fonte: Font, tamanho: int) -> float:
+	return fonte.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+
+
+# Rotulo do botao de apelido: mesma regra de `PrivacidadeScreen.definir_apelido` (vazio -> `Definir apelido`;
+# acima de 10 caracteres -> 7 + `...`), com as constantes dela.
+static func rotulo_botao_apelido(nome: String) -> String:
+	var limpo := nome.strip_edges()
+	if limpo.is_empty():
+		return PrivacidadeScreen.TEXTO_APELIDO_VAZIO
+	if limpo.length() > PrivacidadeScreen.APELIDO_MAX:
+		limpo = limpo.substr(0, PrivacidadeScreen.APELIDO_CORTE) + RETICENCIAS
+	return PrivacidadeScreen.PREFIXO_APELIDO + limpo
+
+
+static func _itens(resultado: ChumGamesClient.Result) -> Variant:
+	if not (resultado.data is Dictionary):
+		return null
+	return (resultado.data as Dictionary).get("items", null)
+
+
+static func _inteiro(valor: Variant) -> int:
+	if valor is int or valor is float:
+		return int(valor)
+	return 0

@@ -88,7 +88,7 @@ static func opcoes(visible_size: Vector2, safe: Rect2) -> Rect2:
 	return _rect(visible_size, safe, OPCOES_TAMANHO, Y_OPCOES)
 
 
-## Slot reservado do Ranking (E5): sem node ate o E5.
+## Slot do Ranking (E5): retangulo do RankingBotao.
 static func slot_ranking(visible_size: Vector2, safe: Rect2) -> Rect2:
 	return _rect(visible_size, safe, RANKING_TAMANHO, Y_RANKING)
 

@@ -1,0 +1,252 @@
+extends GutTest
+
+# Modelo puro da tela de ranking (`RankingTelaDados`): estados, linhas, posicao do jogador e formatacao. Sem cena, sem rede.
+
+const E := RankingTelaDados.Estado
+const P := RankingTelaDados.Posicao
+const A := RankingTelaDados.AvisoDiario
+
+
+func _itens(n: int) -> Array:
+	var itens: Array = []
+	for i in n:
+		itens.append({"rank": i + 1, "nickname": "Jog%d" % (i + 1), "score": 5000 - i * 10, "updatedAt": "2026-12-01"})
+	return itens
+
+
+func _lista(n: int) -> ChumGamesClient.Result:
+	var r := ChumGamesClient.Result.new()
+	r.ok = true
+	r.data = {"items": _itens(n)}
+	return r
+
+
+func _falha(codigo: String) -> ChumGamesClient.Result:
+	var r := ChumGamesClient.Result.new()
+	r.ok = false
+	r.error_code = codigo
+	return r
+
+
+func _meu(rank: int, score: int = 1240) -> ChumGamesClient.Result:
+	var r := ChumGamesClient.Result.new()
+	r.ok = true
+	r.data = {"rank": rank, "score": score, "nickname": "Eu", "scope": "all", "periodKey": ""}
+	return r
+
+
+func _sem_posicao() -> ChumGamesClient.Result:
+	var r := ChumGamesClient.Result.new()
+	r.ok = true
+	r.data = null
+	return r
+
+
+func test_my_rank_data_nulo_e_sem_posicao_sem_faixa() -> void:
+	var meu := _sem_posicao()
+	assert_eq(RankingTelaDados.rank_do_jogador(meu), 0, "rank do jogador sem posicao deve ser 0")
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), meu), P.SEM_POSICAO, "data nula deve ser sem posicao")
+	for linha in RankingTelaDados.linhas(_lista(20), meu):
+		assert_false((linha as Dictionary)["voce"], "sem posicao nao marca nenhuma linha como Voce")
+	assert_eq(RankingTelaDados.pontos_do_jogador(meu), 0, "pontos sem posicao devem ser 0")
+
+
+func test_my_rank_rank_zero_ou_falha_e_sem_posicao() -> void:
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), _meu(0)), P.SEM_POSICAO, "rank 0 e sem posicao")
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), _falha("OFFLINE")), P.SEM_POSICAO, "falha e sem posicao")
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), null), P.SEM_POSICAO, "nulo e sem posicao")
+
+
+func test_jogador_no_top_marca_so_a_linha_do_mesmo_rank() -> void:
+	var linhas := RankingTelaDados.linhas(_lista(20), _meu(5))
+	assert_eq(linhas.size(), 20, "20 linhas")
+	var marcadas := 0
+	for linha in linhas:
+		if linha["voce"]:
+			marcadas += 1
+			assert_eq(linha["rank"], 5, "so o rank 5 e Voce")
+			assert_eq(linha["apelido"], "Voce", "linha do jogador mostra Voce")
+	assert_eq(marcadas, 1, "exatamente uma linha marcada")
+	assert_false(linhas[3]["voce"], "rank vizinho 4 nao e Voce")
+	assert_false(linhas[5]["voce"], "rank vizinho 6 nao e Voce")
+	assert_eq(linhas[4]["pontos"], "4.960", "pontos da linha do jogador seguem o item")
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), _meu(5)), P.NO_TOP, "dentro do top")
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), _meu(137)), P.FORA_DO_TOP, "fora do top")
+	assert_eq(RankingTelaDados.texto_posicao(137), "#137", "rodape de quem esta fora do top")
+
+
+func test_jogador_fora_do_top_vira_rodape_com_numero() -> void:
+	var meu := _meu(137)
+	assert_eq(RankingTelaDados.posicao_do_jogador(_lista(20), meu), P.FORA_DO_TOP, "rank 137 fora do top de 20")
+	for linha in RankingTelaDados.linhas(_lista(20), meu):
+		assert_false((linha as Dictionary)["voce"], "fora do top nenhuma linha e Voce")
+	assert_eq(RankingTelaDados.texto_posicao(RankingTelaDados.rank_do_jogador(meu)), "#137", "rodape com #N")
+	assert_eq(RankingTelaDados.formatar_pontos(RankingTelaDados.pontos_do_jogador(meu)), "1.240", "pontos do rodape")
+
+
+func test_rank_float_do_json_marca_a_linha() -> void:
+	var meu := ChumGamesClient.Result.new()
+	meu.ok = true
+	meu.data = {"rank": 3.0, "score": 900.0}
+	var lista := ChumGamesClient.Result.new()
+	lista.ok = true
+	lista.data = {"items": [{"rank": 3.0, "nickname": "A", "score": 900.0}]}
+	var linhas := RankingTelaDados.linhas(lista, meu)
+	assert_true(linhas[0]["voce"], "rank float 3.0 bate com rank float 3.0")
+
+
+func test_items_ausente_nulo_ou_nao_array_e_erro() -> void:
+	var sem_items := ChumGamesClient.Result.new()
+	sem_items.ok = true
+	sem_items.data = {}
+	assert_eq(RankingTelaDados.estado_da_resposta(sem_items), E.ERRO, "items ausente = ERRO")
+	var nulo := ChumGamesClient.Result.new()
+	nulo.ok = true
+	nulo.data = {"items": null}
+	assert_eq(RankingTelaDados.estado_da_resposta(nulo), E.ERRO, "items nulo = ERRO")
+	var texto := ChumGamesClient.Result.new()
+	texto.ok = true
+	texto.data = {"items": "abc"}
+	assert_eq(RankingTelaDados.estado_da_resposta(texto), E.ERRO, "items nao-Array = ERRO")
+	var dict := ChumGamesClient.Result.new()
+	dict.ok = true
+	dict.data = {"items": {"rank": 1}}
+	assert_eq(RankingTelaDados.estado_da_resposta(dict), E.ERRO, "items Dictionary = ERRO")
+	var data_nula := ChumGamesClient.Result.new()
+	data_nula.ok = true
+	data_nula.data = null
+	assert_eq(RankingTelaDados.estado_da_resposta(data_nula), E.ERRO, "data nula = ERRO")
+	assert_eq(RankingTelaDados.estado_da_resposta(null), E.ERRO, "resultado nulo = ERRO")
+
+
+func test_error_code_offline_vira_offline() -> void:
+	assert_eq(RankingTelaDados.estado_da_resposta(_falha("OFFLINE")), E.OFFLINE, "OFFLINE")
+
+
+func test_error_code_timeout_vira_offline() -> void:
+	assert_eq(RankingTelaDados.estado_da_resposta(_falha("TIMEOUT")), E.OFFLINE, "TIMEOUT")
+
+
+func test_error_code_not_configured_vira_offline() -> void:
+	assert_eq(RankingTelaDados.estado_da_resposta(_falha("NOT_CONFIGURED")), E.OFFLINE, "NOT_CONFIGURED")
+
+
+func test_error_code_cancelled_e_ignorado() -> void:
+	assert_eq(RankingTelaDados.estado_da_resposta(_falha("CANCELLED")), RankingTelaDados.SEM_MUDANCA, "CANCELLED")
+	assert_eq(RankingTelaDados.estado_da_tela(false, false, _falha("CANCELLED")), RankingTelaDados.SEM_MUDANCA, "tela")
+
+
+func test_error_code_desconhecido_vira_erro() -> void:
+	assert_eq(RankingTelaDados.estado_da_resposta(_falha("HTTP_500")), E.ERRO, "codigo desconhecido")
+	assert_eq(RankingTelaDados.estado_da_resposta(_falha("")), E.ERRO, "codigo vazio")
+
+
+func test_precedencia_5_10_um_par_por_degrau() -> void:
+	assert_eq(RankingTelaDados.precedencia(true, true, true, true, true), E.ZEN, "Zen vence carregando")
+	assert_eq(RankingTelaDados.precedencia(false, true, true, true, true), E.CARREGANDO, "carregando vence offline")
+	assert_eq(RankingTelaDados.precedencia(false, false, true, true, true), E.OFFLINE, "offline vence erro")
+	assert_eq(RankingTelaDados.precedencia(false, false, false, true, true), E.ERRO, "erro vence vazio")
+	assert_eq(RankingTelaDados.precedencia(false, false, false, false, true), E.VAZIO, "vazio vence lista")
+	assert_eq(RankingTelaDados.precedencia(false, false, false, false, false), E.LISTA, "sem flags e lista")
+
+
+func test_estado_da_tela_zen_e_carregando_vencem_a_resposta() -> void:
+	assert_eq(RankingTelaDados.estado_da_tela(true, true, _lista(3)), E.ZEN, "Zen vence carregando e lista")
+	assert_eq(RankingTelaDados.estado_da_tela(false, true, _lista(3)), E.CARREGANDO, "carregando vence lista")
+	assert_eq(RankingTelaDados.estado_da_tela(false, true, null), E.CARREGANDO, "carregando sem resposta")
+	assert_eq(RankingTelaDados.estado_da_tela(false, false, _falha("OFFLINE")), E.OFFLINE, "offline")
+	assert_eq(RankingTelaDados.estado_da_tela(false, false, _falha("X")), E.ERRO, "erro")
+	assert_eq(RankingTelaDados.estado_da_tela(false, false, _lista(0)), E.VAZIO, "vazio")
+	assert_eq(RankingTelaDados.estado_da_tela(false, false, _lista(1)), E.LISTA, "lista")
+
+
+func test_milhar_com_ponto() -> void:
+	assert_eq(RankingTelaDados.formatar_pontos(0), "0", "0")
+	assert_eq(RankingTelaDados.formatar_pontos(999), "999", "999")
+	assert_eq(RankingTelaDados.formatar_pontos(1000), "1.000", "1000")
+	assert_eq(RankingTelaDados.formatar_pontos(1240), "1.240", "1240")
+	assert_eq(RankingTelaDados.formatar_pontos(100000), "100.000", "100000")
+	assert_eq(RankingTelaDados.formatar_pontos(1000000), "1.000.000", "1000000")
+
+
+func test_apelido_de_11_inteiro_12_corta_vazio_jogador() -> void:
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijk"), "abcdefghijk", "11 caracteres inteiro")
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijkl"), "abcdefgh...", "12 caracteres -> 8 + ...")
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijkl").length(), 11, "total 11 caracteres")
+	assert_eq(RankingTelaDados.formatar_apelido(""), "Jogador", "vazio")
+	assert_eq(RankingTelaDados.formatar_apelido("   "), "Jogador", "so espacos")
+
+
+func test_apelido_por_pixel_na_coluna_de_140() -> void:
+	var fonte := load("res://fonts/m5x7.ttf") as Font
+	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijk", fonte, 32, larg), "abcdefghijk", "132 px fica inteiro")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "11 W cortam em 8 W")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "12 W cortam em 8 W")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "10 W (160 px) encurtam o prefixo")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, 32, 100.0), "WWWWW...", "largura menor encurta mais")
+	var misto := RankingTelaDados.formatar_apelido_px("WWWWWmmabcd", fonte, 32, larg)
+	assert_true(fonte.get_string_size(misto, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x <= larg, "misto nunca passa de 140 px")
+	assert_eq(misto, "WWWWWmma...", "misto largo: 8 caracteres + reticencias (136 px)")
+	assert_eq(RankingTelaDados.formatar_apelido_px("", fonte, 32, larg), "Jogador", "vazio")
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, 32, larg), "abcdefgh...", "regra de caracteres antes")
+
+
+func test_rotulo_do_botao_de_apelido() -> void:
+	assert_eq(RankingTelaDados.rotulo_botao_apelido(""), "Definir apelido", "vazio")
+	assert_eq(RankingTelaDados.rotulo_botao_apelido("abcdefghij"), "Apelido: abcdefghij", "10 caracteres inteiro")
+	assert_eq(RankingTelaDados.rotulo_botao_apelido("abcdefghijk"), "Apelido: abcdefg...", "11 caracteres -> 7 + ...")
+	assert_eq(RankingTelaDados.rotulo_botao_apelido("abcdefghijklmnop"), "Apelido: abcdefg...", "16 caracteres")
+
+
+func test_rotulo_do_botao_igual_ao_da_privacidade() -> void:
+	var tela := PrivacidadeScreen.new()
+	for nome in ["", "ab", "abcdefghij", "abcdefghijk", "abcdefghijklmnop"]:
+		tela.definir_apelido(nome)
+		assert_eq(RankingTelaDados.rotulo_botao_apelido(nome), tela.texto_item(PrivacidadeScreen.Item.APELIDO), "'%s'" % nome)
+	tela.free()
+
+
+func test_diario_ja_enviado_vence_e_sem_posicao_vira_5_7() -> void:
+	assert_eq(RankingTelaDados.aviso_diario(true, _lista(5), _meu(2)), A.JA_ENVIADO, "ja enviado com posicao")
+	assert_eq(RankingTelaDados.aviso_diario(true, _lista(5), _sem_posicao()), A.JA_ENVIADO, "ja enviado vence 5.7")
+	assert_eq(RankingTelaDados.aviso_diario(false, _lista(5), _sem_posicao()), A.SEM_POSICAO, "lista sem o jogador")
+	assert_eq(RankingTelaDados.aviso_diario(false, _lista(5), _meu(2)), A.NENHUM, "jogador no top")
+	assert_eq(RankingTelaDados.aviso_diario(false, _lista(5), _meu(90)), A.NENHUM, "jogador fora do top")
+	assert_eq(RankingTelaDados.escopo_efetivo("diario", "all"), "daily", "escopo do Diario e sempre daily")
+	assert_eq(RankingTelaDados.ROTULO_ESCOPO_DIARIO, "Hoje", "rotulo do escopo do Diario")
+
+
+func test_escopo_do_diario_e_sempre_hoje() -> void:
+	assert_eq(RankingTelaDados.escopo_efetivo("diario", "all"), "daily", "diario com all")
+	assert_eq(RankingTelaDados.escopo_efetivo("diario", "weekly"), "daily", "diario com weekly")
+	assert_eq(RankingTelaDados.escopo_efetivo("tempo", "weekly"), "weekly", "outro modo mantem")
+	assert_eq(RankingTelaDados.ROTULO_ESCOPO_DIARIO, "Hoje", "rotulo")
+
+
+func test_posicao_137_e_1000_sem_milhar_no_rank() -> void:
+	assert_eq(RankingTelaDados.texto_posicao(137), "#137", "#137")
+	assert_eq(RankingTelaDados.texto_posicao(1000), "#1000", "#1000 sem ponto")
+	assert_eq(RankingTelaDados.formatar_pontos(1000), "1.000", "so os pontos levam ponto")
+
+
+func test_lista_de_1_a_20_mantem_a_quantidade_de_linhas() -> void:
+	for n in range(1, 21):
+		var lista := _lista(n)
+		assert_eq(RankingTelaDados.estado_da_resposta(lista), E.LISTA, "estado LISTA com %d" % n)
+		assert_eq(RankingTelaDados.linhas(lista, _sem_posicao()).size(), n, "linhas com %d itens" % n)
+	assert_eq(RankingTelaDados.estado_da_resposta(_lista(0)), E.VAZIO, "lista [] = VAZIO")
+
+
+func test_lista_vazia_e_vazio() -> void:
+	assert_eq(RankingTelaDados.estado_da_resposta(_lista(0)), E.VAZIO, "[] = VAZIO")
+	assert_eq(RankingTelaDados.linhas(_lista(0), _sem_posicao()).size(), 0, "sem linhas")
+
+
+func test_linhas_de_resposta_invalida_sao_vazias() -> void:
+	assert_eq(RankingTelaDados.linhas(null, null).size(), 0, "nulo")
+	assert_eq(RankingTelaDados.linhas(_falha("OFFLINE"), null).size(), 0, "falha")
+
+
+func test_texto_proximo_envio_devolve_a_constante_do_design() -> void:
+	assert_eq(RankingTelaDados.texto_proximo_envio(0, -180), "Proximo envio: amanha", "constante")
