@@ -53,7 +53,7 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E3. Controles, dificuldade e pausa/opcoes/tutorial  | Primeiro as issues herdadas do E2; depois toque, dificuldade, pausa, opcoes, tutorial e camera que acompanha o gecko no alto | #36, #37, #39, #40, #42, #11, #10, #12, #44-#48      | entregue em 2026-11-18 (PR do epic) |
 | E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                   | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic)                                  |
 | E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1                                                                    | #29                                                  | planejado                           |
-| E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                       | #18, #13                                             | entregue, aguardando merge          |
+| E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                       | #18, #13                                             | entregue em 2026-11-30 (PR #58)     |
 | E7. Publicacao                                      | Web no itch.io; build Android                                                                                                | #19, #20                                             | planejado                           |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                            | #30                                                  | planejado                           |
 | ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                 | —                                                    | planejado                           |
@@ -214,7 +214,7 @@ aparelho) e o merge do PR.
 
 Escopo: arte final em pixel art, sons e musica (#18, #13).
 
-**Estado: entregue, aguardando merge** (branch do epic). O aval da Camada 3 (audio, legibilidade e sensacao no
+**Estado: entregue em 2026-11-30** (PR #58, merge `e6ce13e`). O aval da Camada 3 (audio, legibilidade e sensacao no
 aparelho) ainda depende do dono; #18 e #13 seguem abertas ate esse aval.
 
 1. Musica: uma faixa em loop por bioma (4 faixas, CC0), tocada no bus `Music` pelo autoload `MusicManager`; origem e
