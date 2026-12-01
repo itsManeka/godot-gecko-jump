@@ -1,0 +1,148 @@
+class_name ChumGamesHttp
+extends Node
+## Transporte HTTP do addon. Contrato unico:
+##   `var resp: ChumGamesHttpResponse = await http.request(method, url, headers, body)`
+##
+## Substituivel por injecao: um duplo de teste sobrescreve `request` (ou so
+## `_transport`, mantendo a classificacao) sem tocar em `HTTPRequest`.
+
+const DEFAULT_TIMEOUT_SECONDS: float = 10.0
+## Teto do corpo de resposta (1 MiB): resposta maior falha em vez de encher a memoria.
+const MAX_BODY_BYTES: int = 1048576
+
+## Usado so para o timeout; opcional (sem Config vale o padrao).
+var config: ChumGamesConfig = null
+
+var _pending: Array[PendingCall] = []
+
+
+## Chamada em voo: o sinal `done` devolve o resultado cru do transporte.
+class PendingCall:
+	extends RefCounted
+	signal done(raw: Dictionary)
+	var http: HTTPRequest = null
+	var finished: bool = false
+	var released: bool = false
+
+	func complete(raw: Dictionary) -> void:
+		if finished:
+			return
+		finished = true
+		done.emit(raw)
+
+
+func _exit_tree() -> void:
+	cancel()
+
+
+## Executa a requisicao; nunca lanca nem bloqueia alem do timeout.
+func request(
+	method: String, url: String, headers: PackedStringArray, body: String
+) -> ChumGamesHttpResponse:
+	var raw: Dictionary = await _transport(method, url, headers, body)
+	var cancelled: bool = raw.get("cancelled", false)
+	if cancelled:
+		return ChumGamesHttpResponse.failure(ChumGamesHttpResponse.ErrorKind.CANCELLED, "cancelado")
+	var invalid_reason: String = raw.get("invalid", "")
+	if not invalid_reason.is_empty():
+		return ChumGamesHttpResponse.failure(ChumGamesHttpResponse.ErrorKind.OFFLINE, invalid_reason)
+	var result: int = raw.get("result", HTTPRequest.RESULT_CANT_CONNECT)
+	var status: int = raw.get("status", 0)
+	var response_body: PackedByteArray = raw.get("body", PackedByteArray())
+	return ChumGamesHttpResponse.from_transport(result, status, response_body)
+
+
+## Cancela todas as chamadas pendentes: cada uma retorna CANCELLED e nenhum
+## `HTTPRequest` filho fica na arvore.
+func cancel() -> void:
+	for pending: PendingCall in _pending.duplicate():
+		_release(pending)
+		pending.complete({"cancelled": true})
+	_pending.clear()
+
+
+func pending_count() -> int:
+	return _pending.size()
+
+
+## Unica funcao de transporte real (sobre `HTTPRequest`). Devolve
+## `{result, status, body}`, `{cancelled}` ou `{invalid}`.
+func _transport(
+	method: String, url: String, headers: PackedStringArray, body: String
+) -> Dictionary:
+	var method_id: int = _method_from_string(method)
+	if method_id < 0:
+		return {"invalid": "metodo HTTP invalido: %s" % method}
+	if not is_inside_tree():
+		push_warning("ChumGamesHttp fora da arvore: requisicao nao enviada")
+		return {"invalid": "ChumGamesHttp fora da arvore"}
+	var http: HTTPRequest = _new_http_request()
+	add_child(http)
+	var pending: PendingCall = PendingCall.new()
+	pending.http = http
+	_pending.append(pending)
+	http.request_completed.connect(_on_request_completed.bind(pending))
+	var err: Error = http.request(url, headers, method_id as HTTPClient.Method, body)
+	if err != OK:
+		_release(pending)
+		_pending.erase(pending)
+		return {"result": HTTPRequest.RESULT_CANT_CONNECT, "status": 0, "body": PackedByteArray()}
+	var raw: Dictionary = await pending.done
+	_release(pending)
+	_pending.erase(pending)
+	return raw
+
+
+## Cria o `HTTPRequest` com timeout e teto de corpo (ainda fora da arvore).
+func _new_http_request() -> HTTPRequest:
+	var http: HTTPRequest = HTTPRequest.new()
+	http.timeout = _timeout_seconds()
+	http.body_size_limit = MAX_BODY_BYTES
+	return http
+
+
+func _on_request_completed(
+	result: int,
+	response_code: int,
+	_response_headers: PackedStringArray,
+	response_body: PackedByteArray,
+	pending: PendingCall
+) -> void:
+	pending.complete({"result": result, "status": response_code, "body": response_body})
+
+
+func _release(pending: PendingCall) -> void:
+	if pending.released:
+		return
+	pending.released = true
+	var http: HTTPRequest = pending.http
+	pending.http = null
+	if http == null or not is_instance_valid(http):
+		return
+	if http.request_completed.is_connected(_on_request_completed.bind(pending)):
+		http.request_completed.disconnect(_on_request_completed.bind(pending))
+	http.cancel_request()
+	if http.get_parent() == self:
+		remove_child(http)
+	http.queue_free()
+
+
+func _timeout_seconds() -> float:
+	if config != null and config.timeout_seconds > 0.0:
+		return config.timeout_seconds
+	return DEFAULT_TIMEOUT_SECONDS
+
+
+func _method_from_string(method: String) -> int:
+	match method.to_upper():
+		"GET":
+			return HTTPClient.METHOD_GET
+		"POST":
+			return HTTPClient.METHOD_POST
+		"PUT":
+			return HTTPClient.METHOD_PUT
+		"PATCH":
+			return HTTPClient.METHOD_PATCH
+		"DELETE":
+			return HTTPClient.METHOD_DELETE
+	return -1

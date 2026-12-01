@@ -24,6 +24,7 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 Global="*res://scripts/Global.gd"
 UiSfx="*res://scripts/UiSfx.gd"
 MusicManager="*res://scripts/MusicManager.gd"
+ChumGames="*res://addons/chumgames/ChumGames.gd"
 
 [display]
 
