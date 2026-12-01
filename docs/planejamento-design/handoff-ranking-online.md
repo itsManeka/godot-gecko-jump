@@ -792,7 +792,178 @@ No Diario o bloco perde `Jogar de novo` e sobe para 147..495, como o dialogo da 
 
 ## 8. Bloco de privacidade nas opcoes
 
-a preencher
+Alvo: o HEAD nao tem este bloco. A tela de Opcoes de hoje (`scenes/OptionsScreen.gd`) tem titulo, tres sliders (Music, SFX e
+Sensibilidade, esta so no modo Flick) e tres botoes (Toque, Ver tutorial e Voltar), sem nada de conta, apelido ou ranking.
+O bloco novo reune tres coisas: a linha de apelido (entrada do dialogo da secao 6), o link da politica de privacidade e o
+apagar dados do ranking (Decisao 6).
+
+### 8.1 Onde mora: subtela, nao mais linhas nas Opcoes
+
+Medida do HEAD, com as constantes de `scenes/OptionsScreen.gd`: slider = 32 + 2 + 48 = 82 px (`:36-42`), botao = 56 px
+(`:47`), titulo 60 px (`:35`), folgas acima de cada item 16, 8, 8, 16, 8, 8 (`:30`), painel com 16 px de topo e 18 de base
+(`scripts/UiHelpers.gd:40-41`).
+
+| Modo de toque | Bloco hoje | Painel hoje | Com 3 linhas novas (apelido, politica, apagar: +64 cada) | Painel com as 3 |
+| --- | --- | --- | --- | --- |
+| Joy invisivel (B) | 448 | 482 | 640 | 674 |
+| Flick (A), com Sensibilidade | 538 | 572 | 730 | 764 |
+
+Tres linhas novas estouram os 640 px nos dois modos (e a tela de Opcoes nao rola). Entao as Opcoes ganham **um unico botao**
+`Privacidade` e as tres linhas vivem numa subtela propria (8.3), com o mesmo visual das Opcoes. Com o botao novo (+64: folga 8 +
+botao 56) em 360x640 com safe area cheia (`s_top = 0`, `U = 640`):
+
+| Modo | Bloco | Painel (bloco + 34) | Topo do bloco (`floor((640 - bloco) / 2)`) | Folga que sobra em `U = 640` |
+| --- | --- | --- | --- | --- |
+| Joy invisivel (B) | 512 | 546 | 64 | 94 |
+| Flick (A) | 602 | 636 | 19 | 4 |
+
+- **Novo item:** `Privacidade` entra entre `Ver tutorial` e `Voltar` (a ordem de foco passa a Music, SFX, Sensibilidade,
+  Toque, Ver tutorial, Privacidade, Voltar). Botao padrao das Opcoes, 224x56 em x 68 (`scenes/OptionsScreen.gd:44-47`), folga
+  de 8 acima. Rotulo `Privacidade` (11 caracteres; com o prefixo `"> "` de foco, 13 caracteres, na faixa dos 14 de
+  `> Ver tutorial` que ja existe). Foco visual e toque como os outros botoes da tela (aciona ao soltar dentro do retangulo).
+- **Retangulos em 360x640, safe cheia, modo B:** titulo 64-124; Music 140-222; SFX 230-312; Toque 328-384; Ver tutorial
+  392-448; `Privacidade` (68, 456, 224, 56) 456-512; Voltar 520-576; painel de 48 a 594 (64 - 16 e 576 + 18).
+- **Retangulos modo A (Sensibilidade visivel):** titulo 19-79; Music 95-177; SFX 185-267; Sensibilidade 275-357; Toque
+  373-429; Ver tutorial 437-493; `Privacidade` (68, 501, 224, 56) 501-557; Voltar 565-621; painel de 3 a 639.
+- **Risco no modo A:** o painel fica com 636 px e a folga de 4 px so cobre safe area com `s_top + s_bottom` ate 4. Com recorte
+  maior o bloco nao cabe. Sequencia de reducao, cada passo medido e aplicado so se o painel ainda nao couber em `U`:
+  1) as cinco folgas de 8 viram 4 (-20: bloco 582, painel 616, cabe com `U >= 616`); 2) as folgas de 16 acima de Music e
+  de Toque viram 8 (-16: bloco 566, painel 600, `U >= 600`). Abaixo disso o dono decide no QA final do epic
+  (`token ausente: safe area real dos aparelhos alvo, nao medida`).
+
+### 8.2 Tokens e regras da subtela
+
+- **Fundo e painel:** `COR_FUNDO_TELA` (`scripts/UiHelpers.gd:22`) e painel 9-slice (`scripts/UiHelpers.gd:125-132`) por
+  `rect_painel`, como as Opcoes. Conteudo de 296 de largura em `x = origem_x(296) = 32` (`scripts/MenuLayout.gd:45-49`),
+  centrado na altura (classe centro, secao 2), folga de 12 px (`scripts/MenuLayout.gd:29`). Botoes padrao 296x52
+  (`scripts/UiHelpers.gd:26`): o miolo de 232 px comporta 19 caracteres no pior caso da estimativa de glifo (secao 1).
+- **Fonte:** titulo 64, texto e botoes 32 (`scripts/UiHelpers.gd:74-76`). Nenhuma cor nova, nenhuma peca de arte nova; estado
+  dito por texto e pela pele `disabled` do botao (`direcao-de-arte.md:228-245`). Texto sem acento.
+- **Camada:** acima das Opcoes, que usam 11 (`scenes/OptionsScreen.gd:26`) (`token ausente: camada da subtela e dos
+  dialogos; proposta 12 e 13, fixar na feature de implementacao`). A subtela e os dialogos rodam com a arvore pausada, como as
+  Opcoes (`process_mode = ALWAYS`, `scenes/OptionsScreen.gd:92`). Todo toque e consumido e o fundo nao fecha nada.
+- **Teclas:** `pause` (Esc) = Voltar na subtela e = Cancelar nos dialogos; `ui_up`/`ui_down` movem o foco em ciclo e
+  `ui_accept` aciona. Botao `disabled` sai da ordem de foco.
+
+### 8.3 Subtela Privacidade
+
+Titulo `Privacidade` (fonte 64, 11 caracteres = 220 a 264 px, cabe nos 296). Cinco blocos, 12 px entre eles; conteudo de 396 px,
+`y0 = floor((640 - 396) / 2) = 122`, painel de 106 a 536 (122 - 16 e 518 + 18):
+
+| Elemento | Retangulo (x, y, w, h) | Texto |
+| --- | --- | --- |
+| Titulo | (32, 122, 296, 60) | `Privacidade` |
+| Apelido | (32, 194, 296, 52) | `Definir apelido` ou `Apelido: <nome>` |
+| Ver politica | (32, 258, 296, 52) | `Ver politica` |
+| Aviso | (32, 322, 296, 68) | `So dados do ranking.` e `Seu recorde fica aqui.` |
+| Apagar | (32, 402, 296, 52) | `Apagar meus dados` |
+| Voltar | (32, 466, 296, 52) | `Voltar` |
+
+Conta: 122 + 60 + 12 = 194; 194 + 52 + 12 = 258; 258 + 52 + 12 = 322; 322 + 68 + 12 = 402; 402 + 52 + 12 = 466; 466 + 52 = 518.
+Os retangulos nao se sobrepoem e a moldura de foco (2 px por lado, `scripts/UiHelpers.gd:35`) cabe nas folgas de 12 px. Cabe em
+qualquer safe area com `U >= 430`. Ordem de foco: Apelido, Ver politica, Apagar meus dados, Voltar; foco inicial: Apelido.
+`Apagar meus dados` com prefixo tem 19 caracteres, 228 px no pior caso, dentro dos 232 do miolo; `Apelido: <nome>` segue a
+regra de corte da secao 4.1 (nome acima de 10 caracteres vira os 7 primeiros e `...`).
+
+- **Apelido:** toque abre o dialogo da secao 6 por cima da subtela (o dialogo ja preve a entrada "linha de apelido nas
+  opcoes", secao 6.1). Com sucesso, o rotulo passa a `Apelido: <nome>`. Sem rede o dialogo mostra o offline da 6.4: nada e gravado
+  no aparelho.
+- **Ver politica:** abre o link no navegador do aparelho com `OS.shell_open` (alvo da implementacao; o HEAD nao chama
+  `shell_open`). O jogo continua aberto por baixo e nada e gravado. A URL depende do ambiente:
+
+| Ambiente | URL da politica |
+| --- | --- |
+| dev | `https://chumgames-dev.web.app/privacidade` |
+| prod | definida quando o prod existir (`token ausente: URL de prod, pagina ainda nao publicada; nao inventar`) |
+
+  Sem URL configurada para o ambiente do build, o botao fica com a pele `disabled` e fora da ordem de foco (nao abre nada).
+  Sem rede, quem avisa e o navegador; o jogo nao verifica conexao nem bloqueia (`token ausente: onde a URL por ambiente
+  mora no projeto, fixar na feature de implementacao`). Na versao web (itch.io) a abertura pode cair em aba nova ou ser
+  bloqueada pelo navegador (`token ausente: comportamento de OS.shell_open no export web, conferir na implementacao`).
+- **Aviso:** texto fixo de 2 linhas, sem acao, que diz o que o botao de baixo faz e o que ele nao faz (Decisao 6).
+- **Apagar meus dados:** abre o dialogo de 2 passos (8.4).
+- **Voltar:** volta as Opcoes. Nunca fica `disabled`, nem com dialogo em andamento (o dialogo cobre a tela e o `pause` o
+  cancela primeiro).
+
+### 8.4 Dialogo de apagar, em 2 passos
+
+Segue o padrao de overlay modal da secao 6: fundo `COR_FUNDO_OVERLAY` (`scripts/UiHelpers.gd:19`) por cima da subtela, painel
+do kit, toque no fundo nao fecha, botao aciona ao soltar dentro do retangulo. Sem teclado e sem campo. Conteudo de 196 px
+(texto 68, botao 52, botao 52, 12 de folga), `y0 = floor((640 - 196) / 2) = 222`, painel (8, 206, 344, 230):
+
+| Elemento | Retangulo (x, y, w, h) |
+| --- | --- |
+| Painel | (8, 206, 344, 230) |
+| Texto (2 linhas de 34, ate 24 caracteres cada) | (32, 222, 296, 68) |
+| Botao primario | (32, 302, 296, 52) |
+| Cancelar | (32, 366, 296, 52) |
+
+Conta: 222 + 68 + 12 = 302; 302 + 52 + 12 = 366; 366 + 52 = 418; painel termina em 418 + 18 = 436. A ordem de foco e primario,
+Cancelar, mas o **foco inicial e sempre o Cancelar** (o destrutivo nunca nasce focado). Esc (`pause`) = Cancelar em todos os
+passos e estados.
+
+| Passo | Linha 1 | Linha 2 | Botao primario | Cancelar |
+| --- | --- | --- | --- | --- |
+| 1 (pergunta) | `Apagar dados do ranking?` | `Seu recorde local fica.` | `Continuar` | `Cancelar` |
+| 2 (confirmacao) | `Isso nao tem volta.` | `Seu recorde local fica.` | `Apagar mesmo` | `Cancelar` |
+
+- `Continuar` leva ao passo 2 no mesmo lugar (so o texto e o rotulo trocam; nenhum retangulo muda). O passo 2 nunca abre
+  sozinho: so por toque em `Continuar` ou `ui_accept` nele. Nao ha timer escondido em nenhum passo.
+- Os dois passos dizem que o recorde local fica: o que sai e so o dado do ranking, e o recorde de cada modo fica em
+  `user://best_score_<id>.cfg` (Classico em `user://best_score.cfg`; `scripts/BestScoreStore.gd:9`, `:28`), que nenhum passo toca.
+- O que o apagar leva embora, no servidor e no aparelho (apelido, fila de envio e marcas de "ja enviado"), e a lista exata de
+  chaves locais ficam para a feature de envio (`token ausente: lista das chaves locais de ranking; so se sabe que
+  best_score_*.cfg fica, e as opcoes de audio e toque em user://options.cfg, scripts/OptionsStore.gd:10, nao sao dado de ranking`).
+
+### 8.5 Estados do apagar
+
+Depois de `Apagar mesmo` o pedido vai ao servidor e **so um sucesso dele apaga o que e local** (Decisao 6): sem resposta
+positiva, nenhum arquivo do aparelho muda. A mensagem usa fonte 32 com contorno, centrada em 296 px, e nunca depende de cor.
+
+| Estado | Linha 1 | Linha 2 | Botao primario | Cancelar |
+| --- | --- | --- | --- | --- |
+| Apagando | `Apagando...` | `Aguarde.` | `Apagar mesmo`, `disabled` | habilitado |
+| Sucesso | `Dados apagados.` | `Seu recorde local fica.` | `OK` | oculto |
+| Sem conexao | `Sem conexao` | `Nada foi apagado.` | `Tentar de novo` | habilitado |
+| Erro de servidor | `Servidor com problema` | `Nada foi apagado.` | `Tentar de novo` | habilitado |
+
+- **Apagando:** os pontos ciclam como em `Carregando...` (secao 5.2) e valem o mesmo prazo do pedido (`token ausente: prazo,
+  proposta de 10 s a fechar na feature de implementacao`); passado o prazo vale `Sem conexao`. O foco fica no Cancelar.
+  Cancelar fecha o dialogo sem desfazer o pedido em voo (`proposta`: se a resposta de sucesso chegar depois, a limpeza local
+  roda e a subtela volta a mostrar `Definir apelido`; resposta atrasada de falha nao muda nada). `token ausente: contrato do
+  servidor para apagar os dados do jogador, a fixar na feature de envio`.
+- **Sucesso:** o botao `OK` (296x52, no lugar do primario) e o `ui_accept`/`pause` fecham; o rotulo de Apelido volta a
+  `Definir apelido` e a lista do ranking recarrega na proxima visita. O recorde local continua o mesmo.
+- **Sem conexao e Erro de servidor:** nada local muda. `Tentar de novo` repete o pedido sem repetir a confirmacao (o jogador ja
+  confirmou os dois passos) e volta a `Apagando`; Cancelar fecha. Os dois textos dizem `Nada foi apagado.` para o jogador saber
+  que o aparelho esta como estava. Textos de rede e de servidor iguais aos das secoes 5.3 e 5.4.
+- **Offline desde o inicio:** sem rede o passo 1 e o 2 abrem normalmente; o aviso aparece depois de `Apagar mesmo`, nunca antes
+  (a tela nao sonda a rede por conta propria).
+
+### 8.6 Desenho
+
+Vale a tabela, nao o desenho. Escala fora de proporcao; 360x640, Opcoes no modo B, depois a subtela e o passo 2 do dialogo.
+
+```
+Opcoes (modo B)                         Privacidade
++--------------------------+            +--------------------------+
+|         Opcoes           | 64..124    |       Privacidade        | 122..182
+|  Music  ======o          |            |  [ Apelido: Jogador ]    | 194..246
+|  SFX    ====o            |            |  [ Ver politica     ]    | 258..310
+|  [ Toque: Joy invisivel ]| 328..384   |   So dados do ranking.   | 322..390
+|  [ Ver tutorial         ]| 392..448   |   Seu recorde fica aqui. |
+|  [ Privacidade          ]| 456..512   |  [ Apagar meus dados ]   | 402..454
+|  [ Voltar               ]| 520..576   |  [ Voltar            ]   | 466..518
++--------------------------+            +--------------------------+
+
+Dialogo, passo 2 (foco no Cancelar)
++--------------------------+
+|   Isso nao tem volta.    | 222..290
+|  Seu recorde local fica. |
+|  [ Apagar mesmo      ]   | 302..354
+|  [> Cancelar         ]   | 366..418
++--------------------------+
+```
 
 ## 9. Mapeamento de navegacao
 
