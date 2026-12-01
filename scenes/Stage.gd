@@ -60,6 +60,7 @@ var pause_state: PauseState = null
 var options_screen: OptionsScreen = null
 var privacidade_screen: PrivacidadeScreen = null
 var apagar_dialogo: ApagarDadosDialogo = null
+var apelido_dialogo: ApelidoDialogo = null
 # Botao Opcoes do menu (filho da Stage, criado em _ready) e origem da tela aberta (menu x pausa)
 var opcoes_botao: OpcoesBotao = null
 var _opcoes_do_menu: bool = false
@@ -215,6 +216,8 @@ func _exit_tree() -> void:
 		Global.plataforma_adicionada.disconnect(_conectar_plataforma)
 	if RankingService.dados_apagados.is_connected(_on_dados_apagados):
 		RankingService.dados_apagados.disconnect(_on_dados_apagados)
+	if RankingService.apelido_alterado.is_connected(_on_apelido_alterado):
+		RankingService.apelido_alterado.disconnect(_on_apelido_alterado)
 
 # Inicializa a tela do jogo
 func _ready():
@@ -373,10 +376,17 @@ func _ready():
 	privacidade_screen = PrivacidadeScreen.new()
 	privacidade_screen.voltar.connect(_voltar_privacidade)
 	privacidade_screen.apagar_pedido.connect(_abrir_apagar_dados)
+	privacidade_screen.apelido_pedido.connect(_abrir_apelido)
 	add_child(privacidade_screen)
 	apagar_dialogo = ApagarDadosDialogo.new()
 	add_child(apagar_dialogo)
+	# Dialogo de apelido (camada 14): add_child DEPOIS da subtela e do apagar_dialogo, para o `_input` (ordem reversa da
+	# arvore) consumir antes deles
+	apelido_dialogo = ApelidoDialogo.new()
+	apelido_dialogo.fechado.connect(_on_apelido_fechado)
+	add_child(apelido_dialogo)
 	RankingService.dados_apagados.connect(_on_dados_apagados)
+	RankingService.apelido_alterado.connect(_on_apelido_alterado)
 	# Reabertura do tutorial (ALWAYS, camada acima de Opcoes): ultimo filho, consome todo toque antes do resto
 	tutorial_revisao = TutorialCard.new()
 	tutorial_revisao.voltar.connect(_fechar_tutorial_revisao)
@@ -437,6 +447,8 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 		privacidade_screen.aplicar_layout(visible_size, safe)
 	if apagar_dialogo != null:
 		apagar_dialogo.aplicar_layout(visible_size, safe)
+	if apelido_dialogo != null:
+		apelido_dialogo.aplicar_layout(visible_size, safe)
 	if tutorial_revisao != null:
 		tutorial_revisao.aplicar_layout(visible_size, safe)
 
@@ -818,6 +830,7 @@ func _voltar_opcoes() -> void:
 # Privacidade: Opcoes some e a subtela assume a entrada (a origem pausa x menu nao muda)
 func _abrir_privacidade() -> void:
 	options_screen.fechar()
+	privacidade_screen.definir_apelido(RankingService.apelido_local())
 	privacidade_screen.abrir()
 	_republicar_estado()
 
@@ -832,7 +845,28 @@ func _voltar_privacidade() -> void:
 func _abrir_apagar_dados() -> void:
 	apagar_dialogo.abrir()
 
+# Apelido: o dialogo (camada 14) fica sobre a subtela, que segue aberta por baixo sem consumir entrada
+func _abrir_apelido() -> void:
+	privacidade_screen.entrada_suspensa = true
+	apelido_dialogo.abrir(RankingService.apelido_local())
+
+# Dialogo fechado (salvo, cancelado ou fechado junto da subtela): a subtela volta a tratar entrada, o rotulo recebe o
+# apelido salvo e o foco volta ao item Apelido
+func _on_apelido_fechado(salvo: bool, nome: String) -> void:
+	privacidade_screen.entrada_suspensa = false
+	if salvo:
+		privacidade_screen.definir_apelido(nome)
+	if privacidade_screen.esta_aberta():
+		privacidade_screen.focar(PrivacidadeScreen.Item.APELIDO)
+
+# Apelido do servico mudou (aceito, carregado ou limpo pelo apagar dados): atualiza o rotulo da subtela
+func _on_apelido_alterado(nome: String) -> void:
+	if privacidade_screen != null:
+		privacidade_screen.definir_apelido(nome)
+
 func _fechar_privacidade_e_dialogo() -> void:
+	if apelido_dialogo != null and apelido_dialogo.esta_aberto():
+		apelido_dialogo.fechar()
 	if apagar_dialogo != null and apagar_dialogo.esta_aberta():
 		apagar_dialogo.fechar()
 	if privacidade_screen != null:

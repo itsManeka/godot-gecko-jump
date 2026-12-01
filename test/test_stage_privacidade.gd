@@ -172,6 +172,224 @@ func test_stage_fora_da_arvore_desconecta_dados_apagados_e_o_sinal_seguinte_nao_
 	assert_push_error_count(0, "emitir apos liberar a Stage nao gera erro")
 
 
+class DuploApelido:
+	extends RefCounted
+	var chamadas: int = 0
+	var devolve: String = ""
+
+	func definir_apelido(_nome: String) -> int:
+		chamadas += 1
+		return RankingApelido.ResultadoApelido.SALVO
+
+	func apelido_local() -> String:
+		return devolve
+
+
+# Replica o efeito do servico no sucesso (limpa o cache local e avisa); `ok = false` = falha do servidor, nada muda.
+class DuploApagarLimpando:
+	extends DuploApagar
+	var ok: bool = true
+
+	func apagar_meus_dados() -> int:
+		chamadas += 1
+		if not ok:
+			return RankingService.ResultadoApagar.ERRO_SERVIDOR
+		RankingDadosLocais.limpar()
+		RankingService.apelido_alterado.emit("")
+		return RankingService.ResultadoApagar.APAGADO
+
+
+func _limpar_apelido() -> void:
+	RankingApelidoStore.new().limpar()
+
+
+# Menu -> Opcoes -> Privacidade com o ranking ligado (injetado); foco inicial em Apelido.
+func _ir_para_apelido(stage: Node, duplo: DuploApelido) -> void:
+	stage.privacidade_screen.configurar_ranking(true, "dev")
+	stage.apelido_dialogo.servico = duplo
+	stage._abrir_opcoes_do_menu()
+	stage.options_screen.privacidade.emit()
+
+
+func _toque(pos: Vector2, pressed: bool) -> InputEventScreenTouch:
+	var e := InputEventScreenTouch.new()
+	e.position = pos
+	e.pressed = pressed
+	e.index = 0
+	return e
+
+
+func _tocar_no_dialogo(stage: Node, r: Rect2) -> void:
+	stage.apelido_dialogo.tratar_evento(_toque(r.get_center(), true))
+	stage.apelido_dialogo.tratar_evento(_toque(r.get_center(), false))
+
+
+# Digita no `LineEdit` do dialogo e avisa a mudanca como a digitacao real faz.
+func _digitar_apelido(stage: Node, texto: String) -> void:
+	stage.apelido_dialogo.campo().text = texto
+	stage.apelido_dialogo.campo().text_changed.emit(texto)
+
+
+# Como `_tecla`, mas espera so o sinal da arvore (a pausa congela os frames contados pelo GUT).
+func _tecla_na_arvore(keycode: Key) -> void:
+	for pressionada in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = keycode
+		ev.physical_keycode = keycode
+		ev.pressed = pressionada
+		Input.parse_input_event(ev)
+		Input.flush_buffered_events()
+	await get_tree().process_frame
+
+
+func test_c1316_acionar_apelido_abre_o_dialogo_esc_fecha_so_o_dialogo_e_depois_volta_as_opcoes() -> void:
+	var stage := await _novo_stage_no_menu()
+	var duplo := DuploApelido.new()
+	_ir_para_apelido(stage, duplo)
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APELIDO, "C1316: foco inicial em Apelido")
+	await _tecla(KEY_ENTER)
+	assert_true(stage.apelido_dialogo.esta_aberto(), "C1316: ui_accept em Apelido abre o dialogo")
+	assert_true(stage.privacidade_screen.esta_aberta(), "C1316: subtela segue aberta por baixo")
+	await _tecla(KEY_ESCAPE)
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1316: Esc fecha o dialogo")
+	assert_true(stage.privacidade_screen.esta_aberta(), "C1316: Esc no dialogo nao fecha a subtela")
+	assert_false(stage.options_screen.esta_aberta(), "C1316: Esc no dialogo nao reabre as Opcoes")
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APELIDO, "C1316: foco volta a Apelido")
+	assert_false(stage.privacidade_screen.entrada_suspensa, "C1316: a subtela volta a tratar entrada")
+	await _tecla(KEY_ESCAPE)
+	assert_false(stage.privacidade_screen.esta_aberta(), "C1316: Esc com o dialogo fechado fecha a subtela")
+	assert_true(stage.options_screen.esta_aberta(), "C1316: e volta as Opcoes")
+	# Toque na linha: abre o dialogo
+	stage.options_screen.privacidade.emit()
+	var r: Rect2 = stage.privacidade_screen.rect_apelido()
+	stage.privacidade_screen.tratar_evento(_toque(r.get_center(), true))
+	stage.privacidade_screen.tratar_evento(_toque(r.get_center(), false))
+	assert_true(stage.apelido_dialogo.esta_aberto(), "C1316: toque na linha de apelido abre o dialogo")
+
+
+func test_toque_no_campo_do_dialogo_nao_e_consumido_pela_subtela_nem_pelo_dialogo() -> void:
+	var stage := await _novo_stage_no_menu()
+	_ir_para_apelido(stage, DuploApelido.new())
+	stage.privacidade_screen.apelido_pedido.emit()
+	var dentro: Vector2 = stage.apelido_dialogo.rect_campo().get_center()
+	assert_false(stage.apelido_dialogo.tratar_evento(_toque(dentro, true)), "o dialogo deixa o toque no campo passar")
+	assert_false(stage.privacidade_screen.tratar_evento(_toque(dentro, true)), "a subtela aberta por baixo tambem nao o consome")
+
+
+func test_c1317_salvar_ana_mostra_apelido_ana_nome_longo_corta_e_cancelar_nao_muda() -> void:
+	var stage := await _novo_stage_no_menu()
+	var duplo := DuploApelido.new()
+	duplo.devolve = "Ana"
+	_ir_para_apelido(stage, duplo)
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Definir apelido", "C1317: sem apelido")
+	stage.privacidade_screen.apelido_pedido.emit()
+	_digitar_apelido(stage, "Zzz")
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_cancelar())
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1317: Cancelar fecha")
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Definir apelido", "C1317: cancelar nao muda o rotulo")
+	assert_eq(duplo.chamadas, 0, "C1317: cancelar nao chama o servico")
+	stage.privacidade_screen.apelido_pedido.emit()
+	_digitar_apelido(stage, "Ana")
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_salvar())
+	await wait_process_frames(2)
+	assert_eq(stage.apelido_dialogo.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C1317: servico falso aceitou")
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_ok())
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1317: OK fecha o dialogo")
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Ana", "C1317: rotulo com o apelido salvo")
+	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APELIDO, "C1317: foco em Apelido")
+	# Nome acima de 10 caracteres: 7 + "..."
+	duplo.devolve = "Abcdefghijkl"
+	stage.privacidade_screen.apelido_pedido.emit()
+	_digitar_apelido(stage, "Abcdefghijkl")
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_salvar())
+	await wait_process_frames(2)
+	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_ok())
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Abcdefg...", "C1317: 12 caracteres cortam em 7 + ...")
+
+
+func test_c1318_cache_zeca_aparece_ao_abrir_a_subtela_sem_requisicao_e_sem_cache_mostra_definir_apelido() -> void:
+	_limpar_apelido()
+	var stage := await _novo_stage_no_menu()
+	var duplo := DuploApelido.new()
+	_ir_para_apelido(stage, duplo)
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Definir apelido", "C1318: sem cache")
+	stage.privacidade_screen.voltar.emit()
+	assert_true(RankingApelidoStore.new().gravar("Zeca"), "C1318: cache gravado")
+	stage.options_screen.privacidade.emit()
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Zeca", "C1318: cache Zeca no rotulo")
+	assert_eq(duplo.chamadas, 0, "C1318: nenhuma requisicao ao abrir")
+	_limpar_apelido()
+
+
+func test_c1319_apagar_dados_com_sucesso_apaga_o_cache_e_o_rotulo_e_com_falha_ficam() -> void:
+	_limpar_apelido()
+	RankingApelidoStore.new().gravar("Zeca")
+	var stage := await _novo_stage_no_menu()
+	var duplo := DuploApagarLimpando.new()
+	duplo.ok = false
+	await _ir_para_apagar(stage, duplo)
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Zeca", "C1319: rotulo com o cache")
+	await _tecla(KEY_ENTER)
+	await _tecla(KEY_DOWN)
+	await _tecla(KEY_ENTER)
+	await _tecla(KEY_DOWN)
+	await _tecla(KEY_ENTER)
+	await wait_process_frames(2)
+	assert_eq(duplo.chamadas, 1, "C1319: o pedido de apagar foi feito")
+	assert_ne(stage.apagar_dialogo.estado_atual(), ApagarDadosDialogo.Estado.SUCESSO, "C1319: falha nao e sucesso")
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Zeca", "C1319: falha mantem o rotulo")
+	assert_eq(RankingApelidoStore.new().ler(), "Zeca", "C1319: falha mantem o cache")
+	# Sucesso na tentativa seguinte
+	duplo.ok = true
+	stage.apagar_dialogo.fechar()
+	stage.apagar_dialogo.abrir()
+	await _tecla(KEY_DOWN)
+	await _tecla(KEY_ENTER)
+	await _tecla(KEY_DOWN)
+	await _tecla(KEY_ENTER)
+	await wait_process_frames(2)
+	assert_eq(stage.apagar_dialogo.estado_atual(), ApagarDadosDialogo.Estado.SUCESSO, "C1319: sucesso mostrado")
+	assert_eq(RankingApelidoStore.new().ler(), "", "C1319: sucesso apaga o cache")
+	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Definir apelido", "C1319: rotulo volta a Definir apelido")
+	_limpar_apelido()
+
+
+func test_c1320_dialogo_com_a_arvore_pausada_nao_despausa_nem_muda_o_pause_state_e_processa_entrada() -> void:
+	var stage := await _novo_stage_pausado()
+	stage.privacidade_screen.configurar_ranking(true, "dev")
+	stage.apelido_dialogo.servico = DuploApelido.new()
+	stage.pause_overlay.opcoes.emit()
+	stage.options_screen.privacidade.emit()
+	assert_true(get_tree().paused, "C1320: pausada com a subtela")
+	stage.privacidade_screen.apelido_pedido.emit()
+	assert_true(stage.apelido_dialogo.esta_aberto(), "C1320: dialogo aberto na pausa")
+	assert_true(get_tree().paused, "C1320: a arvore segue pausada com o dialogo aberto")
+	assert_true(stage.pause_state.esta_pausado(), "C1320: PauseState inalterado com o dialogo aberto")
+	assert_eq(stage.apelido_dialogo.process_mode, Node.PROCESS_MODE_ALWAYS, "C1320: dialogo processa pausado")
+	await _tecla_na_arvore(KEY_ESCAPE)
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1320: o dialogo recebeu o Esc com a arvore pausada")
+	assert_true(get_tree().paused, "C1320: fechar o dialogo nao despausa")
+	assert_true(stage.pause_state.esta_pausado(), "C1320: PauseState inalterado apos fechar")
+	assert_true(stage.privacidade_screen.esta_aberta(), "C1320: subtela segue aberta")
+
+
+func test_c1321_esc_com_dialogo_e_subtela_nao_dispara_voltar_e_fechar_a_subtela_fecha_o_dialogo() -> void:
+	var stage := await _novo_stage_no_menu()
+	_ir_para_apelido(stage, DuploApelido.new())
+	var voltas: Array[int] = [0]
+	stage.privacidade_screen.voltar.connect(func() -> void: voltas[0] += 1)
+	stage.privacidade_screen.apelido_pedido.emit()
+	assert_true(stage.apelido_dialogo.esta_aberto(), "C1321: dialogo aberto sobre a subtela")
+	await _tecla(KEY_ESCAPE)
+	assert_eq(voltas[0], 0, "C1321: Esc com o dialogo aberto nao dispara voltar da subtela")
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1321: o dialogo consumiu o Esc")
+	stage.privacidade_screen.apelido_pedido.emit()
+	stage._fechar_privacidade_e_dialogo()
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1321: fechar a subtela fecha o dialogo junto")
+	assert_false(stage.privacidade_screen.esta_aberta(), "C1321: subtela fechada")
+	assert_false(stage.privacidade_screen.entrada_suspensa, "C1321: entrada da subtela liberada")
+
+
 func test_abrir_a_subtela_com_ranking_desligado_nao_produz_erro_e_apagar_fica_desabilitado() -> void:
 	var stage := await _novo_stage_no_menu()
 	stage._abrir_opcoes_do_menu()

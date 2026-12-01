@@ -6,9 +6,10 @@ extends CanvasLayer
 # Montada por codigo (a Stage a instancia e injeta o layout: `aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com
 # a arvore pausada. Todo toque/clique e consumido e o fundo nao fecha nada. Botao aciona ao soltar com o dedo dentro do
 # retangulo; Esc/P (acao `pause`) = Voltar. Texto sem acento.
-# Estados dos botoes (pele `disabled` e fora da ordem de foco): Apelido enquanto `apelido_habilitado` for false (o dialogo
-# do apelido liga a flag, escuta `apelido_pedido` e chama `definir_apelido`); Ver politica sem URL para o ambiente;
-# Apagar meus dados com o ranking desligado. Voltar nunca fica desabilitado.
+# Estados dos botoes (pele `disabled` e fora da ordem de foco): Apelido e Apagar meus dados com o ranking desligado (a
+# Stage escuta `apelido_pedido`, abre o dialogo de apelido e chama `definir_apelido`); Ver politica sem URL para o
+# ambiente. Voltar nunca fica desabilitado. Com o dialogo de apelido aberto por cima, `entrada_suspensa` deixa a tela
+# sem consumir entrada: o toque no campo do dialogo precisa chegar ao `LineEdit`.
 # Ranking ligado e ambiente vem do autoload `RankingService` ao abrir; `configurar_ranking` os injeta (testes, Stage).
 
 # Emitido por Voltar e pela acao `pause` com a tela aberta.
@@ -49,8 +50,8 @@ const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TITULO: int = 4
 const CONTORNO_TEXTO: int = 2
 
-# Flag da linha de apelido: false ate o dialogo de apelido existir.
-var apelido_habilitado: bool = false
+# Dialogo de apelido aberto por cima: a tela nao trata nem consome entrada (a Stage liga e desliga).
+var entrada_suspensa: bool = false
 # Seam de teste: abre a URL (Callable(String)); vazio = OS.shell_open.
 var abridor: Callable = Callable()
 # Estado do ranking lido por `abrir()` do autoload, salvo quando `configurar_ranking` foi chamado.
@@ -120,7 +121,7 @@ func _input(event: InputEvent) -> void:
 
 # Processa um evento de entrada; devolve true se foi consumido (tela aberta consome todo toque).
 func tratar_evento(event: InputEvent) -> bool:
-	if not _aberta:
+	if not _aberta or entrada_suspensa:
 		return false
 	if event is InputEventScreenTouch:
 		var toque := event as InputEventScreenTouch
@@ -196,7 +197,7 @@ func esta_aberta() -> bool:
 # Item aceita acao (pele normal e dentro da ordem de foco); Voltar sempre.
 func item_habilitado(item: int) -> bool:
 	if item == Item.APELIDO:
-		return apelido_habilitado
+		return ranking_ligado
 	if item == Item.VER_POLITICA:
 		return not RankingPrivacidade.url_politica(ambiente).is_empty()
 	if item == Item.APAGAR:
@@ -248,7 +249,15 @@ func abrir(foco: int = Item.APELIDO) -> void:
 	_atualizar_visual()
 
 
+# Devolve o foco a um item habilitado (a Stage o usa ao fechar o dialogo de apelido).
+func focar(item: int) -> void:
+	if item_habilitado(item):
+		_foco = item
+		_atualizar_visual()
+
+
 func fechar() -> void:
+	entrada_suspensa = false
 	_aberta = false
 	_toques.clear()
 	_pressionado = -1

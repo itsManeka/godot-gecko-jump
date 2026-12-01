@@ -22,7 +22,7 @@ func _abridor(url: String) -> void:
 	_abertas.append(url)
 
 
-func _nova(ligado: bool = false, ambiente: String = "", apelido: bool = false, tamanho: Vector2 = PEQUENA, safe: Rect2 = Rect2()) -> PrivacidadeScreen:
+func _nova(ligado: bool = false, ambiente: String = "", tamanho: Vector2 = PEQUENA, safe: Rect2 = Rect2()) -> PrivacidadeScreen:
 	var p := PrivacidadeScreen.new()
 	add_child_autofree(p)
 	var area := safe if safe.size != Vector2.ZERO else Rect2(Vector2.ZERO, tamanho)
@@ -31,7 +31,6 @@ func _nova(ligado: bool = false, ambiente: String = "", apelido: bool = false, t
 	p.apelido_pedido.connect(func() -> void: _apelido_pedidos += 1)
 	p.apagar_pedido.connect(func() -> void: _apagar_pedidos += 1)
 	p.abridor = _abridor
-	p.apelido_habilitado = apelido
 	p.configurar_ranking(ligado, ambiente)
 	p.abrir()
 	return p
@@ -80,35 +79,46 @@ func test_c1262_retangulos_da_8_3_exatos_sem_sobreposicao_12_px_entre_eles_e_pai
 		assert_eq(rects[i + 1].position.y - rects[i].end.y, 12.0, "C1262: 12 px entre %d e %d" % [i, i + 1])
 	assert_eq(p.rect_painel().position.y, 106.0, "C1262: painel comeca em 106")
 	assert_eq(p.rect_painel().end.y, 536.0, "C1262: painel termina em 536")
-	var justa := _nova(false, "", false, Vector2(360.0, 430.0))
+	var justa := _nova(false, "", Vector2(360.0, 430.0))
 	for r in [justa.rect_titulo(), justa.rect_apelido(), justa.rect_voltar()]:
 		assert_true(Rect2(0, 0, 360, 430).encloses(r), "C1262: cabe com U = 430 (%s)" % str(r))
 
 
-func test_c1263_foco_inicial_ver_politica_hoje_e_apelido_com_a_flag_ligada() -> void:
-	var hoje := _nova(true, "dev", false)
-	assert_false(hoje.item_habilitado(PrivacidadeScreen.Item.APELIDO), "C1263: apelido desligado hoje")
-	var ordem_hoje: Array[int] = [
-		PrivacidadeScreen.Item.VER_POLITICA, PrivacidadeScreen.Item.APAGAR, PrivacidadeScreen.Item.VOLTAR, PrivacidadeScreen.Item.VER_POLITICA,
+func test_c1315_ranking_ligado_habilita_apelido_com_foco_inicial_e_desligado_deixa_disabled_fora_do_foco() -> void:
+	var desligado := _nova(false, "dev")
+	assert_false(desligado.item_habilitado(PrivacidadeScreen.Item.APELIDO), "C1315: ranking desligado: apelido disabled")
+	var ordem_desligado: Array[int] = [
+		PrivacidadeScreen.Item.VER_POLITICA, PrivacidadeScreen.Item.VOLTAR, PrivacidadeScreen.Item.VER_POLITICA,
 	]
-	assert_eq(_ordem(hoje, 3), ordem_hoje, "C1263: hoje o foco inicial e Ver politica e a ordem pula Apelido")
-	var ligada := _nova(true, "dev", true)
-	var ordem_ligada: Array[int] = [
+	assert_eq(_ordem(desligado, 2), ordem_desligado, "C1315: desligado: foco inicial em Ver politica e a ordem pula Apelido")
+	var ligado := _nova(true, "dev")
+	assert_true(ligado.item_habilitado(PrivacidadeScreen.Item.APELIDO), "C1315: ranking ligado: apelido habilitado (pele normal)")
+	var ordem_ligado: Array[int] = [
 		PrivacidadeScreen.Item.APELIDO, PrivacidadeScreen.Item.VER_POLITICA, PrivacidadeScreen.Item.APAGAR,
 		PrivacidadeScreen.Item.VOLTAR, PrivacidadeScreen.Item.APELIDO,
 	]
-	assert_eq(_ordem(ligada, 4), ordem_ligada, "C1263: apelido ligado: Apelido, Ver politica, Apagar, Voltar, foco inicial Apelido")
+	assert_eq(_ordem(ligado, 4), ordem_ligado, "C1315: ligado: Apelido, Ver politica, Apagar, Voltar, foco inicial Apelido")
 
 
-func test_c1263_apelido_habilitado_aciona_o_sinal_por_toque_e_ui_accept_e_desligado_nao() -> void:
-	var desligada := _nova(true, "dev", false)
+func test_c1316_apelido_aciona_o_sinal_por_toque_e_ui_accept_e_desligado_nao() -> void:
+	var desligada := _nova(false, "dev")
 	_tocar(desligada, desligada.rect_apelido().get_center())
-	assert_eq(_apelido_pedidos, 0, "C1263: apelido desligado nao emite por toque")
-	var ligada := _nova(true, "dev", true)
+	assert_eq(_apelido_pedidos, 0, "C1316: ranking desligado nao emite por toque")
+	var ligada := _nova(true, "dev")
 	_tocar(ligada, ligada.rect_apelido().get_center())
-	assert_eq(_apelido_pedidos, 1, "C1263: apelido ligado emite por toque")
+	assert_eq(_apelido_pedidos, 1, "C1316: ranking ligado emite por toque")
 	ligada.tratar_evento(_acao("ui_accept"))
-	assert_eq(_apelido_pedidos, 2, "C1263: ui_accept com foco inicial no Apelido emite")
+	assert_eq(_apelido_pedidos, 2, "C1316: ui_accept com foco inicial no Apelido emite")
+
+
+func test_c1316_entrada_suspensa_nao_consome_toque_nem_tecla() -> void:
+	var p := _nova(true, "dev")
+	p.entrada_suspensa = true
+	assert_false(p.tratar_evento(_toque(Vector2(100, 300), true)), "C1316: suspensa nao consome toque (chega ao campo do dialogo)")
+	assert_false(p.tratar_evento(_acao("pause")), "C1316: suspensa nao emite voltar por pause")
+	assert_eq(_voltou, 0, "C1316: nenhum voltar com a entrada suspensa")
+	p.entrada_suspensa = false
+	assert_true(p.tratar_evento(_toque(Vector2(100, 300), true)), "C1316: voltando a tratar, consome o toque")
 
 
 func test_c1264_ver_politica_dev_abre_a_url_da_p3_e_sem_url_fica_disabled_e_fora_do_foco() -> void:
@@ -118,7 +128,7 @@ func test_c1264_ver_politica_dev_abre_a_url_da_p3_e_sem_url_fica_disabled_e_fora
 	assert_eq(_abertas, [URL_DEV] as Array[String], "C1264: toque em dev abre a URL da P3 uma vez")
 	_abertas.clear()
 	for amb in ["", "prod"]:
-		var p := _nova(true, amb, true)
+		var p := _nova(true, amb)
 		assert_false(p.item_habilitado(PrivacidadeScreen.Item.VER_POLITICA), "C1264: ambiente vazio ou prod deixa Ver politica disabled")
 		var ordem: Array[int] = [PrivacidadeScreen.Item.APELIDO, PrivacidadeScreen.Item.APAGAR, PrivacidadeScreen.Item.VOLTAR]
 		assert_eq(_ordem(p, 2), ordem, "C1264: sem URL fora da ordem de foco")
@@ -127,9 +137,9 @@ func test_c1264_ver_politica_dev_abre_a_url_da_p3_e_sem_url_fica_disabled_e_fora
 
 
 func test_c1265_apagar_disabled_e_fora_do_foco_com_ranking_desligado_e_toque_nao_emite() -> void:
-	var desligada := _nova(false, "dev", true)
+	var desligada := _nova(false, "dev")
 	assert_false(desligada.item_habilitado(PrivacidadeScreen.Item.APAGAR), "C1265: Apagar disabled com ranking desligado")
-	var ordem: Array[int] = [PrivacidadeScreen.Item.APELIDO, PrivacidadeScreen.Item.VER_POLITICA, PrivacidadeScreen.Item.VOLTAR]
+	var ordem: Array[int] = [PrivacidadeScreen.Item.VER_POLITICA, PrivacidadeScreen.Item.VOLTAR, PrivacidadeScreen.Item.VER_POLITICA]
 	assert_eq(_ordem(desligada, 2), ordem, "C1265: Apagar fora da ordem de foco")
 	_tocar(desligada, desligada.rect_apagar().get_center())
 	assert_eq(_apagar_pedidos, 0, "C1265: toque em Apagar disabled nao emite apagar_pedido")
