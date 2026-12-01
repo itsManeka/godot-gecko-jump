@@ -75,16 +75,20 @@ const SENTINELA_BEST := "[sentinela]\nvalor=\"best\"\n"
 # "Ja enviado" do teste do apagar: dentro de user:// (a guarda de caminho so apaga la).
 const ENVIADO_USER := "user://gecko_t3_enviado_teste.cfg"
 const SENTINELA_FORA := "user://gecko_t3_sentinela_fora.cfg"
+# Cache do apelido do teste (f671 T3): dentro de user:// (a limpeza do apagar so age la).
+const APELIDO_USER := "user://gecko_t3_apelido_teste.cfg"
 
 var _best_original: Variant = null
 var _best_guardado: bool = false
 var _sinais_apagado: Array[int] = [0]
+var _sinais_apelido: Array[String] = []
 
 
 func before_each() -> void:
 	_dir =OS.get_temp_dir().path_join("gecko_t5_svc_%d" % Time.get_ticks_usec())
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_avisos.clear()
+	_sinais_apelido.clear()
 
 
 func after_each():
@@ -95,6 +99,9 @@ func after_each():
 		DirAccess.remove_absolute(_dir.path_join(nome))
 	DirAccess.remove_absolute(_dir)
 	_restaurar_best()
+	for caminho: String in [APELIDO_USER, APELIDO_USER + ".tmp"]:
+		if FileAccess.file_exists(caminho):
+			DirAccess.remove_absolute(caminho)
 	for caminho: String in [ENVIADO_USER, ENVIADO_USER + ".tmp", ProjectSettings.globalize_path(SENTINELA_FORA), ProjectSettings.globalize_path(SENTINELA_FORA) + ".tmp"]:
 		if FileAccess.file_exists(caminho):
 			DirAccess.remove_absolute(caminho)
@@ -557,3 +564,207 @@ func test_c1256_sucesso_atrasado_depois_do_chamador_desistir_ainda_limpa_e_emite
 	assert_false(_local(servico)["recorde_periodo"], "C1256: recorde_periodo.cfg removido")
 	assert_false(_local(servico)["envio"], "C1256: ranking_envio_diario.cfg removido")
 	assert_eq(saida[0], ServicoScript.ResultadoApagar.APAGADO, "C1256: resultado APAGADO")
+
+
+# ---- f671 T3: apelido ----
+
+
+# Duplo do apelido: responde ao PUT /v1/me/nickname, ao GET /v1/me e ao DELETE /v1/me pela fila `respostas` (vazia no
+# DELETE = 200 `deleted:true`; vazia nos demais = 400), e ao signUp com uma sessao nova.
+class DuploApelido:
+	extends ChumGamesHttp
+	var respostas: Array[ChumGamesHttpResponse] = []
+	var chamadas: Array[Dictionary] = []
+
+	func request(
+		method: String, url: String, headers: PackedStringArray, body: String
+	) -> ChumGamesHttpResponse:
+		chamadas.append({"method": method, "url": url, "headers": headers, "body": body})
+		if url.contains("accounts:signUp"):
+			var sessao := {"idToken": "tk2", "refreshToken": "rt2", "localId": "uid-novo", "expiresIn": "3600"}
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		if not respostas.is_empty():
+			return respostas.pop_front()
+		if method == "DELETE":
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify({"data": {"deleted": true}}))
+		return ChumGamesHttpResponse.from_status(400, "{}")
+
+	func nickname_puts() -> Array[Dictionary]:
+		var puts: Array[Dictionary] = []
+		for chamada: Dictionary in chamadas:
+			if chamada["method"] == "PUT":
+				puts.append(chamada)
+		return puts
+
+
+func _ok_apelido(nickname: Variant) -> ChumGamesHttpResponse:
+	return _resposta(200, JSON.stringify({"data": {"uid": "uid-teste", "nickname": nickname}}))
+
+
+func _erro_api(status: int, codigo: String) -> ChumGamesHttpResponse:
+	return _resposta(status, JSON.stringify({"error": {"code": codigo}}))
+
+
+# Servico ligado ao duplo, com sessao valida em disco, o cache do apelido em user:// de teste e o sinal contado.
+func _montar_apelido(duplo: DuploApelido) -> Node:
+	var cfg := ConfigFile.new()
+	cfg.set_value("session", "id_token", "tk")
+	cfg.set_value("session", "refresh_token", "rt")
+	cfg.set_value("session", "uid", "uid-teste")
+	cfg.set_value("session", "expires_at", Time.get_unix_time_from_system() + 3600.0)
+	cfg.save(_caminhos()["sessao"])
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_true(servico.usar(_config(), duplo, _caminhos()), "servico liga com o duplo")
+	servico.caminho_apelido = APELIDO_USER
+	servico.apelido_alterado.connect(func(nome: String) -> void: _sinais_apelido.append(nome))
+	return servico
+
+
+func _gravar_apelido_previo(nome: String) -> void:
+	assert_true(RankingApelidoStore.new(APELIDO_USER).gravar(nome), "apelido previo gravado no cache")
+
+
+func test_c1288_cache_guarda_o_nickname_devolvido_e_nao_o_digitado() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [_ok_apelido("Ana Bia")]
+	var servico := _montar_apelido(duplo)
+	var resultado: int = await servico.definir_apelido("  Ana   B ")
+	assert_eq(resultado, RankingApelido.ResultadoApelido.SALVO, "C1288: 200 -> SALVO")
+	assert_eq(duplo.nickname_puts().size(), 1, "C1288: 1 PUT")
+	var corpo: Dictionary = JSON.parse_string(str(duplo.nickname_puts()[0]["body"]))
+	assert_eq(str(corpo.get("nickname")), "Ana B", "C1288: corpo enviado normalizado")
+	assert_eq(servico.apelido_local(), "Ana Bia", "C1288: cache guarda o nickname devolvido pelo servidor")
+	assert_eq(_sinais_apelido, ["Ana Bia"] as Array[String], "C1288: sinal com o nickname devolvido")
+
+
+func test_c1289_requisicao_e_put_v1_me_nickname_com_corpo_so_com_nickname() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [_ok_apelido("Ana")]
+	var servico := _montar_apelido(duplo)
+	await servico.definir_apelido("Ana")
+	assert_eq(duplo.nickname_puts().size(), 1, "C1289: 1 PUT")
+	var put: Dictionary = duplo.nickname_puts()[0]
+	assert_true(str(put["url"]).ends_with("/v1/me/nickname"), "C1289: rota /v1/me/nickname")
+	var corpo: Dictionary = JSON.parse_string(str(put["body"]))
+	assert_eq(corpo.keys(), ["nickname"], "C1289: corpo so com a chave nickname")
+	assert_eq(str(corpo["nickname"]), "Ana", "C1289: valor do nickname")
+
+
+func test_c1290_recusado_e_invalido_deixam_cache_e_sinal_inalterados() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [_erro_api(422, "PROFANE_NICKNAME"), _erro_api(400, "INVALID_NICKNAME")]
+	var servico := _montar_apelido(duplo)
+	_gravar_apelido_previo("Zeca")
+	var recusado: int = await servico.definir_apelido("Palavrao")
+	assert_eq(recusado, RankingApelido.ResultadoApelido.RECUSADO, "C1290: 422 PROFANE_NICKNAME -> RECUSADO")
+	assert_eq(servico.apelido_local(), "Zeca", "C1290: cache inalterado apos RECUSADO")
+	var invalido: int = await servico.definir_apelido("@@@")
+	assert_eq(invalido, RankingApelido.ResultadoApelido.INVALIDO, "C1290: 400 INVALID_NICKNAME -> INVALIDO")
+	assert_eq(servico.apelido_local(), "Zeca", "C1290: cache inalterado apos INVALIDO")
+	assert_eq(_sinais_apelido.size(), 0, "C1290: nenhuma emissao de apelido_alterado")
+
+
+func test_c1291_offline_e_timeout_viram_sem_conexao_sem_gravar_e_o_retry_salva() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [
+		_falha(ChumGamesHttpResponse.ErrorKind.OFFLINE),
+		_falha(ChumGamesHttpResponse.ErrorKind.TIMEOUT),
+		_ok_apelido("Ana"),
+	]
+	var servico := _montar_apelido(duplo)
+	for nome: String in ["OFFLINE", "TIMEOUT"]:
+		var resultado: int = await servico.definir_apelido("Ana")
+		assert_eq(resultado, RankingApelido.ResultadoApelido.SEM_CONEXAO, "C1291: %s -> SEM_CONEXAO" % nome)
+		assert_false(FileAccess.file_exists(APELIDO_USER), "C1291: %s nao cria o arquivo do apelido" % nome)
+		assert_eq(_sinais_apelido.size(), 0, "C1291: %s sem sinal" % nome)
+	var retry: int = await servico.definir_apelido("Ana")
+	assert_eq(retry, RankingApelido.ResultadoApelido.SALVO, "C1291: repetir com conexao -> SALVO")
+	assert_eq(servico.apelido_local(), "Ana", "C1291: retry grava o cache")
+
+
+func test_c1292_500_e_envelope_sem_data_viram_erro_servidor_com_cache_inalterado() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [_resposta(500), _resposta(200, JSON.stringify({"ok": true}))]
+	var servico := _montar_apelido(duplo)
+	_gravar_apelido_previo("Zeca")
+	for nome: String in ["500", "200 sem data"]:
+		var resultado: int = await servico.definir_apelido("Ana")
+		assert_eq(resultado, RankingApelido.ResultadoApelido.ERRO_SERVIDOR, "C1292: %s -> ERRO_SERVIDOR" % nome)
+		assert_eq(servico.apelido_local(), "Zeca", "C1292: %s deixa o cache" % nome)
+	assert_eq(_sinais_apelido.size(), 0, "C1292: sem sinal")
+
+
+func test_c1293_desligado_devolve_desligado_sem_requisicao_e_sem_arquivo() -> void:
+	var duplo := DuploApelido.new()
+	# O addon tem client (e o duplo), mas o servico esta desligado: so o guarda do servico impede a requisicao.
+	assert_true(ChumGames.configure(_config(), duplo, _caminho("sessao.cfg"), _caminho("fila.json")), "addon com duplo")
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.caminho_apelido = APELIDO_USER
+	assert_false(servico.ligado, "servico desligado")
+	var resultado: int = await servico.definir_apelido("Ana")
+	assert_eq(resultado, RankingApelido.ResultadoApelido.DESLIGADO, "C1293: desligado -> DESLIGADO")
+	assert_eq(duplo.chamadas.size(), 0, "C1293: nenhuma requisicao ao duplo")
+	assert_false(FileAccess.file_exists(APELIDO_USER), "C1293: nenhum arquivo do apelido")
+
+
+func test_c1294_apagar_com_sucesso_limpa_o_apelido_e_emite_vazio_e_com_falha_mantem() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [_resposta(500)]
+	var servico := _montar_apelido(duplo)
+	servico.caminho_enviado = ENVIADO_USER
+	servico.relogio_dia = func() -> int: return 20000
+	_gravar_apelido_previo("Zeca")
+	var falha: int = await servico.apagar_meus_dados()
+	assert_eq(falha, ServicoScript.ResultadoApagar.ERRO_SERVIDOR, "C1294: DELETE 500 -> ERRO_SERVIDOR")
+	assert_eq(servico.apelido_local(), "Zeca", "C1294: falha mantem o cache")
+	assert_eq(_sinais_apelido.size(), 0, "C1294: falha sem sinal")
+	var sucesso: int = await servico.apagar_meus_dados()
+	assert_eq(sucesso, ServicoScript.ResultadoApagar.APAGADO, "C1294: DELETE ok -> APAGADO")
+	assert_eq(servico.apelido_local(), "", "C1294: sucesso limpa o apelido local")
+	assert_eq(_sinais_apelido, [""] as Array[String], "C1294: apelido_alterado(\"\") emitido")
+
+
+func test_c1295_carregar_apelido_grava_limpa_e_ignora_falha_de_rede() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [
+		_ok_apelido("Zeca"),
+		_falha(ChumGamesHttpResponse.ErrorKind.OFFLINE),
+		_ok_apelido(null),
+	]
+	var servico := _montar_apelido(duplo)
+	var gravou: int = await servico.carregar_apelido()
+	assert_eq(gravou, RankingApelido.ResultadoApelido.SALVO, "C1295: nickname Zeca -> SALVO")
+	assert_eq(servico.apelido_local(), "Zeca", "C1295: nickname Zeca grava o cache")
+	assert_eq(_sinais_apelido, ["Zeca"] as Array[String], "C1295: sinal com Zeca")
+	var falhou: int = await servico.carregar_apelido()
+	assert_eq(falhou, RankingApelido.ResultadoApelido.SEM_CONEXAO, "C1295: falha de rede -> SEM_CONEXAO")
+	assert_eq(servico.apelido_local(), "Zeca", "C1295: falha de rede nao mexe no cache")
+	assert_eq(_sinais_apelido.size(), 1, "C1295: falha de rede sem sinal")
+	await servico.carregar_apelido()
+	assert_eq(servico.apelido_local(), "", "C1295: nickname null limpa o cache")
+	assert_eq(_sinais_apelido, ["Zeca", ""] as Array[String], "C1295: nickname null emite vazio")
+	assert_eq(duplo.chamadas.filter(func(c: Dictionary) -> bool: return c["method"] == "GET").size(), 3, "C1295: GET /v1/me")
+
+
+func test_c1296_nenhuma_chamada_do_apelido_gera_push_error_nem_timer() -> void:
+	var duplo := DuploApelido.new()
+	duplo.respostas = [
+		_ok_apelido("Ana"),
+		_erro_api(422, "PROFANE_NICKNAME"),
+		_erro_api(400, "INVALID_NICKNAME"),
+		_falha(ChumGamesHttpResponse.ErrorKind.OFFLINE),
+		_resposta(500),
+		_ok_apelido("Zeca"),
+		_ok_apelido(null),
+	]
+	var servico := _montar_apelido(duplo)
+	await wait_process_frames(1)
+	var antes := _timers()
+	for i in 5:
+		await servico.definir_apelido("Ana")
+	await servico.carregar_apelido()
+	await servico.carregar_apelido()
+	var desligado := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_eq(await desligado.definir_apelido("Ana"), RankingApelido.ResultadoApelido.DESLIGADO, "C1296: desligado")
+	assert_eq(_timers(), antes, "C1296: nenhum Timer proprio")
+	assert_push_error_count(0, "C1296: nenhum push_error em nenhum dos casos")

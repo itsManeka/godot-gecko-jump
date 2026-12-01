@@ -12,8 +12,14 @@ signal envio_concluido(estado: int, modo_id: String)
 # cache de periodo).
 signal dados_apagados
 
+# O apelido local mudou (aceito pelo servidor, carregado do perfil ou limpo pelo apagar: "" = sem apelido).
+signal apelido_alterado(nome: String)
+
 # Resultado de `apagar_meus_dados`.
 enum ResultadoApagar { APAGADO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO }
+
+# Resultado de `definir_apelido`/`carregar_apelido`: a enum e de `RankingApelido` (mesma que `classificar` devolve).
+const ResultadoApelido = RankingApelido.ResultadoApelido
 
 const CODIGO_NAO_CONFIGURADO := "NOT_CONFIGURED"
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
@@ -29,6 +35,8 @@ var relogio_dia: Callable = Callable()
 var aviso: Callable = Callable()
 # Arquivo do "ja enviado hoje" do Diario ("" = EnvioDiarioStore.caminho_padrao(), isolado pela suite do GUT).
 var caminho_enviado: String = ""
+# Arquivo do cache do apelido ("" = RankingApelidoStore.caminho_padrao(), isolado pela suite do GUT).
+var caminho_apelido: String = ""
 
 # Estado observavel.
 var ligado: bool = false
@@ -97,6 +105,7 @@ func apagar_meus_dados() -> int:
 	if resultado.ok:
 		_limpar_dados_locais()
 		dados_apagados.emit()
+		apelido_alterado.emit("")
 		return ResultadoApagar.APAGADO
 	if resultado.error_code == CODIGO_NAO_CONFIGURADO:
 		return ResultadoApagar.DESLIGADO
@@ -105,9 +114,73 @@ func apagar_meus_dados() -> int:
 	return ResultadoApagar.ERRO_SERVIDOR
 
 
+# Apelido do jogador no ranking (`PUT /v1/me/nickname` pelo addon). Desligado = DESLIGADO sem tocar addon, disco ou
+# rede. O texto vai normalizado; so o apelido DEVOLVIDO pelo servidor (fonte de verdade) entra no cache e no sinal.
+# Qualquer falha deixa cache e sinal como estavam; repetir a chamada e sempre seguro. Sem timer proprio (prazo = o do
+# transporte do addon) e sem `push_error`.
+func definir_apelido(nome: String) -> int:
+	if not ligado:
+		return ResultadoApelido.DESLIGADO
+	var resultado: ChumGamesClient.Result = await ChumGames.set_nickname(RankingApelido.normalizar(nome))
+	if resultado == null:
+		return ResultadoApelido.ERRO_SERVIDOR
+	if not resultado.ok:
+		return RankingApelido.classificar(resultado.error_code)
+	var apelido: Variant = _campo_apelido(resultado.data)
+	if not (apelido is String) or (apelido as String).strip_edges().is_empty():
+		return ResultadoApelido.ERRO_SERVIDOR
+	return _guardar_apelido(apelido as String)
+
+
+# Apelido em cache (o aceito pelo servidor), "" sem apelido.
+func apelido_local() -> String:
+	return _store_apelido().ler()
+
+
+# Le o perfil (`GET /v1/me`): `nickname` String grava o cache, null limpa; ambos emitem `apelido_alterado`. Falha
+# (rede, servidor, resposta sem o campo) nao mexe no cache. Devolve SALVO quando o cache foi sincronizado.
+func carregar_apelido() -> int:
+	if not ligado:
+		return ResultadoApelido.DESLIGADO
+	var resultado: ChumGamesClient.Result = await ChumGames.get_profile()
+	if resultado == null:
+		return ResultadoApelido.ERRO_SERVIDOR
+	if not resultado.ok:
+		return RankingApelido.classificar(resultado.error_code)
+	if not (resultado.data is Dictionary) or not (resultado.data as Dictionary).has("nickname"):
+		return ResultadoApelido.ERRO_SERVIDOR
+	var apelido: Variant = (resultado.data as Dictionary)["nickname"]
+	if apelido == null:
+		_store_apelido().limpar()
+		apelido_alterado.emit("")
+		return ResultadoApelido.SALVO
+	if apelido is String and not (apelido as String).strip_edges().is_empty():
+		return _guardar_apelido(apelido as String)
+	return ResultadoApelido.ERRO_SERVIDOR
+
+
+func _campo_apelido(dados: Variant) -> Variant:
+	if dados is Dictionary:
+		return (dados as Dictionary).get("nickname", null)
+	return null
+
+
+func _guardar_apelido(apelido: String) -> int:
+	if not _store_apelido().gravar(apelido):
+		return ResultadoApelido.ERRO_SERVIDOR
+	apelido_alterado.emit(apelido)
+	return ResultadoApelido.SALVO
+
+
+func _store_apelido() -> RankingApelidoStore:
+	return RankingApelidoStore.new(caminho_apelido)
+
+
 # Dados locais do ranking: lista de `RankingDadosLocais` + o arquivo do "ja enviado" deste servico (injetavel).
 func _limpar_dados_locais() -> void:
 	RankingDadosLocais.limpar()
+	if caminho_apelido != "" and RankingDadosLocais.caminho_permitido(caminho_apelido):
+		_store_apelido().limpar()
 	if caminho_enviado != "":
 		for caminho: String in [caminho_enviado, caminho_enviado + ".tmp"]:
 			if RankingDadosLocais.caminho_permitido(caminho) and FileAccess.file_exists(caminho):
