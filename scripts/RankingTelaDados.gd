@@ -27,7 +27,6 @@ const TEXTO_JOGADOR: String = "Jogador"
 const TEXTO_VOCE: String = "Voce"
 const MARCA_VOCE: String = "+"
 const PREFIXO_POSICAO: String = "#"
-const TEXTO_PROXIMO_ENVIO: String = "Proximo envio: amanha"
 const PREFIXO_PROXIMO_ENVIO: String = "Proximo envio: "
 const SEGUNDOS_DIA: int = 86400
 const SEGUNDOS_HORA: int = 3600

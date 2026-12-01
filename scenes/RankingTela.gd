@@ -10,8 +10,11 @@ extends CanvasLayer
 # geracao antiga e ignorada; nada espera a rede para sair (`voltar` e emitido na hora). Tela desligada
 # (`RankingService.ligado == false`) cai direto em 5.3 sem chamar o addon; Zen abre em 5.6 sem pedido.
 # Com pedido em voo, `fechar` so esconde: nao libere o no (`queue_free`) antes da resposta chegar.
-# Ponto de extensao da lista (T4): `_montar_lista()` e `_limpar_lista()`, chamados ao entrar/sair do estado LISTA;
-# `resultado_lista()` e `resultado_meu_rank()` expoem a resposta ja classificada.
+# Lista (handoff 4.3, 4.4, 5.7 e 5.8): `_montar_lista()` e `_limpar_lista()` rodam ao entrar/sair do estado LISTA. A area
+# rolavel (clip) tem `L = U - 356` com rodape de posicao (jogador fora do top ou sem posicao) e `U - 310` sem ele; com
+# `U < 492` o rodape e dispensado (quatro linhas). Rolagem por arrasto vertical (acima do limiar, sem inercia) e por
+# `ui_up|ui_down` com a lista focada (34 px; no limite o foco passa adiante). Diario ja enviado (5.8): faixa de aviso
+# de 80 px e lista mais curta. `resultado_lista()` e `resultado_meu_rank()` expoem a resposta ja classificada.
 
 # Emitido por Voltar e pela acao `pause` com a tela aberta (quem a abriu chama `fechar`).
 signal voltar
@@ -76,6 +79,11 @@ const MARCA_Y: float = 208.0
 const LISTA_Y: float = 228.0
 const LISTA_MENOS: float = 310.0
 const LINHA_ALTURA: float = 34.0
+const LISTA_MENOS_COM_RODAPE: float = 356.0
+const PISO_LINHAS: int = 4
+const AVISO_ALTURA: float = 80.0
+const TEXTO_JA_ENVIADO: String = "Ja enviado hoje"
+const TEXTO_SEM_POSICAO: String = "Sem posicao ainda"
 const APELIDO_DESDE_BASE: float = 70.0
 const RODAPE_DESDE_BASE: float = 116.0
 const MENSAGEM_1_Y: float = 12.0
@@ -118,6 +126,21 @@ var _rect_lista: Rect2 = Rect2()
 var _rect_rodape: Rect2 = Rect2()
 var _rect_msg_1: Rect2 = Rect2()
 var _rect_msg_2: Rect2 = Rect2()
+var _ja_enviado: bool = false
+var _ja_enviado_injetado: bool = false
+var _util: float = 0.0
+var _area: Rect2 = Rect2()
+var _total: float = 0.0
+var _deslocamento: float = 0.0
+var _tem_rodape: bool = false
+var _posicao: int = RankingTelaDados.Posicao.SEM_POSICAO
+var _arrasto: Dictionary = {}
+var _raiz_lista: Control = null
+var _conteudo: Control = null
+var _barra: ColorRect = null
+var _raiz_rodape: Control = null
+var _linhas_ui: Array[Dictionary] = []
+var _rodape_ui: Dictionary = {}
 var _fundo: ColorRect
 var _painel: Panel
 var _titulo: Label
@@ -194,12 +217,17 @@ func tratar_evento(event: InputEvent) -> bool:
 		_tratar_ponteiro(toque.index, toque.pressed, toque.position)
 		return true
 	if event is InputEventScreenDrag:
+		var arrasto := event as InputEventScreenDrag
+		_tratar_arrasto(arrasto.index, arrasto.position)
 		return true
 	if event is InputEventMouseButton:
 		return _tratar_mouse(event as InputEventMouseButton)
 	if event is InputEventMouseMotion:
 		var mov := event as InputEventMouseMotion
-		return mov.device != InputEvent.DEVICE_ID_EMULATION and _toques.has(UiHelpers.DEDO_MOUSE)
+		if mov.device == InputEvent.DEVICE_ID_EMULATION or not _toques.has(UiHelpers.DEDO_MOUSE):
+			return false
+		_tratar_arrasto(UiHelpers.DEDO_MOUSE, mov.position)
+		return true
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
 		return _tratar_acao(event)
 	return false
@@ -212,6 +240,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
+	_util = util
 	var y_c := s_top + PAINEL_TOPO
 	_rect_painel = UiHelpers.rect_painel(Rect2(CONTEUDO_X, y_c, CONTEUDO_LARGURA, util - PAINEL_MENOS))
 	_rect_titulo = Rect2(TITULO_X, y_c, TITULO_LARGURA, TITULO_ALTURA)
@@ -236,6 +265,9 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	if _fundo != null:
 		_posicionar()
 		_atualizar_visual()
+		if _estado == RankingTelaDados.Estado.LISTA and _resultado_lista != null:
+			_montar_lista()
+			_atualizar_visual()
 
 
 # Abre a tela. `modo_id` vazio = modo escolhido no menu; `escopo` = `all|weekly|daily` (invalido vira `all`). O Diario
@@ -246,8 +278,11 @@ func abrir(modo_id: String = "", escopo: String = ESCOPO_PADRAO) -> void:
 	var id := modo_id if not modo_id.is_empty() else String(Global.get_modo_jogo())
 	_indice_modo = _indice_do_modo(id)
 	_escopo_escolhido = escopo if ESCOPOS_ID.has(escopo) else ESCOPO_PADRAO
+	if not _ja_enviado_injetado:
+		_ja_enviado = RankingService.ja_enviado_hoje()
 	_aberta = true
 	_toques.clear()
+	_arrasto.clear()
 	_pressionado = -1
 	_foco = Item.VOLTAR
 	visible = true
@@ -260,6 +295,7 @@ func fechar() -> void:
 	entrada_suspensa = false
 	_aberta = false
 	_toques.clear()
+	_arrasto.clear()
 	_pressionado = -1
 	visible = false
 
@@ -268,6 +304,12 @@ func fechar() -> void:
 func configurar_ranking(ligado: bool) -> void:
 	ranking_ligado = ligado
 	_ranking_injetado = true
+
+
+# Fixa se o Diario do dia ja foi enviado (5.8); sem isso `abrir` le `RankingService.ja_enviado_hoje()`.
+func configurar_ja_enviado(enviado: bool) -> void:
+	_ja_enviado = enviado
+	_ja_enviado_injetado = true
 
 
 # Rotulo do botao de apelido (regra de `RankingTelaDados.rotulo_botao_apelido`).
@@ -381,14 +423,301 @@ func texto_item(item: int) -> String:
 	return ""
 
 
-# Ponto de extensao da T4: monta a lista rolavel, o destaque do jogador e o rodape a partir de `_resultado_lista`.
+# Aviso 5.8 (Diario ja enviado) ativo: so com a lista na tela.
+func aviso_5_8_visivel() -> bool:
+	return (
+		_estado == RankingTelaDados.Estado.LISTA
+		and modo_id() == RankingTelaDados.MODO_DIARIO
+		and _ja_enviado
+	)
+
+
+# Retangulo da area rolavel (zero sem lista montada).
+func rect_area_lista() -> Rect2:
+	return _area
+
+
+# Rodape de posicao reservado (jogador fora do top ou sem posicao, e altura suficiente: piso de 4 linhas).
+func rodape_visivel() -> bool:
+	return _tem_rodape
+
+
+func total_linhas() -> int:
+	return _linhas_ui.size()
+
+
+# Linhas inteiras visiveis na area rolavel (`floor(L / 34)`, no maximo as linhas existentes).
+func linhas_inteiras_visiveis() -> int:
+	return mini(_linhas_ui.size(), floori(_area.size.y / LINHA_ALTURA))
+
+
+func deslocamento() -> float:
+	return _deslocamento
+
+
+# Deslocamento maximo da lista: `max(0, linhas * 34 - L)`.
+func deslocamento_maximo() -> float:
+	return maxf(0.0, _total - _area.size.y)
+
+
+func definir_deslocamento(valor: float) -> void:
+	_deslocamento = clampf(valor, 0.0, deslocamento_maximo())
+	if _conteudo != null:
+		_conteudo.position = Vector2(0.0, -_deslocamento)
+	_atualizar_barra()
+
+
+# Barra de rolagem (4 px; 8 px com a lista focada); zero se nao ha o que rolar.
+func rect_barra() -> Rect2:
+	var maximo := deslocamento_maximo()
+	if _raiz_lista == null or maximo <= 0.0:
+		return Rect2()
+	var largura := RankingTelaConstantes.BARRA_COM_FOCO if _foco == Item.LISTA else RankingTelaConstantes.BARRA_SEM_FOCO
+	var altura := minf(_area.size.y, maxf(LINHA_ALTURA, _area.size.y * _area.size.y / _total))
+	var y := _area.position.y + (_area.size.y - altura) * _deslocamento / maximo
+	return Rect2(_area.position.x + CONTEUDO_LARGURA - largura, y, largura, altura)
+
+
+# Textos da linha `indice` da lista: [marcador, posicao, apelido, pontos].
+func textos_linha(indice: int) -> Array[String]:
+	return _textos_de(_linhas_ui[indice])
+
+
+# Linhas da lista com a faixa de destaque do jogador.
+func faixas_na_lista() -> int:
+	var n := 0
+	for linha: Dictionary in _linhas_ui:
+		if linha["faixa"] != null:
+			n += 1
+	return n
+
+
+# Textos do rodape: [marcador, posicao, apelido, pontos], ou `Sem posicao ainda`; vazio sem rodape.
+func textos_rodape() -> Array[String]:
+	if _rodape_ui.is_empty():
+		return []
+	return _textos_de(_rodape_ui)
+
+
+# Retangulo global do no do rodape (zero sem rodape): prova que rolar a lista nao o move.
+func rect_rodape_no() -> Rect2:
+	if _raiz_rodape == null:
+		return Rect2()
+	return _raiz_rodape.get_global_rect()
+
+
+func rodape_tem_faixa() -> bool:
+	return not _rodape_ui.is_empty() and _rodape_ui["faixa"] != null
+
+
+# Monta a area rolavel, o destaque do jogador e o rodape a partir de `_resultado_lista` (handoff 4.1, 4.3, 5.7, 5.8).
 func _montar_lista() -> void:
-	pass
+	_limpar_lista()
+	if _resultado_lista == null or _fundo == null or not _layout_aplicado:
+		return
+	var linhas := RankingTelaDados.linhas(_resultado_lista, _resultado_meu_rank)
+	_posicao = RankingTelaDados.posicao_do_jogador(_resultado_lista, _resultado_meu_rank)
+	_tem_rodape = (
+		_posicao != RankingTelaDados.Posicao.NO_TOP
+		and _util - LISTA_MENOS_COM_RODAPE >= float(PISO_LINHAS) * LINHA_ALTURA
+	)
+	var altura := _util - (LISTA_MENOS_COM_RODAPE if _tem_rodape else LISTA_MENOS)
+	var topo := _rect_lista.position.y
+	if aviso_5_8_visivel():
+		topo += AVISO_ALTURA
+		altura -= AVISO_ALTURA
+	_area = Rect2(CONTEUDO_X, topo, CONTEUDO_LARGURA, altura)
+	_total = float(linhas.size()) * LINHA_ALTURA
+	_deslocamento = 0.0
+	_raiz_lista = Control.new()
+	_raiz_lista.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz_lista.position = _area.position
+	_raiz_lista.size = _area.size
+	var recorte := Control.new()
+	recorte.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	recorte.clip_contents = true
+	recorte.size = _area.size
+	_raiz_lista.add_child(recorte)
+	_conteudo = Control.new()
+	_conteudo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_conteudo.size = Vector2(CONTEUDO_LARGURA, _total)
+	recorte.add_child(_conteudo)
+	for i in linhas.size():
+		var linha: Dictionary = linhas[i]
+		var marcador: String = RankingTelaDados.MARCA_VOCE if linha["voce"] else ""
+		var textos: Array[String] = [marcador, str(linha["rank_texto"]), str(linha["apelido"]), str(linha["pontos"])]
+		_linhas_ui.append(_criar_linha(_conteudo, float(i) * LINHA_ALTURA, textos, bool(linha["voce"])))
+	_barra = ColorRect.new()
+	_barra.color = UiHelpers.COR_TEXTO
+	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz_lista.add_child(_barra)
+	add_child(_raiz_lista)
+	if _tem_rodape:
+		_montar_rodape()
+	_atualizar_barra()
 
 
-# Ponto de extensao da T4: remove o que `_montar_lista` criou (ao sair do estado LISTA).
+# Rodape fixo (fora da area rolavel): `+ #137 Voce 1.240` ou o aviso `Sem posicao ainda` (5.7).
+func _montar_rodape() -> void:
+	_raiz_rodape = Control.new()
+	_raiz_rodape.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz_rodape.position = _rect_rodape.position
+	_raiz_rodape.size = _rect_rodape.size
+	add_child(_raiz_rodape)
+	if _posicao == RankingTelaDados.Posicao.FORA_DO_TOP:
+		var rank := RankingTelaDados.rank_do_jogador(_resultado_meu_rank)
+		var pontos := RankingTelaDados.pontos_do_jogador(_resultado_meu_rank)
+		var textos: Array[String] = [
+			RankingTelaDados.MARCA_VOCE,
+			RankingTelaDados.texto_posicao(rank),
+			RankingTelaDados.TEXTO_VOCE,
+			RankingTelaDados.formatar_pontos(pontos)
+		]
+		_rodape_ui = _criar_linha(_raiz_rodape, 0.0, textos, true)
+		return
+	var aviso := _novo_texto(
+		_raiz_rodape,
+		TEXTO_SEM_POSICAO,
+		RankingTelaConstantes.COLUNA_POSICAO_X,
+		0.0,
+		CONTEUDO_LARGURA - RankingTelaConstantes.COLUNA_POSICAO_X,
+		HORIZONTAL_ALIGNMENT_LEFT
+	)
+	var rotulos: Array[Label] = [aviso]
+	_rodape_ui = {"faixa": null, "textos": rotulos}
+
+
+# Uma linha de 312x34 nas colunas do handoff 4.1; `textos` = [marcador, posicao, apelido, pontos]. Devolve os nos.
+func _criar_linha(pai: Control, y: float, textos: Array[String], destaque: bool) -> Dictionary:
+	var faixa: ColorRect = null
+	if destaque:
+		faixa = ColorRect.new()
+		faixa.color = UiHelpers.COR_FUNDO_OVERLAY
+		faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		faixa.position = Vector2(0.0, y)
+		faixa.size = Vector2(RankingTelaConstantes.LARGURA_LINHA, LINHA_ALTURA)
+		pai.add_child(faixa)
+	var apelido := RankingTelaDados.formatar_apelido_px(
+		textos[2], UiHelpers.FONTE, TAMANHO_TEXTO, RankingTelaConstantes.COLUNA_APELIDO_W
+	)
+	var rotulos: Array[Label] = [
+		_novo_texto(
+			pai,
+			textos[0],
+			RankingTelaConstantes.COLUNA_MARCADOR_X,
+			y,
+			RankingTelaConstantes.COLUNA_MARCADOR_W,
+			HORIZONTAL_ALIGNMENT_LEFT
+		),
+		_novo_texto(
+			pai,
+			textos[1],
+			RankingTelaConstantes.COLUNA_POSICAO_X,
+			y,
+			RankingTelaConstantes.COLUNA_POSICAO_W,
+			HORIZONTAL_ALIGNMENT_LEFT
+		),
+		_novo_texto(
+			pai,
+			apelido,
+			RankingTelaConstantes.COLUNA_APELIDO_X,
+			y,
+			RankingTelaConstantes.COLUNA_APELIDO_W,
+			HORIZONTAL_ALIGNMENT_LEFT
+		),
+		_novo_texto(
+			pai,
+			textos[3],
+			RankingTelaConstantes.COLUNA_PONTOS_X,
+			y,
+			RankingTelaConstantes.COLUNA_PONTOS_W,
+			HORIZONTAL_ALIGNMENT_RIGHT
+		),
+	]
+	return {"faixa": faixa, "textos": rotulos}
+
+
+func _novo_texto(pai: Control, texto: String, x: float, y: float, largura: float, alinhamento: HorizontalAlignment) -> Label:
+	var rotulo := UiHelpers.novo_label(texto, TAMANHO_TEXTO, CONTORNO_TEXTO, alinhamento)
+	rotulo.position = Vector2(x, y)
+	rotulo.size = Vector2(largura, LINHA_ALTURA)
+	rotulo.clip_text = true
+	pai.add_child(rotulo)
+	return rotulo
+
+
+func _textos_de(linha: Dictionary) -> Array[String]:
+	var saida: Array[String] = []
+	for rotulo: Label in linha["textos"]:
+		saida.append(rotulo.text)
+	return saida
+
+
+# Remove o que `_montar_lista` criou (ao sair do estado LISTA ou antes de refazer).
 func _limpar_lista() -> void:
-	pass
+	for no: Control in [_raiz_lista, _raiz_rodape]:
+		if no != null and is_instance_valid(no):
+			if no.get_parent() == self:
+				remove_child(no)
+			no.queue_free()
+	_raiz_lista = null
+	_raiz_rodape = null
+	_conteudo = null
+	_barra = null
+	_linhas_ui.clear()
+	_rodape_ui = {}
+	_arrasto.clear()
+	_area = Rect2()
+	_total = 0.0
+	_deslocamento = 0.0
+	_tem_rodape = false
+	_posicao = RankingTelaDados.Posicao.SEM_POSICAO
+
+
+func _atualizar_barra() -> void:
+	if _barra == null:
+		return
+	var r := rect_barra()
+	_barra.visible = r.size.x > 0.0
+	_barra.position = r.position - _area.position
+	_barra.size = r.size
+
+
+# Mensagens: no 5.8 as duas linhas ocupam a faixa de aviso (228..296); nos outros estados, o miolo da lista.
+func _posicionar_mensagens() -> void:
+	if _msg_1 == null:
+		return
+	var aviso := aviso_5_8_visivel()
+	var y1 := _rect_lista.position.y if aviso else _rect_msg_1.position.y
+	var y2 := _rect_lista.position.y + LINHA_ALTURA if aviso else _rect_msg_2.position.y
+	_msg_1.position = Vector2(_rect_msg_1.position.x, y1)
+	_msg_2.position = Vector2(_rect_msg_2.position.x, y2)
+
+
+# Arrasto vertical dentro da area rolavel: abaixo do limiar nao rola; acima o conteudo segue o dedo, sem inercia.
+func _tratar_arrasto(dedo: int, pos: Vector2) -> void:
+	if _arrasto.is_empty() or int(_arrasto["dedo"]) != dedo:
+		return
+	var dy := pos.y - float(_arrasto["y"])
+	if not bool(_arrasto["ativo"]):
+		if absf(dy) < RankingTelaConstantes.LIMIAR_ARRASTO_VERTICAL:
+			return
+		_arrasto["ativo"] = true
+	definir_deslocamento(float(_arrasto["desloc"]) - dy)
+
+
+func _iniciar_arrasto(dedo: int, pos: Vector2) -> void:
+	if _raiz_lista != null and _area.has_point(pos):
+		_arrasto = {"dedo": dedo, "y": pos.y, "desloc": _deslocamento, "ativo": false}
+
+
+# `ui_up|ui_down` com a lista focada rolam 1 linha (34 px); true se rolou, false no limite (o foco passa adiante).
+func _rolar_lista(passo: int) -> bool:
+	if _estado != RankingTelaDados.Estado.LISTA or _raiz_lista == null:
+		return false
+	var antes := _deslocamento
+	definir_deslocamento(_deslocamento + float(passo) * LINHA_ALTURA)
+	return not is_equal_approx(antes, _deslocamento)
 
 
 func _escopo_travado() -> bool:
@@ -421,6 +750,10 @@ func _mensagem(linha: int) -> String:
 		par = [TEXTO_VAZIO_1, TEXTO_VAZIO_2]
 	elif _estado == RankingTelaDados.Estado.ZEN:
 		par = [TEXTO_ZEN_1, TEXTO_ZEN_2]
+	elif aviso_5_8_visivel():
+		var agora := int(Time.get_unix_time_from_system())
+		var bias := int(Time.get_time_zone_from_system()["bias"])
+		par = [TEXTO_JA_ENVIADO, RankingTelaDados.texto_proximo_envio(agora, bias)]
 	return par[linha - 1]
 
 
@@ -548,6 +881,8 @@ func _tratar_acao(event: InputEvent) -> bool:
 
 
 func _mover_foco(passo: int) -> void:
+	if _foco == Item.LISTA and _rolar_lista(passo):
+		return
 	var antes := _foco
 	_foco = _proximo_foco(_foco, passo)
 	if _foco != antes:
@@ -583,10 +918,13 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
 		var item := _item_em(pos)
 		_toques[dedo] = item
 		_pressionado = item if item != -1 and item_habilitado(item) else -1
+		_iniciar_arrasto(dedo, pos)
 		_atualizar_visual()
 		return
 	var inicio: int = _toques.get(dedo, -1)
 	_toques.erase(dedo)
+	if not _arrasto.is_empty() and int(_arrasto["dedo"]) == dedo:
+		_arrasto.clear()
 	_pressionado = -1
 	_atualizar_visual()
 	if inicio != -1 and (_rects[inicio] as Rect2).has_point(pos):
@@ -702,6 +1040,8 @@ func _atualizar_visual() -> void:
 	_titulo.text = TEXTO_TITULO
 	_msg_1.text = texto_mensagem_1()
 	_msg_2.text = texto_mensagem_2()
+	_posicionar_mensagens()
+	_atualizar_barra()
 	var marca := rect_marca()
 	_marca.visible = selecionado >= 0
 	_marca.position = marca.position
