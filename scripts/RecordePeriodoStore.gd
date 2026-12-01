@@ -67,6 +67,14 @@ func registrar(modo_id: String, chave_dia: String, chave_semana: String, pontos:
 	_gravar()
 
 
+# Descarta o cache de memoria e apaga o arquivo (e o .tmp): o proximo registrar grava so a partida nova.
+func limpar() -> void:
+	_modos = {}
+	for alvo in [caminho, caminho + ".tmp"]:
+		if FileAccess.file_exists(alvo):
+			DirAccess.remove_absolute(alvo)
+
+
 func _registro(modo_id: String) -> Dictionary:
 	if _modos.has(modo_id):
 		return (_modos[modo_id] as Dictionary).duplicate()

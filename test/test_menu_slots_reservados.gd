@@ -198,7 +198,7 @@ func test_c1136_rotulo_escuro_do_botao_sai_sem_contorno_e_texto_claro_mantem_o_c
 		var rotulo: Label = _stage.options_screen._botao_rotulos[i]
 		if rotulo != null:
 			escuros["Opcoes tela botao %d" % i] = rotulo
-	assert_eq(escuros.size(), 3 + 4 + 3, "C1136: Play, Modo, Opcoes, 4 da pausa e 3 da tela de opcoes")
+	assert_eq(escuros.size(), 3 + 4 + 4, "C1136: Play, Modo, Opcoes, 4 da pausa e 4 da tela de opcoes")
 	for nome in escuros:
 		var c: Control = escuros[nome]
 		assert_eq(c.get_theme_color("font_color"), UiHelpers.COR_ROTULO_BOTAO, "C1136: %s usa o rotulo escuro" % nome)

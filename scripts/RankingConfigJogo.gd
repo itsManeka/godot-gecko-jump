@@ -66,6 +66,19 @@ static func carregar(
 	return config
 
 
+# So o ambiente do arquivo (`dev`/`emulador`/...), sem validar a config; "" com arquivo ausente ou malformado.
+static func ambiente_de(caminho: String = CAMINHO_PADRAO) -> String:
+	if not FileAccess.file_exists(caminho):
+		return ""
+	var texto := FileAccess.get_file_as_string(caminho)
+	if not _bem_formado(texto):
+		return ""
+	var cfg := ConfigFile.new()
+	if cfg.parse(texto) != OK:
+		return ""
+	return str(cfg.get_value(SECAO, "ambiente", "")).strip_edges()
+
+
 # Allowlist do ambiente `dev` (07-security Baixo #1): a chave web e o token anonimo so saem para o host do dev. Regra:
 # esquema `https` (qualquer caixa), authority sem userinfo (`@`), porta ausente ou exatamente 443, host IGUAL (sem
 # caixa) a um item de HOSTS_DEV. Espaco, homografo unicode e sufixo/prefixo de host nao casam por igualdade.

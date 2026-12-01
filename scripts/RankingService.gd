@@ -25,6 +25,8 @@ var caminho_enviado: String = ""
 # Estado observavel.
 var ligado: bool = false
 var motivo_desligado: String = ""
+# Ambiente do `ranking_local.cfg` (`dev`/`emulador`) quando ligado por ele; "" desligado ou ligado por `usar`.
+var ambiente: String = ""
 var flush_disparos: int = 0
 var ready_concluido: bool = false
 
@@ -36,8 +38,8 @@ func _ready() -> void:
 	motivo_desligado = RankingDesligamento.motivo(sinais)
 	if motivo_desligado.is_empty():
 		var config := RankingConfigJogo.carregar(caminho_config, is_debug, aviso)
-		if config != null:
-			_ligar(config, http_inicial, caminhos_iniciais)
+		if config != null and _ligar(config, http_inicial, caminhos_iniciais):
+			ambiente = RankingConfigJogo.ambiente_de(caminho_config)
 	ready_concluido = true
 
 

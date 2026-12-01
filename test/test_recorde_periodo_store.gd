@@ -141,6 +141,19 @@ func test_c1190_suite_nao_cria_arquivo_do_store_em_user_real() -> void:
 	_assert_caminho_real_intacto("C1190")
 
 
+# C1247: limpar numa instancia ja carregada zera o cache; registrar depois grava so a partida nova.
+func test_c1247_limpar_em_instancia_carregada_nao_regrava_o_apagado() -> void:
+	var store := RecordePeriodoScript.new(TEST_PATH)
+	store.registrar(CLASSICO, DIA_1, SEMANA_49, 40)
+	store.limpar()
+	assert_false(FileAccess.file_exists(TEST_PATH), "C1247: limpar apaga o arquivo")
+	assert_eq(store.melhor_do_dia(CLASSICO, DIA_1), 0, "C1247: cache zerado depois do limpar")
+	store.registrar(PURO, DIA_1, SEMANA_49, 6)
+	var novo := RecordePeriodoScript.new(TEST_PATH)
+	assert_eq(novo.melhor_do_dia(CLASSICO, DIA_1), 0, "C1247: classico apagado nao volta no arquivo")
+	assert_eq(novo.melhor_do_dia(PURO, DIA_1), 6, "C1247: o arquivo tem so a partida nova")
+
+
 func _limpar_arquivos() -> void:
 	_apagar(TEST_PATH)
 	_apagar(TEST_PATH + ".tmp")

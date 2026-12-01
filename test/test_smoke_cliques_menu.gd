@@ -43,7 +43,7 @@ const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutor
 # Overlays (geometria mantida): slider/Voltar/Ver tutorial das Opcoes, Pular do card, Retomar, Opcoes e Sair da pausa,
 # botao de pausa. Seta e OK do seletor de modos vem de `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1).
 const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
-	Vector2i(20, 320), Vector2i(180, 516), Vector2i(180, 452),
+	Vector2i(20, 270), Vector2i(180, 548), Vector2i(180, 420),
 	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
 	Vector2i(180, 246), Vector2i(180, 486),
 ]
@@ -316,7 +316,7 @@ func test_c1131_cliques_do_play_do_diario_caem_no_play_real_e_os_de_pausa_nao_to
 
 
 # Cada click dos roteiros de Opcoes (menu e pausa) cai no retangulo real do botao-alvo, no estado em que acontece
-# (Opcoes em modo B: sem o slider de Sensibilidade); a geometria antiga (Voltar em y 548, SFX em y 308, Ver tutorial em 468) falha.
+# (Opcoes em modo B: sem o slider de Sensibilidade); a geometria antiga (Voltar em y 516, SFX em y 320, Ver tutorial em 452) falha.
 func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> void:
 	var modo_antes: int = Global.get_touch_mode()
 	Global.set_touch_mode(TouchMode.Modo.B, false)

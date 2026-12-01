@@ -224,11 +224,11 @@ func test_c474_bloco_das_opcoes_cabe_na_safe_area_com_e_sem_sensibilidade() -> v
 			var tamanho: Vector2 = caso[0]
 			var safe: Rect2 = caso[1]
 			o.aplicar_layout(tamanho, safe)
-			var altura := 538.0 if modo == TouchMode.Modo.A else 448.0
+			var altura := 602.0 if modo == TouchMode.Modo.A else 512.0
 			assert_almost_eq(o.rect_bloco().size.y, altura, 0.0001, "%s modo %d: bloco de %s px" % [str(tamanho), modo, str(altura)])
 			assert_true(safe.encloses(o.rect_bloco()), "%s modo %d: bloco inteiro dentro da safe area" % [str(tamanho), modo])
 			var rets: Array[Rect2] = [
-				o.rect_music(), o.rect_sfx(), o.rect_sensibilidade(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()
+				o.rect_music(), o.rect_sfx(), o.rect_sensibilidade(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()
 			]
 			for r in rets:
 				if r.size == Vector2.ZERO:

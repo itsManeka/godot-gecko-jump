@@ -260,6 +260,14 @@ func test_sem_sinal_de_automacao_e_arquivo_valido_liga() -> void:
 	assert_eq(servico.motivo_desligado, "", "ligado nao guarda motivo")
 
 
+func test_ambiente_vazio_desligado_e_dev_quando_ligado_pelo_arquivo() -> void:
+	var desligado := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_eq(desligado.ambiente, "", "desligado: ambiente vazio")
+	var ligado := _servico(SINAIS_LIVRES, _cfg_valido(), DuploHttp.new())
+	assert_true(ligado.ligado, "arquivo dev valido liga")
+	assert_eq(ligado.ambiente, "dev", "ligado por cfg dev: ambiente dev")
+
+
 func test_arquivo_invalido_emite_um_aviso_e_enviar_partida_nao_repete() -> void:
 	var caminho := _caminho("ranking_local.cfg")
 	var arquivo := FileAccess.open(caminho, FileAccess.WRITE)
