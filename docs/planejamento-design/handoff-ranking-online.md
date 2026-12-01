@@ -154,8 +154,9 @@ estados (carregando, offline, vazio, Zen, Diario ja enviado) ficam na secao 5; o
   o marcador `+` na coluna 0 e a faixa de fundo 312x34 com `COR_FUNDO_OVERLAY` (`scripts/UiHelpers.gd:19`) atras da linha.
   Cor nunca e a unica pista (`direcao-de-arte.md:228-245`). O apelido proprio continua visivel no botao de apelido (4.3).
 - **Rodape fixo (Decisao 5):** quando o jogador esta fora do top 20, uma linha extra de 312x34, mesmas colunas e mesmas tres
-  pistas, ex. `+ #137 Voce 1.240`, fora da area rolavel (nao rola com a lista). Dentro do top ou sem posicao, a linha nao existe
-  e a lista ocupa o espaco dela. O texto de "sem posicao" e da secao 5.
+  pistas, ex. `+ #137 Voce 1.240`, fora da area rolavel (nao rola com a lista). Dentro do top a linha do jogador e a da
+  propria lista e o retangulo do rodape fica livre (a lista ocupa o espaco dele). Sem posicao, o retangulo do rodape leva o
+  aviso `Sem posicao ainda` e a lista mantem a altura com rodape (secao 5.7).
 - **Botao de apelido (Decisao 3):** botao padrao 296x52 (`scripts/UiHelpers.gd:26`) na base. Sem apelido definido: rotulo
   `Definir apelido`. Com apelido: `Apelido: <nome>`, com nome acima de 10 caracteres cortado nos 7 primeiros e `...`
   (19 caracteres no total, 228 px no pior caso, cabe nos 232 px de miolo da pilula). Toque abre o dialogo da secao 6.
@@ -967,8 +968,82 @@ Dialogo, passo 2 (foco no Cancelar)
 
 ## 9. Mapeamento de navegacao
 
-a preencher
+Alvo: o HEAD so tem o slot reservado do ranking no menu (`scripts/MenuLayout.gd:91-93`, `slot_ranking`, 296x52, y relativo
+ao Play = 148, sem node). Em 360x640 com safe cheia o Play fica em y 272 (`scripts/MenuLayout.gd:41`), entao o botao ocupa
+(32, 420, 296, 52). Nenhuma outra posicao do menu muda: o slot ja esta entre `Opcoes` e o slot de remover anuncios. A ordem
+de foco do menu passa a `Modo`, `Play`, `Opcoes`, `Ranking` (cima para baixo).
+
+```
+Menu --Ranking--------------> Ranking --apelido--> Dialogo de apelido
+ |  ^                            |  ^                    |
+ |  +------ Voltar --------------+  +---- Cancelar/OK ---+
+ |
+ +--Play--> Partida --derrota--> Overlay de derrota
+ |                                 |- Jogar de novo --> Partida nova
+ |                                 |- Ver ranking ----> Ranking (Voltar: Menu)
+ |                                 '- Menu ------------> Menu
+ |
+ +--Opcoes--> Opcoes --Privacidade--> Privacidade --Apelido---------> Dialogo de apelido
+ (ou Pausa)    |  ^                      |  |  '--Apagar meus dados--> Dialogo de apagar (2 passos)
+               |  '------- Voltar -------'  '--Ver politica---------> navegador do aparelho
+               '-- Voltar --> origem das Opcoes (menu ou pausa)
+```
+
+Vale a tabela, nao o desenho.
+
+| Origem | Gatilho | Destino | Estado inicial | Retorno |
+| --- | --- | --- | --- | --- |
+| Menu | botao `Ranking` (slot do menu) | Tela de ranking (secao 4) | modo selecionado no menu, escopo `Geral`; no Zen abre em `Zen sem ranking` (5.6), sem pedido; sem apelido, abre o dialogo da secao 6 (5.9) | `Voltar` ou `pause` (Esc): menu, com o mesmo modo selecionado |
+| Overlay de derrota (secao 7) | `Ver ranking` | Tela de ranking | modo da partida, escopo `Hoje`; Diario: `Hoje` desabilitado e escolhido | `Voltar` ou `pause`: menu (a Stage ja foi recarregada para abrir o ranking) |
+| Overlay de derrota | `Jogar de novo` | Partida nova no mesmo modo | partida em andamento; oculto no Diario | n/a (pausa e derrota como hoje) |
+| Overlay de derrota | `Menu` ou `pause` | Menu | menu com o card Last/Best | n/a |
+| Tela de ranking | botao de apelido | Dialogo de apelido (secao 6) | campo vazio ou com o apelido atual | `Cancelar`, `OK` ou `pause`: tela de ranking, no mesmo estado |
+| Menu ou pausa | botao `Opcoes` | Opcoes | como hoje, com o botao novo `Privacidade` (8.1) | `Voltar`: tela de origem |
+| Opcoes | botao `Privacidade` | Subtela Privacidade (8.3) | foco em `Apelido` | `Voltar` ou `pause`: Opcoes |
+| Privacidade | `Apelido` | Dialogo de apelido | igual ao da tela de ranking | `Cancelar`, `OK` ou `pause`: Privacidade |
+| Privacidade | `Ver politica` | navegador do aparelho (`OS.shell_open`) | o jogo segue aberto por baixo | o jogador volta ao jogo: Privacidade |
+| Privacidade | `Apagar meus dados` | Dialogo de apagar, passo 1 (8.4) | foco em `Cancelar` | `Cancelar`, `OK` ou `pause`: Privacidade |
+
+- **Retorno do ranking vindo da derrota:** o ranking nao tem como saber de onde veio para voltar a um overlay que nao existe
+  mais (a Stage e recarregada quando o overlay fecha). Por isso os dois caminhos voltam ao menu, e o `Voltar` nunca espera
+  rede (secao 5.1).
+- **Modo do seletor:** o seletor de modo da tela de ranking e local da tela. Trocar de modo ali nao muda o modo escolhido no
+  menu (`proposta`; manter o modo do menu evita que ver outro ranking troque a partida seguinte sem o jogador perceber).
+- **Zen:** o botao do menu fica visivel e habilitado no Zen (Decisao 2); o overlay de derrota nao existe no Zen (secao 7.1).
+- **Opcoes na pausa:** `Privacidade` e seus dialogos rodam com a arvore pausada, como as Opcoes (secao 8.2); sair delas
+  devolve a pausa como esta hoje.
 
 ## 10. Impacto nas features seguintes
 
-a preencher
+O que cada implementacao herda deste handoff, por tema. Nenhum tema aqui mexe em decisao: onde falta valor, vale o
+`token ausente` da secao citada, que a implementacao mede ou fixa.
+
+- **Integracao e envio.** A politica de envio e por recorde do periodo (Decisao 4) e e pre-condicao desta feature: envia a
+  partida que bate o melhor local de hoje, da semana ou geral do modo, e no Diario a primeira partida do dia. Isso exige
+  guardar no aparelho, por modo, o melhor de hoje e o melhor da semana alem do recorde geral que o `BestScoreStore` ja guarda;
+  o formato e a virada de dia e de semana (dia UTC, secao 5.8) sao da implementacao. O envio vive num servico que sobrevive a
+  recarga da cena (secao 7.1). `token ausente` a fixar aqui: dono do envio e da fila, existencia e regra da fila de envio
+  (7.4), prazo maximo do pedido (5.2), contrato do servidor para apagar dados (8.5), motivo tecnico no logger (5.4),
+  conjunto de caracteres aceito no apelido (6.2).
+- **Apelido.** Dialogo da secao 6 (retangulos, estados, teclado virtual, foco) e linha `Definir apelido`/`Apelido: <nome>`
+  em dois lugares (tela de ranking e Privacidade). Offline pede conexao e nao guarda para depois (6.4). `token ausente` a
+  medir: pilula de 144x52 (6.2), glifo `/` (6.2), altura real do teclado e comportamento na versao web (6.3), mapeamento da
+  acao `pause` com o foco no campo (6.5), camada do dialogo (6.2).
+- **Tela de ranking.** Secoes 4 e 5: seletores de modo e escopo, lista rolavel do top 20, rodape fixo, os estados de
+  conteudo (5.2 a 5.9) e botao do menu no slot reservado (secao 9). `token ausente` a medir: largura de glifo m5x7 em 32 e 64 px (1),
+  glifo `#` (4.4), limiar de arrasto e inercia, barra de rolagem vertical e moldura de foco da lista (4.4), estado `focus` do
+  botao circular, pilula de 96x52 do Voltar, intervalo do ciclo dos pontos e prazo do pedido (5.2), texto do proximo envio em
+  hora local (5.8), altura da linha, largura da coluna de posicao e cor de destaque do jogador (1).
+- **Derrota.** Overlay da secao 7: o fluxo de derrota deixa de recarregar a cena sozinho e passa a esperar o toque em
+  `Jogar de novo`, `Ver ranking` ou `Menu`. Os roteiros de derrota do `game-smoke` e os testes GUT que contam com a recarga
+  automatica mudam na mesma feature (secao 7.1). A rede nunca bloqueia (Decisao 7). `token ausente` a fixar: camada do overlay
+  (7.5), glifo `#` no resumo (7.4), existencia da fila (7.4).
+- **Privacidade.** Botao `Privacidade` nas Opcoes (a ordem de foco ganha um item e o bloco cresce 64 px, 8.1), subtela e
+  dialogo de apagar em 2 passos (8.3 a 8.5). O apagar leva so os dados do ranking e o recorde local fica (Decisao 6). `token
+  ausente` a fixar: URL da politica de prod e onde a URL por ambiente mora, comportamento de `OS.shell_open` no export web
+  (8.3), lista das chaves locais de ranking (8.4), safe area real dos aparelhos alvo para o modo Flick (8.1), camadas da
+  subtela e dos dialogos (8.2).
+- **QA.** Revisao final do epic com o dono no aparelho: legibilidade das linhas e do apelido, toque no campo e no teclado
+  virtual (6.3), rolagem da lista, texto do proximo envio em hora local (5.8), frequencia da pergunta de apelido (5.9, 6.1) e
+  o modo Flick nas Opcoes em safe area com recorte (8.1). Cada `token ausente` acima que a implementacao nao fechar chega aqui
+  como pendencia explicita.
