@@ -19,13 +19,18 @@ A derrota e a recarga da cena nunca podem esperar a rede.
   melhor do dia UTC (comparacao estrita; empate nao envia). Os melhores de periodo ficam em `user://`
   (`RecordePeriodoStore`); a decisao usa os valores anteriores a partida, lidos antes de gravar o recorde.
 - **Desafio diario:** so a 1a partida do dia UTC envia, com a seed do dia da Stage. O dia so conta como enviado com
-  envio aceito (enviado ou enfileirado); descartado pelo servidor libera outra tentativa.
+  envio aceito (enviado ou enfileirado); descartado pelo servidor libera outra tentativa. Enfileirado que o servidor
+  descarta depois, no reenvio, deixa o dia marcado: o Diario daquele dia fica sem envio.
 - **Fire-and-forget:** o envio e adiado para o fim do frame e nunca recebe `await` da Stage. Sem rede o addon enfileira
   (1 item por modo, o de maior pontuacao) e reenvia na proxima partida ou no proximo `flush_queue`.
 - **Ambiente por arquivo local:** `ranking_local.cfg` na raiz do projeto (ignorado pelo git; so o
   `ranking_local.cfg.example` e versionado) escolhe `dev` ou `emulador` (so em build debug). Sem arquivo, arquivo
-  invalido, `prod` ou ambiente desconhecido: ranking desligado, sem erro. O build de publicacao gera esse arquivo a
-  partir de um secret/variable do repo antes do `--export-release`.
+  invalido, `prod` ou ambiente desconhecido: ranking desligado, sem erro. Em `dev` a URL so vale com host exatamente
+  `chumgames-dev.web.app`, `https`, sem userinfo e porta ausente ou 443: um valor trocado no arquivo ou no secret nao
+  desvia a chave e o token anonimo para outro host. O build de publicacao gera esse arquivo a
+  partir de um secret/variable do repo antes do `--export-release`. A chave web do Firebase vai em claro no `.pck`
+  publicado: e publica por desenho, nao e segredo. A protecao real sao as restricoes da chave no console do Firebase
+  (referrer e APIs) e a plausibilidade validada pelo servidor; o git so a mantem fora do repo publico.
 - **Desligamento automatico:** execucao sob GUT, headless, `game-bot` (variavel `GAME_BOT_SPEC`) ou navegador
   automatizado (`navigator.webdriver`) desliga o servico antes de ler o arquivo de config.
 

@@ -187,7 +187,8 @@ partida; a derrota e a recarga nunca esperam a rede. Decisao completa em [`docs/
 
 O ranking so liga com um arquivo local `ranking_local.cfg` na raiz do projeto (fora do git: o repositorio e publico e o
 arquivo leva a chave web do Firebase). Copie `ranking_local.cfg.example` para `ranking_local.cfg`, escolha o
-`ambiente` (`dev`, ou `emulador` so em build de debug) e preencha `api_base_url` e `firebase_api_key`. Sem o arquivo, ou
+`ambiente` (`dev`, ou `emulador` so em build de debug) e preencha `api_base_url` (em `dev`, so
+`https://chumgames-dev.web.app`) e `firebase_api_key`. Sem o arquivo, ou
 com ele invalido, o ranking fica desligado e o jogo funciona normalmente. Testes, `game-bot` e smokes desligam o
 ranking sozinhos.
 

@@ -14,6 +14,7 @@ var _avisos: Array[String] = []
 class DuploHttp:
 	extends ChumGamesHttp
 	signal nunca
+	signal liberar
 	var modo: String = "ok"
 	var chamadas: Array[Dictionary] = []
 
@@ -24,6 +25,10 @@ class DuploHttp:
 		if modo == "nunca":
 			await nunca
 			return null
+		if modo == "offline_segurado":
+			# Segura a resposta ate `liberar`: o envio fica suspenso e outro pode comecar (concorrencia real).
+			await liberar
+			return ChumGamesHttpResponse.failure(ChumGamesHttpResponse.ErrorKind.OFFLINE, "sem rede")
 		if modo == "offline":
 			return ChumGamesHttpResponse.failure(ChumGamesHttpResponse.ErrorKind.OFFLINE, "sem rede")
 		if url.contains("accounts:signUp"):
@@ -55,10 +60,10 @@ func _caminhos() -> Dictionary:
 	return {"sessao": _caminho("sessao.cfg"), "fila": _caminho("fila.json")}
 
 
-func _cfg_valido() -> String:
+func _cfg_valido(url: String = "https://chumgames-dev.web.app/api") -> String:
 	var caminho := _caminho("ranking_local.cfg")
 	var arquivo := FileAccess.open(caminho, FileAccess.WRITE)
-	arquivo.store_string('[ranking]\nambiente="dev"\napi_base_url="https://api-teste.exemplo.test/api"\nfirebase_api_key="chave-de-teste"\n')
+	arquivo.store_string('[ranking]\nambiente="dev"\napi_base_url="%s"\nfirebase_api_key="chave-de-teste"\n' % url)
 	arquivo.close()
 	return caminho
 
@@ -146,11 +151,41 @@ func test_sinais_do_addon_viram_envio_concluido_com_o_estado_certo() -> void:
 	assert_eq(recebidos.size(), 1, "score_dropped: 1 envio_concluido")
 	assert_eq(recebidos[0][0], ChumGamesClient.SubmitState.DROPPED, "score_dropped vira DROPPED")
 	assert_eq(recebidos[0][1], "tempo", "score_dropped: modo vem do sinal")
-	recebidos.clear()
-	var enviado := ChumGamesClient.Result.new()
-	enviado.state = ChumGamesClient.SubmitState.SENT
-	ChumGames.score_submitted.emit(enviado)
-	assert_eq(recebidos.size(), 0, "SENT do score_submitted ja veio por score_flushed: sem emissao dupla")
+
+
+func test_dois_envios_concorrentes_emitem_cada_um_com_o_modo_da_propria_chamada() -> void:
+	var duplo := DuploHttp.new()
+	duplo.modo = "offline_segurado"
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_true(servico.usar(_config(), duplo, _caminhos()), "config valida liga")
+	var recebidos: Array = []
+	servico.envio_concluido.connect(func(estado: int, modo: String) -> void: recebidos.append([estado, modo]))
+	# Sem await no primeiro: o 2o envio comeca enquanto o 1o espera a rede (o duplo segura a resposta).
+	servico.enviar_partida.call_deferred("classico", 5, 1000, 1)
+	servico.enviar_partida.call_deferred("puro", 6, 1000, 2)
+	await wait_process_frames(3)
+	await wait_until(func() -> bool:
+		duplo.liberar.emit()
+		return recebidos.size() >= 2, 5.0)
+	assert_eq(recebidos.size(), 2, "2 envios concorrentes: 2 envio_concluido")
+	var modos: Array = []
+	for r: Array in recebidos:
+		assert_eq(r[0], ChumGamesClient.SubmitState.QUEUED, "offline: cada envio vira QUEUED")
+		modos.append(r[1])
+	modos.sort()
+	assert_eq(",".join(modos), "classico,puro", "cada envio_concluido traz o modo da propria chamada, sem sobrescrita")
+
+
+func test_host_alheio_no_arquivo_deixa_o_servico_desligado_e_sem_chamada_http() -> void:
+	var duplo := DuploHttp.new()
+	var servico := _servico(SINAIS_LIVRES, _cfg_valido("https://evil.invalid/api"), duplo)
+	assert_false(servico.ligado, "host fora da allowlist: servico DESLIGADO")
+	assert_false(ChumGames.is_configured(), "o addon nao recebeu a config do host alheio")
+	var r: ChumGamesClient.Result = await servico.enviar_partida("classico", 5, 1000, 1)
+	assert_eq(r.error_code, "NOT_CONFIGURED", "desligado devolve NOT_CONFIGURED")
+	assert_eq(duplo.chamadas.size(), 0, "nenhuma chamada HTTP (a chave nao sai para o host alheio)")
+	# O addon nao adotou o duplo (servico desligado): libera aqui para nao sobrar como orfao.
+	duplo.free()
 
 
 func test_sob_gut_o_servico_real_esta_desligado_e_nao_toca_disco_nem_rede() -> void:

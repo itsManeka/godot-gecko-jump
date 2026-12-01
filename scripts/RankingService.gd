@@ -28,11 +28,8 @@ var motivo_desligado: String = ""
 var flush_disparos: int = 0
 var ready_concluido: bool = false
 
-var _modo_em_envio: String = ""
-
 
 func _ready() -> void:
-	ChumGames.score_submitted.connect(_on_score_submitted)
 	ChumGames.score_flushed.connect(_on_score_flushed)
 	ChumGames.score_dropped.connect(_on_score_dropped)
 	var sinais: Dictionary = fonte_sinais.call() if fonte_sinais.is_valid() else RankingDesligamento.coletar()
@@ -56,11 +53,11 @@ func enviar_partida(
 ) -> ChumGamesClient.Result:
 	if not ligado:
 		return _nao_configurado()
-	_modo_em_envio = modo_id
 	# Dia marcado: o dia da partida (Diario: o da Stage, o mesmo da seed) quando informado; senao o do envio, capturado
 	# antes da rede (a resposta pode chegar depois da virada do dia UTC).
 	var dia_do_envio: int = dia_da_partida if dia_da_partida >= 0 else _dia_atual()
 	var resultado: ChumGamesClient.Result = await ChumGames.submit_score(modo_id, pontos, duration_ms, seed)
+	_emitir_se_enfileirado_ou_erro(resultado, modo_id)
 	# Diario: so envio aceito (SENT ou QUEUED, que o addon reenvia) marca o dia; DROPPED e ERROR liberam outra tentativa.
 	if modo_id == String(GameModes.ID_DIARIO) and pontos > 0 and resultado != null:
 		if resultado.state == ChumGamesClient.SubmitState.SENT or resultado.state == ChumGamesClient.SubmitState.QUEUED:
@@ -123,12 +120,14 @@ func _dia_atual() -> int:
 	return DiaUtc.new(Global.relogio_do_dia()).dia_atual()
 
 
-# SENT e DROPPED ja chegam por `score_flushed`/`score_dropped` (com o modo certo): repeti-los pelo
-# `score_submitted` do mesmo envio emitiria `envio_concluido` duas vezes. So QUEUED/ERROR passam por aqui.
-func _on_score_submitted(resultado: ChumGamesClient.Result) -> void:
-	if resultado.state == ChumGamesClient.SubmitState.SENT or resultado.state == ChumGamesClient.SubmitState.DROPPED:
+# SENT e DROPPED ja chegam por `score_flushed`/`score_dropped` (com o modo certo): repeti-los aqui emitiria
+# `envio_concluido` duas vezes. So QUEUED/ERROR saem daqui, com o `modo_id` LOCAL da chamada (o `score_submitted` do
+# addon so e emitido dentro de `submit_score`, e um campo unico seria sobrescrito por envios concorrentes).
+func _emitir_se_enfileirado_ou_erro(resultado: ChumGamesClient.Result, modo_id: String) -> void:
+	if resultado == null:
 		return
-	envio_concluido.emit(int(resultado.state), _modo_em_envio)
+	if resultado.state == ChumGamesClient.SubmitState.QUEUED or resultado.state == ChumGamesClient.SubmitState.ERROR:
+		envio_concluido.emit(int(resultado.state), modo_id)
 
 
 func _on_score_flushed(_game_id: String, modo_id: String, _pontos: int) -> void:

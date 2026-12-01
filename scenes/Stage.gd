@@ -994,6 +994,8 @@ func _store_do_dia() -> DesafioDiarioStore:
 # melhor geral e o de periodo lidos aqui sao os ANTERIORES a esta partida. Fire-and-forget: a chamada ao
 # RankingService nunca recebe `await` (a derrota/recarga nao espera a rede; a corrotina vive no autoload). Partida de
 # debug nunca envia nem toca os melhores de periodo (H4); so Classico/Puro/Tempo os mantem.
+# Diario: `ja_enviado_hoje()` e lido aqui, mas a marcacao so vem depois da resposta do envio adiado. Sem corrida real:
+# o Diario tem 1 tentativa por dia (DesafioDiarioStore), entao nao ha 2a partida do dia antes da resposta.
 func _registrar_no_ranking(pontos_brutos: int) -> void:
 	var pontos: int = maxi(0, pontos_brutos)
 	var modo_id: StringName = Global.get_modo_jogo()

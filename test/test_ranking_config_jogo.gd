@@ -4,7 +4,8 @@ extends GutTest
 # export). O arquivo e sempre de um diretorio temporario: nenhum teste le ou grava o res://ranking_local.cfg real.
 
 const CHAVE_TESTE := "chave-de-teste-distinta"
-const URL_TESTE := "https://api-teste.exemplo.test/api"
+# Host permitido no ambiente dev (allowlist de RankingConfigJogo.HOSTS_DEV) com caminho proprio, distinto do example.
+const URL_TESTE := "https://chumgames-dev.web.app/api-c1211"
 
 var _dir: String = ""
 var _avisos: Array[String] = []
@@ -96,6 +97,109 @@ func test_url_nao_https_ou_vazia_devolve_config_nula_e_emulador_aceita_http_loca
 	assert_null(_carregar(_escrever(_cfg("dev", "", CHAVE_TESTE))), "dev com url vazia: nula")
 	var emulador := _carregar(_escrever(_cfg("emulador", "http://127.0.0.1:5030/api", CHAVE_TESTE)), true)
 	assert_not_null(emulador, "emulador aceita http local")
+
+
+# Allowlist do host em dev (07-security Baixo #1). Cada entrada e linha bem formada para o pre-filtro, entao a recusa
+# vem do ramo `dev` (e a mesma chave valida com o host permitido monta a config, provado nos testes de aceite).
+func _assert_host_alheio_nulo(url: String) -> void:
+	var caminho := _escrever(_cfg("dev", url, CHAVE_TESTE))
+	assert_null(_carregar(caminho), "dev com url '%s': config nula (host fora da allowlist)" % url)
+	assert_eq(_avisos.size(), 1, "recusa pela allowlist: 1 aviso, nao o 'malformado' do parser")
+	assert_false(_avisos[0].contains("malformado"), "a recusa veio do ramo dev, nao do pre-filtro de linhas")
+
+
+func test_dev_recusa_host_com_sufixo_alheio() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app.evil.invalid/api")
+
+
+func test_dev_recusa_userinfo_simples() -> void:
+	_assert_host_alheio_nulo("https://user@evil.invalid/api")
+
+
+func test_dev_recusa_host_permitido_como_userinfo() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app@evil.invalid/api")
+
+
+func test_dev_recusa_host_permitido_com_porta_x_como_userinfo() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app:x@evil.invalid/api")
+
+
+func test_dev_recusa_host_alheio_com_esquema_em_maiusculas() -> void:
+	_assert_host_alheio_nulo("HTTPS://EVIL.INVALID/api")
+
+
+func test_dev_recusa_host_alheio_https() -> void:
+	_assert_host_alheio_nulo("https://evil.invalid/api")
+
+
+func test_dev_recusa_url_sem_esquema() -> void:
+	_assert_host_alheio_nulo("chumgames-dev.web.app/api")
+
+
+func test_dev_recusa_url_relativa() -> void:
+	_assert_host_alheio_nulo("/api")
+
+
+func test_dev_recusa_espaco_no_host() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev .web.app/api")
+
+
+func test_dev_recusa_homografo_unicode_no_host() -> void:
+	# `е` abaixo e o cirilico U+0435, nao o `e` latino.
+	_assert_host_alheio_nulo("https://chumgames-dеv.web.app/api")
+
+
+func test_dev_recusa_porta_diferente_de_443() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app:8443/api")
+
+
+func test_dev_recusa_porta_repetida() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app:443:443/api")
+
+
+func test_dev_recusa_porta_vazia() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app:/api")
+
+
+func test_dev_recusa_host_alheio_com_userinfo_depois_de_interrogacao() -> void:
+	_assert_host_alheio_nulo("https://evil.invalid?@chumgames-dev.web.app/api")
+
+
+func test_dev_recusa_host_alheio_com_userinfo_depois_de_cerquilha() -> void:
+	_assert_host_alheio_nulo("https://evil.invalid#@chumgames-dev.web.app/api")
+
+
+func test_dev_recusa_host_com_ponto_final() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev.web.app./api")
+
+
+func test_dev_recusa_host_com_percent_encoding() -> void:
+	_assert_host_alheio_nulo("https://chumgames-dev%2eweb.app/api")
+
+
+func test_dev_recusa_barra_invertida_no_host() -> void:
+	# A barra invertida ja e recusada pelo pre-filtro de linhas (`malformado`): o que importa e a config nula.
+	var caminho := _escrever(_cfg("dev", "https://chumgames-dev.web.app\\@evil.invalid/api", CHAVE_TESTE))
+	assert_null(_carregar(caminho), "barra invertida no host: config nula")
+
+
+func test_dev_aceita_host_permitido_seguido_de_query_ou_fragmento() -> void:
+	var query := _carregar(_escrever(_cfg("dev", "https://chumgames-dev.web.app?x=1", CHAVE_TESTE)))
+	assert_not_null(query, "`?` encerra a authority: host permitido aceito")
+	var frag := _carregar(_escrever(_cfg("dev", "https://chumgames-dev.web.app#x", CHAVE_TESTE), "frag.cfg"))
+	assert_not_null(frag, "`#` encerra a authority: host permitido aceito")
+	assert_eq(_avisos.size(), 0, "entradas aceitas nao avisam")
+
+
+func test_dev_aceita_so_o_host_permitido_com_caixa_e_porta_443() -> void:
+	var simples := _carregar(_escrever(_cfg("dev", "https://chumgames-dev.web.app/api", CHAVE_TESTE)))
+	assert_not_null(simples, "host permitido: config valida")
+	var caixa := _carregar(_escrever(_cfg("dev", "HTTPS://CHUMGAMES-DEV.WEB.APP/api", CHAVE_TESTE), "caixa.cfg"))
+	assert_not_null(caixa, "esquema e host sao comparados sem caixa")
+	# Regra declarada: a porta padrao do https (443) explicita e aceita; qualquer outra porta nao.
+	var porta := _carregar(_escrever(_cfg("dev", "https://chumgames-dev.web.app:443/api", CHAVE_TESTE), "porta.cfg"))
+	assert_not_null(porta, "porta 443 explicita no host permitido: aceita")
+	assert_eq(_avisos.size(), 0, "entradas aceitas nao avisam")
 
 
 func test_ambiente_vazio_ou_desconhecido_devolve_config_nula() -> void:

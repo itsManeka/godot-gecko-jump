@@ -2,7 +2,7 @@
 ; Nunca commite a chave real: o repo e publico. Sem o arquivo (ou com ele invalido) o ranking fica desligado.
 ;
 ; ambiente: dev | emulador (so build debug). `prod` ainda nao existe no jogo.
-; api_base_url: https obrigatorio em dev (o emulador aceita http local).
+; api_base_url: em dev, so `https://chumgames-dev.web.app` (porta 443 ou nenhuma); o emulador aceita http local.
 ; firebase_api_key: chave web do projeto Firebase do ambiente (preencha so no seu arquivo local).
 [ranking]
 ambiente="dev"

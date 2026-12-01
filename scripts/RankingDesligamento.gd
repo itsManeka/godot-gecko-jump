@@ -34,6 +34,8 @@ static func coletar() -> Dictionary:
 
 
 # GUT roda por `-s addons/gut/gut_cmdln.gd` (script do main loop e argumento de linha de comando) ou pelo painel.
+# Substring basta: build de jogador nunca roda com `addons/gut` na linha de comando, e a CLI do GUT ja e headless
+# (sinal `display` acima); este check cobre o painel do editor, com janela.
 static func _sob_gut() -> bool:
 	for arg: String in OS.get_cmdline_args():
 		if arg.contains("addons/gut") or arg.contains("gut_cmdln"):
