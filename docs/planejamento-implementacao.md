@@ -62,6 +62,10 @@ Primeira entrega do E5 (o restante segue planejado): Privacidade nas Opcoes (pol
 decisoes na [ADR 0017](adr/0017-ranking-online-politica-de-envio-e-ambientes.md)). Com o ranking desligado (build
 publico), `Ver politica` e `Apagar meus dados` ficam desabilitados ate o E7 publicar a politica de producao.
 
+Apelido no ranking (ADR 0017): o dialogo abre pela linha Apelido da Privacidade (com ranking ligado); o servidor valida
+o texto e o cache local guarda o apelido aceito. Ficam para as proximas entregas do E5 o gatilho de abrir ao entrar no
+ranking, o botao de apelido da tela de ranking e a sincronizacao do cache ao abrir a lista.
+
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
 intermitente por sorteio da partida).
 

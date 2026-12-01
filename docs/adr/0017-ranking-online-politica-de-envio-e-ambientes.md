@@ -48,6 +48,24 @@ A derrota e a recarga da cena nunca podem esperar a rede.
 - **Politica de privacidade:** URL constante por ambiente em `RankingPrivacidade.gd` (`dev` e `emulador` apontam para a
   politica de dev; `prod`, desligado ou desconhecido nao tem URL e o botao fica desabilitado). Abre pelo `OS.shell_open`
   atras de um Callable injetavel; a URL nunca vem de arquivo editavel.
+- **Apelido (Opcoes > Privacidade):** `RankingService.definir_apelido(nome)` envia `PUT /v1/me/nickname` pelo addon com o
+  texto normalizado no cliente (espacos colapsados e trim; NFC e remocao de invisiveis so no servidor). O cliente nao filtra caracteres nem palavroes: quem
+  decide e o servidor, que normaliza de novo. So o apelido **devolvido pelo servidor** entra no cache local
+  (`user://ranking_apelido.cfg`, `RankingApelidoStore`) e no sinal `apelido_alterado(nome)`; falha deixa cache e sinal
+  como estavam, sem `push_error`. O rotulo da Privacidade le so o cache, sem rede. `RankingService.carregar_apelido()`
+  (`GET /v1/me`) sincroniza o cache por pedido explicito: `nickname` null limpa, texto grava. O "apagar meus dados" com
+  sucesso limpa o cache (entra na lista de `RankingDadosLocais`) e emite `apelido_alterado("")`.
+- **Mapa de erros do apelido** (`RankingApelido.classificar`): ok -> `SALVO`; `PROFANE_NICKNAME` -> `RECUSADO`;
+  `INVALID_NICKNAME` -> `INVALIDO`; `OFFLINE`, `TIMEOUT` e `CANCELLED` -> `SEM_CONEXAO`; `NOT_CONFIGURED` -> `DESLIGADO`;
+  qualquer outro codigo (`HTTP_<n>`, `INVALID_RESPONSE`, desconhecido) -> `ERRO_SERVIDOR`. Ranking desligado desabilita
+  a linha de apelido da Privacidade, entao o dialogo nunca abre sem servico.
+- **Dialogo de apelido (`ApelidoDialogo`):** `CanvasLayer` na camada 14 (acima do Apagar dados, 13), com `process_mode`
+  `ALWAYS`. API publica para reuso: `abrir(apelido_atual)`, `fechar()`, `esta_aberto()`, `aplicar_layout(visible_size,
+  safe)` e o sinal `fechado(salvo, apelido)`; o servico e injetavel (`servico`). Quem o usa faz `add_child` depois da
+  propria tela e mantem a tela numa camada abaixo de 14. Entrada: o `_input` nao consome toque dentro do retangulo do
+  campo (o `LineEdit` precisa do foco para abrir o teclado do sistema); com o campo focado so Esc cancela, a tecla P
+  (acao `pause`) e o Espaco entram no texto, e Enter salva. Com teclado virtual aberto (seam `teclado_aberto`, padrao
+  `DisplayServer.virtual_keyboard_get_height() > 0`) o layout passa ao compacto, sem titulo, sem perder texto nem foco.
 
 ## Consequencias
 
