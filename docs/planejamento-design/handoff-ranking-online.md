@@ -480,7 +480,180 @@ apelido esta visivel. Nao e estado exclusivo: soma-se aos outros.
 
 ## 6. Dialogo de apelido
 
-a preencher
+Alvo: o HEAD nao tem este dialogo. Dialogo modal que pede o apelido de 3 a 24 caracteres (Decisao 3). O servidor recusa
+palavrao e, sem apelido, grava `Jogador`. Segue o padrao de overlay modal do `PauseOverlay`: fundo translucido, painel do
+kit, todo toque consumido, toque no fundo nao fecha, botao aciona ao soltar com o dedo dentro do retangulo e `pause`
+(Esc) age como Cancelar (`scenes/PauseOverlay.gd:9`, `:283-295`).
+
+### 6.1 Quando abre e o que Cancelar faz
+
+- **Ao entrar na tela de ranking sem apelido definido** (Decisao 3): abre sobre o estado em andamento (secao 5.9), sem esperar
+  o carregamento. Nunca abre na primeira partida nem na derrota. `proposta`: no modo Zen (secao 5.6) a tela nao abre o
+  dialogo sozinha, porque ali nao ha ranking para mostrar o apelido; o botao de apelido segue disponivel.
+- **Botao de apelido da tela de ranking** (secao 4.1): abre a qualquer momento, sem e com apelido.
+- **Linha de apelido nas opcoes** (secao 8): abre por cima da tela de Opcoes. Como a Opcoes abre na pausa, o dialogo tambem
+  roda com a arvore pausada, como o `PauseOverlay` (`scenes/PauseOverlay.gd:9`).
+- **Cancelar** (e `pause`/Esc): fecha o dialogo sem gravar nada, em qualquer estado, inclusive durante `Verificando...` (o
+  pedido em voo e cancelado; resposta atrasada e ignorada, como na secao 5.1). A tela de ranking continua visivel e usavel,
+  com o apelido que ja existia (`Jogador` se nunca definiu). Quando abriu por entrada sem apelido, o dialogo pergunta de novo
+  na proxima entrada no ranking, ate o jogador definir (`proposta`; frequencia diferente e decisao do dono). Nunca ha
+  pergunta repetida na mesma visita. Nenhum estado desabilita o Cancelar.
+- **Editando:** com apelido definido, o campo ja vem com o apelido atual.
+
+### 6.2 Retangulos em 360x640
+
+Fundo `COR_FUNDO_OVERLAY` (`scripts/UiHelpers.gd:19`), cobrindo (0, 0, 360, altura visivel) por cima da tela de ranking, cujo
+fundo e `COR_FUNDO_TELA` (`scripts/UiHelpers.gd:22`). Painel 9-slice do kit (`scripts/UiHelpers.gd:125-126`) por
+`rect_painel` (`scripts/UiHelpers.gd:130-132`) sobre o conteudo `Rect2(32, y0, 296, 314)`, com `x = origem_x(296) = 32`
+(`scripts/MenuLayout.gd:45-49`): painel de 344x348, x de 8 a 352, margens 24/16/18 (`scripts/UiHelpers.gd:39-41`). Sem
+teclado, classe centro (secao 2): `y0 = s_top + floor((U - 314) / 2)`; em 360x640 com safe cheia, `y0 = 163`. Folga entre
+blocos de 12 px (`scripts/MenuLayout.gd:29`).
+
+| Elemento | Retangulo (x, y, w, h) | Classe e conta | Origem |
+| --- | --- | --- | --- |
+| Fundo | (0, 0, 360, altura visivel) | tela inteira | `scripts/UiHelpers.gd:19`; `scenes/PauseOverlay.gd:157-158` |
+| Painel | (8, 147, 344, 348) | `rect_painel` de (32, 163, 296, 314): 163 - 16 = 147; 163 + 314 + 18 = 495 | `scripts/UiHelpers.gd:130-132` |
+| Titulo `Seu apelido` | (32, 163, 296, 60) | offset 0; fonte 64, 11 caracteres = 220 a 264 px | `scripts/UiHelpers.gd:74`; `scenes/PauseOverlay.gd:29` |
+| Dica `3 a 24 caracteres` | (32, 235, 220, 34) | offset 72; fonte 32, 17 caracteres = 204 px | `scripts/UiHelpers.gd:76`; `scripts/MenuLayout.gd:14` |
+| Contador `12/24` | (264, 235, 64, 34) | offset 72; alinhado a direita; 5 caracteres = 60 px | `scripts/UiHelpers.gd:76` |
+| Campo de texto | (32, 281, 296, 52) | offset 118; pilula normal do kit; foco: moldura 300x56 | `scripts/UiHelpers.gd:26`, `:35` |
+| Mensagem de estado | (32, 345, 296, 68) | offset 182; ate 2 linhas de 34, ate 24 caracteres cada (296 / 12) | `scripts/MenuLayout.gd:14` |
+| Salvar | (32, 425, 144, 52) | offset 262 | `token ausente: pilula de 144x52; o kit so tem 296x52, scripts/UiHelpers.gd:26; a textura 9-slice com margens 32/32/26/26 aceita 144 de largura, scripts/UiHelpers.gd:114` |
+| Cancelar | (184, 425, 144, 52) | offset 262; 32 + 144 + 8 = 184; termina em 328 | mesma pilula de 144x52 |
+
+Sobreposicao, pelo y: titulo 163-223, dica e contador 235-269, campo 281-333, mensagem 345-413, botoes 425-477, tudo com 12 px
+entre blocos e dentro do conteudo (163 a 477), painel 147-495. No x: dica 32-252 e contador 264-328 (12 px entre eles);
+Salvar 32-176 e Cancelar 184-328 (8 px entre eles; as molduras de foco de 2 px por lado deixam 4 px livres). A moldura de
+foco do campo (279 a 335) cabe nas folgas de 12 px. Nenhum retangulo se sobrepoe. O dialogo cabe com folga: o painel termina
+em 495, 145 px acima do fim.
+
+- **Alvo de toque:** os dois botoes tem 144x52 e o campo 296x52, todos acima de 48x48 (`direcao-de-arte.md:387`).
+- **Contador:** `<n>/<24>`, `n` = caracteres digitados, contado sem espacos nas pontas (`proposta`). `token ausente: glifo "/"
+  na m5x7, conferir com FontFile.get_string_size (direcao-de-arte.md:381); se faltar, usar "12 de 24" (96 px) e encurtar a
+  dica para "3 a 24"`.
+- **Texto longo no campo:** o miolo da pilula tem 232 px (296 menos 32 de cada lado), cerca de 19 caracteres no pior caso da
+  estimativa de glifo (secao 1). Os 24 caracteres nao cabem de uma vez: o campo rola na horizontal e mantem o cursor visivel;
+  o contador mostra o total (`token ausente: largura de glifo m5x7, secao 1; quem mede e a feature de implementacao`).
+- **Caracteres aceitos:** `token ausente: conjunto de caracteres que o servidor aceita; so se sabe que o apelido tem de 3 a
+  24 e que palavrao e recusado. Conferir no contrato do servidor antes de filtrar no cliente`.
+- **Camada:** acima da tela que abriu o dialogo (`token ausente: camada do dialogo; o PauseOverlay usa 10, scenes/PauseOverlay.gd:40;
+  fixar na feature de implementacao`).
+
+### 6.3 Teclado virtual
+
+No celular, tocar no campo abre o teclado do aparelho, que cobre a parte de baixo da tela. No desktop nao ha teclado virtual.
+O dialogo centralizado (painel 147-495) fica sob um teclado de 300 px (a partir do y 340), entao nao cabe. Com o teclado
+aberto o dialogo muda de disposicao:
+
+- **Some o titulo** (o campo e a dica ja dizem o que fazer) e o bloco sobe, classe topo (secao 2):
+  `y0 = s_top + 24`, conteudo de 242 px (dica 0 a 34, campo 46 a 98, mensagem 110 a 178, botoes 190 a 242), painel
+  `rect_painel` de 276 px de altura que comeca em `s_top + 8`.
+- **Conta em 360x640, safe cheia (`s_top = 0`):**
+
+| Elemento | Retangulo (x, y, w, h) |
+| --- | --- |
+| Painel | (8, 8, 344, 276) |
+| Dica | (32, 24, 220, 34) |
+| Contador | (264, 24, 64, 34) |
+| Campo | (32, 70, 296, 52) |
+| Mensagem | (32, 134, 296, 68) |
+| Salvar | (32, 214, 144, 52) |
+| Cancelar | (184, 214, 144, 52) |
+
+  Folgas de 12 px (24 + 34 + 12 = 70; 70 + 52 + 12 = 134; 134 + 68 + 12 = 214); painel termina em 8 + 276 = 284. Cabe sobre
+  um teclado de altura `K` quando `s_top + 284 <= 640 - K`, ou seja `K <= 356 - s_top`: com `K` estimado em 300 px, vale com
+  `s_top` ate 56. Em 360x800 e acima o bloco e o mesmo (ancorado no topo) e sobra mais espaco.
+- **Risco (feature de implementacao):** `token ausente: altura real do teclado virtual e o evento de abertura e fechamento
+  (conferir DisplayServer na versao do projeto); K = 300 e estimativa, nao medida`. `token ausente: comportamento do teclado na
+  versao web aberta no celular (itch.io); conferir se o campo recebe o teclado do aparelho`. O dialogo nao abre o teclado
+  sozinho: o campo recebe o foco, mas o teclado abre no toque, e a disposicao troca quando ele abre ou fecha.
+- **[MANUAL]** legibilidade e toque do campo no aparelho (tamanho dos 296x52, 19 caracteres visiveis, cursor, teclado cobrindo
+  ou nao): so o dono julga, no QA final do epic.
+
+### 6.4 Estados
+
+Cancelar fica habilitado em todos os estados. A mensagem usa fonte 32 com contorno, centralizada em 296 px, e nunca depende de
+cor (`direcao-de-arte.md:228-245`): o estado e dito por texto e pela pele `disabled` do botao. Ordem de precedencia:
+validando, sucesso, recusado (ate o texto mudar), depois o estado pelo tamanho do texto.
+
+| Estado | Quando | Mensagem literal | Salvar | Campo |
+| --- | --- | --- | --- | --- |
+| Vazio | nenhum caractere | `Digite seu apelido.` | `disabled` | editavel |
+| Curto | 1 ou 2 caracteres | `Minimo de 3 caracteres.` | `disabled` | editavel |
+| Valido | 3 a 23 caracteres | nenhuma | normal | editavel |
+| No limite | 24 caracteres; texto colado maior e cortado nos 24 | `Maximo de 24 caracteres.` | normal | editavel, nao aceita o 25o |
+| Igual ao atual | so ao editar, texto igual ao apelido salvo | `Esse ja e seu apelido.` | `disabled` | editavel |
+| Validando | depois de Salvar, ate a resposta | `Verificando...` | `disabled` | `disabled` |
+| Recusado | o servidor recusou (palavrao) | `Apelido nao permitido.` e `Escolha outro.` | `disabled` ate o texto mudar | editavel, foco volta ao campo, texto mantido |
+| Offline | sem rede ou prazo do pedido estourado | `Sem conexao.` e `Conecte e salve de novo.` | normal | editavel, texto mantido |
+| Erro de servidor | resposta de falha ou ilegivel | `Servidor com problema` e `Tente em instantes.` | normal | editavel, texto mantido |
+| Sucesso | o servidor aceitou | `Apelido salvo!` | trocado por `OK` (296x52, mesmo y dos botoes) | `disabled`, mostra o apelido salvo |
+
+- **Validando:** os pontos ciclam como em `Carregando...` (secao 5.2). Prazo maximo do pedido: o mesmo da secao 5.2 (`token
+  ausente: prazo, proposta de 10 s a fechar na feature de implementacao`); passado o prazo vale Offline. O foco passa para
+  Cancelar, que cancela o pedido.
+- **Recusado:** a mensagem some quando o texto muda, e o estado volta a ser o do tamanho do texto. Salvar fica `disabled` ate la
+  para nao repetir o mesmo pedido recusado.
+- **Offline (decisao: pede conexao, nao salva para depois).** O dialogo mantem o texto e deixa tentar de novo; nada e gravado
+  no aparelho. Justificativa: so o servidor sabe se o apelido passa no filtro de palavrao; um apelido guardado e enviado
+  depois pode ser recusado quando o jogador ja saiu da tela, sem como avisar, e criaria uma fila escondida. Pedir conexao na
+  hora e simples, previsivel e coerente com a Decisao 6 (sem rede, avisa e nao muda nada). O custo e pequeno: sem
+  apelido continua `Jogador` (Decisao 3).
+- **Sucesso:** sem timer escondido. `OK`, `ui_accept` e `pause` fecham; o botao de apelido da tela passa a `Apelido: <nome>`
+  (secao 4.1) e a linha do proprio jogador continua `Voce`. A lista nao recarrega por causa do apelido.
+- **Resposta atrasada:** se o jogador cancelou e a resposta chega depois, e ignorada; o apelido que vale e o que o servidor
+  devolver na proxima carga da lista.
+
+### 6.5 Foco e entrada
+
+- **Ordem de foco (cima para baixo):** campo, Salvar, Cancelar. `ui_down` e `ui_up` movem entre elas, em ciclo, e botao
+  `disabled` sai da ordem (como o escopo na secao 4.1); `ui_left` e `ui_right` andam entre Salvar e Cancelar. Foco inicial: o
+  campo. Em Sucesso a ordem e so `OK`.
+- **Foco visual:** moldura amarela de 2 px (`direcao-de-arte.md:397`) no botao ou campo focado e prefixo `"> "` no rotulo dos
+  botoes, como o `PauseOverlay` (`scenes/PauseOverlay.gd:336`). `"> Cancelar"` tem 10 caracteres, 100 a 120 px, contra 144 de
+  botao (`token ausente: largura de glifo m5x7, secao 1; se medir mais de 130 px, tirar o prefixo e ficar so com a moldura`).
+- **Teclas:** `ui_accept` no campo (Enter, ou o `OK` do teclado virtual) aciona Salvar quando habilitado; nos botoes aciona o
+  proprio botao. Esc (`pause`) = Cancelar. Cuidado: o `PauseOverlay` documenta a tecla P como a acao `pause`
+  (`scenes/PauseOverlay.gd:9`); com o foco no campo, a letra P deve entrar no texto e nao cancelar (`token ausente:
+  mapeamento da acao pause no project.godot, nao lido; conferir na implementacao e, se P estiver mapeada, ignorar a acao
+  pause quando o foco estiver no campo, so o Esc cancela`).
+- **Toque:** toque no campo foca e abre o teclado; toque no fundo fora do painel nao fecha o dialogo (`scenes/PauseOverlay.gd:9`);
+  botao aciona ao soltar com o dedo dentro do retangulo (`scenes/PauseOverlay.gd:283-295`).
+
+### 6.6 Desenho
+
+Vale a tabela, nao o desenho. Escala fora de proporcao. Sem teclado, em 360x640, estado Valido com o foco no campo:
+
+```
++------------------------------------------+ y=0
+| (tela de ranking, escurecida)            |
+|  +------------------------------------+  | 147
+|  |          S e u  a p e l i d o      |  |  163..223
+|  |                                    |  |
+|  |  3 a 24 caracteres           5/24  |  |  235..269
+|  |  [> Fulano                       ] |  |  281..333 campo (foco)
+|  |                                    |  |  345..413 mensagem (vazia)
+|  |                                    |  |
+|  |  [   Salvar   ]  [   Cancelar   ]  |  |  425..477
+|  +------------------------------------+  | 495
++------------------------------------------+ y=640
+```
+
+Com o teclado virtual aberto (titulo some, bloco no topo), estado Recusado:
+
+```
++------------------------------------------+ y=0
+|  +------------------------------------+  | 8
+|  |  3 a 24 caracteres           7/24  |  |  24..58
+|  |  [> Xxxxxxx                      ] |  |  70..122
+|  |       Apelido nao permitido.       |  |  134..168
+|  |         Escolha outro.             |  |  168..202
+|  |  [ Salvar (off) ] [  Cancelar  ]   |  |  214..266
+|  +------------------------------------+  | 284
+|                                          |
+|        (teclado virtual, y >= 340)       |
++------------------------------------------+
+```
 
 ## 7. Resumo do ranking na derrota
 
