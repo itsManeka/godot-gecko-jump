@@ -37,8 +37,49 @@ class DuploHttp:
 		return ChumGamesHttpResponse.from_status(200, JSON.stringify({"data": {}}))
 
 
+# f674 T3: duplo do apagar. Responde ao DELETE /v1/me pela fila `respostas` (vazia = 200 `deleted:true`), ao signUp com
+# uma sessao nova e ao refresh com 400 (token rejeitado). `segurar` suspende o DELETE ate `liberar`.
+class DuploApagar:
+	extends ChumGamesHttp
+	signal liberar
+	var respostas: Array[ChumGamesHttpResponse] = []
+	var segurar: bool = false
+	var chamadas: Array[Dictionary] = []
+
+	func request(
+		method: String, url: String, headers: PackedStringArray, body: String
+	) -> ChumGamesHttpResponse:
+		chamadas.append({"method": method, "url": url, "headers": headers, "body": body})
+		if url.contains("accounts:signUp"):
+			var sessao := {"idToken": "tk2", "refreshToken": "rt2", "localId": "uid-novo", "expiresIn": "3600"}
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		if method != "DELETE":
+			return ChumGamesHttpResponse.from_status(400, "{}")
+		if segurar:
+			await liberar
+		if respostas.is_empty():
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify({"data": {"deleted": true}}))
+		return respostas.pop_front()
+
+	func deletes() -> int:
+		var n := 0
+		for chamada: Dictionary in chamadas:
+			if chamada["method"] == "DELETE":
+				n += 1
+		return n
+
+
+const RecordePeriodoScript := preload("res://scripts/RecordePeriodoStore.gd")
+const BEST_PRESERVADO := "user://best_score_puro.cfg"
+const SENTINELA_BEST := "[sentinela]\nvalor=\"best\"\n"
+
+var _best_original: Variant = null
+var _best_guardado: bool = false
+var _sinais_apagado: Array[int] = [0]
+
+
 func before_each() -> void:
-	_dir = OS.get_temp_dir().path_join("gecko_t5_svc_%d" % Time.get_ticks_usec())
+	_dir =OS.get_temp_dir().path_join("gecko_t5_svc_%d" % Time.get_ticks_usec())
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_avisos.clear()
 
@@ -50,6 +91,10 @@ func after_each():
 	for nome: String in DirAccess.get_files_at(_dir):
 		DirAccess.remove_absolute(_dir.path_join(nome))
 	DirAccess.remove_absolute(_dir)
+	_restaurar_best()
+	for caminho: String in [RecordePeriodoScript.caminho_padrao(), RecordePeriodoScript.caminho_padrao() + ".tmp"]:
+		if FileAccess.file_exists(caminho):
+			DirAccess.remove_absolute(caminho)
 
 
 func _caminho(nome: String) -> String:
@@ -278,3 +323,215 @@ func test_arquivo_invalido_emite_um_aviso_e_enviar_partida_nao_repete() -> void:
 		await servico.enviar_partida("classico", 1, 1000, 1)
 	assert_eq(_avisos.size(), 1, "aviso unico no _ready, nao a cada enviar_partida")
 	assert_false(servico.ligado, "arquivo invalido: desligado")
+
+
+# ---- f674 T3: apagar_meus_dados ----
+
+
+func _resposta(status: int, corpo: String = "{}") -> ChumGamesHttpResponse:
+	return ChumGamesHttpResponse.from_status(status, corpo)
+
+
+func _falha(tipo: ChumGamesHttpResponse.ErrorKind) -> ChumGamesHttpResponse:
+	return ChumGamesHttpResponse.failure(tipo, "falha de teste")
+
+
+# Sessao valida em disco (o addon a carrega sem rede), fila com 1 item, e os arquivos do jogo ligados ao ranking.
+func _montar(duplo: DuploApagar) -> Node:
+	_sinais_apagado[0] = 0
+	var cfg := ConfigFile.new()
+	cfg.set_value("session", "id_token", "tk")
+	cfg.set_value("session", "refresh_token", "rt")
+	cfg.set_value("session", "uid", "uid-teste")
+	cfg.set_value("session", "expires_at", Time.get_unix_time_from_system() + 3600.0)
+	cfg.save(_caminhos()["sessao"])
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_true(servico.usar(_config(), duplo, _caminhos()), "servico liga com o duplo")
+	servico.caminho_enviado = _caminho("enviado.cfg")
+	servico.relogio_dia = func() -> int: return 20000
+	servico.dados_apagados.connect(func() -> void: _sinais_apagado[0] += 1)
+	assert_true(ChumGames.client.queue.enqueue("gecko-jump", "classico", 5, 1000, null, ""), "fila com 1 item")
+	servico.marcar_enviado_hoje()
+	RecordePeriodoScript.new().registrar("classico", "2026-12-01", "2026-W49", 25)
+	_best_guardado = true
+	_best_original = FileAccess.get_file_as_bytes(BEST_PRESERVADO) if FileAccess.file_exists(BEST_PRESERVADO) else null
+	var f := FileAccess.open(BEST_PRESERVADO, FileAccess.WRITE)
+	f.store_string(SENTINELA_BEST)
+	f.close()
+	return servico
+
+
+func _restaurar_best() -> void:
+	if not _best_guardado:
+		return
+	_best_guardado = false
+	if FileAccess.file_exists(BEST_PRESERVADO):
+		DirAccess.remove_absolute(BEST_PRESERVADO)
+	if _best_original != null:
+		var f := FileAccess.open(BEST_PRESERVADO, FileAccess.WRITE)
+		f.store_buffer(_best_original as PackedByteArray)
+		f.close()
+
+
+# Estado local: sessao e fila do addon, os dois arquivos do jogo e o recorde geral.
+func _local(servico: Node) -> Dictionary:
+	return {
+		"sessao": FileAccess.file_exists(_caminhos()["sessao"]),
+		"fila": not ChumGames.client.queue.is_empty(),
+		"recorde_periodo": FileAccess.file_exists(RecordePeriodoScript.caminho_padrao()),
+		"envio": FileAccess.file_exists(servico.caminho_enviado),
+		"best": FileAccess.get_file_as_string(BEST_PRESERVADO),
+	}
+
+
+func _assert_local_intacto(servico: Node, msg: String) -> void:
+	var estado := _local(servico)
+	assert_true(estado["sessao"], "%s: sessao do addon intacta" % msg)
+	assert_true(estado["fila"], "%s: fila do addon intacta" % msg)
+	assert_true(estado["recorde_periodo"], "%s: recorde_periodo.cfg intacto" % msg)
+	assert_true(estado["envio"], "%s: ranking_envio_diario.cfg intacto" % msg)
+	assert_eq(estado["best"], SENTINELA_BEST, "%s: best_score intacto" % msg)
+	assert_eq(_sinais_apagado[0], 0, "%s: sem sinal dados_apagados" % msg)
+
+
+func _rodar(servico: Node, saida: Array) -> void:
+	saida[0] = await servico.apagar_meus_dados()
+
+
+func _timers() -> int:
+	return get_tree().root.find_children("*", "Timer", true, false).size()
+
+
+func test_c1248_200_deleted_true_vira_apagado_e_limpa_sessao_fila_e_arquivos_do_jogo() -> void:
+	var duplo := DuploApagar.new()
+	var servico := _montar(duplo)
+	_assert_local_intacto(servico, "antes")
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.APAGADO, "C1248: 200 deleted:true -> APAGADO")
+	var estado := _local(servico)
+	assert_false(estado["sessao"], "C1248: sessao do addon removida")
+	assert_false(estado["fila"], "C1248: fila do addon vazia")
+	assert_false(estado["recorde_periodo"], "C1248: recorde_periodo.cfg removido")
+	assert_false(estado["envio"], "C1248: ranking_envio_diario.cfg removido")
+	assert_eq(estado["best"], SENTINELA_BEST, "C1248: best_score intacto")
+	assert_eq(_sinais_apagado[0], 1, "C1248: dados_apagados emitido 1x")
+
+
+func test_c1249_offline_timeout_e_cancelado_viram_sem_conexao_com_tudo_intacto_e_sem_sinal() -> void:
+	var duplo := DuploApagar.new()
+	duplo.respostas = [
+		_falha(ChumGamesHttpResponse.ErrorKind.OFFLINE),
+		_falha(ChumGamesHttpResponse.ErrorKind.TIMEOUT),
+		_falha(ChumGamesHttpResponse.ErrorKind.CANCELLED),
+	]
+	var servico := _montar(duplo)
+	for nome: String in ["OFFLINE", "TIMEOUT", "CANCELLED"]:
+		var resultado: int = await servico.apagar_meus_dados()
+		assert_eq(resultado, ServicoScript.ResultadoApagar.SEM_CONEXAO, "C1249: %s -> SEM_CONEXAO" % nome)
+		_assert_local_intacto(servico, "C1249 %s" % nome)
+
+
+func test_c1250_500_e_200_sem_deleted_viram_erro_servidor_com_tudo_intacto() -> void:
+	var duplo := DuploApagar.new()
+	duplo.respostas = [_resposta(500), _resposta(200, JSON.stringify({"data": {}}))]
+	var servico := _montar(duplo)
+	for nome: String in ["500", "200 sem deleted"]:
+		var resultado: int = await servico.apagar_meus_dados()
+		assert_eq(resultado, ServicoScript.ResultadoApagar.ERRO_SERVIDOR, "C1250: %s -> ERRO_SERVIDOR" % nome)
+		_assert_local_intacto(servico, "C1250 %s" % nome)
+
+
+func test_c1251_falha_seguida_de_sucesso_apaga_sem_reconfirmar() -> void:
+	var duplo := DuploApagar.new()
+	duplo.respostas = [_falha(ChumGamesHttpResponse.ErrorKind.OFFLINE)]
+	var servico := _montar(duplo)
+	var primeiro: int = await servico.apagar_meus_dados()
+	assert_eq(primeiro, ServicoScript.ResultadoApagar.SEM_CONEXAO, "C1251: 1a chamada falha")
+	_assert_local_intacto(servico, "C1251 apos a falha")
+	var segundo: int = await servico.apagar_meus_dados()
+	assert_eq(segundo, ServicoScript.ResultadoApagar.APAGADO, "C1251: nova chamada com sucesso -> APAGADO")
+	assert_eq(duplo.deletes(), 2, "C1251: 2 DELETE no total")
+	var estado := _local(servico)
+	assert_false(estado["recorde_periodo"], "C1251: recorde_periodo.cfg removido no retry")
+	assert_false(estado["envio"], "C1251: ranking_envio_diario.cfg removido no retry")
+	assert_eq(_sinais_apagado[0], 1, "C1251: sinal so no sucesso")
+
+
+func test_c1252_401_seguido_de_deleted_no_retry_vira_apagado() -> void:
+	var duplo := DuploApagar.new()
+	duplo.respostas = [_resposta(401, JSON.stringify({"error": {"code": "UNAUTHORIZED"}}))]
+	var servico := _montar(duplo)
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.APAGADO, "C1252: 401 e depois deleted:true -> APAGADO")
+	assert_eq(duplo.deletes(), 2, "C1252: DELETE, conta nova, DELETE")
+	assert_eq(_sinais_apagado[0], 1, "C1252: sinal emitido 1x")
+	assert_false(_local(servico)["recorde_periodo"], "C1252: local limpo")
+
+
+func test_c1253_servico_desligado_devolve_desligado_sem_nenhuma_requisicao() -> void:
+	var duplo := DuploApagar.new()
+	# O addon tem client (e o duplo), mas o servico esta desligado: so o guarda do servico impede a requisicao.
+	assert_true(ChumGames.configure(_config(), duplo, _caminho("sessao.cfg"), _caminho("fila.json")), "addon com duplo")
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_false(servico.ligado, "servico desligado")
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.DESLIGADO, "C1253: desligado -> DESLIGADO")
+	assert_eq(duplo.chamadas.size(), 0, "C1253: nenhuma requisicao ao duplo")
+
+
+func test_c1254_nenhum_push_error_em_nenhum_caso() -> void:
+	var duplo := DuploApagar.new()
+	duplo.respostas = [
+		_falha(ChumGamesHttpResponse.ErrorKind.OFFLINE),
+		_falha(ChumGamesHttpResponse.ErrorKind.TIMEOUT),
+		_resposta(500),
+		_resposta(200, JSON.stringify({"data": {}})),
+		_resposta(401),
+	]
+	var servico := _montar(duplo)
+	for i in 4:
+		await servico.apagar_meus_dados()
+	var apos_401: int = await servico.apagar_meus_dados()
+	assert_eq(apos_401, ServicoScript.ResultadoApagar.APAGADO, "C1254: 401 e retry -> APAGADO")
+	var desligado := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	desligado.ligado = false
+	assert_eq(await desligado.apagar_meus_dados(), ServicoScript.ResultadoApagar.DESLIGADO, "C1254: desligado")
+	assert_push_error_count(0, "C1254: nenhum push_error em nenhum dos casos")
+
+
+func test_c1255_prazo_e_do_transporte_e_o_servico_nao_cria_timer() -> void:
+	assert_eq(ChumGamesHttp.DEFAULT_TIMEOUT_SECONDS, 10.0, "C1255: prazo do transporte = 10 s")
+	var duplo := DuploApagar.new()
+	duplo.segurar = true
+	duplo.respostas = [_falha(ChumGamesHttpResponse.ErrorKind.TIMEOUT)]
+	var servico := _montar(duplo)
+	await wait_process_frames(1)
+	var antes := _timers()
+	var saida: Array = [-1]
+	_rodar.call_deferred(servico, saida)
+	await wait_process_frames(3)
+	assert_eq(duplo.deletes(), 1, "C1255: o DELETE esta em voo")
+	assert_eq(saida[0], -1, "C1255: servico espera o transporte")
+	assert_eq(_timers(), antes, "C1255: nenhum Timer proprio durante o await")
+	duplo.liberar.emit()
+	await wait_until(func() -> bool: return saida[0] != -1, 5.0)
+	assert_eq(saida[0], ServicoScript.ResultadoApagar.SEM_CONEXAO, "C1255: TIMEOUT do transporte -> SEM_CONEXAO")
+	assert_eq(_timers(), antes, "C1255: nenhum Timer proprio depois")
+
+
+func test_c1256_sucesso_atrasado_depois_do_chamador_desistir_ainda_limpa_e_emite() -> void:
+	var duplo := DuploApagar.new()
+	duplo.segurar = true
+	var servico := _montar(duplo)
+	var saida: Array = [-1]
+	_rodar.call_deferred(servico, saida)
+	await wait_process_frames(3)
+	assert_eq(duplo.deletes(), 1, "C1256: o DELETE esta em voo")
+	_assert_local_intacto(servico, "C1256 antes da resposta")
+	# O chamador (dialogo) foi cancelado e nao olha mais: a resposta chega depois.
+	duplo.liberar.emit()
+	await wait_until(func() -> bool: return _sinais_apagado[0] > 0, 5.0)
+	assert_eq(_sinais_apagado[0], 1, "C1256: dados_apagados emitido 1x")
+	assert_false(_local(servico)["recorde_periodo"], "C1256: recorde_periodo.cfg removido")
+	assert_false(_local(servico)["envio"], "C1256: ranking_envio_diario.cfg removido")
+	assert_eq(saida[0], ServicoScript.ResultadoApagar.APAGADO, "C1256: resultado APAGADO")

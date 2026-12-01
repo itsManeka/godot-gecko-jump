@@ -8,7 +8,15 @@ extends Node
 # `estado` = `ChumGamesClient.SubmitState` (SENT, QUEUED, DROPPED, ERROR); `modo_id` do envio.
 signal envio_concluido(estado: int, modo_id: String)
 
+# O apagar dos dados do ranking terminou com sucesso no servidor e o local do jogo ja foi limpo (a Stage descarta o
+# cache de periodo).
+signal dados_apagados
+
+# Resultado de `apagar_meus_dados`.
+enum ResultadoApagar { APAGADO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO }
+
 const CODIGO_NAO_CONFIGURADO := "NOT_CONFIGURED"
+const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 const SEGUNDOS_POR_DIA := 86400
 
 # Seams de teste (valores de producao nos defaults).
@@ -74,6 +82,36 @@ func enviar_partida_sem_esperar(
 	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1
 ) -> void:
 	enviar_partida.call_deferred(modo_id, pontos, duration_ms, seed, dia_da_partida)
+
+
+# Apaga os dados do ranking no servidor (`DELETE /v1/me` pelo addon) e, so com `deleted:true`, limpa o local do jogo
+# (o addon limpa sessao e fila). Sem timer proprio: o prazo e o do transporte do addon (10 s por requisicao). A
+# corrotina nao depende de quem chamou: resposta de sucesso atrasada (chamador desistiu) tambem limpa e emite o sinal.
+# Falha de qualquer tipo nao muda nada local; repetir a chamada e sempre seguro (token ja apagado = 401, o addon
+# renova e o retry apaga a conta nova). Sem `push_error` em nenhum caso.
+func apagar_meus_dados() -> int:
+	if not ligado: return ResultadoApagar.DESLIGADO
+	var resultado: ChumGamesClient.Result = await ChumGames.delete_my_data()
+	if resultado == null:
+		return ResultadoApagar.ERRO_SERVIDOR
+	if resultado.ok:
+		_limpar_dados_locais()
+		dados_apagados.emit()
+		return ResultadoApagar.APAGADO
+	if resultado.error_code == CODIGO_NAO_CONFIGURADO:
+		return ResultadoApagar.DESLIGADO
+	if CODIGOS_SEM_CONEXAO.has(resultado.error_code):
+		return ResultadoApagar.SEM_CONEXAO
+	return ResultadoApagar.ERRO_SERVIDOR
+
+
+# Dados locais do ranking: lista de `RankingDadosLocais` + o arquivo do "ja enviado" deste servico (injetavel).
+func _limpar_dados_locais() -> void:
+	RankingDadosLocais.limpar()
+	if caminho_enviado != "":
+		for caminho: String in [caminho_enviado, caminho_enviado + ".tmp"]:
+			if FileAccess.file_exists(caminho):
+				DirAccess.remove_absolute(caminho)
 
 
 # O Diario so envia a 1a partida do dia UTC. O dia enviado fica em disco (EnvioDiarioStore); o dia vigente vem de
