@@ -44,6 +44,8 @@ var motivo_desligado: String = ""
 # Ambiente do `ranking_local.cfg` (`dev`/`emulador`) quando ligado por ele; "" desligado ou ligado por `usar`.
 var ambiente: String = ""
 var flush_disparos: int = 0
+# f673 T3: codigo do erro do ultimo `envio_concluido` com estado ERROR ("" nos demais); gravado ANTES do sinal
+var ultimo_codigo_erro: String = ""
 var ready_concluido: bool = false
 # Contador de apagares bem-sucedidos: `definir_apelido`/`carregar_apelido` em voo descartam a resposta se ele mudou.
 var _geracao_apagado: int = 0
@@ -257,6 +259,8 @@ func _emitir_se_enfileirado_ou_erro(resultado: ChumGamesClient.Result, modo_id: 
 	if resultado == null:
 		return
 	if resultado.state == ChumGamesClient.SubmitState.QUEUED or resultado.state == ChumGamesClient.SubmitState.ERROR:
+		# f673 T3: o sinal nao carrega o codigo; quem o ouve (resumo da derrota) le `ultimo_codigo_erro` no mesmo tick
+		ultimo_codigo_erro = resultado.error_code if resultado.state == ChumGamesClient.SubmitState.ERROR else ""
 		envio_concluido.emit(int(resultado.state), modo_id)
 
 

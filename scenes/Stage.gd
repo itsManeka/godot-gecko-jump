@@ -33,6 +33,10 @@ const CTX_INICIADO: String = PartidaCtx.INICIADO
 const CTX_TEMPO: String = PartidaCtx.TEMPO
 # Disparado a cada inicio efetivo da partida (a guarda de started impede repeticao)
 signal partida_iniciada
+# f673 T3: o estado do resumo do envio ao ranking mudou (o overlay de derrota, quando aberto, relê estado e linhas)
+signal resumo_derrota_mudou
+# f673 T3 (D4): prazo so de apresentacao do `Enviando...`; passado, o resumo cai em `Na fila`. Nao cancela o envio.
+const PRAZO_RESUMO_S: float = 10.0
 # Fundo de gameplay (f559 T5, filho da Stage, criado em _ready)
 var fundo: Fundo = null
 # Nevoa reativa na base (f619 T2, filha da Stage, criada em _ready)
@@ -151,6 +155,14 @@ var recorde_periodo: RecordePeriodoStore = null
 # f670 T6: unix (float) das chaves de dia/semana do ranking. Seam de teste; invalido = Global.relogio_do_dia() e, sem
 # ele, o relogio do sistema.
 var relogio_ranking: Callable = Callable()
+# f673 T3: resumo do envio da partida para o overlay de derrota (em memoria; a Stage e recarregada, nada persiste).
+# `_decisao_ranking` = ultima decisao de `PoliticaEnvioRanking` ({enviar, motivo}); `_resumo_escuta` = ainda aceita o
+# sinal de envio (so depois do disparo desta partida, ate o 1o sinal valido); `_resumo_espera_s` = prazo de apresentacao.
+var _decisao_ranking: Dictionary = {}
+var _resumo_estado: int = RankingResumoDerrota.Estado.OCULTO
+var _resumo_modo: String = ""
+var _resumo_escuta: bool = false
+var _resumo_espera_s: float = 0.0
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
@@ -221,6 +233,8 @@ func _exit_tree() -> void:
 		RankingService.dados_apagados.disconnect(_on_dados_apagados)
 	if RankingService.apelido_alterado.is_connected(_on_apelido_alterado):
 		RankingService.apelido_alterado.disconnect(_on_apelido_alterado)
+	if RankingService.envio_concluido.is_connected(_on_envio_concluido):
+		RankingService.envio_concluido.disconnect(_on_envio_concluido)
 
 # Inicializa a tela do jogo
 func _ready():
@@ -539,6 +553,7 @@ func _process(delta):
 		if Input.is_action_pressed("jump"):
 			_on_Play_button_down()
 	_sincronizar_tutorial()
+	_avancar_prazo_resumo(delta)
 
 # Acumula o tempo da partida na dificuldade (DifficultyState so conta com Global.is_iniciado())
 func _physics_process(delta: float) -> void:
@@ -1111,6 +1126,7 @@ func _encerrar_partida(body) -> void:
 	loseaudio.play()
 	# f670 T6: o ranking decide com os melhores de ANTES de Global.set_score (depois, os pontos nunca batem o geral)
 	_registrar_no_ranking(points)
+	_iniciar_resumo_derrota()
 	if regra.grava_recorde():
 		Global.set_score(points)
 	# f528 T6 (D7): o resultado do dia vive no DesafioDiarioStore, sempre no DIA DA STAGE — o do inicio:
@@ -1172,6 +1188,7 @@ func _registrar_no_ranking(pontos_brutos: int) -> void:
 	var decisao: Dictionary = PoliticaEnvioRanking.decide(
 		modo_id, pontos, melhor_geral, melhor_dia, melhor_semana, debug, RankingService.ja_enviado_hoje()
 	)
+	_decisao_ranking = decisao
 	if de_periodo and not debug and pontos > 0:
 		_store_recorde_periodo().registrar(String(modo_id), chave_dia, chave_semana, pontos)
 	if not bool(decisao["enviar"]):
@@ -1193,6 +1210,58 @@ func _seed_do_ranking(modo_id: StringName) -> Variant:
 	if scroll_level == null:
 		return null
 	return SeedPartida.validar(scroll_level.semente)
+
+
+# f673 T3: resumo do envio para o overlay. Estado atual e as 2 linhas (consultados pelo overlay e pelos testes).
+func resumo_derrota_estado() -> int:
+	return _resumo_estado
+
+
+func resumo_derrota_linhas() -> Array[String]:
+	return RankingResumoDerrota.linhas(_resumo_estado, _resumo_modo)
+
+
+# Chamado no `_encerrar_partida`, logo depois de `_registrar_no_ranking` (que guardou a decisao e deixou o envio
+# deferido). Servico desligado ou `enviar == false` resolvem na hora; so o envio de fato disparado espera o sinal
+# (ate `PRAZO_RESUMO_S` como apresentacao). O sinal so e ouvido a partir daqui: o emitido antes do disparo e ignorado.
+func _iniciar_resumo_derrota() -> void:
+	_resumo_modo = String(Global.get_modo_jogo())
+	_resumo_espera_s = 0.0
+	var enviar: bool = bool(_decisao_ranking.get("enviar", false))
+	var motivo: String = String(_decisao_ranking.get("motivo", ""))
+	var inicial: int = RankingResumoDerrota.estado(
+		RankingService.ligado, enviar, motivo, RankingResumoDerrota.NAO_CHEGOU, ""
+	)
+	_resumo_escuta = RankingService.ligado and enviar
+	if _resumo_escuta and not RankingService.envio_concluido.is_connected(_on_envio_concluido):
+		RankingService.envio_concluido.connect(_on_envio_concluido)
+	_definir_resumo(inicial)
+
+
+# Sinal do envio: outro modo ou fora da escuta (antes do disparo, ou depois do 1o sinal valido) e ignorado.
+func _on_envio_concluido(estado_envio: int, modo_id: String) -> void:
+	if not _resumo_escuta or modo_id != _resumo_modo:
+		return
+	_resumo_escuta = false
+	var codigo: String = RankingService.ultimo_codigo_erro if estado_envio == ChumGamesClient.SubmitState.ERROR else ""
+	_definir_resumo(RankingResumoDerrota.estado(true, true, "", estado_envio, codigo))
+
+
+# Prazo de apresentacao (D4): sem sinal em `PRAZO_RESUMO_S` o `Enviando...` cai em `Na fila`; a escuta segue aberta, entao
+# um SENT/DROPPED tardio ainda atualiza. `delta` vem do `_process` (testes injetam o tempo simulado).
+func _avancar_prazo_resumo(delta: float) -> void:
+	if not _resumo_escuta or _resumo_estado != RankingResumoDerrota.Estado.ENVIANDO:
+		return
+	_resumo_espera_s += delta
+	if _resumo_espera_s >= PRAZO_RESUMO_S:
+		_definir_resumo(RankingResumoDerrota.Estado.NA_FILA)
+
+
+func _definir_resumo(estado: int) -> void:
+	if estado == _resumo_estado:
+		return
+	_resumo_estado = estado
+	resumo_derrota_mudou.emit()
 
 
 func _unix_do_ranking() -> float:
