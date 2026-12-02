@@ -98,7 +98,15 @@ func _new_http_request() -> HTTPRequest:
 	var http: HTTPRequest = HTTPRequest.new()
 	http.timeout = _timeout_seconds()
 	http.body_size_limit = MAX_BODY_BYTES
+	http.accept_gzip = _accept_gzip_for(OS.has_feature("web"))
 	return http
+
+
+## Gzip fica desligado no web: o navegador ja descomprime o corpo e o `HTTPRequest`
+## falha com result 8 (`RESULT_BODY_DECOMPRESS_FAILED`) ao tentar descomprimir de novo.
+## Nativo mantem o gzip. Funcao estatica: o teste exercita o ramo web com `is_web = true`.
+static func _accept_gzip_for(is_web: bool) -> bool:
+	return not is_web
 
 
 func _on_request_completed(
