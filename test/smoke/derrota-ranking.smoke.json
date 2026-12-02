@@ -1,0 +1,30 @@
+{
+  "path": "index.html?seed=673&tutorial=visto",
+  "viewport": [360, 640],
+  "boot_ms": 6000,
+  "notes": "Derrota com a regra real (sem semderrota) e ranking desligado sob automacao (RankingDesligamento): a derrota nunca bloqueia pela rede, o overlay abre no fim da animacao (1,5 s) sem ficar em 'Enviando...' e o resumo mostra o servico desligado. Queda proposital (ArrowLeft segurado). O overlay abre com o foco em Jogar de novo (Classico permite): Enter = ui_accept reinicia a partida. Na 2a queda KeyP (acao pause) = Menu do overlay. A ponte nao expoe a visibilidade do overlay: o roteiro prova state e prints (o overlay e julgado pelo print 'overlay-derrota').",
+  "steps": [
+    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "down": "Space" },
+    { "wait": 150 },
+    { "up": "Space" },
+    { "expect": { "state": "playing" }, "timeout_ms": 3000 },
+    { "down": "ArrowLeft" },
+    { "expect": { "state": "lost" }, "timeout_ms": 6000 },
+    { "up": "ArrowLeft" },
+    { "wait": 2500 },
+    { "shots": 2, "every": 300, "name": "overlay-derrota", "still": true },
+    { "down": "Enter" },
+    { "wait": 150 },
+    { "up": "Enter" },
+    { "expect": { "state": "playing" }, "timeout_ms": 3000 },
+    { "shots": 2, "every": 300, "name": "partida-apos-jogar-de-novo", "moving": true },
+    { "down": "ArrowLeft" },
+    { "expect": { "state": "lost" }, "timeout_ms": 6000 },
+    { "up": "ArrowLeft" },
+    { "wait": 2500 },
+    { "press": "KeyP" },
+    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "shots": 2, "every": 300, "name": "menu-apos-derrota", "still": true }
+  ]
+}
