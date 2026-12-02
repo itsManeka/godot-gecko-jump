@@ -168,6 +168,9 @@ var _decisao_ranking: Dictionary = {}
 var _resumo_estado: int = RankingResumoDerrota.Estado.OCULTO
 var _resumo_modo: String = ""
 var _resumo_escuta: bool = false
+# f693 T2b: id do envio DESTA partida (`enviar_partida_sem_esperar`; 0 = nenhum). O resumo so aceita o sinal desse id:
+# SENT/DROPPED de item antigo da fila (flush do `_ligar`) nao leva o id e nunca fecha o resumo.
+var _id_envio_ranking: int = 0
 var _resumo_espera_s: float = 0.0
 # f673 T3b: posicao `#N hoje` do jogador (0 = sem numero) e se a consulta `get_my_rank` ainda e aguardada. So o ENVIADO usa.
 var _resumo_posicao: int = 0
@@ -242,8 +245,8 @@ func _exit_tree() -> void:
 		RankingService.dados_apagados.disconnect(_on_dados_apagados)
 	if RankingService.apelido_alterado.is_connected(_on_apelido_alterado):
 		RankingService.apelido_alterado.disconnect(_on_apelido_alterado)
-	if RankingService.envio_concluido.is_connected(_on_envio_concluido):
-		RankingService.envio_concluido.disconnect(_on_envio_concluido)
+	if RankingService.envio_da_partida_concluido.is_connected(_on_envio_da_partida_concluido):
+		RankingService.envio_da_partida_concluido.disconnect(_on_envio_da_partida_concluido)
 	if RankingService.posicao_obtida.is_connected(_on_posicao_obtida):
 		RankingService.posicao_obtida.disconnect(_on_posicao_obtida)
 
@@ -1195,6 +1198,7 @@ func _store_do_dia() -> DesafioDiarioStore:
 # Diario: `ja_enviado_hoje()` e lido aqui, mas a marcacao so vem depois da resposta do envio adiado. Sem corrida real:
 # o Diario tem 1 tentativa por dia (DesafioDiarioStore), entao nao ha 2a partida do dia antes da resposta.
 func _registrar_no_ranking(pontos_brutos: int) -> void:
+	_id_envio_ranking = 0
 	var pontos: int = maxi(0, pontos_brutos)
 	var modo_id: StringName = Global.get_modo_jogo()
 	var debug: bool = Global.partida_de_debug()
@@ -1224,7 +1228,7 @@ func _registrar_no_ranking(pontos_brutos: int) -> void:
 	var duracao_ms: int = roundi(tempo_partida * 1000.0)
 	# Diario: o dia que a Stage guardou ao nascer (o da seed) e o dia marcado como enviado, nunca o do envio
 	var dia_da_partida: int = _dia_da_stage if modo_id == GameModes.ID_DIARIO else -1
-	RankingService.enviar_partida_sem_esperar(
+	_id_envio_ranking = RankingService.enviar_partida_sem_esperar(
 		String(modo_id), pontos, duracao_ms, _seed_do_ranking(modo_id), dia_da_partida
 	)
 
@@ -1262,18 +1266,18 @@ func _iniciar_resumo_derrota() -> void:
 	var inicial: int = RankingResumoDerrota.estado(
 		RankingService.ligado, enviar, motivo, RankingResumoDerrota.NAO_CHEGOU, ""
 	)
-	_resumo_escuta = RankingService.ligado and enviar
-	if _resumo_escuta and not RankingService.envio_concluido.is_connected(_on_envio_concluido):
-		RankingService.envio_concluido.connect(_on_envio_concluido)
+	_resumo_escuta = RankingService.ligado and enviar and _id_envio_ranking > 0
+	if _resumo_escuta and not RankingService.envio_da_partida_concluido.is_connected(_on_envio_da_partida_concluido):
+		RankingService.envio_da_partida_concluido.connect(_on_envio_da_partida_concluido)
 	_definir_resumo(inicial)
 
 
-# Sinal do envio: outro modo ou fora da escuta (antes do disparo, ou depois do 1o sinal valido) e ignorado.
-func _on_envio_concluido(estado_envio: int, modo_id: String) -> void:
-	if not _resumo_escuta or modo_id != _resumo_modo:
+# f693 T2b: desfecho do envio DESTA partida. Outro id (outra partida, outro modo, item antigo da fila, que nem tem id) ou
+# fora da escuta (depois do 1o sinal valido) e ignorado; o `codigo` vem no proprio sinal.
+func _on_envio_da_partida_concluido(id_partida: int, estado_envio: int, codigo: String) -> void:
+	if not _resumo_escuta or id_partida != _id_envio_ranking:
 		return
 	_resumo_escuta = false
-	var codigo: String = RankingService.ultimo_codigo_erro if estado_envio == ChumGamesClient.SubmitState.ERROR else ""
 	_definir_resumo(RankingResumoDerrota.estado(true, true, "", estado_envio, codigo))
 	if _resumo_estado == RankingResumoDerrota.Estado.ENVIADO:
 		_pedir_posicao()

@@ -1,7 +1,7 @@
 extends GutTest
 
 # f673 T3: a Stage guarda o resumo do envio ao ranking para o overlay de derrota. O envio vive no autoload e o transporte
-# duplo nunca responde (`nunca`): o unico sinal `envio_concluido` que a Stage ve e o que o teste emite. O prazo de 10 s
+# duplo nunca responde (`nunca`): o unico sinal `envio_da_partida_concluido` que a Stage ve e o que o teste emite. O prazo de 10 s
 # usa tempo simulado (`_avancar_prazo_resumo`). O overlay (T4/T5) nao entra aqui: o estado e as linhas expostos pela
 # Stage sao o que ele le.
 
@@ -167,9 +167,12 @@ func _zerar_recordes() -> void:
 	_recordes = RecordePeriodoStore.new(_dir.path_join("periodo_%d.cfg" % Time.get_ticks_usec()))
 
 
-func _emitir(estado_envio: int, modo_id: String, codigo: String = "") -> void:
-	RankingService.ultimo_codigo_erro = codigo
-	RankingService.envio_concluido.emit(estado_envio, modo_id)
+# f693 T2b: o resumo ouve so o desfecho do envio da propria partida (`envio_da_partida_concluido`). O id da Stage em
+# teste e o ultimo entregue pelo servico; `delta_id` != 0 emite o sinal de outro envio (antes do disparo, o proximo id).
+# O codigo do erro viaja no proprio sinal; `ultimo_codigo_erro` fica vazio de proposito (a Stage nao o le mais).
+func _emitir(estado_envio: int, codigo: String = "", delta_id: int = 0) -> void:
+	RankingService.ultimo_codigo_erro = ""
+	RankingService.envio_da_partida_concluido.emit(RankingService._ultimo_id_partida + delta_id, estado_envio, codigo)
 
 
 func test_c1388_ranking_desligado_resolve_na_hora_sem_sinal() -> void:
@@ -217,7 +220,7 @@ func test_c1390_sinal_antes_da_abertura_do_overlay_abre_com_o_estado_final() -> 
 		var stage := _stage(GameModes.ID_CLASSICO)
 		_derrotar(stage)
 		assert_eq(stage.resumo_derrota_estado(), Estado.ENVIANDO, "C1390: ate o sinal o resumo e Enviando")
-		_emitir(int(item["estado"]), "classico", String(item["codigo"]))
+		_emitir(int(item["estado"]), String(item["codigo"]))
 		stage._on_animacao_derrota_terminou()
 		assert_eq(
 			stage.resumo_derrota_estado(), int(item["esperado"]), "C1390: estado %s ja resolvido na abertura" % item["estado"]
@@ -234,7 +237,7 @@ func test_c1391_sinal_depois_da_abertura_muda_o_texto_no_mesmo_lugar() -> void:
 		var mudancas: Array = []
 		stage.resumo_derrota_mudou.connect(func() -> void: mudancas.append(1))
 		assert_eq(stage.resumo_derrota_linhas()[0], "Enviando...", "C1391: o overlay abre em Enviando")
-		_emitir(int(item["estado"]), "classico", String(item["codigo"]))
+		_emitir(int(item["estado"]), String(item["codigo"]))
 		assert_eq(
 			stage.resumo_derrota_estado(), int(item["esperado"]), "C1391: estado %s apos a abertura" % item["estado"]
 		)
@@ -245,16 +248,16 @@ func test_c1391_sinal_depois_da_abertura_muda_o_texto_no_mesmo_lugar() -> void:
 
 func test_c1392_sinal_de_outro_modo_e_anterior_ao_disparo_sao_ignorados() -> void:
 	var antes := _stage(GameModes.ID_CLASSICO)
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT), "", 1)
 	_derrotar(antes)
 	assert_eq(antes.resumo_derrota_estado(), Estado.ENVIANDO, "C1392: sinal anterior ao disparo ignorado")
 	_liberar_stages()
 	_zerar_recordes()
 	var outro := _stage(GameModes.ID_CLASSICO)
 	_derrotar(outro)
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "puro")
-	assert_eq(outro.resumo_derrota_estado(), Estado.ENVIANDO, "C1392: sinal de outro modo_id ignorado")
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT), "", 1)
+	assert_eq(outro.resumo_derrota_estado(), Estado.ENVIANDO, "C1392: sinal de outro id ignorado")
+	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	assert_eq(outro.resumo_derrota_estado(), Estado.ENVIADO, "C1392: o sinal do modo da partida vale")
 
 
@@ -268,22 +271,24 @@ func test_c1393_prazo_de_10_s_cai_em_na_fila_e_sinal_tardio_ainda_atualiza() -> 
 	assert_eq(
 		stage.resumo_derrota_linhas(), ["Sem conexao", "Envio ao reconectar."] as Array[String], "C1393: textos de Na fila"
 	)
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	assert_eq(stage.resumo_derrota_estado(), Estado.ENVIADO, "C1393: SENT tardio ainda atualiza para Enviado")
 
 
 func test_c1394_segunda_stage_nao_herda_o_resumo_e_exit_tree_desconecta_o_sinal() -> void:
-	var base: int = RankingService.envio_concluido.get_connections().size()
+	var base: int = RankingService.envio_da_partida_concluido.get_connections().size()
 	var primeira := _stage(GameModes.ID_CLASSICO)
 	_derrotar(primeira)
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	assert_eq(primeira.resumo_derrota_estado(), Estado.ENVIADO, "fixture: a 1a Stage chegou a Enviado")
 	_liberar_stages()
-	assert_eq(RankingService.envio_concluido.get_connections().size(), base, "C1394: conexao = 0 apos free")
+	assert_eq(RankingService.envio_da_partida_concluido.get_connections().size(), base, "C1394: conexao = 0 apos free")
 	var segunda := _stage(GameModes.ID_CLASSICO)
 	assert_eq(segunda.resumo_derrota_estado(), Estado.OCULTO, "C1394: a 2a Stage nao herda o resumo")
 	assert_eq(segunda.resumo_derrota_linhas(), ["", ""] as Array[String], "C1394: sem linhas herdadas")
-	assert_eq(RankingService.envio_concluido.get_connections().size(), base, "C1394: Stage sem derrota nao conecta")
+	assert_eq(
+		RankingService.envio_da_partida_concluido.get_connections().size(), base, "C1394: Stage sem derrota nao conecta"
+	)
 
 
 # f673 T3b (D1 = A): depois do SENT, 1 consulta `get_my_rank(modo, "daily")` em segundo plano atualiza so a linha 1.
@@ -294,7 +299,7 @@ func test_c1407_sent_seguido_de_posicao_12_mostra_hash_12_hoje() -> void:
 	_duplo.rank = "12"
 	var mudancas: Array = []
 	stage.resumo_derrota_mudou.connect(func() -> void: mudancas.append(1))
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	assert_eq(stage.resumo_derrota_linhas()[0], "Enviado!", "C1407: o SENT mostra Enviado! antes da posicao chegar")
 	await wait_until(func() -> bool: return stage.resumo_derrota_linhas()[0] == "#12 hoje", 3.0)
 	assert_eq(stage.resumo_derrota_linhas()[0], "#12 hoje", "C1407: posicao 12 vira a linha 1 #12 hoje")
@@ -308,7 +313,7 @@ func test_c1408_posicao_com_data_nula_deixa_enviado_sem_numero() -> void:
 	var stage := _stage(GameModes.ID_CLASSICO)
 	_derrotar(stage)
 	_duplo.rank = "nula"
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	await wait_until(func() -> bool: return _duplo.gets.size() >= 1, 3.0)
 	await wait_process_frames(3)
 	assert_eq(_duplo.gets.size(), 1, "C1408: a consulta de posicao foi feita")
@@ -326,7 +331,7 @@ func test_c1409_erro_ou_sem_resposta_deixa_enviado_e_os_tres_botoes_acionaveis()
 			stage.recarregar_cena = func() -> void: recargas.append(1)
 			_derrotar(stage)
 			stage._on_animacao_derrota_terminou()
-			_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+			_emitir(int(ChumGamesClient.SubmitState.SENT))
 			await wait_process_frames(4)
 			assert_eq(stage.resumo_derrota_linhas()[0], "Enviado!", "C1409: %s deixa Enviado! (%s)" % [rank, saida])
 			assert_true(stage.derrota_overlay.esta_aberto(), "C1409: o overlay segue aberto (%s %s)" % [rank, saida])
@@ -339,7 +344,7 @@ func test_c1410_posicao_tardia_depois_de_jogar_de_novo_nao_toca_a_stage_nova() -
 	var base: int = RankingService.posicao_obtida.get_connections().size()
 	var velha := _stage(GameModes.ID_CLASSICO)
 	_derrotar(velha)
-	_emitir(int(ChumGamesClient.SubmitState.SENT), "classico")
+	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	velha._jogar_de_novo_da_derrota()
 	_liberar_stages()
 	assert_eq(RankingService.posicao_obtida.get_connections().size(), base, "C1410: conexao da posicao = 0 apos free")
