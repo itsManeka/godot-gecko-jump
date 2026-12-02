@@ -1384,6 +1384,7 @@ func _menu_da_derrota() -> void:
 
 
 # Corpo unico das 3 saidas: guarda de reentrada (1 saida por Stage) + flags de Global + recarga 1x
+# Unica escrita de Global.iniciar_ao_nascer / ranking_ao_nascer_modo na derrota
 func _sair_da_derrota(iniciar: bool, ranking_modo: String) -> void:
 	if _saida_derrota_pedida:
 		return

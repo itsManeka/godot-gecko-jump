@@ -449,7 +449,7 @@ func test_cada_retangulo_de_overlay_recebe_clique_de_roteiro_no_viewport_de_menu
 			var acertos: int = 0
 			for p in cliques:
 				if nome == "sfx":
-					acertos += 1 if r.has_point(p) else 0
+					acertos += 1 if p == (r.position + SLIDER_TOQUE_OFFSET).round() else 0
 				else:
 					acertos += 1 if absf(p.x - r.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - r.get_center().y) <= TOLERANCIA_CENTRO else 0
 			if acertos == 0:
