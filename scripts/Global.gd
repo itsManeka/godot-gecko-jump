@@ -7,6 +7,9 @@ var platforms = []
 # f665 T3: "iniciar ao nascer" — ligada pelo Reiniciar da pausa antes da recarga da cena e consumida (zerada) pela
 # Stage nova no fim do _ready, que entao inicia a partida pelo caminho do Play. Sobrevive a troca de cena (autoload).
 var iniciar_ao_nascer: bool = false
+# f673 T5: "ver ranking ao nascer" — ligada por `Ver ranking` no overlay de derrota com o id do modo da partida; a Stage nova
+# a consome (zera) no fim do _ready e abre a tela de ranking no escopo do dia. Vazia = nao abre. Molde de `iniciar_ao_nascer`.
+var ranking_ao_nascer_modo: String = ""
 # Estado se o jogo foi iniciado
 var iniciado : bool = false
 # Pontuação da partida e recorde (regra em ScoreKeeper).

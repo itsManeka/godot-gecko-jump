@@ -60,6 +60,12 @@ var touchscreen_disponivel: Callable = Callable()
 var recarregar_cena: Callable = Callable()
 var pause_overlay: PauseOverlay = null
 var pause_state: PauseState = null
+# f673 T5: overlay de derrota (layer 11, filho da Stage, criado em _ready); abre no fim da animacao de derrota
+var derrota_overlay: DerrotaOverlay = null
+# `Ver ranking` da derrota abre a tela no escopo do dia
+const ESCOPO_RANKING_DERROTA: String = "daily"
+# Uma saida do overlay por Stage: toque duplo antes da troca real de cena nao recarrega duas vezes
+var _saida_derrota_pedida: bool = false
 # Tela de Opcoes (filha da Stage, criada em _ready)
 var options_screen: OptionsScreen = null
 var privacidade_screen: PrivacidadeScreen = null
@@ -361,6 +367,13 @@ func _ready():
 	pause_overlay.sair.connect(_sair_da_pausa)
 	pause_overlay.reiniciar.connect(_reiniciar_da_pausa)
 	add_child(pause_overlay)
+	# Overlay de derrota (layer 11): so abre em _on_animacao_derrota_terminou; as 3 saidas recarregam a Stage
+	derrota_overlay = DerrotaOverlay.new()
+	derrota_overlay.jogar_de_novo.connect(_jogar_de_novo_da_derrota)
+	derrota_overlay.ver_ranking.connect(_ver_ranking_da_derrota)
+	derrota_overlay.menu.connect(_menu_da_derrota)
+	add_child(derrota_overlay)
+	resumo_derrota_mudou.connect(_atualizar_resumo_do_overlay)
 	# Botao Opcoes do menu: filho da Stage, entao o toque nele e consumido antes do _input da Stage (nao inicia a partida)
 	opcoes_botao = OpcoesBotao.new()
 	opcoes_botao.acionado.connect(_abrir_opcoes_do_menu)
@@ -434,6 +447,11 @@ func _ready():
 	if Global.iniciar_ao_nascer:
 		Global.iniciar_ao_nascer = false
 		_on_Play_button_down()
+	# f673 T5 (D6): `Ver ranking` da derrota — flag consumida uma vez, depois do bloco acima (nunca coexistem)
+	if Global.ranking_ao_nascer_modo != "":
+		var modo_ranking: String = Global.ranking_ao_nascer_modo
+		Global.ranking_ao_nascer_modo = ""
+		abrir_ranking(modo_ranking, ESCOPO_RANKING_DERROTA)
 
 # Reaplica o layout com o tamanho/safe area atuais do viewport
 func _on_viewport_size_changed() -> void:
@@ -465,6 +483,8 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_atualizar_zonas_mortas()
 	if pause_overlay != null:
 		pause_overlay.aplicar_layout(visible_size, safe)
+	if derrota_overlay != null:
+		derrota_overlay.aplicar_layout(visible_size, safe)
 	if opcoes_botao != null:
 		opcoes_botao.aplicar_layout(visible_size, safe)
 	if modo_botao != null:
@@ -711,6 +731,9 @@ func _sincronizar_tutorial() -> void:
 # Pausa a arvore (Global.iniciado nao muda), cancela o toque de jogo em curso e abre o overlay — com o botao
 # Sair quando a regra do modo permite (predicado unico `permite_sair_pela_pausa()`, o mesmo da acao)
 func _pausar() -> bool:
+	# f673 T5: com o overlay de derrota aberto a arvore nunca pausa (o envio ao ranking segue rodando)
+	if derrota_overlay != null and derrota_overlay.esta_aberto():
+		return false
 	if pause_state.esta_pausado() or not pause_state.pausar():
 		return false
 	touch_controls.cancelar_tudo()
@@ -1289,6 +1312,57 @@ func _recarregar_cena_real() -> void:
 func _on_animacao_derrota_terminou() -> void:
 	if regra.reposiciona_ao_cair():
 		return
+	_abrir_derrota_overlay()
+
+
+# f673 T5 (D2): abre o overlay sem pausar a arvore (pausaria os timers do envio) e congela o mundo atras dele pelo gate
+# `Global.set_iniciado(false)`, que scroll, geracao de linhas e Player ja respeitam. O estado publicado segue `lost`.
+func _abrir_derrota_overlay() -> void:
+	if derrota_overlay == null or derrota_overlay.esta_aberto():
+		return
+	_congelar_mundo(true)
+	derrota_overlay.definir_permite_jogar_de_novo(regra.permite_reiniciar_pela_pausa())
+	derrota_overlay.definir_pontos(str(maxi(points, 0)))
+	_atualizar_resumo_do_overlay()
+	derrota_overlay.abrir()
+
+
+func _congelar_mundo(congelar: bool) -> void:
+	Global.set_iniciado(not congelar)
+
+
+# Empurra as 2 linhas do estado atual do resumo (abertura e cada mudanca do estado do envio)
+func _atualizar_resumo_do_overlay() -> void:
+	if derrota_overlay != null:
+		derrota_overlay.definir_resumo(resumo_derrota_linhas())
+
+
+# Saidas do overlay: cada uma ajusta as flags de Global e recarrega a Stage 1x pela seam `_recarregar_stage`
+func _jogar_de_novo_da_derrota() -> void:
+	if _saida_derrota_pedida:
+		return
+	_saida_derrota_pedida = true
+	Global.ranking_ao_nascer_modo = ""
+	Global.iniciar_ao_nascer = true
+	_recarregar_stage()
+
+
+func _ver_ranking_da_derrota() -> void:
+	if _saida_derrota_pedida:
+		return
+	_saida_derrota_pedida = true
+	Global.iniciar_ao_nascer = false
+	Global.ranking_ao_nascer_modo = String(Global.get_modo_jogo())
+	_recarregar_stage()
+
+
+func _menu_da_derrota() -> void:
+	if _saida_derrota_pedida:
+		return
+	_saida_derrota_pedida = true
+	Global.iniciar_ao_nascer = false
+	Global.ranking_ao_nascer_modo = ""
+	_recarregar_stage()
 
 # Callback para quando o jogador ganha um ponto
 func _on_player_add_point():
