@@ -734,7 +734,7 @@ func _abrir_opcoes_da_pausa() -> void:
 # decide a visibilidade do botao). Despausa a arvore e recarrega a Stage: a nova nasce no menu (`started ==
 # false`), com o recorde so se a regra grava (f665 T3, `_encerrar_pela_pausa`) e sem som/animacao de derrota.
 # `recarregar_cena` (via `_recarregar_stage`): Callable injetavel em teste (o GUT nao pode trocar a cena do
-# proprio runner); sem injecao vale o reload real do fim da animacao de perda (`_on_animation_end`).
+# proprio runner); sem injecao vale o reload real (`_recarregar_cena_real`).
 # Sair zera a flag "iniciar ao nascer" por seguranca: sobra de recarga falha nao faz a proxima Stage nascer jogando.
 func _sair_da_pausa() -> void:
 	if not regra.permite_sair_pela_pausa():
@@ -770,13 +770,13 @@ func _encerrar_pela_pausa() -> void:
 
 
 # f528 T5: recarga da Stage (a mesma do fim da animacao de derrota). A seam `recarregar_cena` registra o pedido
-# em teste (o GUT nao pode trocar a cena do proprio runner); sem injecao vale o reload real do `_on_animation_end`,
+# em teste (o GUT nao pode trocar a cena do proprio runner); sem injecao vale o reload real de `_recarregar_cena_real`,
 # que recria a cena e roda o _enter_tree desta Stage de novo (modo persistido + seed do dia, se for o caso).
 func _recarregar_stage() -> void:
 	if recarregar_cena.is_valid():
 		recarregar_cena.call()
 		return
-	_on_animation_end()
+	_recarregar_cena_real()
 
 # Opcoes pelo menu (so com o jogo nao iniciado): Play, Last, Best e o botao saem de cena; a arvore nao esta pausada
 func _abrir_opcoes_do_menu() -> void:
@@ -1210,9 +1210,16 @@ func _store_recorde_periodo() -> RecordePeriodoStore:
 	return recorde_periodo
 
 
-# Reinicia o jogo após a animação de perda
-func _on_animation_end():
+# Recarga real da Stage (troca de cena). Fallback de `_recarregar_stage`; a track da animacao de derrota NAO a chama.
+func _recarregar_cena_real() -> void:
 	get_tree().change_scene_to_file("res://scenes/Stage.tscn")
+
+
+# Method track no fim de `lose_animation` (1,5 s): a derrota nao recarrega mais a cena sozinha. No Zen (sem derrota)
+# nada acontece. O estado publicado segue `lost` (`_encerrar_partida`).
+func _on_animacao_derrota_terminou() -> void:
+	if regra.reposiciona_ao_cair():
+		return
 
 # Callback para quando o jogador ganha um ponto
 func _on_player_add_point():
