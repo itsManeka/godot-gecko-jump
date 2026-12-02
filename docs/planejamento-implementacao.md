@@ -63,8 +63,12 @@ decisoes na [ADR 0017](adr/0017-ranking-online-politica-de-envio-e-ambientes.md)
 publico), `Ver politica` e `Apagar meus dados` ficam desabilitados ate o E7 publicar a politica de producao.
 
 Apelido no ranking (ADR 0017): o dialogo abre pela linha Apelido da Privacidade (com ranking ligado); o servidor valida
-o texto e o cache local guarda o apelido aceito. Ficam para as proximas entregas do E5 o gatilho de abrir ao entrar no
-ranking, o botao de apelido da tela de ranking e a sincronizacao do cache ao abrir a lista.
+o texto e o cache local guarda o apelido aceito. O dialogo tambem abre pelo botao de apelido da tela de ranking e
+sozinho ao entrar nela sem apelido (com ranking ligado, fora do Zen).
+
+Tela de ranking: botao Ranking no slot reservado do menu (abaixo de Opcoes), top 20 por modo e periodo (Geral, Hoje,
+Semana), posicao do jogador e estados carregando, sem conexao, erro, vazio, Zen e Diario ja enviado (com a hora local do
+proximo envio). Fica para a proxima entrega do E5 o `Ver ranking` no overlay de derrota.
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
 intermitente por sorteio da partida).

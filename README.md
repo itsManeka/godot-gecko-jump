@@ -69,6 +69,13 @@ use **Opções > Ver tutorial**.
 No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Cada modo tem uma ilustração
 própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
 
+O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as pílulas
+**Geral**, **Hoje** e **Semana** trocam o período (o Desafio diário mostra só **Hoje**; o Zen não tem ranking). A lista
+mostra o top 20 com a sua linha marcada como **Voce** e, se você estiver fora do top, a sua posição no rodapé. Sem rede, a
+tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, mostra a hora do próximo envio. O botão de apelido
+na tela troca o nome que aparece no ranking. Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; **Voltar**,
+`Esc` ou `P` fecham a tela.
+
 ## ⚡ Modos e Power-ups
 
 ### Modos de jogo
