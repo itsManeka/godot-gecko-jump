@@ -1,0 +1,10 @@
+; Config local do ranking online (copie para `ranking_local.cfg`, que o git ignora).
+; Nunca commite a chave real: o repo e publico. Sem o arquivo (ou com ele invalido) o ranking fica desligado.
+;
+; ambiente: dev | emulador (so build debug). `prod` ainda nao existe no jogo.
+; api_base_url: em dev, so `https://chumgames-dev.web.app` (porta 443 ou nenhuma); o emulador aceita http local.
+; firebase_api_key: chave web do projeto Firebase do ambiente (preencha so no seu arquivo local).
+[ranking]
+ambiente="dev"
+api_base_url="https://chumgames-dev.web.app/api"
+firebase_api_key=""

@@ -9,16 +9,19 @@ extends CanvasLayer
 # Layout por lista de itens (TIPOS/ESPACO_ANTES): acrescentar um item e inserir nas listas TIPOS/ESPACO_ANTES/NOMES,
 # no enum Item e em _valores; as contas de y seguem a lista visivel.
 # Sliders: Music, SFX e Sensibilidade (este so no modo A (Flick), decisao 2a do G1: em B (Joy invisivel) o bloco volta
-# a 448 px (538 com ele) e a ordem de foco pula o item).
-# Botoes: Toque (alterna o modo Flick <-> Joy invisivel pelo Global), Ver tutorial (sinal `ver_tutorial`) e Voltar.
+# a 512 px (602 com ele) e a ordem de foco pula o item).
+# Botoes: Toque (alterna o modo Flick <-> Joy invisivel pelo Global), Ver tutorial (sinal `ver_tutorial`), Privacidade
+# (sinal `privacidade`) e Voltar.
 # O painel (UiHelpers.rect_painel) envolve o bloco com margens iguais dos dois lados e cabe na safe area nos dois modos.
 
 # Emitido por Voltar e pela acao `pause` com a tela aberta.
 signal voltar
 # Emitido por Ver tutorial (toque solto dentro ou `ui_accept` com o foco nele).
 signal ver_tutorial
+# Emitido por Privacidade (toque solto dentro ou `ui_accept` com o foco nele).
+signal privacidade
 
-enum Item { MUSIC, SFX, SENSIBILIDADE, TOQUE, VER_TUTORIAL, VOLTAR }
+enum Item { MUSIC, SFX, SENSIBILIDADE, TOQUE, VER_TUTORIAL, PRIVACIDADE, VOLTAR }
 enum Tipo { SLIDER, BOTAO }
 
 const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
@@ -26,9 +29,9 @@ const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
 const CAMADA: int = 11
 
 # Itens na ordem de foco e de cima para baixo; espaco acima de cada item (handoff 10.2)
-const TIPOS: Array[int] = [Tipo.SLIDER, Tipo.SLIDER, Tipo.SLIDER, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO]
-const ESPACO_ANTES: Array[float] = [16.0, 8.0, 8.0, 16.0, 8.0, 8.0]
-const NOMES: Array[String] = ["Music", "SFX", "Sensibilidade", "Toque", "Ver tutorial", "Voltar"]
+const TIPOS: Array[int] = [Tipo.SLIDER, Tipo.SLIDER, Tipo.SLIDER, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO]
+const ESPACO_ANTES: Array[float] = [16.0, 8.0, 8.0, 16.0, 8.0, 8.0, 8.0]
+const NOMES: Array[String] = ["Music", "SFX", "Sensibilidade", "Toque", "Ver tutorial", "Privacidade", "Voltar"]
 
 # Medidas em px logicos de 360x640 (2x do handoff 10.2)
 const LARGURA: float = 360.0
@@ -69,7 +72,7 @@ var _botao_rotulos: Array[Label] = []
 # Area de toque do slider ou retangulo do botao, por item
 var _rects: Array[Rect2] = []
 # Valor 0-100 por item (so os sliders usam; Sensibilidade = posicao na faixa de TouchTuning)
-var _valores: Array[int] = [100, 100, 50, 0, 0, 0]
+var _valores: Array[int] = [100, 100, 50, 0, 0, 0, 0]
 var _foco: int = Item.MUSIC
 var _aberta: bool = false
 # Ultimo layout aplicado: a troca de modo recalcula as alturas (o item de Sensibilidade aparece/some).
@@ -301,6 +304,10 @@ func rect_ver_tutorial() -> Rect2:
 	return _rects[Item.VER_TUTORIAL]
 
 
+func rect_privacidade() -> Rect2:
+	return _rects[Item.PRIVACIDADE]
+
+
 func rect_voltar() -> Rect2:
 	return _rects[Item.VOLTAR]
 
@@ -497,6 +504,9 @@ func _acionar(item: int) -> void:
 	if item == Item.VER_TUTORIAL:
 		UiSfx.click()
 		ver_tutorial.emit()
+	elif item == Item.PRIVACIDADE:
+		UiSfx.click()
+		privacidade.emit()
 	elif item == Item.TOQUE:
 		UiSfx.click()
 		_alternar_modo_toque()

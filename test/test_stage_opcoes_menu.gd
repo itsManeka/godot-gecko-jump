@@ -106,7 +106,7 @@ func test_voltar_restaura_o_menu_com_foco_no_botao_e_o_inicio_volta() -> void:
 func test_toque_real_em_ver_tutorial_abre_o_tutorial_reaberto_sem_iniciar() -> void:
 	var stage := await _novo_stage()
 	_abrir_pelo_botao(stage)
-	assert_true(stage.options_screen.rect_ver_tutorial() == Rect2(68, 424, 224, 56), "Ver tutorial y[424,480] em 360x640")
+	assert_true(stage.options_screen.rect_ver_tutorial() == Rect2(68, 392, 224, 56), "Ver tutorial y[392,448] em 360x640")
 	var centro: Vector2 = stage.options_screen.rect_ver_tutorial().get_center()
 	await _toque_real(true, centro)
 	await _toque_real(false, centro)

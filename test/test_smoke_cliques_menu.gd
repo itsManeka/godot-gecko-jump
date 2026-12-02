@@ -26,6 +26,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"modo-tempo": ["modo"],
 	"opcoes": ["opcoes"],
 	"opcoes-persistencia": ["opcoes"],
+	"privacidade": ["opcoes"],
 	"tutorial-reabertura": ["opcoes"],
 	"pausa-diario": ["modo"],
 	"fundo-nevoa": ["modo"],
@@ -40,19 +41,17 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "dica-toque", "dica-toque-a"]
 # Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play
 const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutorial", "gecko"]
-# Overlays (geometria mantida): slider/Voltar/Ver tutorial das Opcoes, Pular do card, Retomar, Opcoes e Sair da pausa,
-# botao de pausa. Seta e OK do seletor de modos vem de `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1).
-const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
-	Vector2i(20, 320), Vector2i(180, 516), Vector2i(180, 452),
-	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
-	Vector2i(180, 246), Vector2i(180, 486),
-]
+# Overlays: os cliques vem de `_cliques_de_overlay` (rects reais no Stage 360x640, f693 T3); seta e OK do seletor de modos de
+# `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1). Toque no slider de SFX: a 4 px da borda esquerda e 6 px do topo
+# (o roteiro zera o volume em x = 20; so precisa cair dentro da area).
+const SLIDER_TOQUE_OFFSET: Vector2 = Vector2(4.0, 6.0)
 
 # Ordem dos `click` de cada roteiro que passa pelas Opcoes (modo de toque B, o padrao): alvo de cada um. "sfx" e slider
 # (toque em x = 20 zera o volume: so precisa cair dentro da area); os demais caem no centro do botao.
 const ALVOS_OPCOES_POR_ROTEIRO: Dictionary = {
 	"opcoes": ["opcoes_menu", "sfx", "voltar", "pausa_opcoes", "voltar", "pausa_continuar"],
 	"opcoes-persistencia": ["opcoes_menu", "sfx", "voltar"],
+	"privacidade": ["opcoes_menu", "privacidade", "privacidade_voltar", "voltar"],
 	"tutorial-reabertura": [
 		"opcoes_menu", "ver_tutorial", "tutorial_voltar", "voltar", "pausa_opcoes", "ver_tutorial", "tutorial_voltar", "voltar",
 		"pausa_continuar",
@@ -60,6 +59,7 @@ const ALVOS_OPCOES_POR_ROTEIRO: Dictionary = {
 }
 
 var _rects_por_viewport: Dictionary = {}
+var _cliques_de_overlay_cache: Dictionary = {}
 
 
 func before_each() -> void:
@@ -67,6 +67,7 @@ func before_each() -> void:
 	Global.platforms = []
 	Global.iniciado = false
 	_rects_por_viewport = {}
+	_cliques_de_overlay_cache = {}
 
 
 func after_each() -> void:
@@ -197,11 +198,56 @@ func _cliques_do_seletor() -> Array[Vector2i]:
 	return centros
 
 
+# Retangulos reais dos overlays no Stage 360x640 (720x1280 cai no mesmo espaco logico), no estado em que os roteiros os tocam:
+# Opcoes em modo B (sem slider de Sensibilidade), pausa do Classico (bloco de 4) e do Diario (sem Reiniciar, bloco de 3).
+func _rects_de_overlay(vp: Vector2i) -> Dictionary:
+	var modo_antes: int = Global.get_touch_mode()
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var stage: Node = _nova_stage(vp)
+	var opcoes: OptionsScreen = stage.options_screen
+	var pausa: PauseOverlay = stage.pause_overlay
+	pausa.definir_permite_sair(true)
+	pausa.definir_permite_reiniciar(true)
+	var rects: Dictionary = {
+		"sfx": opcoes.rect_sfx(),
+		"voltar": opcoes.rect_voltar(),
+		"ver_tutorial": opcoes.rect_ver_tutorial(),
+		"privacidade": opcoes.rect_privacidade(),
+		"privacidade_voltar": stage.privacidade_screen.rect_voltar(),
+		"pular": stage.tutorial_card.rect_pular(),
+		"pausa_continuar": pausa.rect_continuar(),
+		"pausa_reiniciar": pausa.rect_reiniciar(),
+		"pausa_opcoes": pausa.rect_opcoes(),
+		"pausa_sair": pausa.rect_sair(),
+		"botao_pausa": stage.pause_botao.rect_botao(),
+		"ranking_voltar": stage.ranking_tela.rect_item(RankingTela.Item.VOLTAR),
+	}
+	pausa.definir_permite_reiniciar(false)
+	rects["pausa_sair_de_3"] = pausa.rect_sair()
+	Global.set_touch_mode(modo_antes, false)
+	return rects
+
+
+func _cliques_de_overlay(vp: Vector2i) -> Array[Vector2i]:
+	if not _cliques_de_overlay_cache.has(vp):
+		var cliques: Array[Vector2i] = []
+		var rects: Dictionary = _rects_de_overlay(vp)
+		for nome in rects:
+			var r: Rect2 = rects[nome]
+			var alvo := Vector2i(r.get_center().round())
+			if nome == "sfx":
+				alvo = Vector2i((r.position + SLIDER_TOQUE_OFFSET).round())
+			if not cliques.has(alvo):
+				cliques.append(alvo)
+		_cliques_de_overlay_cache[vp] = cliques
+	return _cliques_de_overlay_cache[vp]
+
+
 func _e_overlay(entrada: Dictionary, vp: Vector2i) -> bool:
 	if entrada["acao"] != "click":
 		return false
 	var logico := Vector2i(_para_logico(vp, entrada["px"] as Vector2).round())
-	return CLIQUES_DE_OVERLAY.has(logico) or _cliques_do_seletor().has(logico)
+	return _cliques_de_overlay(vp).has(logico) or _cliques_do_seletor().has(logico)
 
 
 ## Alvo do menu cujo retangulo real contem o ponto E cujo centro esta a no maximo TOLERANCIA_CENTRO dele; "" se nenhum.
@@ -316,7 +362,7 @@ func test_c1131_cliques_do_play_do_diario_caem_no_play_real_e_os_de_pausa_nao_to
 
 
 # Cada click dos roteiros de Opcoes (menu e pausa) cai no retangulo real do botao-alvo, no estado em que acontece
-# (Opcoes em modo B: sem o slider de Sensibilidade); a geometria antiga (Voltar em y 548, SFX em y 308, Ver tutorial em 468) falha.
+# (Opcoes em modo B: sem o slider de Sensibilidade); a geometria antiga (Voltar em y 516, SFX em y 320, Ver tutorial em 452) falha.
 func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> void:
 	var modo_antes: int = Global.get_touch_mode()
 	Global.set_touch_mode(TouchMode.Modo.B, false)
@@ -335,6 +381,8 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 		"tutorial_voltar": stage.tutorial_revisao.rect_pular(),
 		"pausa_opcoes": stage.pause_overlay.rect_opcoes(),
 		"pausa_continuar": stage.pause_overlay.rect_continuar(),
+			"privacidade": opcoes.rect_privacidade(),
+			"privacidade_voltar": stage.privacidade_screen.rect_voltar(),
 	}
 	for nome in ALVOS_OPCOES_POR_ROTEIRO:
 		var esperados: Array = ALVOS_OPCOES_POR_ROTEIRO[nome]
@@ -377,6 +425,38 @@ func test_f665_cliques_de_pausa_dos_roteiros_novos_caem_no_botao_real_do_modo() 
 		assert_eq(_alvo_no_centro(diario, cliques_d[1]), "sair", "pausa-diario: 2o clique no centro de Sair do bloco de 3")
 
 
+# C1429: cada clique de overlay vem de um retangulo real (nada literal) e cada retangulo tem area; a conferencia dos roteiros
+# (C1130) usa estes pontos, entao retangulo movido deixa o clique do roteiro sem par e o teste reprova.
+func test_cada_retangulo_de_overlay_recebe_clique_de_roteiro_no_viewport_de_menu() -> void:
+	var sem_clique: Array[String] = []
+	# 720x1280 (escala 2) cai no mesmo espaco logico 360x640: os cliques derivados dos dois viewports coincidem
+	assert_eq(_cliques_de_overlay(Vector2i(720, 1280)), _cliques_de_overlay(Vector2i(360, 640)), "overlay em 720x1280 = overlay em 360x640 (logico)")
+	# Nenhum roteiro de 720x1280 clica em overlay hoje: so o 360x640 exige click de roteiro no retangulo
+	for vp in [Vector2i(360, 640)]:
+		var rects: Dictionary = _rects_de_overlay(vp)
+		assert_eq(rects.size(), 13, "%dx%d: 13 entradas de overlay" % [vp.x, vp.y])
+		var cliques: Array[Vector2] = []
+		for nome_roteiro in _nomes_dos_smokes():
+			var spec: Dictionary = _spec(nome_roteiro)
+			if _viewport_do(spec) != vp:
+				continue
+			for passo in spec.get("steps", []):
+				if (passo as Dictionary).has("click"):
+					cliques.append(_para_logico(vp, _pontos(passo as Dictionary)[0]))
+		for nome in rects:
+			var r: Rect2 = rects[nome]
+			assert_gt(r.size.x * r.size.y, 0.0, "%dx%d: overlay %s tem retangulo real" % [vp.x, vp.y, nome])
+			var acertos: int = 0
+			for p in cliques:
+				if nome == "sfx":
+					acertos += 1 if p == (r.position + SLIDER_TOQUE_OFFSET).round() else 0
+				else:
+					acertos += 1 if absf(p.x - r.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - r.get_center().y) <= TOLERANCIA_CENTRO else 0
+			if acertos == 0:
+				sem_clique.append("%s@%dx%d" % [nome, vp.x, vp.y])
+	assert_eq(sem_clique, [], "overlay sem nenhum click de roteiro no centro do retangulo real")
+
+
 func _cliques_de_pausa(nome: String) -> Array[Vector2]:
 	var saida: Array[Vector2] = []
 	var em_jogo: bool = false
@@ -387,6 +467,23 @@ func _cliques_de_pausa(nome: String) -> Array[Vector2]:
 		elif em_jogo and p.has("click"):
 			saida.append_array(_pontos(p))
 	return saida
+
+
+# C1429: roteiros de 360x640 e 720x1280 seguem aceitos sem edicao: toda entrada de menu e overlay derivado ou centro de botao do menu.
+func test_c1429_roteiros_de_menu_seguem_aceitos_com_overlay_derivado_dos_retangulos() -> void:
+	var aceitos: int = 0
+	for nome in _nomes_dos_smokes():
+		var spec: Dictionary = _spec(nome)
+		var vp: Vector2i = _viewport_do(spec)
+		if vp != Vector2i(360, 640) and vp != Vector2i(720, 1280):
+			continue
+		for entrada in _entradas_de_menu(spec):
+			var p: Vector2 = _para_logico(vp, entrada["px"] as Vector2)
+			var overlay: bool = _e_overlay(entrada, vp)
+			var no_menu: bool = _alvo_no_centro(_rects(vp), p) != ""
+			assert_true(overlay or no_menu, "%s (%dx%d): %s logico %s nem overlay derivado nem centro de botao do menu" % [nome, vp.x, vp.y, entrada["acao"], p])
+			aceitos += 1
+	assert_gt(aceitos, 20, "entradas de menu conferidas nos viewports 360x640 e 720x1280")
 
 
 # C1135: o 1o input de cada roteiro que inicia a partida pelo menu por toque/clique cai no centro do Play real, no viewport do

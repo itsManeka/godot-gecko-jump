@@ -368,7 +368,7 @@ func test_c734_todo_modo_abre_o_overlay_com_3_botoes_com_sair_visivel() -> void:
 # C735 [f527 T6]: Sair acionado no Zen despausa a arvore e recarrega a Stage — a nova nasce no menu com
 # `started == false` — sem `Global.set_score` (recorde do Zen inalterado) e sem som/animacao de derrota.
 # O reload passa pelo Callable `recarregar_cena`: em teste registra o pedido (o GUT nao pode trocar a cena do
-# proprio runner); sem injecao vale o `_on_animation_end` de producao.
+# proprio runner); sem injecao vale o `_recarregar_cena_real` de producao.
 func test_c735_sair_no_zen_despausa_e_recarrega_a_stage_sem_derrota_nem_recorde() -> void:
 	var stage := await _novo_stage_zen()
 	var recargas: Array = []

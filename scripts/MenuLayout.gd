@@ -3,8 +3,8 @@ extends RefCounted
 ## Geometria do menu em 360x640 (direcao de arte 5.3), sem cena. Ordem de cima para baixo: Logo, Modo, Play, Opcoes,
 ## slot Ranking, slot Remover, card do placar (Last, Best). O Play e a ancora: fica centrado na altura util da safe area,
 ## sobe so ate o card caber com margem e nunca desce o Logo e o Modo para fora da safe area.
-## `visible_size` e a area visivel e `safe` a safe area (coordenadas logicas). Os slots Ranking (E5) e Remover anuncios (E8)
-## sao so retangulos reservados: nenhum node os desenha ate o E5/E8 ativarem os botoes no mesmo lugar.
+## `visible_size` e a area visivel e `safe` a safe area (coordenadas logicas). O slot Ranking (E5) e ocupado pelo RankingBotao;
+## o slot Remover anuncios (E8) e so retangulo reservado: nenhum node o desenha ate o E8 ativar o botao no mesmo lugar.
 
 const LOGO_TAMANHO: Vector2 = Vector2(312.0, 96.0)
 const PLAY_TAMANHO: Vector2 = Vector2(296.0, 72.0)
@@ -88,7 +88,7 @@ static func opcoes(visible_size: Vector2, safe: Rect2) -> Rect2:
 	return _rect(visible_size, safe, OPCOES_TAMANHO, Y_OPCOES)
 
 
-## Slot reservado do Ranking (E5): sem node ate o E5.
+## Slot do Ranking (E5): retangulo do RankingBotao.
 static func slot_ranking(visible_size: Vector2, safe: Rect2) -> Rect2:
 	return _rect(visible_size, safe, RANKING_TAMANHO, Y_RANKING)
 

@@ -1,0 +1,120 @@
+class_name RankingConfigJogo
+extends RefCounted
+
+# f670 T5: config do ranking online do Gecko Jump. Le `res://ranking_local.cfg` (fora do git: a chave web do
+# Firebase nao e commitada; o repo e publico) e monta o `ChumGamesConfig`. Sem arquivo, com arquivo invalido,
+# ambiente `prod`/desconhecido ou `emulador` em release o resultado e null = servico DESLIGADO. Nunca `push_error`;
+# no maximo 1 `push_warning` por chamada (arquivo invalido). Arquivo ausente e o caso normal de quem clona: silencioso.
+
+const CAMINHO_PADRAO := "res://ranking_local.cfg"
+const GAME_ID := "gecko-jump"
+const SECAO := "ranking"
+const AMBIENTE_DEV := "dev"
+const AMBIENTE_EMULADOR := "emulador"
+const AMBIENTE_PROD := "prod"
+const HOSTS_DEV: Array[String] = ["chumgames-dev.web.app"]
+const PORTA_HTTPS := "443"
+# Mesmo formato que o addon grava/le (ChumGamesAuth): so linhas bem formadas chegam ao parser do ConfigFile, que
+# imprime `ERROR:` diante de bytes arbitrarios.
+const PADRAO_SECAO := "^\\[[a-z_]+\\]$"
+const PADRAO_VALOR := "^[a-z_]+=(\"[^\"\\\\]*\"|-?[0-9][0-9.e+-]*)$"
+
+static var _secao_re: RegEx = RegEx.create_from_string(PADRAO_SECAO)
+static var _valor_re: RegEx = RegEx.create_from_string(PADRAO_VALOR)
+
+
+# `aviso`: Callable(String) chamado no maximo 1 vez (padrao: push_warning). `is_debug` injetavel para o teste.
+static func carregar(
+	caminho: String = CAMINHO_PADRAO, is_debug: bool = OS.is_debug_build(), aviso: Callable = Callable()
+) -> ChumGamesConfig:
+	if not FileAccess.file_exists(caminho):
+		return null
+	var texto := FileAccess.get_file_as_string(caminho)
+	if not _bem_formado(texto):
+		_avisar(aviso, "ranking_local.cfg malformado: ranking desligado")
+		return null
+	var cfg := ConfigFile.new()
+	if cfg.parse(texto) != OK:
+		_avisar(aviso, "ranking_local.cfg nao parseia: ranking desligado")
+		return null
+	var ambiente := str(cfg.get_value(SECAO, "ambiente", "")).strip_edges()
+	var url := str(cfg.get_value(SECAO, "api_base_url", "")).strip_edges()
+	var chave := str(cfg.get_value(SECAO, "firebase_api_key", "")).strip_edges()
+	var config: ChumGamesConfig = null
+	match ambiente:
+		AMBIENTE_DEV:
+			if _host_dev_permitido(url) and not chave.is_empty():
+				config = ChumGamesConfig.for_dev(url, chave, GAME_ID)
+		AMBIENTE_EMULADOR:
+			# Emulador so em build debug; url e chave vazias caem nos padroes do emulador.
+			if is_debug:
+				config = ChumGamesConfig.for_emulator(
+					GAME_ID,
+					chave if not chave.is_empty() else ChumGamesConfig.EMULATOR_API_KEY,
+					url if not url.is_empty() else ChumGamesConfig.EMULATOR_API_BASE_URL
+				)
+		_:
+			# `prod` ainda nao existe no jogo; vazio/desconhecido tambem desligam.
+			pass
+	if config == null or not config.is_valid():
+		_avisar(
+			aviso,
+			"ranking_local.cfg invalido (ambiente, api_base_url ou firebase_api_key; em dev so o host "
+			+ "https://chumgames-dev.web.app): ranking desligado"
+		)
+		return null
+	return config
+
+
+# So o ambiente do arquivo (`dev`/`emulador`/...), sem validar a config; "" com arquivo ausente ou malformado.
+static func ambiente_de(caminho: String = CAMINHO_PADRAO) -> String:
+	if not FileAccess.file_exists(caminho):
+		return ""
+	var texto := FileAccess.get_file_as_string(caminho)
+	if not _bem_formado(texto):
+		return ""
+	var cfg := ConfigFile.new()
+	if cfg.parse(texto) != OK:
+		return ""
+	return str(cfg.get_value(SECAO, "ambiente", "")).strip_edges()
+
+
+# Allowlist do ambiente `dev` (07-security Baixo #1): a chave web e o token anonimo so saem para o host do dev. Regra:
+# esquema `https` (qualquer caixa), authority sem userinfo (`@`), porta ausente ou exatamente 443, host IGUAL (sem
+# caixa) a um item de HOSTS_DEV. Espaco, homografo unicode e sufixo/prefixo de host nao casam por igualdade.
+static func _host_dev_permitido(url: String) -> bool:
+	var baixo := url.to_lower()
+	if not baixo.begins_with("https://"):
+		return false
+	var resto := baixo.substr("https://".length())
+	var fim := resto.length()
+	for delimitador: String in ["/", "?", "#"]:
+		var pos := resto.find(delimitador)
+		if pos != -1 and pos < fim:
+			fim = pos
+	var autoridade := resto.substr(0, fim)
+	if autoridade.contains("@"):
+		return false
+	var partes := autoridade.split(":")
+	if partes.size() > 2:
+		return false
+	if partes.size() == 2 and partes[1] != PORTA_HTTPS:
+		return false
+	return HOSTS_DEV.has(partes[0])
+
+
+static func _bem_formado(texto: String) -> bool:
+	for linha_crua: String in texto.split("\n"):
+		var linha := linha_crua.strip_edges()
+		if linha.is_empty() or linha.begins_with(";"):
+			continue
+		if _secao_re.search(linha) == null and _valor_re.search(linha) == null:
+			return false
+	return true
+
+
+static func _avisar(aviso: Callable, mensagem: String) -> void:
+	if aviso.is_valid():
+		aviso.call(mensagem)
+	else:
+		push_warning(mensagem)

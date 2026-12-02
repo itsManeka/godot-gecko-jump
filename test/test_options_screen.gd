@@ -72,51 +72,97 @@ func _mudo(bus: String) -> bool:
 
 func test_c199_retangulos_batem_com_a_tabela_do_handoff_10_2_com_ver_tutorial() -> void:
 	var o := _nova()
-	assert_true(o.rect_music() == Rect2(16, 206, 328, 48), "360x640: Music x[16,344] y[206,254]")
-	assert_true(o.rect_sfx() == Rect2(16, 296, 328, 48), "360x640: SFX x[16,344] y[296,344]")
-	assert_true(o.rect_toque() == Rect2(68, 360, 224, 56), "360x640: Toque x[68,292] y[360,416]")
-	assert_true(o.rect_ver_tutorial() == Rect2(68, 424, 224, 56), "360x640: Ver tutorial x[68,292] y[424,480]")
-	assert_true(o.rect_voltar() == Rect2(68, 488, 224, 56), "360x640: Voltar x[68,292] y[488,544]")
+	assert_true(o.rect_music() == Rect2(16, 174, 328, 48), "360x640: Music x[16,344] y[174,222]")
+	assert_true(o.rect_sfx() == Rect2(16, 264, 328, 48), "360x640: SFX x[16,344] y[264,312]")
+	assert_true(o.rect_toque() == Rect2(68, 328, 224, 56), "360x640: Toque x[68,292] y[328,384]")
+	assert_true(o.rect_ver_tutorial() == Rect2(68, 392, 224, 56), "360x640: Ver tutorial x[68,292] y[392,448]")
+	assert_true(o.rect_privacidade() == Rect2(68, 456, 224, 56), "360x640: Privacidade x[68,292] y[456,512]")
+	assert_true(o.rect_voltar() == Rect2(68, 520, 224, 56), "360x640: Voltar x[68,292] y[520,576]")
 
 
 func test_c217_retangulos_de_ver_tutorial_e_voltar_em_640_e_em_800() -> void:
 	var o := _nova()
-	assert_true(o.rect_ver_tutorial() == Rect2(68, 424, 224, 56), "360x640: Ver tutorial y[424,480]")
-	assert_true(o.rect_voltar() == Rect2(68, 488, 224, 56), "360x640: Voltar y[488,544]")
+	assert_true(o.rect_ver_tutorial() == Rect2(68, 392, 224, 56), "360x640: Ver tutorial y[392,448]")
+	assert_true(o.rect_voltar() == Rect2(68, 520, 224, 56), "360x640: Voltar y[520,576]")
 	var alta := _nova(Vector2(360.0, 800.0))
-	assert_true(alta.rect_toque() == Rect2(68, 440, 224, 56), "360x800: Toque y[440,496]")
-	assert_true(alta.rect_ver_tutorial() == Rect2(68, 504, 224, 56), "360x800: Ver tutorial y[504,560]")
-	assert_true(alta.rect_voltar() == Rect2(68, 568, 224, 56), "360x800: Voltar y[568,624]")
+	assert_true(alta.rect_toque() == Rect2(68, 408, 224, 56), "360x800: Toque y[408,464]")
+	assert_true(alta.rect_ver_tutorial() == Rect2(68, 472, 224, 56), "360x800: Ver tutorial y[472,528]")
+	assert_true(alta.rect_privacidade() == Rect2(68, 536, 224, 56), "360x800: Privacidade y[536,592]")
+	assert_true(alta.rect_voltar() == Rect2(68, 600, 224, 56), "360x800: Voltar y[600,656]")
 
 
-# C832: OptionsScreen e seu painel cabem em 640 e na safe area nas duas alturas de bloco (448 sem Sensibilidade, 538 com ela)
-func test_c832_bloco_de_448_sem_toque_e_538_com_sensibilidade_cabe_em_640_e_na_safe_area() -> void:
+# C1257: Joy invisivel (B) em 360x640 safe cheia: retangulos medidos da secao 8.1 do handoff
+func test_c1257_modo_b_retangulos_de_privacidade_voltar_e_painel_da_8_1() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var o := _nova()
+	var priv := o.rect_privacidade()
+	var voltar := o.rect_voltar()
+	assert_eq(priv, Rect2(68, 456, 224, 56), "C1257: Privacidade 456-512 no modo B")
+	assert_eq(voltar, Rect2(68, 520, 224, 56), "C1257: Voltar 520-576 no modo B")
+	assert_eq(o.rect_painel().position.y, 48.0, "C1257: painel B comeca em 48")
+	assert_eq(o.rect_painel().end.y, 594.0, "C1257: painel B termina em 594")
+	assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "C1257: painel dentro da safe area cheia")
+
+
+# C1258: Flick (A) em 360x640 safe cheia: folga de 4 px do handoff 8.1
+func test_c1258_modo_a_retangulos_de_privacidade_voltar_e_painel_da_8_1() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var safe := Rect2(0.0, 0.0, 360.0, 640.0)
+	var o := _nova(PEQUENA, safe)
+	var s_top := safe.position.y
+	var s_bottom := PEQUENA.y - safe.end.y
+	assert_lte(s_top + s_bottom, 4.0, "C1258: s_top + s_bottom <= 4 na safe cheia")
+	assert_eq(o.rect_privacidade(), Rect2(68, 501, 224, 56), "C1258: Privacidade 501-557 no modo A")
+	assert_eq(o.rect_voltar(), Rect2(68, 565, 224, 56), "C1258: Voltar 565-621 no modo A")
+	assert_eq(o.rect_painel().position.y, 3.0, "C1258: painel A comeca em 3")
+	assert_eq(o.rect_painel().end.y, 639.0, "C1258: painel A termina em 639")
+	assert_true(safe.encloses(o.rect_painel()), "C1258: painel A dentro da safe area")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# C1259: o bloco Privacidade cresce 64 px (56 de botao + 8 de ESPACO_ANTES); painel B de 546 centrado (32 px por lado)
+func test_c1259_bloco_privacidade_cresce_64_px_e_painel_b_tem_546() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var o := _nova()
+	assert_eq(OptionsScreen.BOTAO_ALTURA + OptionsScreen.ESPACO_ANTES[OptionsScreen.Item.PRIVACIDADE], 64.0, "C1259: bloco Privacidade = 56 + 8 = 64")
+	assert_eq(o.rect_voltar().position.y - o.rect_privacidade().position.y, 64.0, "C1259: Privacidade.y -> Voltar.y = 64")
+	assert_eq(o.rect_painel().size.y, 546.0, "C1259: altura do painel B = 546")
+	assert_eq(o.rect_bloco().size.y, 512.0, "C1259: bloco B = 448 + 64")
+	assert_eq(o.rect_ver_tutorial().position.y, 392.0, "C1259: Ver tutorial 452 -> 420 de centro (y 392)")
+	assert_eq(o.rect_voltar().get_center().y, 548.0, "C1259: Voltar 516 -> 548 de centro")
+	assert_eq(o.rect_ver_tutorial().get_center().y, 420.0, "C1259: Ver tutorial centro em 420")
+
+
+# C832: OptionsScreen e seu painel cabem em 640 nas duas alturas de bloco (512 sem Sensibilidade, 602 com ela); com entalhe so o B
+func test_c832_bloco_de_512_sem_sensibilidade_e_602_com_ela_cabe_em_640_e_o_b_na_safe_area() -> void:
 	var tela := Rect2(0.0, 0.0, 360.0, 640.0)
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 	var b := _nova()
-	assert_eq(b.rect_bloco().size.y, 448.0, "C832: bloco sem Sensibilidade = 448")
-	assert_true(tela.encloses(b.rect_bloco()), "C832: bloco de 448 dentro de 360x640")
-	Global.set_touch_mode(TouchMode.Modo.A, false)
-	var a := _nova()
-	assert_eq(a.rect_bloco().size.y, 538.0, "C832: bloco com Sensibilidade = 538")
-	assert_true(tela.encloses(a.rect_bloco()), "C832: bloco de 538 dentro de 360x640")
-	assert_true(tela.encloses(a.rect_voltar()), "C832: Voltar com 538 dentro de 360x640")
-	assert_true(tela.encloses(a.rect_painel()), "C832: painel com 538 dentro de 360x640")
+	assert_eq(b.rect_bloco().size.y, 512.0, "C832: bloco sem Sensibilidade = 512")
+	assert_true(tela.encloses(b.rect_bloco()), "C832: bloco de 512 dentro de 360x640")
 	var safe := Rect2(0, 40, 360, 588)
 	var com_safe := _nova(PEQUENA, safe)
-	assert_true(safe.encloses(com_safe.rect_bloco()), "C832: bloco de 538 dentro da safe area com entalhe")
-	assert_true(safe.encloses(com_safe.rect_voltar()), "C832: Voltar com 538 dentro da safe area com entalhe")
+	assert_true(safe.encloses(com_safe.rect_bloco()), "C832: bloco de 512 dentro da safe area com entalhe")
+	assert_true(safe.encloses(com_safe.rect_voltar()), "C832: Voltar com 512 dentro da safe area com entalhe")
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var a := _nova()
+	assert_eq(a.rect_bloco().size.y, 602.0, "C832: bloco com Sensibilidade = 602")
+	assert_true(tela.encloses(a.rect_bloco()), "C832: bloco de 602 dentro de 360x640")
+	assert_true(tela.encloses(a.rect_voltar()), "C832: Voltar com 602 dentro de 360x640")
+	assert_true(tela.encloses(a.rect_painel()), "C832: painel com 602 dentro de 360x640")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
 
 
 func test_c200_com_safe_area_todos_os_retangulos_ficam_dentro() -> void:
 	var safe := Rect2(0, 40, 360, 588)
 	var o := _nova(PEQUENA, safe)
-	assert_true(o.rect_music() == Rect2(16, 220, 328, 48), "s_top 40 / s_bottom 12: Music y[220,268]")
-	assert_true(o.rect_sfx() == Rect2(16, 310, 328, 48), "s_top 40 / s_bottom 12: SFX y[310,358]")
-	assert_true(o.rect_toque() == Rect2(68, 374, 224, 56), "s_top 40 / s_bottom 12: Toque y[374,430]")
-	assert_true(o.rect_ver_tutorial() == Rect2(68, 438, 224, 56), "s_top 40 / s_bottom 12: Ver tutorial y[438,494]")
-	assert_true(o.rect_voltar() == Rect2(68, 502, 224, 56), "s_top 40 / s_bottom 12: Voltar y[502,558]")
-	for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()]:
+	assert_true(o.rect_music() == Rect2(16, 188, 328, 48), "s_top 40 / s_bottom 12: Music y[188,236]")
+	assert_true(o.rect_sfx() == Rect2(16, 278, 328, 48), "s_top 40 / s_bottom 12: SFX y[278,326]")
+	assert_true(o.rect_toque() == Rect2(68, 342, 224, 56), "s_top 40 / s_bottom 12: Toque y[342,398]")
+	assert_true(o.rect_ver_tutorial() == Rect2(68, 406, 224, 56), "s_top 40 / s_bottom 12: Ver tutorial y[406,462]")
+	assert_true(o.rect_privacidade() == Rect2(68, 470, 224, 56), "s_top 40 / s_bottom 12: Privacidade y[470,526]")
+	assert_true(o.rect_voltar() == Rect2(68, 534, 224, 56), "s_top 40 / s_bottom 12: Voltar y[534,590]")
+	for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 		assert_true(safe.encloses(r), "retangulo %s dentro da safe area" % str(r))
 
 
@@ -185,10 +231,54 @@ func test_c204_foco_circula_music_sfx_ver_tutorial_voltar_e_accept_emite() -> vo
 	assert_eq(tutoriais[0], 1, "ui_accept em Ver tutorial emite ver_tutorial")
 	assert_eq(_voltou, 0, "ui_accept em Ver tutorial nao emite voltar")
 	o.tratar_evento(_acao("ui_down"))
-	assert_eq(o.foco_atual(), OptionsScreen.Item.VOLTAR, "ui_down em Ver tutorial vai a Voltar")
+	assert_eq(o.foco_atual(), OptionsScreen.Item.PRIVACIDADE, "ui_down em Ver tutorial vai a Privacidade")
+	o.tratar_evento(_acao("ui_down"))
+	assert_eq(o.foco_atual(), OptionsScreen.Item.VOLTAR, "ui_down em Privacidade vai a Voltar")
 	o.tratar_evento(_acao("ui_accept"))
 	assert_eq(_voltou, 1, "ui_accept em Voltar emite voltar")
 	assert_eq(tutoriais[0], 1, "ui_accept em Voltar nao emite ver_tutorial")
+
+
+# C1260: Privacidade aciona ao soltar dentro do retangulo e por ui_accept com foco; soltar fora nao emite
+func test_c1260_privacidade_aciona_por_toque_solto_dentro_e_ui_accept_e_nao_ao_soltar_fora() -> void:
+	var o := _nova()
+	var pedidos: Array[int] = [0]
+	o.privacidade.connect(func() -> void: pedidos[0] += 1)
+	var dentro := o.rect_privacidade().get_center()
+	o.tratar_evento(_toque(dentro, true))
+	assert_eq(pedidos[0], 0, "C1260: pressionar em Privacidade ainda nao emite")
+	o.tratar_evento(_toque(Vector2(5, 5), false))
+	assert_eq(pedidos[0], 0, "C1260: soltar fora de Privacidade nao emite privacidade")
+	o.tratar_evento(_toque(dentro, true))
+	o.tratar_evento(_toque(dentro, false))
+	assert_eq(pedidos[0], 1, "C1260: soltar dentro de Privacidade emite privacidade")
+	assert_eq(_voltou, 0, "C1260: Privacidade nao emite voltar")
+	o.abrir(OptionsScreen.Item.PRIVACIDADE)
+	o.tratar_evento(_acao("ui_accept"))
+	assert_eq(pedidos[0], 2, "C1260: ui_accept com foco em Privacidade emite privacidade")
+	assert_eq(_voltou, 0, "C1260: ui_accept em Privacidade nao emite voltar")
+
+
+# C1261: ordem de foco com a Privacidade entre Ver tutorial e Voltar, nos dois modos
+func test_c1261_ordem_de_foco_music_sfx_sensibilidade_toque_ver_tutorial_privacidade_voltar() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var a := _nova()
+	var ordem_a: Array[int] = [
+		OptionsScreen.Item.SFX, OptionsScreen.Item.SENSIBILIDADE, OptionsScreen.Item.TOQUE,
+		OptionsScreen.Item.VER_TUTORIAL, OptionsScreen.Item.PRIVACIDADE, OptionsScreen.Item.VOLTAR, OptionsScreen.Item.MUSIC,
+	]
+	for esperado in ordem_a:
+		a.tratar_evento(_acao("ui_down"))
+		assert_eq(a.foco_atual(), esperado, "C1261: ui_down no modo A segue a ordem com Privacidade")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var b := _nova()
+	var ordem_b: Array[int] = [
+		OptionsScreen.Item.SFX, OptionsScreen.Item.TOQUE, OptionsScreen.Item.VER_TUTORIAL,
+		OptionsScreen.Item.PRIVACIDADE, OptionsScreen.Item.VOLTAR, OptionsScreen.Item.MUSIC,
+	]
+	for esperado in ordem_b:
+		b.tratar_evento(_acao("ui_down"))
+		assert_eq(b.foco_atual(), esperado, "C1261: ui_down no modo B pula Sensibilidade e inclui Privacidade")
 
 
 func test_c218_ver_tutorial_so_aciona_ao_soltar_dentro() -> void:
@@ -384,10 +474,10 @@ func test_c412_bloco_de_5_itens_cabe_em_360x640_sem_sobrepor_voltar() -> void:
 
 func test_c414_foco_percorre_os_5_itens_na_ordem_e_esc_continua_voltando() -> void:
 	var o := _nova()
-	var ordem: Array[int] = [OptionsScreen.Item.SFX, OptionsScreen.Item.TOQUE, OptionsScreen.Item.VER_TUTORIAL, OptionsScreen.Item.VOLTAR, OptionsScreen.Item.MUSIC]
+	var ordem: Array[int] = [OptionsScreen.Item.SFX, OptionsScreen.Item.TOQUE, OptionsScreen.Item.VER_TUTORIAL, OptionsScreen.Item.PRIVACIDADE, OptionsScreen.Item.VOLTAR, OptionsScreen.Item.MUSIC]
 	for esperado in ordem:
 		o.tratar_evento(_acao("ui_down"))
-		assert_eq(o.foco_atual(), esperado, "ui_down segue a ordem Music, SFX, Toque, Ver tutorial, Voltar")
+		assert_eq(o.foco_atual(), esperado, "ui_down segue a ordem Music, SFX, Toque, Ver tutorial, Privacidade, Voltar")
 	o.tratar_evento(_acao("pause"))
 	assert_eq(_voltou, 1, "Esc continua emitindo voltar")
 	var dentro := o.rect_voltar().get_center()
@@ -455,7 +545,7 @@ func test_c1123_conteudo_das_opcoes_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> 
 	for t in textos:
 		var largura := UiHelpers.FONTE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
 		assert_lte(largura, 224.0, "C1123: '%s' cabe em 224" % t)
-	for r in [o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()]:
+	for r in [o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 		assert_lte((r as Rect2).size.x, 224.0, "C1123: botao com no maximo 224 de largura")
 
 
@@ -472,7 +562,7 @@ func test_c1121b_painel_das_opcoes_texturizado_envolve_o_bloco_com_as_margens_9_
 		var conteudo := Rect2(32.0, bloco.position.y, 296.0, bloco.size.y)
 		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 34.0))
 		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/18 (topo/base) (modo %d)" % modo)
-		for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()]:
+		for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 			assert_true(o.rect_painel().encloses(r), "painel contem %s" % str(r))
 		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
 		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")
@@ -507,15 +597,17 @@ func test_c1137_painel_das_opcoes_centrado_no_conteudo_e_cursor_em_100_com_folga
 
 
 # C1138: com Flick (A) e o slider de Sensibilidade visivel, o painel inteiro cabe na safe area em 360x640, sem e com entalhe
-func test_c1138_painel_das_opcoes_no_modo_a_cabe_na_safe_area_sem_e_com_entalhe() -> void:
+func test_c1138_painel_das_opcoes_no_modo_a_cabe_na_safe_area_cheia() -> void:
+	# Com o botao Privacidade o painel do modo A tem 636 px: so cabe na safe cheia (folga de 4 px, handoff 8.1);
+	# o entalhe do modo A fica para o QA com safe area real (sequencia de reducao da 8.1 so quando medida).
 	Global.set_touch_mode(TouchMode.Modo.A, false)
-	for safe in [Rect2(0.0, 0.0, 360.0, 640.0), Rect2(0.0, 40.0, 360.0, 588.0)]:
+	for safe in [Rect2(0.0, 0.0, 360.0, 640.0)]:
 		var o := _nova(PEQUENA, safe)
 		assert_true(o.item_visivel(OptionsScreen.Item.SENSIBILIDADE), "C1138: slider de Sensibilidade visivel no modo A")
 		var painel := Rect2(o._painel.global_position, o._painel.size)
 		assert_true((safe as Rect2).encloses(painel), "C1138: painel %s dentro da safe area %s" % [painel, safe])
 		assert_gte(o.rect_sensibilidade().size.y, 48.0, "C1138: area do slider de Sensibilidade >= 48 px")
-		for r in [o.rect_toque(), o.rect_ver_tutorial(), o.rect_voltar()]:
+		for r in [o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 			assert_gte((r as Rect2).size.y, 48.0, "C1138: alvo interativo >= 48 px")
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 

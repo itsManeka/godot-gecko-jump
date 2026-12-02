@@ -1,0 +1,395 @@
+class_name PrivacidadeScreen
+extends CanvasLayer
+
+# Subtela Privacidade das Opcoes (handoff 8.2 e 8.3): titulo, linha de apelido, Ver politica, aviso, Apagar meus dados e
+# Voltar, num bloco de 396 px centrado na altura visivel, com fundo COR_FUNDO_TELA e painel 9-slice como as Opcoes.
+# Montada por codigo (a Stage a instancia e injeta o layout: `aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com
+# a arvore pausada. Todo toque/clique e consumido e o fundo nao fecha nada. Botao aciona ao soltar com o dedo dentro do
+# retangulo; Esc/P (acao `pause`) = Voltar. Texto sem acento.
+# Estados dos botoes (pele `disabled` e fora da ordem de foco): Apelido e Apagar meus dados com o ranking desligado (a
+# Stage escuta `apelido_pedido`, abre o dialogo de apelido e chama `definir_apelido`); Ver politica sem URL para o
+# ambiente. Voltar nunca fica desabilitado. Com o dialogo de apelido aberto por cima, `entrada_suspensa` deixa a tela
+# sem consumir entrada: o toque no campo do dialogo precisa chegar ao `LineEdit`.
+# Ranking ligado e ambiente vem do autoload `RankingService` ao abrir; `configurar_ranking` os injeta (testes, Stage).
+
+# Emitido por Voltar e pela acao `pause` com a tela aberta.
+signal voltar
+# Emitido pela linha de apelido quando habilitada.
+signal apelido_pedido
+# Emitido por Apagar meus dados quando habilitado.
+signal apagar_pedido
+
+enum Item { APELIDO, VER_POLITICA, APAGAR, VOLTAR }
+
+# Acima das Opcoes (OptionsScreen.CAMADA = 11)
+const CAMADA: int = 12
+const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
+
+const NOMES: Array[String] = ["Definir apelido", "Ver politica", "Apagar meus dados", "Voltar"]
+const TEXTO_TITULO: String = "Privacidade"
+const TEXTO_AVISO: String = "So dados do ranking.\nSeu recorde fica aqui."
+const TEXTO_APELIDO_VAZIO: String = "Definir apelido"
+const PREFIXO_APELIDO: String = "Apelido: "
+# Regra 4.1: acima de 10 caracteres vira os 7 primeiros + "..."
+const APELIDO_MAX: int = 10
+const APELIDO_CORTE: int = 7
+
+# Medidas em px logicos de 360x640 (handoff 8.3), relativas ao topo do bloco (y0)
+const LARGURA: float = 360.0
+const X: float = 32.0
+const CONTEUDO_LARGURA: float = 296.0
+const BLOCO_ALTURA: float = 396.0
+const TITULO_Y: float = 0.0
+const TITULO_ALTURA: float = 60.0
+const BOTAO_ALTURA: float = 52.0
+const AVISO_ALTURA: float = 68.0
+const OFFSETS_Y: Array[float] = [72.0, 136.0, 280.0, 344.0]
+const AVISO_Y: float = 200.0
+const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
+const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
+const CONTORNO_TITULO: int = 4
+const CONTORNO_TEXTO: int = 2
+
+# Dialogo de apelido aberto por cima: a tela nao trata nem consome entrada (a Stage liga e desliga).
+var entrada_suspensa: bool = false
+# Seam de teste: abre a URL (Callable(String)); vazio = OS.shell_open.
+var abridor: Callable = Callable()
+# Estado do ranking lido por `abrir()` do autoload, salvo quando `configurar_ranking` foi chamado.
+var ranking_ligado: bool = false
+var ambiente: String = ""
+
+var _ranking_injetado: bool = false
+var _texto_apelido: String = TEXTO_APELIDO_VAZIO
+var _fundo: ColorRect
+var _painel: Panel
+var _titulo: Label
+var _aviso: Label
+var _molduras: Array[Panel] = []
+var _botao_paineis: Array[Panel] = []
+var _botao_rotulos: Array[Label] = []
+var _rects: Array[Rect2] = []
+var _rect_titulo: Rect2 = Rect2()
+var _rect_aviso: Rect2 = Rect2()
+var _rect_painel: Rect2 = Rect2()
+var _tamanho: Vector2 = Vector2.ZERO
+var _layout_aplicado: bool = false
+var _foco: int = Item.VOLTAR
+var _aberta: bool = false
+var _toques: Dictionary = {}
+var _pressionado: int = -1
+
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in NOMES.size():
+		_rects.append(Rect2())
+
+
+func _ready() -> void:
+	layer = CAMADA
+	visible = false
+	_fundo = ColorRect.new()
+	_fundo.color = COR_FUNDO
+	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fundo.focus_mode = Control.FOCUS_NONE
+	add_child(_fundo)
+	_painel = _novo_panel(UiHelpers.estilo_painel())
+	add_child(_painel)
+	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
+	add_child(_titulo)
+	for i in NOMES.size():
+		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
+		add_child(moldura)
+		_molduras.append(moldura)
+		var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
+		add_child(painel)
+		var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], TAMANHO_TEXTO)
+		painel.add_child(rotulo)
+		_botao_paineis.append(painel)
+		_botao_rotulos.append(rotulo)
+	_aviso = UiHelpers.novo_label(TEXTO_AVISO, TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
+	add_child(_aviso)
+	if _layout_aplicado:
+		_posicionar()
+	_atualizar_visual()
+
+
+func _input(event: InputEvent) -> void:
+	if tratar_evento(event):
+		get_viewport().set_input_as_handled()
+
+
+# Processa um evento de entrada; devolve true se foi consumido (tela aberta consome todo toque).
+func tratar_evento(event: InputEvent) -> bool:
+	if not _aberta or entrada_suspensa:
+		return false
+	if event is InputEventScreenTouch:
+		var toque := event as InputEventScreenTouch
+		_tratar_ponteiro(toque.index, toque.pressed, toque.position)
+		return true
+	if event is InputEventScreenDrag:
+		return true
+	if event is InputEventMouseButton:
+		return _tratar_mouse(event as InputEventMouseButton)
+	if event is InputEventMouseMotion:
+		var mov := event as InputEventMouseMotion
+		return mov.device != InputEvent.DEVICE_ID_EMULATION and _toques.has(UiHelpers.DEDO_MOUSE)
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
+		return _tratar_acao(event)
+	return false
+
+
+# Posiciona os blocos (classe centro: y0 = s_top + floor((U - 396) / 2)) a partir do tamanho visivel e da safe area.
+func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
+	_tamanho = visible_size
+	_layout_aplicado = true
+	var s_top := safe.position.y
+	var s_bottom := visible_size.y - safe.end.y
+	var util := visible_size.y - s_top - s_bottom
+	var y0 := s_top + floorf((util - BLOCO_ALTURA) / 2.0)
+	_rect_titulo = Rect2(X, y0 + TITULO_Y, CONTEUDO_LARGURA, TITULO_ALTURA)
+	for i in NOMES.size():
+		_rects[i] = Rect2(X, y0 + OFFSETS_Y[i], CONTEUDO_LARGURA, BOTAO_ALTURA)
+	_rect_aviso = Rect2(X, y0 + AVISO_Y, CONTEUDO_LARGURA, AVISO_ALTURA)
+	_rect_painel = UiHelpers.rect_painel(Rect2(X, y0, CONTEUDO_LARGURA, BLOCO_ALTURA))
+	if _fundo != null:
+		_posicionar()
+		_atualizar_visual()
+
+
+func rect_titulo() -> Rect2:
+	return _rect_titulo
+
+
+func rect_apelido() -> Rect2:
+	return _rects[Item.APELIDO]
+
+
+func rect_politica() -> Rect2:
+	return _rects[Item.VER_POLITICA]
+
+
+func rect_aviso() -> Rect2:
+	return _rect_aviso
+
+
+func rect_apagar() -> Rect2:
+	return _rects[Item.APAGAR]
+
+
+func rect_voltar() -> Rect2:
+	return _rects[Item.VOLTAR]
+
+
+func rect_painel() -> Rect2:
+	return _rect_painel
+
+
+# Item com foco (enum Item).
+func foco_atual() -> int:
+	return _foco
+
+
+func esta_aberta() -> bool:
+	return _aberta
+
+
+# Item aceita acao (pele normal e dentro da ordem de foco); Voltar sempre.
+func item_habilitado(item: int) -> bool:
+	if item == Item.APELIDO:
+		return ranking_ligado
+	if item == Item.VER_POLITICA:
+		return not RankingPrivacidade.url_politica(ambiente).is_empty()
+	if item == Item.APAGAR:
+		return ranking_ligado
+	return true
+
+
+# Texto do botao sem o marcador de foco.
+func texto_item(item: int) -> String:
+	return _texto_apelido if item == Item.APELIDO else NOMES[item]
+
+
+# Texto do aviso (2 linhas).
+func texto_aviso() -> String:
+	return _aviso.text if _aviso != null else TEXTO_AVISO
+
+
+# Fixa o estado do ranking (Stage e testes): ligado e ambiente (`dev`/`emulador`/`prod`/"").
+func configurar_ranking(ligado: bool, novo_ambiente: String) -> void:
+	ranking_ligado = ligado
+	ambiente = novo_ambiente
+	_ranking_injetado = true
+	_normalizar_foco()
+	_atualizar_visual()
+
+
+# Rotulo da linha de apelido: `Apelido: <nome>` (corte em 7 + "..." acima de 10) ou `Definir apelido` com nome vazio.
+func definir_apelido(nome: String) -> void:
+	var limpo := nome.strip_edges()
+	if limpo.is_empty():
+		_texto_apelido = TEXTO_APELIDO_VAZIO
+	else:
+		if limpo.length() > APELIDO_MAX:
+			limpo = limpo.substr(0, APELIDO_CORTE) + "..."
+		_texto_apelido = PREFIXO_APELIDO + limpo
+	_atualizar_visual()
+
+
+# Abre com o foco no 1o item habilitado (ou no item pedido, se habilitado).
+func abrir(foco: int = Item.APELIDO) -> void:
+	if not _ranking_injetado:
+		ranking_ligado = RankingService.ligado
+		ambiente = RankingService.ambiente
+	_aberta = true
+	_toques.clear()
+	_pressionado = -1
+	_foco = foco if item_habilitado(foco) else _proximo_foco(foco, 1)
+	visible = true
+	_atualizar_visual()
+
+
+# Devolve o foco a um item habilitado (a Stage o usa ao fechar o dialogo de apelido).
+func focar(item: int) -> void:
+	if item_habilitado(item):
+		_foco = item
+		_atualizar_visual()
+
+
+func fechar() -> void:
+	entrada_suspensa = false
+	_aberta = false
+	_toques.clear()
+	_pressionado = -1
+	visible = false
+
+
+func _posicionar() -> void:
+	_painel.position = _rect_painel.position
+	_painel.size = _rect_painel.size
+	_fundo.position = Vector2.ZERO
+	_fundo.size = Vector2(LARGURA, _tamanho.y)
+	_titulo.position = _rect_titulo.position
+	_titulo.size = _rect_titulo.size
+	_aviso.position = _rect_aviso.position
+	_aviso.size = _rect_aviso.size
+	for i in NOMES.size():
+		var r: Rect2 = _rects[i]
+		_molduras[i].position = r.position
+		_molduras[i].size = r.size
+		_botao_paineis[i].position = r.position
+		_botao_paineis[i].size = r.size
+		_botao_rotulos[i].size = r.size
+
+
+# Proximo item habilitado a partir do atual, no passo +1 (ui_down) ou -1 (ui_up). Voltar garante ao menos um.
+func _proximo_foco(atual: int, passo: int) -> int:
+	var i := atual
+	for _n in NOMES.size():
+		i = (i + passo + NOMES.size()) % NOMES.size()
+		if item_habilitado(i):
+			return i
+	return Item.VOLTAR
+
+
+func _normalizar_foco() -> void:
+	if not item_habilitado(_foco):
+		_foco = _proximo_foco(_foco, 1)
+
+
+func _tratar_acao(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key != null and key.echo:
+		return false
+	if event.is_action_pressed("pause"):
+		voltar.emit()
+		return true
+	if event.is_action_pressed("ui_down"):
+		_mover_foco(1)
+		return true
+	if event.is_action_pressed("ui_up"):
+		_mover_foco(-1)
+		return true
+	if event.is_action_pressed("ui_accept"):
+		_acionar(_foco)
+		return true
+	return false
+
+
+# Move o foco (+1 ui_down, -1 ui_up); so toca o cue quando o item muda.
+func _mover_foco(passo: int) -> void:
+	var antes := _foco
+	_foco = _proximo_foco(_foco, passo)
+	if _foco != antes:
+		UiSfx.focus()
+	_atualizar_visual()
+
+
+# Clique de mouse esquerdo real tem a mesma arbitragem do toque; botao direito e mouse emulado nao sao da tela.
+func _tratar_mouse(mouse: InputEventMouseButton) -> bool:
+	if mouse.device == InputEvent.DEVICE_ID_EMULATION or mouse.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	_tratar_ponteiro(UiHelpers.DEDO_MOUSE, mouse.pressed, mouse.position)
+	return true
+
+
+func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
+	if pressionado:
+		var item := _item_em(pos)
+		_toques[dedo] = item
+		_pressionado = item if item != -1 and item_habilitado(item) else -1
+		_atualizar_visual()
+		return
+	var inicio: int = _toques.get(dedo, -1)
+	_toques.erase(dedo)
+	_pressionado = -1
+	_atualizar_visual()
+	if inicio != -1 and (_rects[inicio] as Rect2).has_point(pos):
+		_acionar(inicio)
+
+
+func _acionar(item: int) -> void:
+	if not item_habilitado(item):
+		return
+	if item == Item.APELIDO:
+		UiSfx.click()
+		apelido_pedido.emit()
+	elif item == Item.VER_POLITICA:
+		UiSfx.click()
+		RankingPrivacidade.abrir_politica(ambiente, abridor)
+	elif item == Item.APAGAR:
+		UiSfx.click()
+		apagar_pedido.emit()
+	else:
+		voltar.emit()
+
+
+func _item_em(pos: Vector2) -> int:
+	for i in NOMES.size():
+		if (_rects[i] as Rect2).has_point(pos):
+			return i
+	return -1
+
+
+func _atualizar_visual() -> void:
+	if _molduras.is_empty():
+		return
+	for i in NOMES.size():
+		var habilitado := item_habilitado(i)
+		var estado := "normal"
+		if not habilitado:
+			estado = "disabled"
+		elif _pressionado == i:
+			estado = "pressed"
+		_molduras[i].visible = habilitado and _foco == i
+		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
+		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + texto_item(i)
+		_botao_rotulos[i].position = Vector2(0.0, 2.0 if estado == "pressed" else 0.0)
+
+
+func _novo_panel(estilo: StyleBox) -> Panel:
+	var p := Panel.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.focus_mode = Control.FOCUS_NONE
+	p.add_theme_stylebox_override("panel", estilo)
+	return p

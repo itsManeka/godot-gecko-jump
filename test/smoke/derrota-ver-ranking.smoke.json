@@ -1,0 +1,32 @@
+{
+  "path": "index.html?seed=674&tutorial=visto",
+  "viewport": [360, 640],
+  "boot_ms": 6000,
+  "notes": "Ver ranking a partir do overlay de derrota, so por teclado: o foco abre em Jogar de novo, ArrowDown (ui_down) vai a Ver ranking e Enter (ui_accept) aciona. Ranking desligado sob automacao: a tela cai em 5.3 (Sem conexao) como em ranking.smoke.json. Voltar = clique no centro [72,46] (retangulo 24,20,96,52), de volta ao menu. A ponte nao expoe a visibilidade da tela: o roteiro prova state e prints.",
+  "steps": [
+    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "down": "Space" },
+    { "wait": 150 },
+    { "up": "Space" },
+    { "expect": { "state": "playing" }, "timeout_ms": 3000 },
+    { "down": "ArrowLeft" },
+    { "expect": { "state": "lost" }, "timeout_ms": 6000 },
+    { "up": "ArrowLeft" },
+    { "wait": 2500 },
+    { "down": "ArrowDown" },
+    { "wait": 150 },
+    { "up": "ArrowDown" },
+    { "wait": 150 },
+    { "shots": 2, "every": 200, "name": "foco-ver-ranking", "still": true },
+    { "down": "Enter" },
+    { "wait": 150 },
+    { "up": "Enter" },
+    { "wait": 500 },
+    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "shots": 2, "every": 200, "name": "ranking-offline-da-derrota", "still": true },
+    { "click": [72, 46] },
+    { "wait": 300 },
+    { "expect": { "state": "menu" }, "timeout_ms": 2000 },
+    { "shots": 2, "every": 200, "name": "menu-volta-ranking", "still": true }
+  ]
+}

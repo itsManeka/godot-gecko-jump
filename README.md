@@ -56,6 +56,8 @@ passar pelo menu. **Sair** volta ao menu. Nos modos Clássico, Puro e Contra o t
 com os pontos da partida, sem som de derrota; no Zen não grava nada. No Desafio diário não há **Reiniciar** (a tentativa
 já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
 
+Ao perder, aparece o **Fim de jogo**, com a pontuação, duas linhas sobre o envio ao ranking e três botões: **Jogar de novo** (não aparece no Desafio diário), **Ver ranking** (abre o ranking do dia) e **Menu**. A rede nunca segura os botões: se o envio demorar ou não houver conexão, o jogo segue normalmente. No Zen não há essa tela, porque a queda só devolve o gecko a uma plataforma.
+
 **Opções** (botão no menu inicial, entre Play e Last, ou no menu de pausa): volume da música e dos efeitos sonoros, de
 0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
@@ -68,6 +70,13 @@ use **Opções > Ver tutorial**.
 
 No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Cada modo tem uma ilustração
 própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
+
+O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as pílulas
+**Geral**, **Hoje** e **Semana** trocam o período (o Desafio diário mostra só **Hoje**; o Zen não tem ranking). A lista
+mostra o top 20 com a sua linha marcada como **Voce** e, se você estiver fora do top, a sua posição no rodapé. Sem rede, a
+tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, mostra a hora do próximo envio. O botão de apelido
+na tela troca o nome que aparece no ranking. Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; **Voltar**,
+`Esc` ou `P` fecham a tela.
 
 ## ⚡ Modos e Power-ups
 
@@ -179,6 +188,31 @@ GODOT_PATH=/caminho/para/Godot_v4.7.2-stable_linux.x86_64 node .verify.mjs ci
 
 No Windows, defina `GODOT_PATH` com o caminho do executavel antes de rodar o mesmo comando.
 
+### Ranking online
+
+O jogo envia pontuacoes ao ranking online (ChumGames) nos modos Classico, Puro, Contra o tempo e Desafio diario; o Zen
+e partidas com parametro de debug nunca enviam. Sem rede, a pontuacao fica numa fila local e e reenviada na proxima
+partida; a derrota e a recarga nunca esperam a rede. Decisao completa em [`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md).
+
+O ranking so liga com um arquivo local `ranking_local.cfg` na raiz do projeto (fora do git: o repositorio e publico e o
+arquivo leva a chave web do Firebase). Copie `ranking_local.cfg.example` para `ranking_local.cfg`, escolha o
+`ambiente` (`dev`, ou `emulador` so em build de debug) e preencha `api_base_url` (em `dev`, so
+`https://chumgames-dev.web.app`) e `firebase_api_key`. Sem o arquivo, ou
+com ele invalido, o ranking fica desligado e o jogo funciona normalmente. Testes, `game-bot` e smokes desligam o
+ranking sozinhos. As regras e armadilhas do ranking estao em [`architecture/ranking-online.md`](architecture/ranking-online.md).
+
+Os roteiros `ranking`, `privacidade`, `derrota-ranking` e `derrota-ver-ranking` (em `test/smoke/`) provam que a tela de
+ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Como o smoke roda
+com o ranking desligado, ele **nao** exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
+desenvolvimento, fora de automacao: com `ranking_local.cfg` em `dev`, jogue no Godot (janela) e no export web servido por
+`localhost` (outro navegador ou perfil = outra conta anonima), bata recordes nos modos Classico e Puro e confira a tela de
+ranking, o apelido, a fila offline (cortar a rede, perder uma partida, religar), o Diario ja enviado e, na Privacidade,
+**Ver politica** e **Apagar meus dados**. O backend de desenvolvimento aceita as origens `https://chumgames-dev.web.app` e
+`localhost`; a origem do itch.io entra com o ambiente de producao.
+
+Para publicar com ranking, o build de publicacao precisa gerar o `ranking_local.cfg` a partir de um secret ou variable
+do repositorio antes do `--export-release`; sem ele o jogo publicado sai com o ranking desligado.
+
 ### Jogar no celular fora de casa
 
 Para testar o export web no celular sem deploy, suba-o por um túnel HTTPS temporário. Passo a passo em
@@ -227,8 +261,8 @@ Os roteiros longos nao exigem pontuacao: conferem `playing` depois do Play e que
 derrota anterior apareca como falha de estado e nao como tela congelada. Pontuacao so e conferida no roteiro
 `retrato-pontua-1080x2772`.
 Pela mesma razao, uma rajada `"moving": true` que o runner reprova por tela congelada (com `freeze_shots` prints ou
-mais, 4 por padrao) tem de terminar ate 1500 ms depois do Play (`wait` + `(shots-1)*every`): a recarga depois de uma
-derrota so vem ~2,3 s depois do Play, e menu parado dentro da rajada vira `canvas congelado`. O teste
+mais, 4 por padrao) tem de terminar ate 1500 ms depois do Play (`wait` + `(shots-1)*every`): o overlay de derrota (tela
+parada) so abre ~2,3 s depois do Play, e tela parada dentro da rajada vira `canvas congelado`. O teste
 `test/test_smoke_roteiros.gd` confere esse orcamento.
 
 ### Versao do Godot no CI
@@ -331,6 +365,8 @@ without going through the menu. **Sair** goes back to the menu. In Classico, Pur
 records the score of the match, with no defeat sound; in Zen it records nothing. In the Desafio diario there is no
 **Reiniciar** (the attempt is already spent on Play), and **Sair** goes back to the menu without recording: the day's result stays at 0.
 
+When you lose, the **Fim de jogo** screen appears, with the score, two lines about the submission to the ranking and three buttons: **Jogar de novo** (not shown in the Desafio diario), **Ver ranking** (opens the day's ranking) and **Menu**. The network never holds the buttons: if the submission is slow or there is no connection, the game goes on. In Zen there is no such screen, because a fall only brings the gecko back to a platform.
+
 **Options** (button on the start menu, between Play and Last, or in the pause menu): music and sound effects volume,
 from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
 **Sensibilidade** (sensitivity) setting also shows up (0.5x to 2x; higher = a smaller gesture is enough). Volumes,
@@ -371,6 +407,13 @@ active, the HUD shows the icon and a bar with the time left:
 | **Segunda chance** | A single charge: if the gecko falls, it comes back instead of ending the run. |
 
 **Puro**, **Zen** and **Desafio diario** have no power-ups.
+
+The **Ranking** button (below **Opcoes** on the start menu) opens the ranking screen: the arrows change the mode and the
+**Geral**, **Hoje** and **Semana** pills change the period (Desafio diario shows only **Hoje**; Zen has no ranking). The
+list shows the top 20 with your row marked as **Voce** and, if you are outside the top, your position in the footer. With
+no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario it shows the time of
+the next submission. The nickname button on the screen changes the name shown in the ranking. With the keyboard, `↓` from
+**Opcoes** leads to **Ranking**; **Voltar**, `Esc` or `P` close the screen.
 
 ### 🚀 How to Play
 
@@ -438,9 +481,32 @@ The long scripts do not require a score: they check `playing` after Play and tha
 the fall off the edge. Before each jump burst, the long scripts also wait for `playing`, so an earlier defeat shows up
 as a state failure and not as a frozen screen. Scoring is only checked in the `retrato-pontua-1080x2772` script.
 For the same reason, a `"moving": true` burst that the runner fails as a frozen screen (`freeze_shots` screenshots or
-more, 4 by default) must end within 1500 ms of Play (`wait` + `(shots-1)*every`): the reload after a defeat only comes
-~2.3 s after Play, and a still menu inside the burst becomes `canvas congelado`. The
+more, 4 by default) must end within 1500 ms of Play (`wait` + `(shots-1)*every`): the defeat overlay (a still screen) only
+opens ~2.3 s after Play, and a still screen inside the burst becomes `canvas congelado`. The
 `test/test_smoke_roteiros.gd` test checks this budget.
+
+### Online ranking
+
+The game submits scores to the online ranking (ChumGames) in Classico, Puro, Contra o tempo and Desafio diario; Zen and
+matches with a debug parameter never submit. With no connection the score waits in a local queue and is resent on the next
+match; the defeat screen and the reload never wait for the network. Full decision in
+[`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md); rules and pitfalls in
+[`architecture/ranking-online.md`](architecture/ranking-online.md).
+
+The ranking only turns on with a local `ranking_local.cfg` file in the project root (outside git: the repository is public
+and the file carries the Firebase web key). Copy `ranking_local.cfg.example` to `ranking_local.cfg`, pick the `ambiente`
+(`dev`, or `emulador` in debug builds only) and fill in `api_base_url` (in `dev`, only `https://chumgames-dev.web.app`) and
+`firebase_api_key`. Without the file, or with an invalid one, the ranking stays off and the game works normally. Tests,
+`game-bot` and smokes turn the ranking off on their own.
+
+The `ranking`, `privacidade`, `derrota-ranking` and `derrota-ver-ranking` smoke scripts (in `test/smoke/`) prove that the
+ranking screen, the Privacy subscreen and the defeat overlay open and do not freeze with the ranking unavailable. Since the
+smoke runs with the ranking off, it does **not** exercise the network or CORS. To check the real ranking, run against the
+development backend, outside automation: with `ranking_local.cfg` on `dev`, play in Godot (window) and in the web export
+served on `localhost` (another browser or profile = another anonymous account), set records in Classico and Puro and check
+the ranking screen, the nickname, the offline queue (cut the network, lose a match, reconnect), Desafio diario already
+submitted and, in Privacy, **Ver politica** and **Apagar meus dados**. The development backend accepts the origins
+`https://chumgames-dev.web.app` and `localhost`; the itch.io origin comes with the production environment.
 
 ### 📱 Compatibility
 

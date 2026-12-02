@@ -33,6 +33,10 @@ const CTX_INICIADO: String = PartidaCtx.INICIADO
 const CTX_TEMPO: String = PartidaCtx.TEMPO
 # Disparado a cada inicio efetivo da partida (a guarda de started impede repeticao)
 signal partida_iniciada
+# f673 T3: o estado do resumo do envio ao ranking mudou (o overlay de derrota, quando aberto, relê estado e linhas)
+signal resumo_derrota_mudou
+# f673 T3 (D4): prazo so de apresentacao do `Enviando...`; passado, o resumo cai em `Na fila`. Nao cancela o envio.
+const PRAZO_RESUMO_S: float = 10.0
 # Fundo de gameplay (f559 T5, filho da Stage, criado em _ready)
 var fundo: Fundo = null
 # Nevoa reativa na base (f619 T2, filha da Stage, criada em _ready)
@@ -56,8 +60,20 @@ var touchscreen_disponivel: Callable = Callable()
 var recarregar_cena: Callable = Callable()
 var pause_overlay: PauseOverlay = null
 var pause_state: PauseState = null
+# f673 T5: overlay de derrota (layer 11, filho da Stage, criado em _ready); abre no fim da animacao de derrota
+var derrota_overlay: DerrotaOverlay = null
+# `Ver ranking` da derrota abre a tela no escopo do dia
+const ESCOPO_RANKING_DERROTA: String = "daily"
+# Uma saida do overlay por Stage: toque duplo antes da troca real de cena nao recarrega duas vezes
+var _saida_derrota_pedida: bool = false
 # Tela de Opcoes (filha da Stage, criada em _ready)
 var options_screen: OptionsScreen = null
+var privacidade_screen: PrivacidadeScreen = null
+var apagar_dialogo: ApagarDadosDialogo = null
+var apelido_dialogo: ApelidoDialogo = null
+# Botao Ranking do menu e tela de ranking (filhos da Stage, criados em _ready); a tela so abre com o jogo nao iniciado
+var ranking_botao: RankingBotao = null
+var ranking_tela: RankingTela = null
 # Botao Opcoes do menu (filho da Stage, criado em _ready) e origem da tela aberta (menu x pausa)
 var opcoes_botao: OpcoesBotao = null
 var _opcoes_do_menu: bool = false
@@ -81,7 +97,7 @@ var ultimo_estado: Dictionary = {}
 # Dificuldade da partida (DifficultyState): nasce em _ready, zera a cada Stage nova (reload da cena). Consumidores leem o snapshot
 var dificuldade: DifficultyState = null
 # Estado de power-up da partida (PowerUpState): membro da Stage, nunca de Global; nasce zerado em cada
-# Stage nova (o reload da cena em _on_animation_end recria tudo) e recebe tick junto da dificuldade
+# Stage nova (o reload da cena em _recarregar_cena_real recria tudo) e recebe tick junto da dificuldade
 var power_up_estado: PowerUpState = null
 # Gancho para os modos (f524): falso = nenhuma plataforma nasce com icone e a coleta e ignorada.
 # Padrao true; nenhum modo muda nesta feature (so o gancho).
@@ -139,6 +155,26 @@ var _limite_camera: float = 0.0
 # Relogio da partida em segundos (f524 T3): membro da Stage (nunca da regra, que e instancia reusada); nasce em 0 a cada
 # Stage nova. So corre com a partida iniciada, no delta da fisica (pausa congela a arvore; power-up nao o escala).
 var tempo_partida: float = 0.0
+# f670 T6: melhores de periodo do ranking (dia/semana por modo). Seam de teste: setado ANTES do fim da partida; null =
+# o store do caminho padrao, criado na 1a consulta da Stage (uma leitura por Stage).
+var recorde_periodo: RecordePeriodoStore = null
+# f670 T6: unix (float) das chaves de dia/semana do ranking. Seam de teste; invalido = Global.relogio_do_dia() e, sem
+# ele, o relogio do sistema.
+var relogio_ranking: Callable = Callable()
+# f673 T3: resumo do envio da partida para o overlay de derrota (em memoria; a Stage e recarregada, nada persiste).
+# `_decisao_ranking` = ultima decisao de `PoliticaEnvioRanking` ({enviar, motivo}); `_resumo_escuta` = ainda aceita o
+# sinal de envio (so depois do disparo desta partida, ate o 1o sinal valido); `_resumo_espera_s` = prazo de apresentacao.
+var _decisao_ranking: Dictionary = {}
+var _resumo_estado: int = RankingResumoDerrota.Estado.OCULTO
+var _resumo_modo: String = ""
+var _resumo_escuta: bool = false
+# f693 T2b: id do envio DESTA partida (`enviar_partida_sem_esperar`; 0 = nenhum). O resumo so aceita o sinal desse id:
+# SENT/DROPPED de item antigo da fila (flush do `_ligar`) nao leva o id e nunca fecha o resumo.
+var _id_envio_ranking: int = 0
+var _resumo_espera_s: float = 0.0
+# f673 T3b: posicao `#N hoje` do jogador (0 = sem numero) e se a consulta `get_my_rank` ainda e aguardada. So o ENVIADO usa.
+var _resumo_posicao: int = 0
+var _posicao_espera: bool = false
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
@@ -205,6 +241,14 @@ func _exit_tree() -> void:
 	Global.cor_livre = false
 	if Global.plataforma_adicionada.is_connected(_conectar_plataforma):
 		Global.plataforma_adicionada.disconnect(_conectar_plataforma)
+	if RankingService.dados_apagados.is_connected(_on_dados_apagados):
+		RankingService.dados_apagados.disconnect(_on_dados_apagados)
+	if RankingService.apelido_alterado.is_connected(_on_apelido_alterado):
+		RankingService.apelido_alterado.disconnect(_on_apelido_alterado)
+	if RankingService.envio_da_partida_concluido.is_connected(_on_envio_da_partida_concluido):
+		RankingService.envio_da_partida_concluido.disconnect(_on_envio_da_partida_concluido)
+	if RankingService.posicao_obtida.is_connected(_on_posicao_obtida):
+		RankingService.posicao_obtida.disconnect(_on_posicao_obtida)
 
 # Inicializa a tela do jogo
 func _ready():
@@ -331,6 +375,13 @@ func _ready():
 	pause_overlay.sair.connect(_sair_da_pausa)
 	pause_overlay.reiniciar.connect(_reiniciar_da_pausa)
 	add_child(pause_overlay)
+	# Overlay de derrota (layer 11): so abre em _on_animacao_derrota_terminou; as 3 saidas recarregam a Stage
+	derrota_overlay = DerrotaOverlay.new()
+	derrota_overlay.jogar_de_novo.connect(_jogar_de_novo_da_derrota)
+	derrota_overlay.ver_ranking.connect(_ver_ranking_da_derrota)
+	derrota_overlay.menu.connect(_menu_da_derrota)
+	add_child(derrota_overlay)
+	resumo_derrota_mudou.connect(_atualizar_resumo_do_overlay)
 	# Botao Opcoes do menu: filho da Stage, entao o toque nele e consumido antes do _input da Stage (nao inicia a partida)
 	opcoes_botao = OpcoesBotao.new()
 	opcoes_botao.acionado.connect(_abrir_opcoes_do_menu)
@@ -341,8 +392,15 @@ func _ready():
 	modo_botao.acionado.connect(_abrir_modos_do_menu)
 	# Ordem visual e do foco: Modo, Play, Opcoes. O foco nasce no Play: ui_up leva ao Modo, ui_down leva ao Opcoes, e cada
 	# um devolve o foco ao Play na tecla oposta
-	modo_botao.foco_alheio = opcoes_botao.tem_foco
-	opcoes_botao.foco_alheio = modo_botao.tem_foco
+	# Ranking entra na ordem depois do Opcoes (Modo, Play, Opcoes, Ranking): o foco do Ranking tambem e "alheio" aos outros
+	ranking_botao = RankingBotao.new()
+	ranking_botao.acionado.connect(_abrir_ranking_do_menu)
+	modo_botao.foco_alheio = func() -> bool: return opcoes_botao.tem_foco() or ranking_botao.tem_foco()
+	opcoes_botao.foco_alheio = func() -> bool: return modo_botao.tem_foco() or ranking_botao.tem_foco()
+	opcoes_botao.foco_adiante.connect(func() -> void: ranking_botao.focar(true))
+	ranking_botao.foco_voltou.connect(func() -> void: opcoes_botao.focar(true))
+	ranking_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
+	add_child(ranking_botao)
 	# A seta para cima (ui_up) tambem e `jump`: o ui_up que leva o foco ao Modo nao inicia a partida ate soltar a tecla
 	# (o mesmo vale para o ui_up que devolve o foco do Opcoes ao Play e para o ui_up com o foco no Modo)
 	modo_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
@@ -356,7 +414,30 @@ func _ready():
 	options_screen = OptionsScreen.new()
 	options_screen.voltar.connect(_voltar_opcoes)
 	options_screen.ver_tutorial.connect(_abrir_tutorial_revisao)
+	options_screen.privacidade.connect(_abrir_privacidade)
 	add_child(options_screen)
+	# Subtela Privacidade (camada 12) e dialogo de apagar (camada 13), ALWAYS: Privacidade fecha as Opcoes e abre a
+	# subtela; Voltar devolve as Opcoes com foco em Privacidade
+	privacidade_screen = PrivacidadeScreen.new()
+	privacidade_screen.voltar.connect(_voltar_privacidade)
+	privacidade_screen.apagar_pedido.connect(_abrir_apagar_dados)
+	privacidade_screen.apelido_pedido.connect(_abrir_apelido)
+	add_child(privacidade_screen)
+	apagar_dialogo = ApagarDadosDialogo.new()
+	add_child(apagar_dialogo)
+	# Tela de ranking (camada 12): depois da Privacidade/apagar e ANTES do dialogo de apelido, para o `_input` do dialogo
+	# (camada 14, ultimo filho) consumir primeiro
+	ranking_tela = RankingTela.new()
+	ranking_tela.voltar.connect(_voltar_ranking)
+	ranking_tela.apelido_pedido.connect(_abrir_apelido_do_ranking)
+	add_child(ranking_tela)
+	# Dialogo de apelido (camada 14): add_child DEPOIS da subtela e do apagar_dialogo, para o `_input` (ordem reversa da
+	# arvore) consumir antes deles
+	apelido_dialogo = ApelidoDialogo.new()
+	apelido_dialogo.fechado.connect(_on_apelido_fechado)
+	add_child(apelido_dialogo)
+	RankingService.dados_apagados.connect(_on_dados_apagados)
+	RankingService.apelido_alterado.connect(_on_apelido_alterado)
 	# Reabertura do tutorial (ALWAYS, camada acima de Opcoes): ultimo filho, consome todo toque antes do resto
 	tutorial_revisao = TutorialCard.new()
 	tutorial_revisao.voltar.connect(_fechar_tutorial_revisao)
@@ -374,6 +455,11 @@ func _ready():
 	if Global.iniciar_ao_nascer:
 		Global.iniciar_ao_nascer = false
 		_on_Play_button_down()
+	# f673 T5 (D6): `Ver ranking` da derrota — flag consumida uma vez, depois do bloco acima (nunca coexistem)
+	if Global.ranking_ao_nascer_modo != "":
+		var modo_ranking: String = Global.ranking_ao_nascer_modo
+		Global.ranking_ao_nascer_modo = ""
+		abrir_ranking(modo_ranking, ESCOPO_RANKING_DERROTA)
 
 # Reaplica o layout com o tamanho/safe area atuais do viewport
 func _on_viewport_size_changed() -> void:
@@ -405,6 +491,8 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_atualizar_zonas_mortas()
 	if pause_overlay != null:
 		pause_overlay.aplicar_layout(visible_size, safe)
+	if derrota_overlay != null:
+		derrota_overlay.aplicar_layout(visible_size, safe)
 	if opcoes_botao != null:
 		opcoes_botao.aplicar_layout(visible_size, safe)
 	if modo_botao != null:
@@ -413,6 +501,16 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 		modos_screen.aplicar_layout(visible_size, safe)
 	if options_screen != null:
 		options_screen.aplicar_layout(visible_size, safe)
+	if privacidade_screen != null:
+		privacidade_screen.aplicar_layout(visible_size, safe)
+	if ranking_botao != null:
+		ranking_botao.aplicar_layout(visible_size, safe)
+	if ranking_tela != null:
+		ranking_tela.aplicar_layout(visible_size, safe)
+	if apagar_dialogo != null:
+		apagar_dialogo.aplicar_layout(visible_size, safe)
+	if apelido_dialogo != null:
+		apelido_dialogo.aplicar_layout(visible_size, safe)
 	if tutorial_revisao != null:
 		tutorial_revisao.aplicar_layout(visible_size, safe)
 
@@ -475,12 +573,15 @@ func _process(delta):
 	# (a origem menu roda sem pausa: ela e fechada so pelo Voltar)
 	if options_screen != null and options_screen.esta_aberta() and not _opcoes_do_menu and not get_tree().paused:
 		options_screen.fechar()
+	if privacidade_screen != null and privacidade_screen.esta_aberta() and not _opcoes_do_menu and not get_tree().paused:
+		_fechar_privacidade_e_dialogo()
 	if _aguardar_soltar_jump and not Input.is_action_pressed("jump"):
 		_aguardar_soltar_jump = false
 	if not started and not _inicio_suspenso() and not _aguardar_soltar_jump:
 		if Input.is_action_pressed("jump"):
 			_on_Play_button_down()
 	_sincronizar_tutorial()
+	_avancar_prazo_resumo(delta)
 
 # Acumula o tempo da partida na dificuldade (DifficultyState so conta com Global.is_iniciado())
 func _physics_process(delta: float) -> void:
@@ -592,7 +693,9 @@ func _aguardar_soltar_seta() -> void:
 func _inicio_suspenso() -> bool:
 	var revisao := tutorial_revisao != null and tutorial_revisao.esta_aberto()
 	var modos := modos_screen != null and modos_screen.esta_aberta()
-	return revisao or modos or (options_screen != null and options_screen.esta_aberta())
+	var privacidade := privacidade_screen != null and privacidade_screen.esta_aberta()
+	var ranking := ranking_tela != null and ranking_tela.esta_aberta()
+	return revisao or modos or privacidade or ranking or (options_screen != null and options_screen.esta_aberta())
 
 # Acao `pause` com a arvore rodando: pausa (ignorada fora de partida ativa). Com o overlay aberto, quem escuta
 # e o proprio overlay (ALWAYS), que consome o evento antes daqui.
@@ -636,6 +739,9 @@ func _sincronizar_tutorial() -> void:
 # Pausa a arvore (Global.iniciado nao muda), cancela o toque de jogo em curso e abre o overlay — com o botao
 # Sair quando a regra do modo permite (predicado unico `permite_sair_pela_pausa()`, o mesmo da acao)
 func _pausar() -> bool:
+	# f673 T5: com o overlay de derrota aberto a arvore nunca pausa (o envio ao ranking segue rodando)
+	if derrota_overlay != null and derrota_overlay.esta_aberto():
+		return false
 	if pause_state.esta_pausado() or not pause_state.pausar():
 		return false
 	touch_controls.cancelar_tudo()
@@ -652,6 +758,7 @@ func _retomar() -> void:
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
+	_fechar_privacidade_e_dialogo()
 	_atualizar_card_partida()
 	MusicManager.definir_pausado(false)
 	_republicar_estado()
@@ -673,7 +780,7 @@ func _abrir_opcoes_da_pausa() -> void:
 # decide a visibilidade do botao). Despausa a arvore e recarrega a Stage: a nova nasce no menu (`started ==
 # false`), com o recorde so se a regra grava (f665 T3, `_encerrar_pela_pausa`) e sem som/animacao de derrota.
 # `recarregar_cena` (via `_recarregar_stage`): Callable injetavel em teste (o GUT nao pode trocar a cena do
-# proprio runner); sem injecao vale o reload real do fim da animacao de perda (`_on_animation_end`).
+# proprio runner); sem injecao vale o reload real (`_recarregar_cena_real`).
 # Sair zera a flag "iniciar ao nascer" por seguranca: sobra de recarga falha nao faz a proxima Stage nascer jogando.
 func _sair_da_pausa() -> void:
 	if not regra.permite_sair_pela_pausa():
@@ -697,26 +804,29 @@ func _reiniciar_da_pausa() -> void:
 # sem tocar o resultado do dia —, devolve a arvore, fecha overlay/opcoes e a musica e recarrega a Stage.
 func _encerrar_pela_pausa() -> void:
 	if regra.grava_recorde():
+		# f670 T6 (H1): a saida pela pausa tambem manda ao ranking, antes de gravar o recorde (so quando a regra grava)
+		_registrar_no_ranking(maxi(0, points))
 		Global.set_score(maxi(0, points))
 	pause_state.retomar()
 	pause_overlay.fechar()
 	options_screen.fechar()
+	_fechar_privacidade_e_dialogo()
 	MusicManager.definir_pausado(false)
 	_recarregar_stage()
 
 
 # f528 T5: recarga da Stage (a mesma do fim da animacao de derrota). A seam `recarregar_cena` registra o pedido
-# em teste (o GUT nao pode trocar a cena do proprio runner); sem injecao vale o reload real do `_on_animation_end`,
+# em teste (o GUT nao pode trocar a cena do proprio runner); sem injecao vale o reload real de `_recarregar_cena_real`,
 # que recria a cena e roda o _enter_tree desta Stage de novo (modo persistido + seed do dia, se for o caso).
 func _recarregar_stage() -> void:
 	if recarregar_cena.is_valid():
 		recarregar_cena.call()
 		return
-	_on_animation_end()
+	_recarregar_cena_real()
 
 # Opcoes pelo menu (so com o jogo nao iniciado): Play, Last, Best e o botao saem de cena; a arvore nao esta pausada
 func _abrir_opcoes_do_menu() -> void:
-	if started or options_screen.esta_aberta() or modos_screen.esta_aberta():
+	if started or options_screen.esta_aberta() or modos_screen.esta_aberta() or privacidade_screen.esta_aberta():
 		return
 	_opcoes_do_menu = true
 	_mostrar_menu(false)
@@ -784,6 +894,102 @@ func _voltar_opcoes() -> void:
 		return
 	pause_overlay.abrir(PauseOverlay.Botao.OPCOES)
 
+# Privacidade: Opcoes some e a subtela assume a entrada (a origem pausa x menu nao muda)
+func _abrir_privacidade() -> void:
+	options_screen.fechar()
+	privacidade_screen.definir_apelido(RankingService.apelido_local())
+	privacidade_screen.abrir()
+	_republicar_estado()
+
+# Voltar (ou Esc/P) da subtela: devolve Opcoes com foco em Privacidade
+func _voltar_privacidade() -> void:
+	UiSfx.back()
+	privacidade_screen.fechar()
+	options_screen.abrir(OptionsScreen.Item.PRIVACIDADE)
+	_republicar_estado()
+
+# Apagar meus dados: o dialogo (camada acima) fica sobre a subtela, que segue aberta por baixo
+func _abrir_apagar_dados() -> void:
+	apagar_dialogo.abrir()
+
+# Apelido: o dialogo (camada 14) fica sobre a subtela, que segue aberta por baixo sem consumir entrada
+func _abrir_apelido() -> void:
+	privacidade_screen.entrada_suspensa = true
+	apelido_dialogo.abrir(RankingService.apelido_local())
+
+# Dialogo fechado (salvo, cancelado ou fechado junto da subtela): a subtela volta a tratar entrada, o rotulo recebe o
+# apelido salvo e o foco volta ao item Apelido
+func _on_apelido_fechado(salvo: bool, nome: String) -> void:
+	privacidade_screen.entrada_suspensa = false
+	ranking_tela.entrada_suspensa = false
+	if salvo:
+		privacidade_screen.definir_apelido(nome)
+		ranking_tela.definir_apelido(nome)
+	if privacidade_screen.esta_aberta():
+		privacidade_screen.focar(PrivacidadeScreen.Item.APELIDO)
+	if ranking_tela.esta_aberta():
+		ranking_tela.focar(RankingTela.Item.APELIDO)
+
+# Apelido do servico mudou (aceito, carregado ou limpo pelo apagar dados): atualiza o rotulo da subtela e da tela de ranking
+func _on_apelido_alterado(nome: String) -> void:
+	if privacidade_screen != null:
+		privacidade_screen.definir_apelido(nome)
+	if ranking_tela != null:
+		ranking_tela.definir_apelido(nome)
+
+# Ranking pelo botao do menu: modo do menu e escopo Geral. O seletor da tela e local (nao mexe em Global.modo_jogo).
+func _abrir_ranking_do_menu() -> void:
+	abrir_ranking("", RankingTela.ESCOPO_PADRAO)
+
+# Entrada publica da tela de ranking (botao do menu e, depois, o fim da partida): so com o jogo nao iniciado e sem outra
+# tela aberta. `modo_id` vazio = modo do menu. Na entrada o apelido do servidor e pedido sem esperar (o sinal
+# `apelido_alterado` atualiza o rotulo) e, fora do Zen, sem apelido e com o ranking ligado, o dialogo abre 1x por visita.
+func abrir_ranking(modo_id: String = "", escopo: String = RankingTela.ESCOPO_PADRAO) -> void:
+	if started or ranking_tela.esta_aberta() or options_screen.esta_aberta() or modos_screen.esta_aberta():
+		return
+	if privacidade_screen.esta_aberta() or tutorial_revisao.esta_aberto():
+		return
+	if apagar_dialogo.esta_aberta():
+		return
+	if apelido_dialogo.esta_aberto():
+		return
+	_mostrar_menu(false)
+	ranking_tela.abrir(modo_id, escopo)
+	var apelido: String = RankingService.apelido_local()
+	ranking_tela.definir_apelido(apelido)
+	RankingService.carregar_apelido()
+	_republicar_estado()
+	if ranking_tela.modo_id() != "zen" and apelido.is_empty() and ranking_tela.ranking_ligado:
+		_abrir_apelido_do_ranking()
+
+# Voltar (ou pause) da tela: devolve o menu com o mesmo modo e o foco no botao Ranking
+func _voltar_ranking() -> void:
+	UiSfx.back()
+	ranking_tela.fechar()
+	_aguardar_soltar_jump = Input.is_action_pressed("jump")
+	if not started:
+		_mostrar_menu(true)
+		ranking_botao.focar(true)
+	_republicar_estado()
+
+# Apelido pela tela de ranking: o dialogo (camada 14) fica sobre ela, com a entrada da tela suspensa ate `fechado`
+func _abrir_apelido_do_ranking() -> void:
+	ranking_tela.entrada_suspensa = true
+	apelido_dialogo.abrir(RankingService.apelido_local())
+
+func _fechar_privacidade_e_dialogo() -> void:
+	if apelido_dialogo != null and apelido_dialogo.esta_aberto():
+		apelido_dialogo.fechar()
+	if apagar_dialogo != null and apagar_dialogo.esta_aberta():
+		apagar_dialogo.fechar()
+	if privacidade_screen != null:
+		privacidade_screen.fechar()
+
+# Dados do ranking apagados no servidor: o cache de periodo da Stage nao pode regravar o que foi removido
+func _on_dados_apagados() -> void:
+	if recorde_periodo != null:
+		recorde_periodo.limpar()
+
 # Ver tutorial: Opcoes some, o card da 1a partida (se aberto) fica oculto e o card reaberto assume a entrada. A origem
 # (pausa x menu) e a flag `tutorial/visto` nao mudam.
 func _abrir_tutorial_revisao() -> void:
@@ -829,9 +1035,11 @@ func _mostrar_menu(valor: bool) -> void:
 		_aplicar_ui_dia()
 		opcoes_botao.mostrar()
 		modo_botao.mostrar()
+		ranking_botao.mostrar()
 	else:
 		opcoes_botao.ocultar()
 		modo_botao.ocultar()
+		ranking_botao.ocultar()
 
 # Perda de foco da janela ou da aba pausa a partida (idempotente; fora de partida ativa _pausar ignora). Nao retoma
 # ao recuperar o foco: a retomada e do jogador, por Continuar.
@@ -947,6 +1155,9 @@ func _encerrar_partida(body) -> void:
 	stageupaudio.stop()
 	_sincronizar_tutorial()
 	loseaudio.play()
+	# f670 T6: o ranking decide com os melhores de ANTES de Global.set_score (depois, os pontos nunca batem o geral)
+	_registrar_no_ranking(points)
+	_iniciar_resumo_derrota()
 	if regra.grava_recorde():
 		Global.set_score(points)
 	# f528 T6 (D7): o resultado do dia vive no DesafioDiarioStore, sempre no DIA DA STAGE — o do inicio:
@@ -980,9 +1191,207 @@ func _store_do_dia() -> DesafioDiarioStore:
 		_store_diario = DesafioDiarioStore.new()
 	return _store_diario
 
-# Reinicia o jogo após a animação de perda
-func _on_animation_end():
+# f670 T6: decide e dispara o envio da partida ao ranking. DEVE rodar antes de Global.set_score/gravar_resultado: o
+# melhor geral e o de periodo lidos aqui sao os ANTERIORES a esta partida. Fire-and-forget: a chamada ao
+# RankingService nunca recebe `await` (a derrota/recarga nao espera a rede; a corrotina vive no autoload). Partida de
+# debug nunca envia nem toca os melhores de periodo (H4); so Classico/Puro/Tempo os mantem.
+# Diario: `ja_enviado_hoje()` e lido aqui, mas a marcacao so vem depois da resposta do envio adiado. Sem corrida real:
+# o Diario tem 1 tentativa por dia (DesafioDiarioStore), entao nao ha 2a partida do dia antes da resposta.
+func _registrar_no_ranking(pontos_brutos: int) -> void:
+	_id_envio_ranking = 0
+	var pontos: int = maxi(0, pontos_brutos)
+	var modo_id: StringName = Global.get_modo_jogo()
+	var debug: bool = Global.partida_de_debug()
+	var de_periodo: bool = (
+		modo_id == GameModes.ID_CLASSICO or modo_id == GameModes.ID_PURO or modo_id == GameModes.ID_TEMPO
+	)
+	var melhor_geral: int = Global.get_best_score()
+	var chave_dia: String = ""
+	var chave_semana: String = ""
+	var melhor_dia: int = 0
+	var melhor_semana: int = 0
+	if de_periodo:
+		var unix: float = _unix_do_ranking()
+		chave_dia = RankingPeriodo.chave_dia(unix)
+		chave_semana = RankingPeriodo.chave_semana(unix)
+		var store: RecordePeriodoStore = _store_recorde_periodo()
+		melhor_dia = store.melhor_do_dia(String(modo_id), chave_dia)
+		melhor_semana = store.melhor_da_semana(String(modo_id), chave_semana)
+	var decisao: Dictionary = PoliticaEnvioRanking.decide(
+		modo_id, pontos, melhor_geral, melhor_dia, melhor_semana, debug, RankingService.ja_enviado_hoje()
+	)
+	_decisao_ranking = decisao
+	if de_periodo and not debug and pontos > 0:
+		_store_recorde_periodo().registrar(String(modo_id), chave_dia, chave_semana, pontos)
+	if not bool(decisao["enviar"]):
+		return
+	var duracao_ms: int = roundi(tempo_partida * 1000.0)
+	# Diario: o dia que a Stage guardou ao nascer (o da seed) e o dia marcado como enviado, nunca o do envio
+	var dia_da_partida: int = _dia_da_stage if modo_id == GameModes.ID_DIARIO else -1
+	_id_envio_ranking = RankingService.enviar_partida_sem_esperar(
+		String(modo_id), pontos, duracao_ms, _seed_do_ranking(modo_id), dia_da_partida
+	)
+
+
+# f670 T6: seed enviada. Diario: o dia UTC que ESTA Stage guardou ao nascer (nunca o dia vigente na recarga); os
+# demais modos: a seed da partida validada (null = sem seed, a regra comum).
+func _seed_do_ranking(modo_id: StringName) -> Variant:
+	if modo_id == GameModes.ID_DIARIO:
+		return SeedPartida.validar(_dia_da_stage)
+	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
+	if scroll_level == null:
+		return null
+	return SeedPartida.validar(scroll_level.semente)
+
+
+# f673 T3: resumo do envio para o overlay. Estado atual e as 2 linhas (consultados pelo overlay e pelos testes).
+func resumo_derrota_estado() -> int:
+	return _resumo_estado
+
+
+func resumo_derrota_linhas() -> Array[String]:
+	return RankingResumoDerrota.linhas(_resumo_estado, _resumo_modo, _resumo_posicao)
+
+
+# Chamado no `_encerrar_partida`, logo depois de `_registrar_no_ranking` (que guardou a decisao e deixou o envio
+# deferido). Servico desligado ou `enviar == false` resolvem na hora; so o envio de fato disparado espera o sinal
+# (ate `PRAZO_RESUMO_S` como apresentacao). O sinal so e ouvido a partir daqui: o emitido antes do disparo e ignorado.
+func _iniciar_resumo_derrota() -> void:
+	_resumo_modo = String(Global.get_modo_jogo())
+	_resumo_espera_s = 0.0
+	_resumo_posicao = 0
+	_posicao_espera = false
+	var enviar: bool = bool(_decisao_ranking.get("enviar", false))
+	var motivo: String = String(_decisao_ranking.get("motivo", ""))
+	var inicial: int = RankingResumoDerrota.estado(
+		RankingService.ligado, enviar, motivo, RankingResumoDerrota.NAO_CHEGOU, ""
+	)
+	_resumo_escuta = RankingService.ligado and enviar and _id_envio_ranking > 0
+	if _resumo_escuta and not RankingService.envio_da_partida_concluido.is_connected(_on_envio_da_partida_concluido):
+		RankingService.envio_da_partida_concluido.connect(_on_envio_da_partida_concluido)
+	_definir_resumo(inicial)
+
+
+# f693 T2b: desfecho do envio DESTA partida. Outro id (outra partida, outro modo, item antigo da fila, que nem tem id) ou
+# fora da escuta (depois do 1o sinal valido) e ignorado; o `codigo` vem no proprio sinal.
+func _on_envio_da_partida_concluido(id_partida: int, estado_envio: int, codigo: String) -> void:
+	if not _resumo_escuta or id_partida != _id_envio_ranking:
+		return
+	_resumo_escuta = false
+	_definir_resumo(RankingResumoDerrota.estado(true, true, "", estado_envio, codigo))
+	if _resumo_estado == RankingResumoDerrota.Estado.ENVIADO:
+		_pedir_posicao()
+
+
+# f673 T3b (D1 = A): depois do SENT desta partida, 1 consulta `get_my_rank(modo, "daily")` em segundo plano. Nunca `await`
+# aqui (botao e fluxo de derrota seguem livres); a resposta so muda o texto da linha 1 pelo sinal `posicao_obtida`.
+func _pedir_posicao() -> void:
+	_posicao_espera = true
+	if not RankingService.posicao_obtida.is_connected(_on_posicao_obtida):
+		RankingService.posicao_obtida.connect(_on_posicao_obtida)
+	RankingService.consultar_posicao_sem_esperar(_resumo_modo, ESCOPO_RANKING_DERROTA)
+
+
+# Posicao de outro modo, sem consulta pendente ou ja resolvida e ignorada; o ENVIADO e o unico estado que mostra numero.
+func _on_posicao_obtida(modo_id: String, posicao: int) -> void:
+	if not _posicao_espera or modo_id != _resumo_modo or posicao <= 0:
+		return
+	_posicao_espera = false
+	if _resumo_estado != RankingResumoDerrota.Estado.ENVIADO or posicao == _resumo_posicao:
+		return
+	_resumo_posicao = posicao
+	resumo_derrota_mudou.emit()
+
+
+# Prazo de apresentacao (D4): sem sinal em `PRAZO_RESUMO_S` o `Enviando...` cai em `Na fila`; a escuta segue aberta, entao
+# um SENT/DROPPED tardio ainda atualiza. `delta` vem do `_process` (testes injetam o tempo simulado).
+func _avancar_prazo_resumo(delta: float) -> void:
+	if not _resumo_escuta or _resumo_estado != RankingResumoDerrota.Estado.ENVIANDO:
+		return
+	_resumo_espera_s += delta
+	if _resumo_espera_s >= PRAZO_RESUMO_S:
+		_definir_resumo(RankingResumoDerrota.Estado.NA_FILA)
+
+
+func _definir_resumo(estado: int) -> void:
+	if estado == _resumo_estado:
+		return
+	_resumo_estado = estado
+	resumo_derrota_mudou.emit()
+
+
+func _unix_do_ranking() -> float:
+	if relogio_ranking.is_valid():
+		return float(relogio_ranking.call())
+	var relogio_do_dia: Callable = Global.relogio_do_dia()
+	if relogio_do_dia.is_valid():
+		return float(relogio_do_dia.call())
+	return Time.get_unix_time_from_system()
+
+
+func _store_recorde_periodo() -> RecordePeriodoStore:
+	if recorde_periodo == null:
+		recorde_periodo = RecordePeriodoStore.new()
+	return recorde_periodo
+
+
+# Recarga real da Stage (troca de cena). Fallback de `_recarregar_stage`; a track da animacao de derrota NAO a chama.
+func _recarregar_cena_real() -> void:
 	get_tree().change_scene_to_file("res://scenes/Stage.tscn")
+
+
+# Method track no fim de `lose_animation` (1,5 s): a derrota nao recarrega mais a cena sozinha. No Zen (sem derrota)
+# nada acontece. O estado publicado segue `lost` (`_encerrar_partida`).
+func _on_animacao_derrota_terminou() -> void:
+	if regra.reposiciona_ao_cair():
+		return
+	_abrir_derrota_overlay()
+
+
+# f673 T5 (D2): abre o overlay sem pausar a arvore (pausaria os timers do envio) e congela o mundo atras dele pelo gate
+# `Global.set_iniciado(false)`, que scroll, geracao de linhas e Player ja respeitam. O estado publicado segue `lost`.
+func _abrir_derrota_overlay() -> void:
+	if derrota_overlay == null or derrota_overlay.esta_aberto():
+		return
+	_congelar_mundo(true)
+	derrota_overlay.definir_permite_jogar_de_novo(regra.permite_reiniciar_pela_pausa())
+	derrota_overlay.definir_pontos(str(maxi(points, 0)))
+	_atualizar_resumo_do_overlay()
+	derrota_overlay.abrir()
+
+
+func _congelar_mundo(congelar: bool) -> void:
+	Global.set_iniciado(not congelar)
+
+
+# Empurra as 2 linhas do estado atual do resumo (abertura e cada mudanca do estado do envio)
+func _atualizar_resumo_do_overlay() -> void:
+	if derrota_overlay != null:
+		derrota_overlay.definir_resumo(resumo_derrota_linhas())
+
+
+# Saidas do overlay: cada uma ajusta as flags de Global e recarrega a Stage 1x pela seam `_recarregar_stage`
+func _jogar_de_novo_da_derrota() -> void:
+	_sair_da_derrota(true, "")
+
+
+func _ver_ranking_da_derrota() -> void:
+	_sair_da_derrota(false, String(Global.get_modo_jogo()))
+
+
+func _menu_da_derrota() -> void:
+	_sair_da_derrota(false, "")
+
+
+# Corpo unico das 3 saidas: guarda de reentrada (1 saida por Stage) + flags de Global + recarga 1x
+# Unica escrita de Global.iniciar_ao_nascer / ranking_ao_nascer_modo na derrota
+func _sair_da_derrota(iniciar: bool, ranking_modo: String) -> void:
+	if _saida_derrota_pedida:
+		return
+	_saida_derrota_pedida = true
+	Global.iniciar_ao_nascer = iniciar
+	Global.ranking_ao_nascer_modo = ranking_modo
+	_recarregar_stage()
 
 # Callback para quando o jogador ganha um ponto
 func _on_player_add_point():
