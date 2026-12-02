@@ -17,7 +17,7 @@
     { "wait": 150 },
     { "up": "ArrowDown" },
     { "wait": 150 },
-    { "shots": 1, "name": "foco-ver-ranking", "still": true },
+    { "shots": 2, "every": 200, "name": "foco-ver-ranking", "still": true },
     { "down": "Enter" },
     { "wait": 150 },
     { "up": "Enter" },
