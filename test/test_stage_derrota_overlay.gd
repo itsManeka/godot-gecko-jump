@@ -121,6 +121,43 @@ func test_c1402_cada_saida_ajusta_a_flag_e_recarrega_uma_vez() -> void:
 	assert_eq(recargas.size(), 1, "C1402: segunda saida na mesma Stage nao recarrega de novo")
 
 
+func test_c1411_jogar_de_novo_passa_iniciar_true_e_modo_vazio_ao_helper() -> void:
+	var recargas: Array = []
+	var stage := _stage_derrotada(GameModes.ID_CLASSICO, recargas)
+	stage.derrota_overlay.jogar_de_novo.emit()
+	assert_true(Global.iniciar_ao_nascer, "C1411: Jogar de novo passa iniciar=true ao helper")
+	assert_eq(Global.ranking_ao_nascer_modo, "", "C1411: Jogar de novo passa o modo vazio ao helper")
+	assert_eq(recargas.size(), 1, "C1411: Jogar de novo recarrega 1 vez")
+
+
+func test_c1412_ver_ranking_passa_iniciar_false_e_o_modo_atual_ao_helper() -> void:
+	var recargas: Array = []
+	var stage := _stage_derrotada(GameModes.ID_PURO, recargas)
+	stage.derrota_overlay.ver_ranking.emit()
+	assert_false(Global.iniciar_ao_nascer, "C1412: Ver ranking passa iniciar=false ao helper")
+	assert_eq(Global.ranking_ao_nascer_modo, "puro", "C1412: Ver ranking passa o modo atual ao helper")
+	assert_eq(recargas.size(), 1, "C1412: Ver ranking recarrega 1 vez")
+
+
+func test_c1413_menu_passa_iniciar_false_e_modo_vazio_ao_helper() -> void:
+	var recargas: Array = []
+	var stage := _stage_derrotada(GameModes.ID_CLASSICO, recargas)
+	Global.iniciar_ao_nascer = true
+	stage.derrota_overlay.menu.emit()
+	assert_false(Global.iniciar_ao_nascer, "C1413: Menu passa iniciar=false ao helper")
+	assert_eq(Global.ranking_ao_nascer_modo, "", "C1413: Menu passa o modo vazio ao helper")
+	assert_eq(recargas.size(), 1, "C1413: Menu recarrega 1 vez")
+
+
+func test_c1414_guarda_de_reentrada_do_helper_recarrega_uma_vez() -> void:
+	var recargas: Array = []
+	var stage := _stage_derrotada(GameModes.ID_CLASSICO, recargas)
+	stage.derrota_overlay.menu.emit()
+	stage.derrota_overlay.jogar_de_novo.emit()
+	stage.derrota_overlay.ver_ranking.emit()
+	assert_eq(recargas.size(), 1, "C1414: segunda e terceira saidas na mesma Stage nao recarregam de novo")
+
+
 func test_c1403_stage_nova_com_a_flag_abre_o_ranking_do_dia_e_zera() -> void:
 	Global.ranking_ao_nascer_modo = "classico"
 	var com_flag := _stage(GameModes.ID_CLASSICO, true)

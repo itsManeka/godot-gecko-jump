@@ -847,3 +847,99 @@ func test_c1296_nenhuma_chamada_do_apelido_gera_push_error_nem_timer() -> void:
 	assert_eq(await desligado.definir_apelido("Ana"), RankingApelido.ResultadoApelido.DESLIGADO, "C1296: desligado")
 	assert_eq(_timers(), antes, "C1296: nenhum Timer proprio")
 	assert_push_error_count(0, "C1296: nenhum push_error em nenhum dos casos")
+
+
+# ---- f693 T2: envio_da_partida_concluido (desfecho atribuido a UMA partida) ----
+
+
+# Duplo que responde ao POST de score com `status_score` (signUp sempre 200).
+class DuploEstado:
+	extends ChumGamesHttp
+	var status_score: int = 200
+	var chamadas: Array[Dictionary] = []
+
+	func request(
+		method: String, url: String, headers: PackedStringArray, body: String
+	) -> ChumGamesHttpResponse:
+		chamadas.append({"method": method, "url": url, "headers": headers, "body": body})
+		if url.contains("accounts:signUp"):
+			var sessao := {"idToken": "tk", "refreshToken": "rt", "localId": "uid-teste", "expiresIn": "3600"}
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		return ChumGamesHttpResponse.from_status(status_score, JSON.stringify({"data": {}}))
+
+
+func _servico_com_duplo(duplo: ChumGamesHttp) -> Node:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_true(servico.usar(_config(), duplo, _caminhos()), "config valida liga")
+	return servico
+
+
+func _ouvir_partida(servico: Node) -> Array:
+	var recebidos: Array = []
+	servico.envio_da_partida_concluido.connect(
+		func(id: int, estado: int, codigo: String) -> void: recebidos.append([id, estado, codigo])
+	)
+	return recebidos
+
+
+func test_c1415_sem_esperar_devolve_id_distinto_por_chamada_e_o_sinal_traz_o_id_da_propria_chamada() -> void:
+	var servico := _servico_com_duplo(DuploEstado.new())
+	var recebidos := _ouvir_partida(servico)
+	var id_a: int = servico.enviar_partida_sem_esperar("classico", 5, 1000, 1)
+	var id_b: int = servico.enviar_partida_sem_esperar("puro", 6, 1000, 2)
+	assert_ne(id_a, id_b, "C1415: 2 chamadas seguidas devolvem ids diferentes")
+	await wait_until(func() -> bool: return recebidos.size() >= 2, 5.0)
+	assert_eq(recebidos.size(), 2, "C1415: 1 sinal por chamada")
+	var ids: Array = recebidos.map(func(r: Array) -> int: return r[0])
+	ids.sort()
+	var esperados: Array = [id_a, id_b]
+	esperados.sort()
+	assert_eq(ids, esperados, "C1415: cada sinal traz o id devolvido a sua chamada")
+
+
+func test_c1415_o_sinal_de_cada_chamada_traz_o_id_correspondente_e_nao_o_da_outra() -> void:
+	var servico := _servico_com_duplo(DuploEstado.new())
+	var recebidos := _ouvir_partida(servico)
+	var id_a: int = servico.enviar_partida_sem_esperar("classico", 5, 1000, 1)
+	await wait_until(func() -> bool: return recebidos.size() >= 1, 5.0)
+	assert_eq(recebidos[0][0], id_a, "C1415: o 1o sinal e o id da 1a chamada")
+	var id_b: int = servico.enviar_partida_sem_esperar("classico", 7, 1000, 1)
+	await wait_until(func() -> bool: return recebidos.size() >= 2, 5.0)
+	assert_eq(recebidos[1][0], id_b, "C1415: o 2o sinal e o id da 2a chamada")
+	assert_ne(recebidos[0][0], recebidos[1][0], "C1415: ids diferentes entre os sinais")
+
+
+func test_c1416_sent_dropped_e_erro_chegam_ao_sinal_com_o_estado_certo_e_codigo_so_em_erro() -> void:
+	var duplo := DuploEstado.new()
+	var servico := _servico_com_duplo(duplo)
+	var recebidos := _ouvir_partida(servico)
+	await servico.enviar_partida("classico", 5, 1000, 1, -1, 11)
+	assert_eq(recebidos, [[11, int(ChumGamesClient.SubmitState.SENT), ""]], "C1416: SENT com codigo vazio")
+	recebidos.clear()
+	duplo.status_score = 404
+	await servico.enviar_partida("puro", 5, 1000, 1, -1, 12)
+	assert_eq(recebidos, [[12, int(ChumGamesClient.SubmitState.DROPPED), ""]], "C1416: DROPPED com codigo vazio")
+	recebidos.clear()
+	await servico.enviar_partida("", 5, 1000, 1, -1, 13)
+	assert_eq(recebidos.size(), 1, "C1416: ERROR emite 1 sinal")
+	assert_eq(recebidos[0][0], 13, "C1416: ERROR com o id da chamada")
+	assert_eq(recebidos[0][1], int(ChumGamesClient.SubmitState.ERROR), "C1416: estado ERROR")
+	assert_ne(recebidos[0][2], "", "C1416: ERROR leva o error_code")
+
+
+func test_c1416_queued_chega_ao_sinal_com_codigo_vazio() -> void:
+	var duplo := DuploHttp.new()
+	duplo.modo = "offline"
+	var servico := _servico_com_duplo(duplo)
+	var recebidos := _ouvir_partida(servico)
+	await servico.enviar_partida("classico", 5, 1000, 1, -1, 21)
+	assert_eq(recebidos, [[21, int(ChumGamesClient.SubmitState.QUEUED), ""]], "C1416: QUEUED com codigo vazio")
+
+
+func test_c1417_desligado_emite_erro_not_configured_com_o_id_da_chamada_sem_escuta_ligada() -> void:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_false(servico.ligado, "servico desligado")
+	var recebidos := _ouvir_partida(servico)
+	var id: int = servico.enviar_partida_sem_esperar("classico", 5, 1000, 1)
+	await wait_until(func() -> bool: return recebidos.size() >= 1, 5.0)
+	assert_eq(recebidos, [[id, int(ChumGamesClient.SubmitState.ERROR), "NOT_CONFIGURED"]], "C1417: ERROR/NOT_CONFIGURED com o id da chamada")

@@ -1368,29 +1368,24 @@ func _atualizar_resumo_do_overlay() -> void:
 
 # Saidas do overlay: cada uma ajusta as flags de Global e recarrega a Stage 1x pela seam `_recarregar_stage`
 func _jogar_de_novo_da_derrota() -> void:
-	if _saida_derrota_pedida:
-		return
-	_saida_derrota_pedida = true
-	Global.ranking_ao_nascer_modo = ""
-	Global.iniciar_ao_nascer = true
-	_recarregar_stage()
+	_sair_da_derrota(true, "")
 
 
 func _ver_ranking_da_derrota() -> void:
-	if _saida_derrota_pedida:
-		return
-	_saida_derrota_pedida = true
-	Global.iniciar_ao_nascer = false
-	Global.ranking_ao_nascer_modo = String(Global.get_modo_jogo())
-	_recarregar_stage()
+	_sair_da_derrota(false, String(Global.get_modo_jogo()))
 
 
 func _menu_da_derrota() -> void:
+	_sair_da_derrota(false, "")
+
+
+# Corpo unico das 3 saidas: guarda de reentrada (1 saida por Stage) + flags de Global + recarga 1x
+func _sair_da_derrota(iniciar: bool, ranking_modo: String) -> void:
 	if _saida_derrota_pedida:
 		return
 	_saida_derrota_pedida = true
-	Global.iniciar_ao_nascer = false
-	Global.ranking_ao_nascer_modo = ""
+	Global.iniciar_ao_nascer = iniciar
+	Global.ranking_ao_nascer_modo = ranking_modo
 	_recarregar_stage()
 
 # Callback para quando o jogador ganha um ponto

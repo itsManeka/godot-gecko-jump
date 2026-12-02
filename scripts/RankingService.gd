@@ -8,6 +8,10 @@ extends Node
 # `estado` = `ChumGamesClient.SubmitState` (SENT, QUEUED, DROPPED, ERROR); `modo_id` do envio.
 signal envio_concluido(estado: int, modo_id: String)
 
+# f693 T2: desfecho do envio de UMA partida, identificada pelo id que `enviar_partida_sem_esperar` devolveu (SENT,
+# QUEUED, DROPPED e ERROR; desligado = ERROR/NOT_CONFIGURED). `codigo` = `error_code` so em ERROR.
+signal envio_da_partida_concluido(id_partida: int, estado: int, codigo: String)
+
 # f673 T3b: posicao do jogador no escopo pedido (`get_my_rank`), so emitida com posicao > 0 (erro, timeout, `data` nula
 # e resposta sem rank nao emitem nada: quem ouve segue sem numero).
 signal posicao_obtida(modo_id: String, posicao: int)
@@ -53,6 +57,8 @@ var ultimo_codigo_erro: String = ""
 var ready_concluido: bool = false
 # Contador de apagares bem-sucedidos: `definir_apelido`/`carregar_apelido` em voo descartam a resposta se ele mudou.
 var _geracao_apagado: int = 0
+# Ultimo id entregue por `enviar_partida_sem_esperar` (1, 2, ...; 0 = chamada direta sem id).
+var _ultimo_id_partida: int = 0
 
 
 func _ready() -> void:
@@ -75,15 +81,18 @@ func usar(config: ChumGamesConfig, http_duplo: ChumGamesHttp = null, caminhos: D
 # Envia a partida ao ranking. Desligado = Result `NOT_CONFIGURED` (estado ERROR) sem excecao. Quem nao quer esperar
 # chama sem `await` (fire-and-forget): a derrota nunca depende da rede.
 func enviar_partida(
-	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1
+	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1, id_partida: int = 0
 ) -> ChumGamesClient.Result:
 	if not ligado:
-		return _nao_configurado()
+		var desligado := _nao_configurado()
+		envio_da_partida_concluido.emit(id_partida, int(desligado.state), desligado.error_code)
+		return desligado
 	# Dia marcado: o dia da partida (Diario: o da Stage, o mesmo da seed) quando informado; senao o do envio, capturado
 	# antes da rede (a resposta pode chegar depois da virada do dia UTC).
 	var dia_do_envio: int = dia_da_partida if dia_da_partida >= 0 else _dia_atual()
 	var resultado: ChumGamesClient.Result = await ChumGames.submit_score(modo_id, pontos, duration_ms, seed)
 	_emitir_se_enfileirado_ou_erro(resultado, modo_id)
+	_emitir_da_partida(resultado, id_partida)
 	# Diario: so envio aceito (SENT ou QUEUED, que o addon reenvia) marca o dia; DROPPED e ERROR liberam outra tentativa.
 	if modo_id == String(GameModes.ID_DIARIO) and pontos > 0 and resultado != null:
 		if resultado.state == ChumGamesClient.SubmitState.SENT or resultado.state == ChumGamesClient.SubmitState.QUEUED:
@@ -96,8 +105,11 @@ func enviar_partida(
 # dentro do motor, sem chamador a esperar o resultado.
 func enviar_partida_sem_esperar(
 	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1
-) -> void:
-	enviar_partida.call_deferred(modo_id, pontos, duration_ms, seed, dia_da_partida)
+) -> int:
+	_ultimo_id_partida += 1
+	var id_partida: int = _ultimo_id_partida
+	enviar_partida.call_deferred(modo_id, pontos, duration_ms, seed, dia_da_partida, id_partida)
+	return id_partida
 
 
 # f673 T3b: le a posicao do jogador (`GET` de `get_my_rank` pelo addon) e a anuncia por `posicao_obtida`. Desligado = 0
@@ -283,6 +295,15 @@ func _emitir_se_enfileirado_ou_erro(resultado: ChumGamesClient.Result, modo_id: 
 		# f673 T3: o sinal nao carrega o codigo; quem o ouve (resumo da derrota) le `ultimo_codigo_erro` no mesmo tick
 		ultimo_codigo_erro = resultado.error_code if resultado.state == ChumGamesClient.SubmitState.ERROR else ""
 		envio_concluido.emit(int(resultado.state), modo_id)
+
+
+# f693 T2: desfecho do envio DESTA chamada (o `Result` do `await`), com o id devolvido por `enviar_partida_sem_esperar`.
+# `codigo` = `error_code` so em ERROR; "" nos demais. Resultado nulo nao emite (a Stage segue em ENVIANDO).
+func _emitir_da_partida(resultado: ChumGamesClient.Result, id_partida: int) -> void:
+	if resultado == null:
+		return
+	var codigo: String = resultado.error_code if resultado.state == ChumGamesClient.SubmitState.ERROR else ""
+	envio_da_partida_concluido.emit(id_partida, int(resultado.state), codigo)
 
 
 func _on_score_flushed(_game_id: String, modo_id: String, _pontos: int) -> void:
