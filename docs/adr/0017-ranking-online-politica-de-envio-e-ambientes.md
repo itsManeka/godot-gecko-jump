@@ -31,6 +31,14 @@ A derrota e a recarga da cena nunca podem esperar a rede.
   partir de um secret/variable do repo antes do `--export-release`. A chave web do Firebase vai em claro no `.pck`
   publicado: e publica por desenho, nao e segredo. A protecao real sao as restricoes da chave no console do Firebase
   (referrer e APIs) e a plausibilidade validada pelo servidor; o git so a mantem fora do repo publico.
+- **Fim da partida:** a derrota abre o overlay de fim de jogo com o resumo do estado do envio e nunca espera a rede: os
+  botoes seguem acionaveis com o envio pendente, desligado ou sem conexao. Depois da derrota, a Stage so recarrega por
+  uma saida do overlay (Jogar de novo, Ver ranking ou Menu); nao ha recarga automatica. O overlay so abre no fim da
+  animacao de queda e nao pausa a arvore (pausar pararia os timers do envio): o mundo congela pelo gate de iniciado.
+  Com ranking desligado ou modo que nao envia, o resumo fica oculto. A posicao `#N hoje` vem de uma segunda leitura em
+  segundo plano depois do envio aceito; falha ou demora deixa a linha sem numero e nunca segura botao. O prazo de 10 s
+  do `Enviando...` e so de apresentacao: passado, o resumo cai em `Na fila`, sem cancelar o envio, e um sinal tardio
+  ainda atualiza o texto. `Ver ranking` passa pela flag de `Global` consumida pela Stage nova.
 - **Desligamento automatico:** execucao sob GUT, headless, `game-bot` (variavel `GAME_BOT_SPEC`) ou navegador
   automatizado (`navigator.webdriver`) desliga o servico antes de ler o arquivo de config.
 

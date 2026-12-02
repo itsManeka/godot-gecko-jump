@@ -68,7 +68,12 @@ sozinho ao entrar nela sem apelido (com ranking ligado, fora do Zen).
 
 Tela de ranking: botao Ranking no slot reservado do menu (abaixo de Opcoes), top 20 por modo e periodo (Geral, Hoje,
 Semana), posicao do jogador e estados carregando, sem conexao, erro, vazio, Zen e Diario ja enviado (com a hora local do
-proximo envio). Fica para a proxima entrega do E5 o `Ver ranking` no overlay de derrota.
+proximo envio). O overlay de derrota tem `Ver ranking`, que recarrega a Stage e abre a tela de ranking do dia.
+
+Overlay de derrota: ao fim da animacao de queda abre o fim de jogo, com a pontuacao, duas linhas com o estado do envio
+ao ranking e os botoes `Jogar de novo`, `Ver ranking` e `Menu`. No Diario nao ha `Jogar de novo`; no Zen nao ha overlay.
+A rede nunca bloqueia um botao. A recarga automatica da cena deixou de existir: depois da derrota, so uma saida do
+overlay recarrega a Stage. Decisao completa na [ADR 0017](adr/0017-ranking-online-politica-de-envio-e-ambientes.md).
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
 intermitente por sorteio da partida).

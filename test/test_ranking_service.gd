@@ -34,6 +34,8 @@ class DuploHttp:
 		if url.contains("accounts:signUp"):
 			var sessao := {"idToken": "tk", "refreshToken": "rt", "localId": "uid-teste", "expiresIn": "3600"}
 			return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		if modo == "rank12":
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify({"data": {"rank": 12, "score": 40}}))
 		return ChumGamesHttpResponse.from_status(200, JSON.stringify({"data": {}}))
 
 
@@ -175,6 +177,22 @@ func test_enviar_partida_chega_ao_duplo_com_modo_pontos_duracao_e_seed() -> void
 	assert_eq(int(corpo.get("score")), 7, "score do envio")
 	assert_eq(int(corpo.get("durationMs")), 4321, "durationMs do envio")
 	assert_eq(int(corpo.get("seed")), 99, "seed do envio")
+
+
+func test_consultar_posicao_emite_a_posicao_do_servidor_e_desligado_devolve_zero_sem_rede() -> void:
+	var duplo := DuploHttp.new()
+	duplo.modo = "rank12"
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_eq(await servico.consultar_posicao("classico", "daily"), 0, "desligado: posicao 0")
+	assert_true(servico.usar(_config(), duplo, _caminhos()), "config valida liga")
+	var recebidos: Array = []
+	servico.posicao_obtida.connect(func(modo: String, posicao: int) -> void: recebidos.append([modo, posicao]))
+	var posicao: int = await servico.consultar_posicao("classico", "daily")
+	assert_eq(posicao, 12, "resposta com rank 12 devolve 12")
+	assert_eq(recebidos, [["classico", 12]], "posicao_obtida emitida 1 vez com modo e posicao")
+	duplo.modo = "ok"
+	assert_eq(await servico.consultar_posicao("classico", "daily"), 0, "resposta sem rank devolve 0")
+	assert_eq(recebidos.size(), 1, "sem posicao nao emite o sinal")
 
 
 func test_ready_nao_espera_a_rede_e_dispara_flush_uma_vez() -> void:

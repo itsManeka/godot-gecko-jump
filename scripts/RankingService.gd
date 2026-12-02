@@ -8,6 +8,10 @@ extends Node
 # `estado` = `ChumGamesClient.SubmitState` (SENT, QUEUED, DROPPED, ERROR); `modo_id` do envio.
 signal envio_concluido(estado: int, modo_id: String)
 
+# f673 T3b: posicao do jogador no escopo pedido (`get_my_rank`), so emitida com posicao > 0 (erro, timeout, `data` nula
+# e resposta sem rank nao emitem nada: quem ouve segue sem numero).
+signal posicao_obtida(modo_id: String, posicao: int)
+
 # O apagar dos dados do ranking terminou com sucesso no servidor e o local do jogo ja foi limpo (a Stage descarta o
 # cache de periodo).
 signal dados_apagados
@@ -94,6 +98,23 @@ func enviar_partida_sem_esperar(
 	modo_id: String, pontos: int, duration_ms: int, seed: Variant = null, dia_da_partida: int = -1
 ) -> void:
 	enviar_partida.call_deferred(modo_id, pontos, duration_ms, seed, dia_da_partida)
+
+
+# f673 T3b: le a posicao do jogador (`GET` de `get_my_rank` pelo addon) e a anuncia por `posicao_obtida`. Desligado = 0
+# sem tocar addon, disco ou rede. Sem timer proprio (prazo = o do transporte) e sem `push_error`.
+func consultar_posicao(modo_id: String, escopo: String = "daily") -> int:
+	if not ligado:
+		return 0
+	var resultado: ChumGamesClient.Result = await ChumGames.get_my_rank(modo_id, escopo)
+	var posicao: int = RankingTelaDados.rank_do_jogador(resultado)
+	if posicao > 0:
+		posicao_obtida.emit(modo_id, posicao)
+	return posicao
+
+
+# Fire-and-forget (mesmo motivo de `enviar_partida_sem_esperar`): a Stage nunca espera a rede da posicao.
+func consultar_posicao_sem_esperar(modo_id: String, escopo: String = "daily") -> void:
+	consultar_posicao.call_deferred(modo_id, escopo)
 
 
 # Apaga os dados do ranking no servidor (`DELETE /v1/me` pelo addon) e, so com `deleted:true`, limpa o local do jogo

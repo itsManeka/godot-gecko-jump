@@ -56,6 +56,8 @@ passar pelo menu. **Sair** volta ao menu. Nos modos Clássico, Puro e Contra o t
 com os pontos da partida, sem som de derrota; no Zen não grava nada. No Desafio diário não há **Reiniciar** (a tentativa
 já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
 
+Ao perder, aparece o **Fim de jogo**, com a pontuação, duas linhas sobre o envio ao ranking e três botões: **Jogar de novo** (não aparece no Desafio diário), **Ver ranking** (abre o ranking do dia) e **Menu**. A rede nunca segura os botões: se o envio demorar ou não houver conexão, o jogo segue normalmente. No Zen não há essa tela, porque a queda só devolve o gecko a uma plataforma.
+
 **Opções** (botão no menu inicial, entre Play e Last, ou no menu de pausa): volume da música e dos efeitos sonoros, de
 0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
@@ -250,8 +252,8 @@ Os roteiros longos nao exigem pontuacao: conferem `playing` depois do Play e que
 derrota anterior apareca como falha de estado e nao como tela congelada. Pontuacao so e conferida no roteiro
 `retrato-pontua-1080x2772`.
 Pela mesma razao, uma rajada `"moving": true` que o runner reprova por tela congelada (com `freeze_shots` prints ou
-mais, 4 por padrao) tem de terminar ate 1500 ms depois do Play (`wait` + `(shots-1)*every`): a recarga depois de uma
-derrota so vem ~2,3 s depois do Play, e menu parado dentro da rajada vira `canvas congelado`. O teste
+mais, 4 por padrao) tem de terminar ate 1500 ms depois do Play (`wait` + `(shots-1)*every`): o overlay de derrota (tela
+parada) so abre ~2,3 s depois do Play, e tela parada dentro da rajada vira `canvas congelado`. O teste
 `test/test_smoke_roteiros.gd` confere esse orcamento.
 
 ### Versao do Godot no CI
@@ -353,6 +355,8 @@ The pause screen has **Continuar**, **Reiniciar**, **Opcoes** and **Sair**. **Re
 without going through the menu. **Sair** goes back to the menu. In Classico, Puro and Contra o tempo, leaving or restarting
 records the score of the match, with no defeat sound; in Zen it records nothing. In the Desafio diario there is no
 **Reiniciar** (the attempt is already spent on Play), and **Sair** goes back to the menu without recording: the day's result stays at 0.
+
+When you lose, the **Fim de jogo** screen appears, with the score, two lines about the submission to the ranking and three buttons: **Jogar de novo** (not shown in the Desafio diario), **Ver ranking** (opens the day's ranking) and **Menu**. The network never holds the buttons: if the submission is slow or there is no connection, the game goes on. In Zen there is no such screen, because a fall only brings the gecko back to a platform.
 
 **Options** (button on the start menu, between Play and Last, or in the pause menu): music and sound effects volume,
 from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
@@ -461,8 +465,8 @@ The long scripts do not require a score: they check `playing` after Play and tha
 the fall off the edge. Before each jump burst, the long scripts also wait for `playing`, so an earlier defeat shows up
 as a state failure and not as a frozen screen. Scoring is only checked in the `retrato-pontua-1080x2772` script.
 For the same reason, a `"moving": true` burst that the runner fails as a frozen screen (`freeze_shots` screenshots or
-more, 4 by default) must end within 1500 ms of Play (`wait` + `(shots-1)*every`): the reload after a defeat only comes
-~2.3 s after Play, and a still menu inside the burst becomes `canvas congelado`. The
+more, 4 by default) must end within 1500 ms of Play (`wait` + `(shots-1)*every`): the defeat overlay (a still screen) only
+opens ~2.3 s after Play, and a still screen inside the burst becomes `canvas congelado`. The
 `test/test_smoke_roteiros.gd` test checks this budget.
 
 ### 📱 Compatibility

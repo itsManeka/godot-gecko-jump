@@ -169,6 +169,9 @@ var _resumo_estado: int = RankingResumoDerrota.Estado.OCULTO
 var _resumo_modo: String = ""
 var _resumo_escuta: bool = false
 var _resumo_espera_s: float = 0.0
+# f673 T3b: posicao `#N hoje` do jogador (0 = sem numero) e se a consulta `get_my_rank` ainda e aguardada. So o ENVIADO usa.
+var _resumo_posicao: int = 0
+var _posicao_espera: bool = false
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
@@ -241,6 +244,8 @@ func _exit_tree() -> void:
 		RankingService.apelido_alterado.disconnect(_on_apelido_alterado)
 	if RankingService.envio_concluido.is_connected(_on_envio_concluido):
 		RankingService.envio_concluido.disconnect(_on_envio_concluido)
+	if RankingService.posicao_obtida.is_connected(_on_posicao_obtida):
+		RankingService.posicao_obtida.disconnect(_on_posicao_obtida)
 
 # Inicializa a tela do jogo
 func _ready():
@@ -1241,7 +1246,7 @@ func resumo_derrota_estado() -> int:
 
 
 func resumo_derrota_linhas() -> Array[String]:
-	return RankingResumoDerrota.linhas(_resumo_estado, _resumo_modo)
+	return RankingResumoDerrota.linhas(_resumo_estado, _resumo_modo, _resumo_posicao)
 
 
 # Chamado no `_encerrar_partida`, logo depois de `_registrar_no_ranking` (que guardou a decisao e deixou o envio
@@ -1250,6 +1255,8 @@ func resumo_derrota_linhas() -> Array[String]:
 func _iniciar_resumo_derrota() -> void:
 	_resumo_modo = String(Global.get_modo_jogo())
 	_resumo_espera_s = 0.0
+	_resumo_posicao = 0
+	_posicao_espera = false
 	var enviar: bool = bool(_decisao_ranking.get("enviar", false))
 	var motivo: String = String(_decisao_ranking.get("motivo", ""))
 	var inicial: int = RankingResumoDerrota.estado(
@@ -1268,6 +1275,28 @@ func _on_envio_concluido(estado_envio: int, modo_id: String) -> void:
 	_resumo_escuta = false
 	var codigo: String = RankingService.ultimo_codigo_erro if estado_envio == ChumGamesClient.SubmitState.ERROR else ""
 	_definir_resumo(RankingResumoDerrota.estado(true, true, "", estado_envio, codigo))
+	if _resumo_estado == RankingResumoDerrota.Estado.ENVIADO:
+		_pedir_posicao()
+
+
+# f673 T3b (D1 = A): depois do SENT desta partida, 1 consulta `get_my_rank(modo, "daily")` em segundo plano. Nunca `await`
+# aqui (botao e fluxo de derrota seguem livres); a resposta so muda o texto da linha 1 pelo sinal `posicao_obtida`.
+func _pedir_posicao() -> void:
+	_posicao_espera = true
+	if not RankingService.posicao_obtida.is_connected(_on_posicao_obtida):
+		RankingService.posicao_obtida.connect(_on_posicao_obtida)
+	RankingService.consultar_posicao_sem_esperar(_resumo_modo, ESCOPO_RANKING_DERROTA)
+
+
+# Posicao de outro modo, sem consulta pendente ou ja resolvida e ignorada; o ENVIADO e o unico estado que mostra numero.
+func _on_posicao_obtida(modo_id: String, posicao: int) -> void:
+	if not _posicao_espera or modo_id != _resumo_modo or posicao <= 0:
+		return
+	_posicao_espera = false
+	if _resumo_estado != RankingResumoDerrota.Estado.ENVIADO or posicao == _resumo_posicao:
+		return
+	_resumo_posicao = posicao
+	resumo_derrota_mudou.emit()
 
 
 # Prazo de apresentacao (D4): sem sinal em `PRAZO_RESUMO_S` o `Enviando...` cai em `Na fila`; a escuta segue aberta, entao
