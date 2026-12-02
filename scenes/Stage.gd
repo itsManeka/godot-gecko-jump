@@ -97,7 +97,7 @@ var ultimo_estado: Dictionary = {}
 # Dificuldade da partida (DifficultyState): nasce em _ready, zera a cada Stage nova (reload da cena). Consumidores leem o snapshot
 var dificuldade: DifficultyState = null
 # Estado de power-up da partida (PowerUpState): membro da Stage, nunca de Global; nasce zerado em cada
-# Stage nova (o reload da cena em _on_animation_end recria tudo) e recebe tick junto da dificuldade
+# Stage nova (o reload da cena em _recarregar_cena_real recria tudo) e recebe tick junto da dificuldade
 var power_up_estado: PowerUpState = null
 # Gancho para os modos (f524): falso = nenhuma plataforma nasce com icone e a coleta e ignorada.
 # Padrao true; nenhum modo muda nesta feature (so o gancho).

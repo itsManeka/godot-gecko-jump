@@ -19,7 +19,7 @@
     { "shots": 2, "every": 400, "name": "queda-1", "moving": false },
     { "up": "ArrowLeft" },
     { "expect": { "state": "lost" }, "timeout_ms": 3000 },
-    { "wait": 1500 },
+    { "wait": 2000 },
     { "press": "KeyP" },
     { "expect": { "state": "menu", "tutorial": "fechado" }, "timeout_ms": 3000 },
     { "down": "Space" },

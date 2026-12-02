@@ -6,7 +6,7 @@ extends GutTest
 # tipo, mecanica, cor das estaticas) segue o padrao do test_scroll_level_seed.gd; a cor das moveis fica fora
 # (segue o gecko, decisao (d) do ADR 0014 — C769). A recarga ao cruzar a fronteira do Diario e espiada pela seam
 # `recarregar_cena` (o GUT nao pode trocar a cena do proprio runner); a Stage que o reload real instanciaria e
-# simulada instanciando outra com o modo persistido, o que `_on_animation_end` faria de verdade.
+# simulada instanciando outra com o modo persistido, o que `_recarregar_cena_real` faria de verdade.
 
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 # Plano de testes [T3/T5]: base 1700000000 = dia UTC 19675 (o par esta travado em test_dia_utc.gd); dia + 1 = 19676

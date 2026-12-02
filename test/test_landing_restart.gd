@@ -48,7 +48,7 @@ func test_pouso_reinicio_pouso_mantem_colisao_por_cor_e_plataformas_validas() ->
 	assert_gt(primeiras.size(), 0, "1a Stage deve registrar plataformas")
 	_pousar(_stage, primeiras[0], Enums.COLOR.AMARELO)
 
-	# Reinicio: Stage._on_animation_end troca de cena; sem current_scene no GUT, libera e instancia nova Stage.
+	# Reinicio: a saida do overlay de derrota troca de cena (_recarregar_cena_real); sem current_scene no GUT, libera e instancia nova Stage.
 	remove_child(_stage)
 	_stage.free()
 	_stage = await _novo_stage()

@@ -8,7 +8,7 @@ extends GutTest
 # store): cada teste comeca com ele limpo e nenhum teste grava o user://desafio_diario.cfg real.
 # Derrotas usam o caminho real (_on_CheckPlayer_body_exited) e a Stage e liberada ANTES das assercoes que
 # podem falhar: com a producao mutada o teste fica vermelho sem deixar a animacao de derrota viva na
-# arvore (o _on_animation_end trocaria a cena do runner no meio da suite).
+# arvore (o _recarregar_cena_real trocaria a cena do runner no meio da suite).
 
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 # Plano de testes [T3/T5/T6]: base 1700000000 = dia UTC 19675 (par travado em test_dia_utc.gd e

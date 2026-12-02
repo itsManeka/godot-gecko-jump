@@ -198,7 +198,7 @@ func test_reinicio_stage_seguinte_nasce_com_estado_vazio() -> void:
 	await _fisica(60)
 	assert_eq(_estado().carga(), 1, "carga guardada na 1a Stage")
 	var estado_1a: PowerUpState = _estado()
-	# Reinicio: Stage._on_animation_end troca de cena; sem current_scene no GUT, libera e instancia nova
+	# Reinicio: a saida do overlay de derrota troca de cena (_recarregar_cena_real); sem current_scene no GUT, libera e instancia nova
 	# Sair da arvore dispara body_exited do CheckPlayer (derrota falsa tocaria audio fora da arvore): desconecta
 	var area: Area2D = _stage.get_node("CheckPlayer") as Area2D
 	area.body_exited.disconnect(Callable(_stage, "_on_CheckPlayer_body_exited"))

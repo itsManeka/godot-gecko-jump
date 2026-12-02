@@ -583,7 +583,7 @@ A trilha acompanha a escalada visual dos 4 biomas (`ressources/curva_dificuldade
 #### Persistência fora de `Stage.tscn`, pausa (`ADR 0008`) e desbloqueio WebAudio
 
 1. **Hospedagem fora de `Stage.tscn` (sobrevivência a `change_scene_to_file`):**
-   - `Stage.tscn` é destruída e recarregada por `get_tree().change_scene_to_file("res://scenes/Stage.tscn")` em `Stage._on_animation_end()` (`scenes/Stage.gd:845-846`) e em `Stage._recarregar_stage()` (`Sair` e `Reiniciar` da pausa, troca de modo cruzando a fronteira do Desafio Diário em `_fechar_modos` e virada de dia UTC em `_bloquear_inicio`).
+   - `Stage.tscn` é destruída e recarregada por `get_tree().change_scene_to_file("res://scenes/Stage.tscn")` em `Stage._recarregar_cena_real()`, chamada por `Stage._recarregar_stage()` (`Jogar de novo`, `Ver ranking` e `Menu` do overlay de derrota, `Sair` e `Reiniciar` da pausa, troca de modo cruzando a fronteira do Desafio Diário em `_fechar_modos` e virada de dia UTC em `_bloquear_inicio`).
    - Por isso, o `AudioStreamPlayer` da música **nunca vive em `Stage.tscn`**: ele é hospedado em um **autoload persistente (`MusicManager`, ou nó filho persistente do autoload `Global`)**, no bus `&"Music"`, com **`process_mode = Node.PROCESS_MODE_ALWAYS`**.
    - Em recargas de `Stage.tscn`, a trilha continua tocando sem corte; ao retornar ao menu (`!started`), transita suavemente de volta à variação `e0`.
 2. **Comportamento na pausa (`ADR 0008` — Opção A aprovada):**
