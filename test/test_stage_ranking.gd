@@ -236,6 +236,27 @@ func test_c1378_nao_abre_com_started_nem_com_outra_tela_e_abrir_ranking_tempo_da
 	assert_eq(outro.ranking_tela.escopo_atual(), "daily", "C1378: escopo pedido")
 
 
+func test_abrir_ranking_recusa_com_o_dialogo_de_apelido_aberto() -> void:
+	var stage := await _novo_stage(true)
+	stage.apelido_dialogo.abrir("Zeca")
+	stage.abrir_ranking("classico", "all")
+	assert_false(stage.ranking_tela.esta_aberta(), "dialogo de apelido aberto bloqueia abrir_ranking")
+
+
+func test_abrir_ranking_recusa_com_o_dialogo_de_apagar_aberto() -> void:
+	var stage := await _novo_stage(true)
+	stage.apagar_dialogo.abrir()
+	stage.abrir_ranking("classico", "all")
+	assert_false(stage.ranking_tela.esta_aberta(), "dialogo de apagar dados aberto bloqueia abrir_ranking")
+
+
+func test_abrir_ranking_sem_dialogo_aberto_continua_abrindo() -> void:
+	RankingApelidoStore.new().gravar("Zeca")
+	var stage := await _novo_stage(true)
+	stage.abrir_ranking("classico", "all")
+	assert_true(stage.ranking_tela.esta_aberta(), "sem dialogo aberto abre a tela")
+
+
 func test_c1379_apelido_pedido_abre_o_dialogo_com_o_apelido_local_suspende_a_entrada_e_restaura_em_fechado() -> void:
 	RankingApelidoStore.new().gravar("Zeca")
 	var stage := await _novo_stage(true)

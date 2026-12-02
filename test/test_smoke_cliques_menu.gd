@@ -47,6 +47,7 @@ const CLIQUES_DE_OVERLAY: Array[Vector2i] = [
 	Vector2i(20, 270), Vector2i(180, 548), Vector2i(180, 420),
 	Vector2i(272, 112), Vector2i(180, 326), Vector2i(180, 406), Vector2i(180, 446), Vector2i(28, 28),
 	Vector2i(180, 246), Vector2i(180, 486), Vector2i(180, 484), Vector2i(180, 492),
+	Vector2i(72, 46),
 ]
 
 # Ordem dos `click` de cada roteiro que passa pelas Opcoes (modo de toque B, o padrao): alvo de cada um. "sfx" e slider

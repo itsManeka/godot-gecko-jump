@@ -59,7 +59,10 @@ static func estado_da_resposta(resultado: ChumGamesClient.Result) -> int:
 	var itens: Variant = _itens(resultado)
 	if not (itens is Array):
 		return Estado.ERRO
-	return Estado.VAZIO if (itens as Array).is_empty() else Estado.LISTA
+	for bruto in itens as Array:
+		if _rank_do_item(bruto) >= 1:
+			return Estado.LISTA
+	return Estado.VAZIO
 
 
 # Precedencia 5.10: Zen > carregando > offline > erro > vazio > lista (as flags podem vir todas juntas).
@@ -127,7 +130,9 @@ static func linhas(lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Resu
 	var meu := rank_do_jogador(meu_rank)
 	for bruto in itens as Array:
 		var item: Dictionary = bruto if bruto is Dictionary else {}
-		var rank := _inteiro(item.get("rank", 0))
+		var rank := _rank_do_item(bruto)
+		if rank < 1:
+			continue
 		var voce := meu > 0 and rank == meu
 		saida.append(
 			{
@@ -186,9 +191,10 @@ static func texto_posicao(rank: int) -> String:
 	return PREFIXO_POSICAO + str(rank)
 
 
-# Apelido na linha: vazio -> `Jogador`; mais de 11 caracteres -> 8 + `...`.
+# Apelido na linha: sem caracteres de controle nem bidi (apelido de terceiro); vazio -> `Jogador`; mais de 11
+# caracteres (contados depois do filtro) -> 8 + `...`.
 static func formatar_apelido(apelido: String) -> String:
-	var limpo := apelido.strip_edges()
+	var limpo := _sem_controle(apelido).strip_edges()
 	if limpo.is_empty():
 		return TEXTO_JOGADOR
 	if limpo.length() > APELIDO_LINHA_MAX:
@@ -206,6 +212,19 @@ static func formatar_apelido_px(apelido: String, fonte: Font, tamanho: int, larg
 	while not prefixo.is_empty() and _largura_texto(prefixo + RETICENCIAS, fonte, tamanho) > largura:
 		prefixo = prefixo.substr(0, prefixo.length() - 1)
 	return prefixo + RETICENCIAS
+
+
+# Remove controles C0 (< 0x20), DEL (0x7F) e marcas bidi (U+202A..202E, U+2066..2069).
+static func _sem_controle(texto: String) -> String:
+	var saida := ""
+	for i in texto.length():
+		var codigo := texto.unicode_at(i)
+		if codigo < 0x20 or codigo == 0x7F:
+			continue
+		if (codigo >= 0x202A and codigo <= 0x202E) or (codigo >= 0x2066 and codigo <= 0x2069):
+			continue
+		saida += texto[i]
+	return saida
 
 
 static func _largura_texto(texto: String, fonte: Font, tamanho: int) -> float:
@@ -227,6 +246,14 @@ static func _itens(resultado: ChumGamesClient.Result) -> Variant:
 	if not (resultado.data is Dictionary):
 		return null
 	return (resultado.data as Dictionary).get("items", null)
+
+
+# Rank de um item bruto da lista; 0 para item fora do formato. Item valido = rank >= 1 (fonte unica de `linhas` e
+# `estado_da_resposta`).
+static func _rank_do_item(bruto: Variant) -> int:
+	if not (bruto is Dictionary):
+		return 0
+	return _inteiro((bruto as Dictionary).get("rank", 0))
 
 
 static func _inteiro(valor: Variant) -> int:

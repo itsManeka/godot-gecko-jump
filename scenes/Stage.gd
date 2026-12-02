@@ -903,6 +903,10 @@ func abrir_ranking(modo_id: String = "", escopo: String = RankingTela.ESCOPO_PAD
 		return
 	if privacidade_screen.esta_aberta() or tutorial_revisao.esta_aberto():
 		return
+	if apagar_dialogo.esta_aberta():
+		return
+	if apelido_dialogo.esta_aberto():
+		return
 	_mostrar_menu(false)
 	ranking_tela.abrir(modo_id, escopo)
 	var apelido: String = RankingService.apelido_local()

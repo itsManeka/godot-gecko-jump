@@ -192,6 +192,93 @@ func test_apelido_por_pixel_na_coluna_de_140() -> void:
 	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, 32, larg), "abcdefgh...", "regra de caracteres antes")
 
 
+func _lista_com_apelido(apelido: String) -> ChumGamesClient.Result:
+	var r := ChumGamesClient.Result.new()
+	r.ok = true
+	r.data = {"items": [{"rank": 1, "nickname": apelido, "score": 10}]}
+	return r
+
+
+# Cada entrada passa pelo item do servidor (`linhas`) e por `formatar_apelido_px`: os dois pontos de uso do filtro.
+func _confere_filtro(entrada: String, esperado: String, rotulo: String) -> void:
+	var fonte := load("res://fonts/m5x7.ttf") as Font
+	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
+	var linhas := RankingTelaDados.linhas(_lista_com_apelido(entrada), _sem_posicao())
+	assert_eq(linhas[0]["apelido"], esperado, "%s: linha montada do item do servidor" % rotulo)
+	assert_eq(RankingTelaDados.formatar_apelido_px(entrada, fonte, 32, larg), esperado, "%s: formatar_apelido_px" % rotulo)
+	assert_eq(RankingTelaDados.formatar_apelido(entrada), esperado, "%s: formatar_apelido" % rotulo)
+
+
+func test_apelido_de_terceiro_sem_quebra_de_linha_embutida() -> void:
+	_confere_filtro("a\nb", "ab", "a\\nb")
+
+
+func test_apelido_de_terceiro_sem_tabs_nas_bordas() -> void:
+	_confere_filtro("\t\t\tX", "X", "tabs")
+
+
+func test_apelido_de_terceiro_sem_rtl_override() -> void:
+	_confere_filtro(char(0x202E) + "abc", "abc", "U+202E")
+
+
+func test_apelido_de_terceiro_sem_isolamento_bidi() -> void:
+	_confere_filtro(char(0x2066) + "x" + char(0x2069), "x", "U+2066/2069")
+
+
+func test_apelido_de_terceiro_sem_controle_c0_e_del() -> void:
+	# U+0000 nao existe em String do Godot (trunca no literal): o menor controle testavel e U+0001.
+	_confere_filtro("\u0001x", "x", "U+0001")
+	_confere_filtro("\u007Fx", "x", "U+007F")
+
+
+func test_apelido_so_de_controle_vira_jogador() -> void:
+	_confere_filtro("\n\t" + char(0x202E) + char(0x2066) + char(0x7F), "Jogador", "so controle")
+
+
+func test_apelido_normal_com_acento_fica_igual() -> void:
+	_confere_filtro("João", "João", "acento Joao")
+	_confere_filtro("Zé", "Zé", "acento Ze")
+
+
+func test_corte_de_11_conta_os_caracteres_depois_do_filtro() -> void:
+	# 11 visiveis + 2 controles: fica inteiro; 12 visiveis + controles: 8 + ...
+	var rtl := char(0x202E)
+	assert_eq(RankingTelaDados.formatar_apelido("abcde\nfghijk" + rtl), "abcdefghijk", "11 depois do filtro fica inteiro")
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefg\nhijkl" + rtl), "abcdefgh...", "12 depois do filtro corta em 8 + ...")
+
+
+func test_item_com_rank_menor_que_1_nao_vira_linha() -> void:
+	var lista := ChumGamesClient.Result.new()
+	lista.ok = true
+	lista.data = {
+		"items": [
+			{"rank": 0, "nickname": "Zero", "score": 1},
+			{"rank": -5, "nickname": "Neg", "score": 2},
+			{"rank": 3, "nickname": "Ok", "score": 3},
+		]
+	}
+	var linhas := RankingTelaDados.linhas(lista, _sem_posicao())
+	assert_eq(linhas.size(), 1, "so o item de rank 3 vira linha")
+	assert_eq(linhas[0]["rank_texto"], "#3", "a linha restante e a de rank 3")
+
+
+func test_lista_so_com_itens_de_rank_invalido_fica_sem_linhas_e_vira_vazio() -> void:
+	var lista := ChumGamesClient.Result.new()
+	lista.ok = true
+	lista.data = {"items": [{"rank": 0, "nickname": "Zero", "score": 1}, {"rank": -5, "nickname": "Neg", "score": 2}, "lixo"]}
+	assert_eq(RankingTelaDados.linhas(lista, _sem_posicao()).size(), 0, "nenhuma linha valida")
+	assert_eq(RankingTelaDados.estado_da_resposta(lista), E.VAZIO, "so itens invalidos = VAZIO")
+	assert_eq(RankingTelaDados.estado_da_tela(false, false, lista), E.VAZIO, "a tela tambem cai em VAZIO")
+
+
+func test_lista_mista_com_1_valido_e_1_invalido_continua_lista_com_1_linha() -> void:
+	var lista := ChumGamesClient.Result.new()
+	lista.ok = true
+	lista.data = {"items": [{"rank": 0, "nickname": "Zero", "score": 1}, {"rank": 2, "nickname": "Ok", "score": 5}]}
+	assert_eq(RankingTelaDados.estado_da_resposta(lista), E.LISTA, "1 valido mantem LISTA")
+	assert_eq(RankingTelaDados.linhas(lista, _sem_posicao()).size(), 1, "1 linha")
+
+
 func test_rotulo_do_botao_de_apelido() -> void:
 	assert_eq(RankingTelaDados.rotulo_botao_apelido(""), "Definir apelido", "vazio")
 	assert_eq(RankingTelaDados.rotulo_botao_apelido("abcdefghij"), "Apelido: abcdefghij", "10 caracteres inteiro")
