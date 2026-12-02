@@ -38,7 +38,9 @@ A derrota e a recarga da cena nunca podem esperar a rede.
   Com ranking desligado ou modo que nao envia, o resumo fica oculto. A posicao `#N hoje` vem de uma segunda leitura em
   segundo plano depois do envio aceito; falha ou demora deixa a linha sem numero e nunca segura botao. O prazo de 10 s
   do `Enviando...` e so de apresentacao: passado, o resumo cai em `Na fila`, sem cancelar o envio, e um sinal tardio
-  ainda atualiza o texto. `Ver ranking` passa pela flag de `Global` consumida pela Stage nova.
+  ainda atualiza o texto. O resumo so aceita o sinal do envio da propria partida (o servico numera cada envio e o
+  devolve no sinal): o envio de uma fila antiga do mesmo modo que termina durante esta derrota nao fecha o resumo.
+  `Ver ranking` passa pela flag de `Global` consumida pela Stage nova.
 - **Desligamento automatico:** execucao sob GUT, headless, `game-bot` (variavel `GAME_BOT_SPEC`) ou navegador
   automatizado (`navigator.webdriver`) desliga o servico antes de ler o arquivo de config.
 
