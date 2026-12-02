@@ -113,6 +113,9 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
    janela e no export web servido por `localhost` (dois perfis = duas contas anonimas). Confira recorde nas duas
    posicoes, apelido, fila offline (cortar a rede, perder, reabrir o Ranking, religar), Diario "ja enviado hoje" e
    Privacidade com `Ver politica` e apagar em 2 passos.
+4. No celular: o CORS dev so aceita `localhost`/`127.0.0.1`, e o IP da rede local nao e origem permitida. Com o aparelho
+   Android no cabo, `adb reverse tcp:8060 tcp:8060` e abra `http://localhost:8060` no navegador do celular. Sem cabo, a
+   origem do IP entra no CORS dev so durante o teste (deploy do dev) e sai logo depois.
 
 ## Gotchas
 
@@ -122,8 +125,11 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 - O `ranking_local.cfg` nunca entra no git (o repo e publico e o arquivo leva a chave); nao cole a chave em issue, log ou
   doc.
 - O Godot nao deixa chamar corrotina sem `await` quando ela suspende: o envio sem esperar passa por `call_deferred`.
-- O recorde enfileirado de um dia pode cair no periodo do dia do reenvio, porque o servidor usa a hora do envio.
+- O recorde enfileirado de um dia pode cair no periodo do dia do reenvio, porque o servidor usa a hora do envio (o
+  `flush_queue` do addon reenvia o item sem a hora da partida).
 - Enfileirado que o servidor descarta depois, no reenvio, deixa o dia do Diario marcado: o Diario daquele dia fica sem
-  envio.
+  envio. O `RankingService` marca o dia ja no QUEUED, porque o addon reenvia (testes
+  `test_offline_enfileira_um_item_por_modo_e_reenvia_quando_a_rede_volta` e
+  `test_envio_negado_emite_dropped_nao_marca_o_diario_e_a_partida_encerra` em `test/test_ranking_integracao.gd`).
 - Testes que mexem nos stores usam `isolar_caminho_padrao` (o GUT redireciona o caminho para um arquivo de teste); sem
   isso grava no `user://` de quem joga.

@@ -52,11 +52,11 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E2. CI, tela mobile e jogabilidade da base          | CI, roteiros de smoke, tela 180 px, borda lateral, linhas moveis, cor alcancavel                                                                  | #28, #26, #15, #25, #24, #23 (+ #38, achada no epic) | QA concluido em 2026-11-11 (PR #31) |
 | E3. Controles, dificuldade e pausa/opcoes/tutorial  | Primeiro as issues herdadas do E2; depois toque, dificuldade, pausa, opcoes, tutorial e camera que acompanha o gecko no alto                      | #36, #37, #39, #40, #42, #11, #10, #12, #44-#48      | entregue em 2026-11-18 (PR do epic) |
 | E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                                        | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic) |
-| E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | implementado; aguardando QA do dono |
+| E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | concluido                           |
 | E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)     |
 | E7. Publicacao                                      | Web no itch.io; build Android                                                                                                                     | #19, #20                                             | planejado                           |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                           |
-| ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | planejado                           |
+| ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | concluido                           |
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
 intermitente por sorteio da partida).
@@ -217,9 +217,8 @@ Escopo: ranking online (#29) sobre o ChumGames. Decisoes na
 [architecture/ranking-online.md](../architecture/ranking-online.md); design em
 [`planejamento-design/handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md).
 
-**Estado: implementado, aguardando QA do dono** (branch `epic/gecko-e5-ranking-online`). Vira "concluido" depois do
-roteiro manual do dono (Godot em janela e export web em dois perfis, aparelho fisico). A camada automatica esta
-conferida: oraculo do repo, roteiros de smoke do ranking no export web e chamadas diretas ao backend dev.
+**Estado: concluido** (branch `epic/gecko-e5-ranking-online`). O roteiro manual do dono (Godot em janela e export web
+em dois perfis, aparelho fisico) passou. A camada automatica esta conferida: oraculo do repo, roteiros de smoke do ranking no export web e chamadas diretas ao backend dev.
 
 1. Envio: Classico, Puro, Contra o tempo e Desafio diario enviam; Zen e partida de debug nunca. Politica pura,
    melhores de periodo e "Diario ja enviado" em `user://`, fila offline no addon, envio sem esperar a rede.
