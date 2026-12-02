@@ -1,0 +1,129 @@
+# Ranking online
+
+## Contexto
+
+O Epic 5 do Gecko Jump liga o jogo ao ChumGames, o backend de ranking compartilhado da Chumpress (Firebase), pelo addon
+oficial `addons/chumgames/` (vendorizado, nao editar). O ranking e por modo: Classico, Puro, Contra o tempo e Desafio
+diario enviam pontuacao; o Zen nao tem ranking. Aqui estao as regras de negocio e as armadilhas dos scripts do ranking.
+
+O `.claude/CLAUDE.md` do repo diz quem e cada script, o [ADR 0017](../docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md)
+tem as decisoes (quem envia, ambientes, apagar dados, apelido) e o `README.md` mostra o resultado ao jogador. Este
+documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao prova ou nao prova.
+
+## Regras
+
+### Servico e config por ambiente
+
+- `scripts/RankingService.gd` e o autoload do ranking (depois de `Global` e de `ChumGames` na ordem dos autoloads). E
+  fino: decide se liga, configura o autoload `ChumGames` do addon e expoe o envio, a consulta de posicao, o apagar dados
+  e o apelido. `_ready` nunca espera rede e nunca da `push_error`.
+- Desligado, toda chamada devolve `NOT_CONFIGURED` (ou `DESLIGADO`/0) sem tocar addon, disco ou rede.
+- `scripts/RankingConfigJogo.gd` le `ranking_local.cfg` (raiz do projeto, fora do git; modelo em
+  `ranking_local.cfg.example`) e monta a config do addon. Ambientes: `dev` (so o host `chumgames-dev.web.app`, `https`,
+  sem userinfo, porta ausente ou 443) e `emulador` (so em build debug). Sem arquivo, arquivo malformado, `prod` ou
+  ambiente desconhecido: ranking desligado, sem erro. Arquivo ausente e o caso normal de quem clona o repo.
+- A chave web do Firebase vai em claro no `.pck` publicado: e publica por desenho. A protecao real e a restricao da chave
+  no console do Firebase (a chave dev so aceita as APIs de autenticacao anonima) e a validacao do servidor.
+
+### Desligamento sob automacao
+
+- `scripts/RankingDesligamento.gd` e um decisor puro, executado antes de ler o arquivo de config. Sinais, na ordem:
+  suite GUT, display `headless`, variavel `GAME_BOT_SPEC` (`game-bot`) e navegador automatizado (`navigator.webdriver`).
+  O primeiro que casar desliga o servico e vira o `motivo_desligado`.
+- Consequencia direta: **o smoke do export web nao exercita rede nem CORS.** Os roteiros `ranking`, `privacidade`,
+  `derrota-ranking` e `derrota-ver-ranking` (em `test/smoke/`) provam que a tela de ranking, a subtela de Privacidade e o
+  overlay de derrota abrem, mostram o estado "sem conexao"/oculto e nunca travam botao com o ranking indisponivel. O
+  caminho de rede real (envio, fila, posicao, apagar, apelido) so roda com o jogo fora de automacao: Godot em janela ou
+  export web aberto num navegador comum, com `ranking_local.cfg` dev.
+
+### Quem envia e quando
+
+- `scripts/PoliticaEnvioRanking.gd` e uma funcao pura (`decide`): `zen`, `teste`, modo desconhecido, partida de debug e
+  pontuacao 0 nunca enviam. Classico, Puro e Contra o tempo enviam quando a partida bate (estritamente) o melhor geral, o
+  da semana UTC ou o do dia UTC. O Diario envia so a 1a partida do dia UTC.
+- `scripts/RecordePeriodoStore.gd` guarda por modo o melhor do dia e o da semana (`user://recorde_periodo.cfg`). Periodo
+  novo zera so o periodo vencido. A decisao usa os valores anteriores a partida: a Stage le antes de gravar o recorde.
+- `scripts/EnvioDiarioStore.gd` guarda o dia UTC do ultimo envio aceito do Diario (`user://ranking_envio_diario.cfg`),
+  lido do disco a cada consulta. Envio aceito = enviado ou enfileirado; descartado ou com erro libera outra tentativa.
+- O envio e fire-and-forget: `enviar_partida_sem_esperar` adia a chamada para o fim do frame e devolve um id que o sinal
+  `envio_da_partida_concluido` repete. Sem rede, o addon enfileira (1 item por modo, o de maior pontuacao) e reenvia na
+  proxima partida ou ao ligar o servico. Os stores gravam por tmp+rename e tratam arquivo ausente ou corrompido como vazio.
+
+### Tela de ranking
+
+- `scripts/RankingTelaDados.gd` e o modelo puro: classifica o resultado de `get_leaderboard`/`get_my_rank` em estado
+  (carregando, offline, erro, vazio, Zen, lista), linhas, posicao do jogador (no top, fora do top, sem posicao) e aviso do
+  Diario (sem posicao, ja enviado hoje). Precedencia: Zen, carregando, offline, erro, vazio, lista. Apelido acima de 11
+  caracteres vira os 8 primeiros + `...`. Numero vindo do JSON e float: todo numero passa por `int()`.
+- A cena `scenes/RankingTela.gd` so aplica o que sai do modelo; `scenes/RankingLista.gd` e a lista rolavel (linhas, rodape,
+  arrasto, barra), filha da tela, criada por codigo. `scenes/RankingBotao.gd` e o botao do menu, no slot reservado abaixo
+  de Opcoes. A tela so abre com o jogo nao iniciado.
+
+### Derrota
+
+- `scenes/DerrotaOverlay.gd` abre no fim da animacao de queda, com a pontuacao, duas linhas do resumo do envio e os
+  botoes Jogar de novo (nao existe no Diario), Ver ranking e Menu. Nao pausa a arvore (pausar pararia os timers do envio).
+  No Zen nao ha overlay.
+- `scripts/RankingResumoDerrota.gd` e o modelo puro do resumo: estados oculto, enviando, enviado, na fila, descartado,
+  sem recorde e Diario ja enviado, com linhas de no maximo 24 caracteres. Servico desligado ou partida que a politica nao
+  descreve = oculto. O prazo de 10 s do "Enviando..." e so de apresentacao: passado, cai em "Na fila" sem cancelar o
+  envio. A rede nunca bloqueia um botao.
+
+### Privacidade e apagar dados
+
+- `scenes/PrivacidadeScreen.gd` (subtela das Opcoes) e `scenes/ApagarDadosDialogo.gd` (confirmacao em 2 passos) usam
+  `RankingService.apagar_meus_dados()`: `DELETE` do usuario no servidor e, so com `deleted:true`, limpeza local por
+  `scripts/RankingDadosLocais.gd` (recorde de periodo, "Diario ja enviado" e apelido local, com os `.tmp`). Falha de
+  qualquer tipo deixa tudo como estava, e repetir e seguro. So caminho em `user://` sem segmento `..` e apagado.
+- `scripts/RankingPrivacidade.gd` devolve a URL da politica por ambiente (constante no script, nunca de arquivo
+  editavel). `dev` e `emulador` apontam para a politica de dev; sem ranking ligado nao ha URL e `Ver politica` e
+  `Apagar meus dados` ficam desabilitados.
+- No build publico o ranking fica desligado ate existir ambiente de producao, entao a subtela de Privacidade mostra so o
+  Voltar ativo. Isso e aceito: o ranking so liga no build de publicacao (E7) com o `ranking_local.cfg` de prod.
+
+### O que o servidor valida (backend dev)
+
+- Plausibilidade rejeitada pelo servidor com `422 IMPLAUSIBLE_SCORE` e `params.reason`: pontuacao acima do teto do modo
+  (`SCORE_TOO_HIGH`), pontos por segundo acima do limite (`RATE_TOO_HIGH`), duracao acima do teto (`DURATION_TOO_LONG`) e
+  Diario sem seed (`SEED_REQUIRED`). A duracao minima do gecko-jump e 0 em todos os modos: `duration_ms` curto so e
+  rejeitado combinado com pontuacao alta (`RATE_TOO_HIGH`); com pontuacao 0 e aceito. Piso de duracao seria mudanca de
+  config no repo do chumgames, nao do jogo. Um 422 consome a cota por minuto do usuario, mas nao grava nada.
+- CORS do dev: aceita `https://chumgames-dev.web.app` e `http://localhost`/`http://127.0.0.1` em qualquer porta (so
+  projeto `-dev`). Origem nao listada recebe a resposta sem `Access-Control-Allow-Origin` e o navegador bloqueia. Isso
+  inclui o iframe do itch.io: o build publicado la depende do ambiente de producao (E7), nao do E5.
+- A chave web dev esta restrita por API (Identity Toolkit e Secure Token), sem restricao por referrer: o mesmo `.pck` roda
+  no navegador e no nativo, e o nativo nao envia referrer.
+
+## Integracao
+
+- A **Stage** e dona da partida: le os melhores de periodo antes de gravar o recorde, chama `PoliticaEnvioRanking.decide`,
+  dispara `enviar_partida_sem_esperar`, mostra o overlay de derrota e descarta o cache de periodo no sinal `dados_apagados`.
+- Sinais do servico: `envio_concluido` (por modo), `envio_da_partida_concluido` (por id de partida), `posicao_obtida`,
+  `dados_apagados` e `apelido_alterado`.
+- `Ver ranking` na derrota passa por uma flag de `Global` consumida pela Stage nova, que recarrega e abre a tela de ranking
+  do dia.
+
+### QA contra o backend dev
+
+1. Nas camadas automaticas: `node .verify.mjs <wave>` (GUT, com cliente do addon duplo) e os roteiros de smoke acima
+   provam logica, UI e ausencia de travamento. Nada disso toca a rede.
+2. Contra o backend dev, sem o jogo: chamadas diretas a API do ChumGames cobrem as rejeicoes de plausibilidade, o CORS e o
+   `DELETE` do usuario de teste. O usuario anonimo criado e apagado no fim.
+3. Com o jogo, a mao: copie `ranking_local.cfg.example` para `ranking_local.cfg`, ambiente `dev`, e jogue no Godot em
+   janela e no export web servido por `localhost` (dois perfis = duas contas anonimas). Confira recorde nas duas
+   posicoes, apelido, fila offline (cortar a rede, perder, reabrir o Ranking, religar), Diario "ja enviado hoje" e
+   Privacidade com `Ver politica` e apagar em 2 passos.
+
+## Gotchas
+
+- Smoke verde nao prova rede, CORS nem envio. Quem precisa disso roda o jogo fora de automacao.
+- Sob webdriver o servico se desliga antes de ler o arquivo: nao adianta colocar `ranking_local.cfg` no export web do
+  smoke para tentar exercitar o ranking.
+- O `ranking_local.cfg` nunca entra no git (o repo e publico e o arquivo leva a chave); nao cole a chave em issue, log ou
+  doc.
+- O Godot nao deixa chamar corrotina sem `await` quando ela suspende: o envio sem esperar passa por `call_deferred`.
+- O recorde enfileirado de um dia pode cair no periodo do dia do reenvio, porque o servidor usa a hora do envio.
+- Enfileirado que o servidor descarta depois, no reenvio, deixa o dia do Diario marcado: o Diario daquele dia fica sem
+  envio.
+- Testes que mexem nos stores usam `isolar_caminho_padrao` (o GUT redireciona o caminho para um arquivo de teste); sem
+  isso grava no `user://` de quem joga.

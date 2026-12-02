@@ -52,28 +52,11 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E2. CI, tela mobile e jogabilidade da base          | CI, roteiros de smoke, tela 180 px, borda lateral, linhas moveis, cor alcancavel                                                                  | #28, #26, #15, #25, #24, #23 (+ #38, achada no epic) | QA concluido em 2026-11-11 (PR #31) |
 | E3. Controles, dificuldade e pausa/opcoes/tutorial  | Primeiro as issues herdadas do E2; depois toque, dificuldade, pausa, opcoes, tutorial e camera que acompanha o gecko no alto                      | #36, #37, #39, #40, #42, #11, #10, #12, #44-#48      | entregue em 2026-11-18 (PR do epic) |
 | E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                                        | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic) |
-| E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | planejado                           |
+| E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | implementado; aguardando QA do dono |
 | E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)     |
 | E7. Publicacao                                      | Web no itch.io; build Android                                                                                                                     | #19, #20                                             | planejado                           |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                           |
 | ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | planejado                           |
-
-Primeira entrega do E5 (o restante segue planejado): Privacidade nas Opcoes (politica por ambiente e apagar os dados do ranking no servidor e no aparelho,
-decisoes na [ADR 0017](adr/0017-ranking-online-politica-de-envio-e-ambientes.md)). Com o ranking desligado (build
-publico), `Ver politica` e `Apagar meus dados` ficam desabilitados ate o E7 publicar a politica de producao.
-
-Apelido no ranking (ADR 0017): o dialogo abre pela linha Apelido da Privacidade (com ranking ligado); o servidor valida
-o texto e o cache local guarda o apelido aceito. O dialogo tambem abre pelo botao de apelido da tela de ranking e
-sozinho ao entrar nela sem apelido (com ranking ligado, fora do Zen).
-
-Tela de ranking: botao Ranking no slot reservado do menu (abaixo de Opcoes), top 20 por modo e periodo (Geral, Hoje,
-Semana), posicao do jogador e estados carregando, sem conexao, erro, vazio, Zen e Diario ja enviado (com a hora local do
-proximo envio). O overlay de derrota tem `Ver ranking`, que recarrega a Stage e abre a tela de ranking do dia.
-
-Overlay de derrota: ao fim da animacao de queda abre o fim de jogo, com a pontuacao, duas linhas com o estado do envio
-ao ranking e os botoes `Jogar de novo`, `Ver ranking` e `Menu`. No Diario nao ha `Jogar de novo`; no Zen nao ha overlay.
-A rede nunca bloqueia um botao. A recarga automatica da cena deixou de existir: depois da derrota, so uma saida do
-overlay recarrega a Stage. Decisao completa na [ADR 0017](adr/0017-ranking-online-politica-de-envio-e-ambientes.md).
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
 intermitente por sorteio da partida).
@@ -226,6 +209,36 @@ aparelho) e o merge do PR.
 8. QA final (f525): suite de smoke do repo (40 roteiros no export web) mais `game-bot` atual x referencia; a QA
    deixou a ponte de cor alvo no smoke (f530) e o residuo de float no excesso da camera (f531), que entraram
    depois no mesmo branch.
+
+## Epic 5 — Ranking online por modo
+
+Escopo: ranking online (#29) sobre o ChumGames. Decisoes na
+[ADR 0017](adr/0017-ranking-online-politica-de-envio-e-ambientes.md); regras de negocio e armadilhas em
+[architecture/ranking-online.md](../architecture/ranking-online.md); design em
+[`planejamento-design/handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md).
+
+**Estado: implementado, aguardando QA do dono** (branch `epic/gecko-e5-ranking-online`). Vira "concluido" depois do
+roteiro manual do dono (Godot em janela e export web em dois perfis, aparelho fisico). A camada automatica esta
+conferida: oraculo do repo, roteiros de smoke do ranking no export web e chamadas diretas ao backend dev.
+
+1. Envio: Classico, Puro, Contra o tempo e Desafio diario enviam; Zen e partida de debug nunca. Politica pura,
+   melhores de periodo e "Diario ja enviado" em `user://`, fila offline no addon, envio sem esperar a rede.
+2. Ambiente: `ranking_local.cfg` fora do git escolhe `dev` ou `emulador`; sem ele o ranking fica desligado. Sob GUT,
+   headless, `game-bot` e navegador automatizado o servico se desliga sozinho.
+3. Tela de ranking: botao no slot reservado do menu, top 20 por modo e periodo (Geral, Hoje, Semana), posicao do
+   jogador e estados sem conexao, erro, vazio, Zen e Diario ja enviado. O apelido abre pela Privacidade, pelo botao da
+   tela e sozinho na primeira entrada sem apelido.
+4. Derrota: overlay de fim de jogo com o resumo do envio e `Jogar de novo`, `Ver ranking` e `Menu` (sem `Jogar de novo`
+   no Diario; sem overlay no Zen). A rede nunca bloqueia um botao e a recarga automatica deixou de existir.
+5. Privacidade nas Opcoes: `Ver politica` por ambiente e `Apagar meus dados` em 2 passos (servidor e aparelho). No build
+   publico o ranking fica desligado e a subtela mostra so o Voltar ativo, aceito ate o E7.
+6. Limites da QA: o smoke do export web nao exercita rede nem CORS (webdriver desliga o ranking); o caminho de rede real e
+   conferido por chamadas diretas ao backend dev (plausibilidade rejeitada com `422`, CORS, apagar usuario de teste) e
+   pelo roteiro manual. `duration_ms` curto so e rejeitado combinado com pontuacao alta (`minDurationMs` e 0 no
+   backend). A chave web dev e restrita por API (Identity Toolkit e Secure Token), sem referrer.
+7. Para o E7: a origem do itch.io nao esta no CORS do dev (so `chumgames-dev.web.app` e `localhost`), entao o build
+   publicado la depende do ambiente de producao e do CORS de prod; a politica de privacidade de producao e o
+   `ranking_local.cfg` de prod tambem entram la.
 
 ## Epic 6 — Arte final e audio
 

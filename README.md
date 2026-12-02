@@ -199,7 +199,16 @@ arquivo leva a chave web do Firebase). Copie `ranking_local.cfg.example` para `r
 `ambiente` (`dev`, ou `emulador` so em build de debug) e preencha `api_base_url` (em `dev`, so
 `https://chumgames-dev.web.app`) e `firebase_api_key`. Sem o arquivo, ou
 com ele invalido, o ranking fica desligado e o jogo funciona normalmente. Testes, `game-bot` e smokes desligam o
-ranking sozinhos.
+ranking sozinhos. As regras e armadilhas do ranking estao em [`architecture/ranking-online.md`](architecture/ranking-online.md).
+
+Os roteiros `ranking`, `privacidade`, `derrota-ranking` e `derrota-ver-ranking` (em `test/smoke/`) provam que a tela de
+ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Como o smoke roda
+com o ranking desligado, ele **nao** exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
+desenvolvimento, fora de automacao: com `ranking_local.cfg` em `dev`, jogue no Godot (janela) e no export web servido por
+`localhost` (outro navegador ou perfil = outra conta anonima), bata recordes nos modos Classico e Puro e confira a tela de
+ranking, o apelido, a fila offline (cortar a rede, perder uma partida, religar), o Diario ja enviado e, na Privacidade,
+**Ver politica** e **Apagar meus dados**. O backend de desenvolvimento aceita as origens `https://chumgames-dev.web.app` e
+`localhost`; a origem do itch.io entra com o ambiente de producao.
 
 Para publicar com ranking, o build de publicacao precisa gerar o `ranking_local.cfg` a partir de um secret ou variable
 do repositorio antes do `--export-release`; sem ele o jogo publicado sai com o ranking desligado.
@@ -399,6 +408,13 @@ active, the HUD shows the icon and a bar with the time left:
 
 **Puro**, **Zen** and **Desafio diario** have no power-ups.
 
+The **Ranking** button (below **Opcoes** on the start menu) opens the ranking screen: the arrows change the mode and the
+**Geral**, **Hoje** and **Semana** pills change the period (Desafio diario shows only **Hoje**; Zen has no ranking). The
+list shows the top 20 with your row marked as **Voce** and, if you are outside the top, your position in the footer. With
+no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario it shows the time of
+the next submission. The nickname button on the screen changes the name shown in the ranking. With the keyboard, `↓` from
+**Opcoes** leads to **Ranking**; **Voltar**, `Esc` or `P` close the screen.
+
 ### 🚀 How to Play
 
 1. Press any jump key (or tap the screen) to start
@@ -468,6 +484,29 @@ For the same reason, a `"moving": true` burst that the runner fails as a frozen 
 more, 4 by default) must end within 1500 ms of Play (`wait` + `(shots-1)*every`): the defeat overlay (a still screen) only
 opens ~2.3 s after Play, and a still screen inside the burst becomes `canvas congelado`. The
 `test/test_smoke_roteiros.gd` test checks this budget.
+
+### Online ranking
+
+The game submits scores to the online ranking (ChumGames) in Classico, Puro, Contra o tempo and Desafio diario; Zen and
+matches with a debug parameter never submit. With no connection the score waits in a local queue and is resent on the next
+match; the defeat screen and the reload never wait for the network. Full decision in
+[`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md); rules and pitfalls in
+[`architecture/ranking-online.md`](architecture/ranking-online.md).
+
+The ranking only turns on with a local `ranking_local.cfg` file in the project root (outside git: the repository is public
+and the file carries the Firebase web key). Copy `ranking_local.cfg.example` to `ranking_local.cfg`, pick the `ambiente`
+(`dev`, or `emulador` in debug builds only) and fill in `api_base_url` (in `dev`, only `https://chumgames-dev.web.app`) and
+`firebase_api_key`. Without the file, or with an invalid one, the ranking stays off and the game works normally. Tests,
+`game-bot` and smokes turn the ranking off on their own.
+
+The `ranking`, `privacidade`, `derrota-ranking` and `derrota-ver-ranking` smoke scripts (in `test/smoke/`) prove that the
+ranking screen, the Privacy subscreen and the defeat overlay open and do not freeze with the ranking unavailable. Since the
+smoke runs with the ranking off, it does **not** exercise the network or CORS. To check the real ranking, run against the
+development backend, outside automation: with `ranking_local.cfg` on `dev`, play in Godot (window) and in the web export
+served on `localhost` (another browser or profile = another anonymous account), set records in Classico and Puro and check
+the ranking screen, the nickname, the offline queue (cut the network, lose a match, reconnect), Desafio diario already
+submitted and, in Privacy, **Ver politica** and **Apagar meus dados**. The development backend accepts the origins
+`https://chumgames-dev.web.app` and `localhost`; the itch.io origin comes with the production environment.
 
 ### 📱 Compatibility
 
