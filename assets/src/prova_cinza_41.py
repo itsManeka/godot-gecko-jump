@@ -10,7 +10,7 @@ Com --folhas le a folha unica assets/gecko/gecko.png (verde, `variante_base`; li
 assets/gecko/gecko.json), gera as 4 cores com a regra do PaletaRecolor.gd (so o RGB exato dos 3 tons de corpo
 troca; rampas lidas de GeckoVariantes.VARIANTES em scripts/GeckoVariantes.gd) e compara as 4 cores quadro a
 quadro (mesma animacao e indice), com os mesmos limiares; nao grava prancha. Sem nenhum par medido (folha,
-json ou rampas ausentes/invalidos) sai 1: nunca "verde" sem medir.
+json ou rampas ausentes/invalidos) sai 1: nunca "verde" sem medir. Sem Pillow sai 3 (pre-voo, antes de medir).
 
 Le assets/src/refs/gecko-<cor>.png (64x64) e plataforma-<cor>.png (96x40), converte
 para cinza e grava assets/src/refs/prova-cinza-41.png (deterministico, sem metadado).
