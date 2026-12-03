@@ -1,6 +1,6 @@
 # 0016 — Visual da plataforma em NinePatchRect, com cor por textura e canais visuais por dono
 
-- **Status:** aceito
+- **Status:** aceito; revisado em 2026-12-03 (E9)
 - **Data:** 2026-11-27
 - **Decisores:** itsManeka + Claude
 
@@ -63,6 +63,62 @@ Restricoes que moldam a decisao:
   e `AreaCheck` ficam intactos. Esta e a excecao ao "notifier intacto" da [ADR 0009](0009-modificadores-de-plataforma.md):
   o retangulo antigo, com `32 px` de altura, deixava `8 px` do visual fora da cobertura vertical e a plataforma podia
   "estalar" ao sair da tela.
+
+## Revisao (2026-12-03, E9): arte da esteira de sprites
+
+A arte final das plataformas passa a vir da esteira de sprites (`esteira-sprites/jogos/gecko-jump/export/`, ver
+[ADR 0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md)). O registro acima descreve o estado de 2026-11-27 e
+segue valendo para o que a lista "Mantem" abaixo nao troca; a lista "Muda" substitui o trecho citado. A folha animada
+depende do carregador de folha do ADR 0018 (carregador de folha): sem ele, o novo visual nao tem como
+ser montado. O mapa asset a asset (linhas `M-PLA-01` a `M-PLA-07`) esta em
+[`planejamento-design/mapa-arte-esteira.md`](../planejamento-design/mapa-arte-esteira.md).
+
+**Mantem** (conferido no texto acima e na decisao da esteira para plataformas, que declara respeitar este contrato):
+
+- Pontas de `20 px` e miolo repetivel de `56 px`, com a conta `x % 56` a partir da esquerda ("Contrato visual" e "Miolo").
+  Na esteira sao as medidas `k_ponta = 20` e `k_miolo = 56` da base `ilhota`; a peca canonica tem `20 + 56 + 20 = 96`.
+- Largura continua do jogo (`120` a `88`, `set_largura`): a esteira desenha a plataforma uma vez, na largura canonica, em
+  3 fatias (ponta, miolo, ponta), e o jogo estica como hoje. Nao ha folha por largura. `RectangleShape2D` duplicado por
+  instancia e `AreaCheck` nao mudam.
+- `Platform.scale` e `Visual.scale` em `Vector2.ONE`; sem escala fracionaria. `Visual` segue `Node2D` com origem no centro.
+- Canais visuais com um dono cada ("Canais visuais"): tremor (`Visual.position.x`), alfa do piscante (`Platform.modulate.a`),
+  alfa do aviso da cicladora (`Visual.modulate.a`), movimento e largura continuam codigo do jogo. O sprite entrega so
+  `idle`, `land`, `crack`, `break`, `change_out` e `change_in`; nenhum clipe move o topo, salvo `break`.
+- `mouse_filter = MOUSE_FILTER_IGNORE` e `focus_mode = FOCUS_NONE` em todo `Control` da subarvore ("Mouse e foco").
+- Faixa arco-iris no aviso segue fora de escopo; a acessibilidade sem cor (`#41`) segue na arte de cada familia.
+
+**Muda:**
+
+- **Cor = textura** ("Cor = textura", `scripts/PlatformVisuais.gd:7-12`). A peca parada `96x40` por cor (`plataforma-<cor>.png`)
+  deixa de existir. Cada cor vira uma familia de folha animada: verde = `grama`, amarelo = `mel`, azul = `gelo`, vermelho =
+  `cogumelo` (`1024x768`, quadro `128x128`, 28 quadros, 3 fatias por familia). `PlatformVisuais.gd` deixa de mapear
+  `Enums.COLOR` para `Texture2D` parada e passa a entregar a folha da familia pelo carregador (ADR 0018). A cor continua
+  sendo textura, nunca `modulate`.
+- **Clipes** (quadro `128`, peca de `96` no centro, folga para a quebra): `idle_s` (8 quadros), `land_s` (5), `crack_s` (3),
+  `break_s` (6), `change_out_s` (2) e `change_in_s` (4). O `idle` anima a plataforma parada; o `land` e disparado no pouso.
+- **Rachadura** (`OverlayRachadura`, `PlatformVisuais.RACHADURAS`, `plataforma-rachadura-{1,2,3}.png`). O no extra e o
+  overlay saem: o estagio da rachadura (1 a 3, `Platform.gd`, "Estagio de rachadura") passa a ser um dos 3 quadros do
+  clipe `crack`, no proprio corpo. O jogo segura o quadro do estagio. "Estagio da rachadura, independente de cor" continua
+  verdade, agora por quadro e nao por textura.
+- **Pedacos do desmoronamento** (`plataforma-pedacos.png`, `PlatformVisuais.PEDACOS`, `PlatformPedacos`). O burst de
+  particulas por codigo e substituido pelo clipe `break`. O disparo no colapso continua sendo do jogo.
+- **Troca de cor do aviso da cicladora** ("Canais visuais", textura). A alternancia instantanea entre a cor atual e
+  `proxima_cor()` passa a sair pelo quadro neutro: `change_out` (cor atual -> silhueta branca sem enfeites) e `change_in`
+  (silhueta -> cor nova). O quadro neutro e identico entre as quatro cores, entao 4 cores nao viram 12 pares. A cor pendente
+  e o ritmo do aviso (`AVISO_FASES_POR_S`) seguem do jogo, e o "conforto visual" dos riscos aceitos precisa ser reavaliado
+  com a animacao nova.
+- **Topo visual** ("Topo visual"). O topo do desenho passa a ficar em `y = 0` do quadro de `128` (o gecko pisa em `y = 0`),
+  e nao a `2 px` da primeira linha de uma peca `96x40`. `topo_visual()` (`scenes/Platform.gd:103`) e `ICONE_FOLGA = 4.0`
+  (`Platform.gd:55`) passam a se referir ao topo do quadro, com o deslocamento vertical do `Corpo` refeito. A medida
+  "40 de altura" deixa de ser a referencia do visual.
+- **Notifier** ("Notifier"). O `scale.y` do `VisibleOnScreenNotifier2D`, ajustado ao visual de `40 px`, precisa cobrir o
+  quadro de `128` (ou a parte que se move), refeito na feature. Shape e `AreaCheck` seguem intactos.
+- **Montagem das fatias.** Hoje o `NinePatchRect` com `axis_stretch_horizontal = TILE` faz o esticamento. Como o quadro e de
+  `128` com folga, a montagem das 3 fatias a partir do quadro da folha e decisao da feature das plataformas (nao dita
+  aqui), desde que respeite a conta `x % 56`. Os testes de visual e troca de cor, que hoje travam o nome do PNG, mudam com ela.
+
+**Ponto aberto herdado da esteira:** a rachadura fica fina a `1x`. A correcao e um ajuste de spec na esteira e um novo
+export, nunca edicao do PNG.
 
 ## Consequencias
 
