@@ -5,6 +5,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ## [Unreleased]
 
+### Changed
+
+- Gecko com arte nova da esteira de sprites: uma folha so com 9 animacoes (parado, andando, pulo, subida, queda, pouso, power-up, dano e derrota); o pouso com troca de cor toca a animacao de pouso.
+- As 4 cores do gecko saem da mesma folha, recolorida ao carregar pelas rampas de cada cor (sombra, base e luz), no lugar de uma folha desenhada por cor.
+
 ### Fixed
 
 - Ranking online no export web: envio, apelido e leitura do placar nao falham mais com erro de descompressao (`result 8`) no navegador, no PC e no celular (addon ChumGames atualizado).

@@ -4,9 +4,6 @@ extends RefCounted
 ## pelo tom `para[i]`. Alfa nunca muda; pixel transparente (alfa 0) e pixel de tom desconhecido ficam como estao.
 ## Nada aqui altera a entrada: devolve `Image`/`SpriteFrames` novos.
 
-## So aparece como default de `Dictionary.get` (nunca e gravado): o `has` decide antes.
-const DESTINO_AUSENTE := Color(1, 0, 1, 1)
-
 
 ## Copia de `imagem` (RGBA8) com os tons de `de` trocados pelos de `para` (mesmo indice). Tamanhos diferentes: copia sem troca.
 static func recolorir_imagem(imagem: Image, de: Array[Color], para: Array[Color]) -> Image:
@@ -27,7 +24,7 @@ static func recolorir_imagem(imagem: Image, de: Array[Color], para: Array[Color]
 		if dados[i + 3] != 0:
 			var chave := _chave(dados[i], dados[i + 1], dados[i + 2])
 			if mapa.has(chave):
-				var destino: Color = mapa.get(chave, DESTINO_AUSENTE)
+				var destino: Color = mapa[chave]
 				dados[i] = destino.r8
 				dados[i + 1] = destino.g8
 				dados[i + 2] = destino.b8
