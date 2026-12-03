@@ -277,3 +277,245 @@ no jogo; a feature dona de cada asset confirma antes de ignora-los.
 | Em aberto herdado da esteira: faiscas do `recorde` fracas sobre a placa | `ESTADO.md` (rodada 7) | E9 itens e efeitos |
 | Em aberto herdado da esteira: rachadura fina a 1x | `ESTADO.md` (rodada 5) | E9 plataformas |
 | Em aberto herdado da esteira: FPS de cenario + base no aparelho | roadmap do epic | E9 cenario |
+
+## Testes e smokes por feature
+
+Lista do que trava a arte, a contagem, a coordenada, o texto ou a fonte antigos e muda na feature dona. So entra arquivo
+que depende de um desses; os que dependem so de logica ficam na secao "Lidos e sem dependencia de arte". Cada arquivo
+abaixo foi lido inteiro; a coluna "Linhas" aponta o que trava. Onde a linha traz "arquivo nao relido", o numero vem das
+linhas M-<area> acima e a feature dona confere antes de editar. Os testes e smokes que o `grep` achou e que o levantamento
+nao leu estao na secao "Achados por grep, ainda nao lidos".
+
+Onde a coluna "Testes e smokes afetados" das tabelas por area difere desta secao, vale esta: ela foi feita lendo cada
+arquivo (ex.: M-PER-01 e M-ITE-01 a 03 citam smokes que nao travam arte nem coordenada).
+
+Coordenadas dos smokes em px logicos de 360x640 (os de viewport 720x1280 clicam o dobro). Nas telas da esteira, `ancora:
+meio` conta a partir do meio da tela (320 em 640); a conta de cada clique esta em "Cliques dos smokes contra as telas".
+
+### E9 personagem
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/test_player_frames_cor.gd` | `:8-11` | tabela de 6 animacoes (`idle`, `run`, `jump`, `fall`, `lose`, `color_change`) com 4/4/2/2/3/3 quadros, FPS e loop | a folha nova traz 9 clipes por direcao (M-PER-03): nomes (`idle_e`, `walk_e`...), contagens e duracao por quadro vem do JSON |
+| idem | `:14`, `:23-39`, `:73-76` | um `.tres` por cor em `ressources/gecko_<cor>.tres`, 6 animacoes, quadro 64x64, 4 cores = 4 recursos | os 4 `.tres` saem (M-PER-02); o quadro 64x64 se mantem |
+| idem | `:42-48` | `get_frame_texture("idle", 0)` e o `SpriteFrames` do sprite e do fantasma iguais ao `.tres` amarelo | o clipe `idle` vira `idle_e` e o recurso vem do carregador de folha |
+| idem | `:51-60`, `:63-70` | `jump`, `lose`, `color_change` sem loop; `idle`, `run`, `fall` com loop; FPS da tabela | loop e velocidade passam a vir do JSON |
+| idem | `:91-98` | os 4 `assets/gecko-<cor>.png`, `assets/src/_orig/Gecko.png` e a cena sem `assets/Gecko.png` | os PNG por cor saem (M-PER-01); o original em `_orig` continua |
+| idem | `:79-88` | hitbox (20,55 x 57,04) e detector | nao muda: celula 64x64 antes e depois (M-PER-05); fica como esta |
+
+Nenhum smoke lido trava a arte do gecko: os de jogo leem `player.x`/`player.y` da ponte (posicao do corpo, nao do sprite).
+
+### E9 plataformas
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/test_platform_visual.gd` | `:33-38`, `:42-62` | `Visual/Corpo` e um `NinePatchRect` cuja textura termina em `plataforma-<verde,amarelo,azul,vermelho>.png`, 4 caminhos distintos | a plataforma vira folha por familia (M-PLA-01); o caminho e o tipo do no mudam |
+| idem | `:72-80` | todo `Control` da plataforma ignora mouse e foco, e existe ao menos um (`:77`) | se o corpo deixar de ser `Control` o `assert_gt` de `:77` falha: reescrever apontando o no novo, mantendo a regra |
+| idem | `:90-120` | alfa do no raiz (pisca) e do `Visual` (aviso) em canais separados | nao muda: canais continuam do jogo (ADR 0016) |
+| `test/test_platform_rachadura.gd` | `:44-48`, `:60-67`, `:207-259` | overlay `Visual/OverlayRachadura` com textura `plataforma-rachadura-<n>.png` nos 3 estagios e margens 20 | o overlay sai e os estagios viram quadros de `crack_s` (M-PLA-04); o limite de tempo 0,3 s / 0,1 s (`:71-107`) e logica e se mantem |
+| idem | `:262-273` | `overlay.size == corpo.size` apos `set_largura(88)` | o overlay sai; a largura segue o corpo |
+| idem | `:111-205` | 6 a 8 `PlatformPedacos` no colapso, gravidade 440, somem em 0,35 s, mesma semente = mesmas posicoes | `break_s` substitui o burst (M-PLA-05); a feature decide se `PlatformPedacos` sai (testes saem) ou fica so como disparo |
+| `test/test_platform_troca_de_cor.gd` | `:43`, `:48`, `:195`, `:201` (linhas de M-PLA-01 e M-PLA-06; arquivo nao relido) | o nome do PNG da cor trocada | a troca passa a ser `change_out_s`, quadro neutro e `change_in_s`; a feature le o arquivo antes de editar |
+| `test/test_tutorial_card.gd` | `:286-287`, `:300` | legenda e amostra pelo PNG `plataforma-<cor>.png` | pertence ao E9 tutorial apresentacao (abaixo); a plataforma so nao pode apagar o PNG antes |
+
+Nenhum smoke lido clica ou le a arte da plataforma; `estagio*.smoke.json` e `gecko.smoke.json` nao tem clique (ver "Achados por grep").
+
+### E9 itens e efeitos
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `scripts/PowerUpDesenho.gd` (codigo, nao teste) | `:15-19`, `:40`, `:48` | `preload` dos 3 `powerup-*.png` e `draw_texture_rect` da textura inteira no quadro 32x32 (`TAM`, `:12`) | a folha de 256x128 nao cabe nesse desenho: precisa de `AtlasTexture` ou regiao do quadro 0; o item ocupa ~22x18 dentro do quadro (M-ITE-01 a 03) |
+| idem | `:25-33` | glifo 4x4 de tipo sem forma (fakes de teste) | nao muda |
+| `test/test_power_up_icone.gd` | `:44`, `:51`, `:123` | o comando de desenho do icone e do HUD e 1 textura com `rect` (0,0,32,32) e cor branca; a textura tem 32x32 (`:51`); o icone cobre os 32x32 | a folha animada de 256x128 reprova `:51`; o `rect` e a textura dependem de como a feature recorta o quadro (regiao do quadro 0 ou `AtlasTexture`) |
+| idem | `:28-36`, `:89-98` (C925) | mascara alfa nao vazia e silhuetas diferentes em cada par dos 3 tipos reais | continua valendo se a mascara for lida do quadro 0 de cada folha; o item de ~22x18 dentro do quadro deve diferir entre `pocao`, `relogio` e `coracao` |
+| idem | `:39-46`, `:55-70` (C921, C931, C932) | o comando do icone da plataforma e o do HUD saem da mesma fonte (`PowerUpHud.comandos_do_tipo`) | nao muda por arte; muda se o HUD passar a usar o quadro animado e o icone da plataforma outro |
+| idem | `:101-115`, `:117-123`, `:127-145` | glifo dos fakes, icone centrado de 32x32, flutuacao de +/-2 px | nao muda (M-ITE-04: a flutuacao e do jogo) |
+
+Nenhum smoke lido tem clique de item: `power-up`, `camaleao`, `desacelera` e `segunda-chance` nao usam `click`, `tap`, `drag`,
+`touches` nem `hold` (busca por esses cinco verbos em `test/smoke`), logo nao travam coordenada; o que mostram da arte e
+por print. Ficam para ler `test_power_up_hud.gd` e `test_power_up_hud_relogio.gd` (secao "Achados por grep, ainda nao lidos").
+Os efeitos (M-EFE-01 a 05) nao tem teste nem smoke que os trave hoje: nao ha ponto de disparo no HEAD; `derrota-ranking.smoke.json`
+(M-EFE-05) esta na lista dos nao lidos.
+
+### E9 cenario
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/test_nevoa_asset.gd` | `:6`, `:12-18` | `assets/nevoa.png` carregado como textura | `base-0`/`base-1` por bioma substituem a faixa unica (M-CEN-07) |
+| idem | `:47-52` | largura 360 e altura igual a `NevoaRegime.ALTURA_SEGURA`, `ALTURA_MENU` e `ALTURA_PERIGO` (24) | a faixa passa a 80 px e a altura maxima da zona a 96: a regra de regime e a constante mudam junto |
+| idem | `:56-75` | todo pixel visivel opaco e na cor `branco_texto` da paleta | o export traz tinta por bioma: a premissa de uma cor so nao vale; a feature decide o que continua verificado |
+| idem | `:79-85` | costura em x sem salto maior que o degrau interno | vale para as duas faixas novas se o periodo de 360 se mantem |
+| `test/smoke/fundo-nevoa.smoke.json` | `:7-31`, `:34-39` | cliques de Modo/seta/OK do menu e partida por Space; a nevoa e provada por print (`menu-classico-nevoa`, `menu-zen-sem-nevoa`, `perigo-classico`); `:38` espera `player.y >= 590` | os `expect` seguem; so os prints mudam com a nevoa nova; o `player.y >= 590` depende da distancia da regra (do jogo) |
+
+`FundoBiomas` (`e0..e3`, M-CEN-01 a 05) tem testes achados por grep e nao lidos; ver "Achados por grep, ainda nao lidos".
+
+### E9 kit de UI e fonte
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/test_ui_kit.gd` | `:8-27`, `:79-84` | dimensao exata de 18 PNG de `assets/ui/` (`botao-normal` 296x52, `botao-focus` 300x56, `cta-*` 296x72, `slider-*`, `pausa-*`, `icone-trofeu` e `icone-ad` 24x24, `logo` 312x96) | cada peca do export tem outro nome (`apertado`, `desligado`, `foco`) e outro tamanho (M-KIT-01 a 11); o logo e a ilustracao (M-ILU-01) |
+| idem | `:26` | `icone-ad` 24x24 | continua enquanto o PNG ficar orfao ate o E8 (M-KIT-11); se sair, a linha sai |
+| idem | `:29`, `:86-89` | `painel` maior que as margens 27+16 e 16+18 | `placa` 40x40 com margens 14 (M-KIT-03) |
+| idem | `:92-100` | paleta de trabalho com 24+ cores e todo pixel visivel do kit dentro de `assets/src/palette.gpl` | premissa a conferir: o export da esteira e as cores da `placa` e do `botao_hud` precisam estar nessa paleta, ou a paleta ganha as cores |
+| idem | `:111-115` | `<peca>.png.import` com `compress/mode=0` e `mipmaps/generate=false` | todo PNG novo importa com as mesmas opcoes |
+| idem | `:132-148` | margens do `botao` 32/32/26/26 e do `cta` 36/36/30/30; `focus` desenha 2 px alem (`expand_margin`); estado ruim cai em `normal`; chaves de `UiHelpers.ESTADOS_BOTAO` | margens 17/17/17/19 e 23/23/23/27, estados renomeados e `foco` sem folga fora do PNG (secao Kit de UI) |
+| idem | `:151-159` | margens do painel, trilho e preenchimento; cursor 24x32 e 28x40 (arrastando); pausa 48x48 em 2 estados | `trilho`/`cheio` 16x8 com margens 6/6/3/3; o cursor arrastando nao tem peca (M-KIT-07); `botao_hud` no lugar da pausa |
+| `test/test_ui_tamanhos.gd` | `:4`, `:102` (linhas de M-FON-01 e M-FON-07; arquivo nao relido) | `fonts/m5x7.ttf`, o `.import` da fonte (`hinting`, `subpixel_positioning`, `oversampling`, `antialiasing`) e `TAMANHOS_UI` `[32, 64]` | `[27, 54]` mais o 81 de `numero_placa`; o `.import` da Jersey 15 com as mesmas quatro opcoes |
+| `test/test_ui_helpers.gd` | `:94` (M-FON-07; nao relido) | fonte `m5x7.ttf` | troca de fonte |
+| `test/test_ui_glifos.gd` | `:5`, `:57`, `:70`, `:81` (M-FON-07; nao relido) | medida de glifo sobre a `m5x7` | medidas refeitas com a Jersey 15 |
+| `test/test_ranking_medicao_glifo.gd` | `:5`, `:32` (M-FON-07; nao relido) | medida de glifo e largura do ranking na `m5x7` | idem |
+| `test/test_ranking_tela_dados.gd` | `:181`, `:204` (M-FON-07; nao relido) | largura das linhas do ranking na `m5x7` | idem |
+| `test/test_tutorial_card.gd` | `:562-577`, `:627` | `TEX_PAINEL`, `TEX_BOTAO["normal"]`, `["focus"]`, `["pressed"]` e fonte sem `StyleBoxFlat` | a renomeacao dos estados quebra as chaves `"focus"` e `"pressed"` (`:572`, `:574`, `:627`); o dono do cartao decide se o teste sai com ele |
+| `test/test_sfx_licencas.gd` | `:152-157` | cabecalho de `fonts/LICENSES.md` com 7 colunas (`Arquivo` ... `Uso comercial (E7/E8)`) | nao muda se a linha da Jersey 15 seguir as 7 colunas |
+| idem | `:159-164` | a linha `m5x7.ttf` cita `CC0` e `Liberada` | a linha troca para a Jersey 15 (SIL OFL): o teste muda de fonte e de licenca |
+| idem | `:180-191` | a linha `m5x7.ttf` com a URL `managore.itch.io/m5x7` e `CC0` | idem; com a linha removida o `contains` da URL falha |
+| idem | `:41`, `:98` | lista aceita de licencas (sem OFL) | hoje so vale para `sounds/`; a lista da secao 7.1 de `docs/planejamento-design/direcao-de-arte.md` precisa citar a OFL (E9 limpeza de docs confere) |
+| `fonts/LICENSES.md` (nao teste) | `:5`, `:7`, `:9`, `:11-12` | cabecalho de 7 colunas, linha `m5x7.ttf` (CC0), sha256 e bytes do arquivo, fonte da licenca | a feature troca a linha, o hash e a fonte da licenca pela Jersey 15 (`Jersey15-OFL.txt`) |
+| `scenes/Stage.tscn` (cena, nao teste) | `:6`, `:88`, `:103`, `:125`, `:140` | `ext_resource` da fonte (id 4) e tamanhos gravados: `Pontos` 64, `Play` 64, `Last` 32, `Best` 32 | trocar a fonte e os tamanhos (M-FON-06); o contorno gravado (`:86` com 4 px; `:101`, `:123`, `:138` com 2 px) contra o contorno de 2 px mais sombra de `ui.yaml:16-17` e o ponto aberto do contorno |
+
+Nenhum smoke depende do kit alem dos cliques de botao (ver as telas abaixo).
+
+### E9 telas jogo e menu
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `scenes/Stage.tscn` (cena, nao teste) | `:71-78`, `:95-145` | `Logo` 312x96 (offsets 24,42 a 336,138), `Play` 248x72 com texto `Play`, `FaixaPlacar` 328x84, `Last` e `Best` de 312x34 | logo de 312x128, `Jogar`, placa 296x84 (M-TEL-01, M-ILU-01) |
+| `test/test_modos_ilustracoes.gd` | `:23-30`, `:69-86` | cada modo carrega `res://assets/modos/<id>.png` com 128x128 (`:29`, `:74`, `:84`) | so se a feature mudar o caminho; a arte nova 128x128 passa em `:28` |
+| idem | `:53-66`, `:119-126` | 5 imagens distintas por pixel; `TextureRect` Nearest e slot 128x128 | nao muda (o yaml mostra a arte em quadro de 128 dentro da `placa` de 136) |
+| `test/smoke/modos.smoke.json` | `:9`, `:13-16` (repete por modo, ate `:56`) | `[180,234]` abre o seletor, `[312,230]` seta direita, `[180,508]` OK | continuam dentro das telas do yaml (ver cliques abaixo); os prints dos 6 seletores mudam |
+| `test/smoke/modo-puro.smoke.json`, `modo-tempo.smoke.json`, `modo-zen.smoke.json`, `modo-diario.smoke.json` | `modo-puro:8-12`, `modo-tempo:8-14`, `modo-zen:8-16`, `modo-diario:8-19` | os mesmos tres cliques do seletor | idem |
+| `test/smoke/modo-zen.smoke.json` | `:33-38` | pausa por `Escape` e `Sair` em `[180,486]` | ver "Cliques dos smokes contra as telas" (Sair continua dentro) |
+| `test/smoke/modo-diario.smoke.json` | `:35`, `:38-41` | clique no Play desabilitado `[180,308]` e jump nao saem do menu | Play em 260..332 no yaml; o estado desligado so existe na prova do menu |
+| `test/smoke/pausa-retomada.smoke.json` | `:25`, `:28` | `[28,28]` botao de pausa e `[180,246]` Continuar | continuam dentro do `botao_hud` (8..56) e do Continuar (206..278) |
+| `test/smoke/pausa-foco.smoke.json` | `:20`, `:31` | `[180,246]` Continuar | continua dentro |
+| `test/smoke/pausa-sair-reiniciar.smoke.json` | `:21`, `:28` | `[180,326]` Reiniciar (espera `score` lt 1 em `:23`) e `[180,486]` Sair | `[180,326]` sai do lugar: ver abaixo |
+| `test/smoke/pausa-diario.smoke.json` | `:30`, `:34`, nota em `:5` | `[180,326]` no vao entre Continuar e Opcoes (nada acontece) e `[180,446]` Sair, em bloco de 3 botoes (y0 162) | o yaml desenha 4 botoes; a pausa do Diario nao esta desenhada (lacuna abaixo) |
+| `test/smoke/opcoes.smoke.json`, `tutorial-reabertura.smoke.json` | `opcoes:28`, `tutorial-reabertura:30` | `[180,406]` Opcoes da pausa | `[180,406]` sai do lugar: ver abaixo |
+
+Pelo teste GUT, ficam para a feature ler: `test_menu_layout.gd`, `test_menu_slots_reservados.gd`, `test_smoke_cliques_menu.gd`,
+`test_stage_hud.gd`, `test_pause_overlay.gd`, `test_modos_screen.gd` e `test_modo_botao.gd` (achados por grep, nao lidos).
+
+### E9 telas opcoes, ranking e derrota
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/smoke/opcoes.smoke.json` | `:7`, `:11`, `:14`, `:31` | `[180,382]` Opcoes do menu, `[20,270]` slider, `[180,548]` Voltar | `[20,270]` fica 28 px a esquerda do trilho do yaml (x 48..312); `[180,548]` continua no Voltar (496..568) |
+| `test/smoke/opcoes-persistencia.smoke.json` | `:7`, `:11`, `:14` | os mesmos tres cliques; `volume.sfx` e `volume.music` na ponte | idem |
+| `test/smoke/privacidade.smoke.json` | `:7`, `:10`, `:13`, `:16` | `[180,382]`, `[180,484]` abre Privacidade, `[180,492]` volta, `[180,548]` Voltar das opcoes | `[180,484]` cai fora do botao Privacidade (428..480): ver abaixo; `[180,492]` continua no Voltar da subtela (470..542, `privacidade.yaml`) |
+| `test/smoke/ranking.smoke.json` | `:8`, `:28`, notas em `:5` | `[180,446]` abre o ranking, `[72,46]` Voltar, e a ordem de foco por teclas (`ArrowDown` para a pilula, `ArrowRight` cicla o modo, `:11-25`) | `[72,46]` quebra; a pilula do modo vira `seta_esq`/`seta_dir` e nome (M-TEL-11), entao a ordem de foco e a navegacao por `ArrowRight` precisam ser relidas |
+| `test/smoke/derrota-ver-ranking.smoke.json` | `:16`, `:21`, `:27` | `ArrowDown` do Jogar de novo para Ver ranking, `Enter` aciona, `[72,46]` Voltar do ranking | a ordem do yaml (Jogar de novo, Ver ranking, Menu) se mantem; `[72,46]` quebra |
+| `test/smoke/derrota-ver-ranking.smoke.json` | `:12-15` | queda por `ArrowLeft` e espera de 2,5 s da animacao de derrota | nao muda (logica) |
+
+Apelido e Apagar dados nao tem smoke lido (M-TEL-07, M-TEL-09). Ficam para ler: `test_options_screen.gd`,
+`test_ranking_tela.gd`, `test_ranking_botao.gd`, `test_ranking_tela_dados.gd`, `test_ranking_medicao_glifo.gd`,
+`test_stage_opcoes_menu.gd` (achados por grep, nao lidos).
+
+### E9 tutorial eventos e runner
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/smoke/tutorial.smoke.json` | `:2`, `:6`, `:11`, `:15`, `:24`, `:28`, `:31`, `:35` | unico roteiro sem `?tutorial=visto` (1a partida com `user://` limpo); espera `tutorial` `aberto` em `:11` e `fechado` no resto | o novo runner precisa mapear o seu estado para o campo `tutorial` da ponte (M-TUT-06); o teste de que o card some na partida 2 e apos recarregar (M-TUT-05) vale para o fim da aula |
+| `test/smoke/tutorial-reabertura.smoke.json` | `:6`, `:13`, `:20`, `:25`, `:44` | `tutorial` `fechado` mesmo com a reabertura aberta (`:13`, depois do clique em `[180,420]`) | premissa a manter: a ponte nao conta a reabertura como `aberto`; o runner e a feature de apresentacao devem preservar essa leitura ou reescrever o roteiro |
+| todo smoke exceto `tutorial.smoke.json` | linha `path` (`:2`) | `?tutorial=visto` pula o tutorial | o seam (M-TUT-06) precisa continuar valendo para a aula e para as dicas novas |
+
+Fica para ler: `test_stage_tutorial_toque.gd` (achado por grep, nao lido).
+
+### E9 tutorial apresentacao
+
+| Arquivo | Linhas | O que trava | Muda quando |
+|---|---|---|---|
+| `test/test_tutorial_card.gd` | `:89-111`, `:132-154`, `:165-270` (C195 a C198, C419 a C480, C521 a C528, C835) | o cartao: fundo 328x444 (328x512 com 3 linhas de controle), texto dentro de 296 px, linhas de controle por modo de toque (`Toque: Flick`...), variante teclado `Setas e espaco` | o cartao com mini-sprites e removido (M-TUT-01); a feature decide o que da reabertura continua |
+| idem | `:273-288`, `:294-318`, `:321-361`, `:364-373` (C199, C1189 a C1193) | amostras do gecko (`assets/gecko-amarelo.png`, regiao 0,0,64,64), das plataformas e a legenda das 4 cores por `plataforma-<cor>.png` em `TextureRect` 96x40 | saem com o cartao; o `gecko-amarelo.png` e os 4 `plataforma-*.png` so podem ser apagados depois (M-PER-06, M-PLA-01) |
+| idem | `:114-130`, `:534-552` (C196, C835, C1183) | `rect_pular` = (216,88,112,48) e o clique `[272,112]` dos smokes (`:543-544`) | o `Pular` vira `botao_hud` 88x48 em (264,8); o clique `[272,112]` cai fora |
+| idem | `:376-468`, `:470-486`, `:580-640` (C200 a C202, C1185 a C1188) | soltar dentro aciona, reabertura consome o toque, `ui_accept`/`pause` fecham, fade e camadas 1 e 12, foco por `>` | so o que a reabertura mantiver (M-TUT-01); nao muda por arte, e logica do cartao |
+| `test/smoke/tutorial.smoke.json` | `:13` | `[272,112]` Pular do cartao | quebra (ver abaixo) |
+| `test/smoke/tutorial-reabertura.smoke.json` | `:11`, `:15`, `:33`, `:36` | `[180,420]` "Ver tutorial" e `[272,112]` Voltar da reabertura | `[180,420]` cai na borda de baixo do botao (368..420); `[272,112]` quebra |
+| `test/smoke/dica-toque.smoke.json`, `dica-toque-a.smoke.json` | `dica-toque:7` e `:10`; `dica-toque-a:7`, `:10`, `:12` | `?dica=1` mostra a dica de zonas do `TouchHint` (prints `dica-toque-partida`, `dica-toque-a-partida`); `[360,616]` a 2x e o Play; `dica-toque-a` arrasta `[300,1000]` a `[460,1000]` e espera `player.x` gt 200 | a dica de zonas sai com o cartao (M-TUT-02): os prints deixam de provar algo e o roteiro e reescrito ou removido; o arrasto e o Play valem |
+
+Fica para ler: `test_touch_hint.gd` (77 ocorrencias dos simbolos buscados; achado por grep, nao lido).
+
+### Lidos e sem dependencia de arte
+
+Lidos por inteiro e sem dependencia de arte, texto ou fonte; so o toque no Play (`[360,616]` a 2x = `[180,308]`, dentro do
+retangulo 260..332 do menu) ou posicao do corpo e logica:
+
+| Arquivo | Dependencia |
+|---|---|
+| `test/smoke/camera-cruza-limite.smoke.json` | Play `:8`, toque reto em `[540,1000]` e `player.y` do corpo (`:17-18`); a nota `:5` registra que depende da seed 472 manter `alvo.alinhado` |
+| `test/smoke/toque.smoke.json` | Play `:9`, zona `[540,1000]`, `player.y` lt 340 |
+| `test/smoke/toque-modo-a.smoke.json`, `toque-modo-b.smoke.json` | Play `:8`, gestos por zona e limites de `player.x`/`player.y` |
+| `test/test_player_frames_cor.gd` `:79-88` | colisao do corpo (ver personagem) |
+| `test/test_fundo_bioma.gd` | bioma por estagio (0 a 3, `:87-103`), crossfade de 1,2 s (`:109-123`), offset compartilhado com fator 0,30 e o 2o tile de cada camada (`:135`, `:144-145`), Zen sorteia sem crossfade (`:208-255`); so indice de bioma e opacidade, nenhuma textura. Continua valendo com as camadas novas se a contagem de biomas (`FundoBiomas.QUANTIDADE`, 4) e a ordem `e0` a `e3` se mantem |
+
+A posicao do corpo depende da colisao da plataforma e do jogador (codigo, `Platform.tscn:44-47`, `Player.tscn:8`), que a arte nao muda (M-PLA-03, M-PER-05); se uma feature mexer nela, esses limites (`player.y` 338-360 e 290-304 em `camera-cruza-limite`, 375-377 e 304 em `toque`) precisam ser remedidos.
+
+### Achados por grep, ainda nao lidos
+
+Citam `res://assets/`, `m5x7`, `fonts/` ou um dos simbolos de arte; sem leitura, nao entram nas listas acima.
+
+| Arquivo | Ocorrencias | Feature provavel |
+|---|---|---|
+| `test/test_ui_glifos.gd` | 12 | E9 kit de UI e fonte (linhas ja citadas na tabela do kit) |
+| `test/test_fundo_parallax.gd`, `test_fundo_particulas.gd` | 2 e 4 | E9 cenario (particula 8x8 parada contra folha de 16 px, M-CEN-05) |
+| `test/test_nevoa.gd`, `test_nevoa_regra.gd` | 10 e 25 | E9 cenario (`NevoaRegime`: `CAMADAS`, `ALTURA_MAXIMA`) |
+| `test/test_power_up_hud.gd`, `test_power_up_hud_relogio.gd` | 8 e 11 | E9 itens e efeitos / E9 telas jogo e menu |
+| `test/test_menu_layout.gd`, `test_menu_slots_reservados.gd`, `test_smoke_cliques_menu.gd`, `test_stage_hud.gd` | 22, 9, 1 e 3 | E9 telas jogo e menu (`test_smoke_cliques_menu.gd` e o guarda de coordenada do menu que os smokes citam) |
+| `test/test_pause_overlay.gd`, `test_pause_botao.gd`, `test_stage_faixa_placar.gd`, `test_modos_screen.gd`, `test_modo_botao.gd` | 1, 2 (pele do kit), 2 (pele do kit), 2 e 5 | E9 telas jogo e menu |
+| `test/test_options_screen.gd`, `test_ranking_tela.gd`, `test_ranking_botao.gd`, `test_stage_opcoes_menu.gd` | 1, 1, 5 e 1 | E9 telas opcoes, ranking e derrota |
+| pele do kit (`TEX_BOTAO`, `TEX_PAINEL`, `TEX_PAUSA`, `estilo_*`, `FOCO_FOLGA`) | `test_menu_slots_reservados` 5, `test_modo_botao` 3, `test_modos_screen` 7, `test_options_screen` 1, `test_pause_botao` 2, `test_pause_overlay` 1, `test_stage_faixa_placar` 2, `test_ui_tamanhos` 5 (busca por esses simbolos em `test/`) | E9 kit de UI e fonte: a renomeacao `pressed`/`disabled`/`focus` e as margens novas podem quebrar qualquer um deles |
+| `test/test_touch_hint.gd`, `test_stage_tutorial_toque.gd`, `test_touch_mode.gd` | 77, 2 e 2 | E9 tutorial apresentacao / eventos e runner |
+| `test/test_music_faixas.gd`, `test_sfx_jump_lose.gd`, `test_music_stage.gd` | 1, 2 e 1 | fora do E9: pelo nome sao de audio (nao lidos) |
+| `test/smoke/` (listagem da pasta): `camaleao`, `desacelera`, `derrota-ranking`, `estagio` e as 11 variantes `estagio-*`, `fundo-e3`, `gecko`, `janela-larga-1280x720`, `musica`, `power-up`, `retrato-*` (6 roteiros), `segunda-chance` | nao lidos | a busca por `click`, `tap`, `drag`, `touches` e `hold` em `test/smoke` so acha os 23 roteiros lidos acima: estes nao tem clique, so teclas e `expect` da ponte; o que mostram da arte e por print |
+
+## Cliques dos smokes contra as telas
+
+Conta feita contra `esteira-sprites/jogos/gecko-jump/telas/{pausa,opcoes,modos,privacidade}.yaml` (`ancora: meio` = 320 +
+`y`, altura 640); menu, ranking e HUD vem das linhas M-TEL-01, M-TEL-02 e M-TEL-11. Retangulo = x e y, com a borda de baixo
+nao inclusa.
+
+| Clique | Onde (arquivo:linha) | HEAD | Tela da esteira | Resultado |
+|---|---|---|---|---|
+| `[72,46]` | `ranking.smoke.json:28`, `derrota-ver-ranking.smoke.json:27` | Voltar 24..120 x 20..72 | `fechar` 304..352 x 8..56 | quebra: espera `state` `menu` |
+| `[272,112]` | `tutorial.smoke.json:13`, `tutorial-reabertura.smoke.json:15,36` | Pular do cartao 216..328 x 88..136 | `botao_hud` do JSON 264..352 x 8..56 | quebra |
+| `[180,326]` | `pausa-sair-reiniciar.smoke.json:21`, `pausa-diario.smoke.json:30` | Reiniciar (4 botoes); no Diario, vao entre botoes | Opcoes 294..346 | no 4 botoes abre as Opcoes em vez de reiniciar; no Diario deixa de ser vao se o layout do yaml valer |
+| `[180,406]` | `opcoes.smoke.json:28`, `tutorial-reabertura.smoke.json:30` | Opcoes da pausa | Reiniciar 374..426 | reinicia em vez de abrir as Opcoes |
+| `[180,486]` | `pausa-sair-reiniciar.smoke.json:28`, `modo-zen.smoke.json:38` | Sair | Sair 442..494 | continua dentro, a 8 px da borda de baixo |
+| `[180,446]` | `pausa-diario.smoke.json:34` | Sair do bloco de 3 botoes | Sair 442..494 (bloco de 4) | cai dentro, mas por acaso: o Diario nao tem layout |
+| `[180,246]` | `pausa-retomada.smoke.json:28`, `pausa-foco.smoke.json:20,31`, `opcoes.smoke.json:34`, `tutorial-reabertura.smoke.json:42` | Continuar | Continuar 206..278 | continua dentro |
+| `[28,28]` | `pausa-retomada.smoke.json:25` | botao de pausa 48x48 | `botao_hud` 8..56 x 8..56 | continua dentro |
+| `[180,420]` | `tutorial-reabertura.smoke.json:11,33` | Ver tutorial | Ver tutorial 368..420 | cai na linha da borda de baixo: nao conta como dentro |
+| `[180,484]` | `privacidade.smoke.json:10` | Privacidade | Privacidade 428..480 | quebra (4 px abaixo) |
+| `[180,492]` | `privacidade.smoke.json:13` | Voltar da subtela Privacidade | `cta` Voltar 470..542 (`privacidade.yaml`) | continua dentro |
+| `[180,548]` | `opcoes.smoke.json:14,31`, `opcoes-persistencia.smoke.json:14`, `privacidade.smoke.json:16`, `tutorial-reabertura.smoke.json:18,39` | Voltar das Opcoes | `cta` Voltar 496..568 | continua dentro |
+| `[20,270]` | `opcoes.smoke.json:11`, `opcoes-persistencia.smoke.json:11` | slider de SFX | trilho de Efeitos 48..312 x 246..258, faixa de toque de 48 | x fica 28 px fora do trilho; depende de como o `OptionsScreen` trata o toque fora dele |
+| `[312,230]` | `modos.smoke.json:13` e repetidos, `modo-*.smoke.json`, `fundo-nevoa.smoke.json:12-16` | seta direita | `seta_dir` 304..352 x 188..236 | continua dentro (6 px da borda de baixo) |
+| `[180,508]` | `modos.smoke.json:16` e repetidos, `modo-*.smoke.json`, `fundo-nevoa.smoke.json:18` | OK | `cta` OK 80..280 x 496..568 | continua dentro |
+| `[180,234]` | `modos.smoke.json:9` e repetidos, `modo-*.smoke.json`, `fundo-nevoa.smoke.json:10` | botao Modo | Modo 196..248 (menu) | continua dentro |
+| `[180,382]` | `opcoes*.smoke.json`, `privacidade.smoke.json:7`, `tutorial-reabertura.smoke.json:8` | botao Opcoes do menu | Opcoes 344..396 (menu) | continua dentro |
+| `[180,446]` | `ranking.smoke.json:8` | botao Ranking do menu | Ranking 408..460 (menu) | continua dentro |
+| `[180,308]` e `[360,616]` a 2x | `modo-diario.smoke.json:35`, `camera-cruza-limite`, `toque*`, `dica-toque*` | Play | Play 260..332 (menu) | continua dentro |
+
+Dois pontos tambem pesam nesta conta e nao sao clique: a pausa do Diario (3 botoes) nao esta desenhada, e as Opcoes do yaml
+sempre mostram Sensibilidade (o jogo so a mostra no modo de toque A), o que desloca os botoes de baixo em relacao ao HEAD.
+
+## Lacunas e premissas (testes, smokes e consolidado)
+
+Cada linha com dono (nome de feature do E9) e a fonte conferida (`arquivo:linha`). As lacunas que as partes anteriores ja
+registraram aparecem de novo aqui so para ficar com o teste ou o smoke que as trava; onde a fonte nao pode ser citada, a
+linha diz "nao verificado".
+
+| Lacuna | Fonte conferida | Teste ou smoke que trava | Dono |
+|---|---|---|---|
+| Peca `tecla` do kit inexistente e roteiro de teclado sem revisao nem export; dicas `muda_cor` e `pisca` inexistentes (so a mecanica e o evento) | `ui.yaml:26-44` (icones) e `:45-54` (pecas) sem `tecla`; `:83-84` (mecanicas `muda_cor`, `pisca`) e `:97-98` (eventos `muda_cor_a_vista`, `pisca_a_vista`); `ESTADO.md:612-613` (em aberto: dicas `muda_cor` e `pisca`, falta a peca `tecla`) e `ESTADO.md:607` (roteiro de teclado sem passada do revisor); `scenes/TutorialCard.gd:19,67` (variante e texto de teclado do HEAD, lidos em M-TUT-07) | `test_tutorial_card.gd:144-154` (C198, `Setas e espaco`); nenhum smoke cobre o teclado do cartao | E9 tutorial apresentacao |
+| Mapa power-up -> export: `camaleao` -> `pocao` e `segunda_chance` -> `coracao` so por comentario de codigo; `desacelera` -> `relogio` por comentario e por `ui.yaml:39`; nenhum dos tres e "confirmado" alem disso | `scripts/PowerUpDesenho.gd:6` (os tres); `ui.yaml:39` (`relogio`: "power-up ativo no HUD", quadro 0 do idle) e `telas/hud_powerup.yaml:10` (icone `relogio` na pastilha do HUD) | `PowerUpDesenho.gd:15-19` (os tres `preload`); `test_power_up_icone.gd:9,44-46,51` (os tres tipos reais, rect e textura 32x32); `test_power_up_hud.gd` e `test_power_up_hud_relogio.gd` (nao lidos) | E9 itens e efeitos (o par) |
+| O HUD de pocao e coracao nao esta em nenhuma tela da esteira, so o `relogio`; no HEAD o HUD e a plataforma usam a mesma lista de comandos de desenho, entao os tres ja aparecem | `telas/hud_powerup.yaml:9-12` (so `relogio`, pastilha e barra) e `ui.yaml:39`; `scripts/PowerUpDesenho.gd:4-5` | `power-up.smoke.json`, `camaleao.smoke.json`, `desacelera.smoke.json` (so ponte e print) | E9 telas jogo e menu (decidir ou pedir a tela na esteira) |
+| `icone-ad` sem destino (slot Remover anuncios, ADR 0015 secao 3); hipotese: manter o PNG orfao ate o E8 | `scripts/MenuLayout.gd:17,23,96-98`; `menu.yaml` sem o botao; nenhum `preload` do PNG | `test_ui_kit.gd:26` (24x24), `:96-100` (paleta), `:111-115` (import) | E9 kit de UI e fonte |
+| Fonte: consumidores alem de `UiHelpers.gd:9` e o tamanho 81 de `numero_placa` fora de `TAMANHOS_UI` | `scenes/ModoBotao.gd:16`, `scenes/OpcoesBotao.gd:18`, `scenes/RankingBotao.gd:17`, `scenes/TouchHint.gd:13`, `scenes/Stage.tscn:6`; `ui.yaml:22`; `scripts/UiHelpers.gd:72` | `test_sfx_licencas.gd:159-164,180-191`; `test_ui_tamanhos.gd:4,102`, `test_ui_glifos.gd:5,57,70,81`, `test_ui_helpers.gd:94`, `test_ranking_medicao_glifo.gd:5,32`, `test_ranking_tela_dados.gd:181,204` (os cinco ultimos com as linhas de M-FON-07, nao relidos) | E9 kit de UI e fonte |
+| Em aberto herdado da esteira: faiscas do `recorde` fracas sobre a placa | `ESTADO.md:534` (rodada 7, em aberto: faiscas do `recorde` somem sobre a placa creme); `ui.yaml:38` (`recorde`) | `derrota-ver-ranking.smoke.json` so por print | E9 itens e efeitos |
+| Em aberto herdado: X do som mudo em vermelho e contorno de texto do Godot contra a montagem da esteira | `ESTADO.md:534` (rodada 7, em aberto: X do `som` mudo vermelho); o item "contorno de texto do Godot contra a montagem" nao esta no "Em aberto" de `ESTADO.md:530-538` (nao verificado: veio do levantamento anterior); `scenes/Stage.tscn:86,101,123,138` (contorno de 4 e 2 px gravado) contra `ui.yaml:16-17` (contorno 2 e sombra 2) | nenhum | E9 kit de UI e fonte |
+| Em aberto herdado: rachadura fina a 1x (ajuste de spec na esteira, nunca edicao do PNG) | `ESTADO.md:613` (rodada 8, em aberto: rachadura do `crack` fina a 1x) e `:284-285` (rodada 5: rachadura fina sobre a nuvem branca) | `test_platform_rachadura.gd:44-48` | E9 plataformas |
+| Em aberto herdado: FPS de cenario mais base no aparelho | nao verificado: `ESTADO.md` nao tem item de FPS (busca por `fps` e `aparelho` sem resultado); a origem e so o roteiro do epic, fora do repo | `fundo-nevoa.smoke.json` so por print | E9 cenario |
+| O runner que le `export/tutorial/*.json`, os eventos `andou`/`pulou` e a regra "mundo parado sem derrota" da aula nao existem no jogo | `ESTADO.md:614-615`; `ui.yaml:86-100` (eventos) | `tutorial.smoke.json:11` (`tutorial` `aberto`) | E9 tutorial eventos e runner |
+| `modos` com texto direto sobre o veu e `menu`/`ranking` soltos na tela alta (924) | `ESTADO.md:533` (rodada 7, em aberto) | nenhum | E9 telas jogo e menu (menu, modos); E9 telas opcoes, ranking e derrota (ranking) |
+| A ponte nao conta a reabertura do tutorial como `aberto`; o runner novo precisa manter essa leitura ou o roteiro muda | `tutorial-reabertura.smoke.json:13` | `tutorial.smoke.json:11`, `tutorial-reabertura.smoke.json:13` | E9 tutorial eventos e runner |
+| Premissa da paleta: o export da esteira (placa, `botao_hud`, tinta por bioma) pode ter cores fora de `assets/src/palette.gpl` | `test_ui_kit.gd:96-100`; `test_nevoa_asset.gd:56-75` | os dois | E9 kit de UI e fonte (kit); E9 cenario (nevoa) |

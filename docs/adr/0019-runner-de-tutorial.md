@@ -1,0 +1,87 @@
+# 0019 — Runner de tutorial guiado por dados e eventos
+
+- **Status:** proposto
+- **Data:** 2026-12-03
+- **Decisores:** itsManeka + Claude
+
+## Contexto
+
+Hoje o tutorial e o cartao `TutorialCard` ("Como jogar", sobre a partida ja correndo) mais o `TouchHint` (dica das zonas),
+sem nenhum dado externo (`scenes/TutorialCard.gd:56-68`, `scenes/TouchHint.gd`). A esteira de sprites passa a entregar o
+tutorial como dado em `esteira-sprites/jogos/gecko-jump/export/tutorial/`, com quatro JSONs:
+
+- `primeira_partida.json` (`tipo` `guiado`, `controle` `toque_b`): 5 passos, `andar` (`aula_comeca` -> `andou`), `pular`
+  (`passo_anterior` -> `pulou`), `cor` (`passo_anterior` -> `pousou_na_cor`, alvo `certa`), `troca` (`passo_anterior` ->
+  `pousou_na_cor`, alvo `nova`) e `subir` (`passo_anterior` -> `pontuou_3`, alvos `a`, `c`, `e`).
+- `dica_power_up.json` (`tipo` `dica`): `power_up_a_vista` -> `pegou_power_up`, alvo `pocao`.
+- `dica_racha.json` (`tipo` `dica`): `racha_a_vista` -> `saiu_da_que_racha`, alvos `racha` e `proxima`.
+- `dica_borda.json` (`tipo` `dica`): `perto_da_borda` -> `cruzou_a_borda`, alvo `volta`.
+
+Campos de cada JSON: `nome`, `tipo`, `controle`, `tela` (`largura`, `altura`) e `passos`; cada passo tem `id`, `ensina`,
+`quando`, `conclui`, `texto`, `alvo`, `alvos`, `nos` (pecas e textos), `gestos` (`gesto`, `em`, `base`) e `palco`
+(plataformas e gecko da cena de prova da esteira).
+
+O bloco `tutorial` de `esteira-sprites/jogos/gecko-jump/ui.yaml` define os eventos que o codigo do jogo dispara
+(`acao: false` = quem faz nao e o jogador): `aula_comeca`, `passo_anterior`, `andou`, `pulou`, `pousou_na_cor`,
+`pontuou_3`, `power_up_a_vista`, `pegou_power_up`, `racha_a_vista`, `saiu_da_que_racha`, `muda_cor_a_vista`,
+`pisca_a_vista`, `perto_da_borda` e `cruzou_a_borda`. O mesmo bloco traz as mecanicas, as zonas do toque B (esquerda
+`[0,64,180,576]`, direita `[180,64,180,576]`) e os gestos `toque`, `arrasta` e `arrasta_esq` como dados (ms, quadro, deslocamento).
+
+No HEAD nenhum desses eventos e emitido e nao existe o runner. Ficam, e continuam validos: a flag `tutorial/visto`
+(`scripts/TutorialFlag.gd:9-25`) e o seam `?tutorial=visto` dos smokes (`scripts/ModoTutorialVisto.gd:12-29`).
+O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
+[`planejamento-design/mapa-arte-esteira.md`](../planejamento-design/mapa-arte-esteira.md).
+
+## Decisao
+
+- **Runner puro, sem cena.** Um script `RefCounted` (padrao dos scripts "sem cena" do repo) recebe o dicionario do JSON e a
+  sequencia de eventos e responde qual passo esta ativo e quando conclui. A apresentacao (texto, seta, dedo, veu) e uma
+  camada separada que le o estado do runner; o runner nao conhece `Control` nem `Node`. Testavel por GUT com dicionarios
+  de fixture.
+- **Passo = `quando` + `conclui`.** O passo ativa quando o evento de `quando` chega e conclui quando chega o de `conclui`;
+  `passo_anterior` e o evento sintetico que o proprio runner emite ao concluir um passo. `tipo` `guiado` encadeia os
+  passos em ordem; `tipo` `dica` tem um passo e dispara no primeiro encontro da mecanica.
+- **Eventos nascem no jogo.** `Player`, `Platform` e `Stage` emitem os eventos de `ui.yaml` `tutorial.eventos`; o runner
+  so os consome. Os nomes sao os do `ui.yaml`, sem renomeio.
+- **A aula reusa a regra do Zen.** O mundo fica parado e cair reposiciona o gecko, sem derrota e sem recorde: e o que
+  `ZenRule` ja faz (`scripts/ZenRule.gd:7-12` `ao_cair` devolve `false` e `reposiciona_ao_cair` devolve `true`,
+  `:15-16` `fator_scroll_forcado` devolve `0.0`, `:19-24` sem recorde; registro em `scripts/GameModes.gd:64-73`). A aula nao
+  cria regra nova de queda.
+- **Flags por mecanica.** A aula mantem a flag `tutorial/visto` atual; cada dica leva a sua flag propria para disparar so
+  no primeiro encontro. Guardadas em `user://` como a flag atual, nunca em `res://`.
+- **O seam `?tutorial=visto` continua.** Todo smoke, menos `tutorial.smoke.json`, pula a aula e as dicas por ele; o estado do
+  runner mapeia para o campo `tutorial` (aberto/fechado) da ponte dos smokes.
+- **Reabertura pelo "Ver tutorial" das opcoes continua** (`scenes/Stage.gd:997-1001`), agora rodando a aula.
+
+### Em aberto
+
+- **Onde cada evento e emitido.** `andou` (quantos px contam), `pulou`, `pousou_na_cor` (`Player.add_point`),
+  `pontuou_3` (3 pousos seguidos com a tela descendo), `power_up_a_vista`, `racha_a_vista`, `perto_da_borda`,
+  `cruzou_a_borda` e `pegou_power_up` (`Player.power_up_coletado`). Dono: feature de eventos e runner do tutorial.
+- **Granularidade das flags por mecanica** (uma por dica ou por mecanica, e a chave). Dono: feature de eventos e runner.
+- **Dicas `muda_cor` e `pisca`.** Existem a mecanica e o evento no `ui.yaml`, mas nao ha JSON no export. Dono: feature de
+  apresentacao do tutorial (pedir o roteiro na esteira).
+- **Roteiro de teclado.** `tutoriais/primeira_partida_teclado.yaml` nao tem export nem revisao; falta a peca `tecla` do
+  kit. Dono: feature de apresentacao do tutorial.
+- **Mapeamento do estado do runner para `tutorial` aberto/fechado** na ponte dos smokes, e o que acontece quando uma dica
+  dispara no meio de uma aula. Dono: feature de eventos e runner.
+- **Como o jogo le os JSON** (caminho em `res://`, parse proprio ou o mesmo trecho do [ADR 0018](0018-carregador-de-folha-e-json.md)).
+  Dono: feature de eventos e runner.
+
+## Consequencias
+
+- **Positivas:** o roteiro vive na esteira e muda sem tocar o runner; a regra de queda da aula e a do Zen, ja testada; o
+  runner puro tem teste GUT sem cena; os smokes seguem pulando o tutorial pelo mesmo seam.
+- **Negativas / trade-offs:** o jogo passa a emitir 14 eventos novos, espalhados por `Player`, `Platform` e `Stage`, e cada
+  um precisa de teste; o cartao `TutorialCard` e o `TouchHint` saem, e os smokes e testes que clicam neles quebram e sao
+  refeitos pela feature de apresentacao (mapa, `M-TUT-01` e `M-TUT-02`).
+- **Riscos aceitos:** o `ui.yaml` e os JSON mudam na esteira sem o jogo saber; o runner precisa ignorar evento desconhecido
+  e falhar com mensagem clara quando faltar campo.
+
+## Alternativas consideradas
+
+- **Manter o `TutorialCard` com texto fixo no codigo:** nao escolhida. O roteiro e a apresentacao (gestos, alvos, zonas)
+  ja existem como dado na esteira; manter o cartao duplicaria o conteudo.
+- **Runner dentro da cena `Stage`:** nao escolhida. Misturaria a logica de passos com o fluxo da partida e impediria teste GUT sem cena.
+- **Regra de queda propria para a aula:** nao escolhida. O Zen ja entrega mundo parado, queda que reposiciona e sem derrota.
+- **Uma flag unica para aula e dicas:** nao escolhida. A dica de uma mecanica nova precisa aparecer mesmo com a aula ja vista.

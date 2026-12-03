@@ -1,6 +1,6 @@
 # 0015 — Direcao de arte, fonte comercial livre, menu remodelado e audio dinamico
 
-- **Status:** aceito
+- **Status:** aceito; revisado em 2026-12-03 (E9)
 - **Data:** 2026-11-24 (consolidado em 2026-11-25 com resolucao `360x640`, gecko bipede chibi e referencias aprovadas)
 - **Decisores:** itsManeka + Claude
 
@@ -213,3 +213,61 @@ Os demais ADRs seguintes **permanecem aceitos integralmente**:
   do zero a cada derrota, saida pela pausa ou troca de modo envolvendo o Desafio diario.
 - **Faixa unica em loop sem variacoes por estagio:** rejeitada; a trilha em 4 variacoes reforca a progressao dos 4
   biomas (`e0..e3`) com baixo custo adicional usando um unico recurso `AudioStreamInteractive` (ou stems sincronizados).
+
+## Revisao (2026-12-03, E9): arte da esteira de sprites
+
+A arte final passa a vir da esteira de sprites (`esteira-sprites/jogos/gecko-jump/export/`; estado e rodadas em
+`esteira-sprites/ESTADO.md`). O registro acima descreve a decisao de 2026-11-24/25; onde a lista "Muda" abaixo cita um
+trecho, ela o substitui, e o resto segue valendo. O mapa asset a asset (linhas `M-<area>-<nn>`) esta em
+[`planejamento-design/mapa-arte-esteira.md`](../planejamento-design/mapa-arte-esteira.md).
+
+**Mantem:**
+
+- Resolucao logica `360x640` (fator `2x`, `keep_width`, `Nearest`, `scale_mode = "integer"`) e a evolucao do ADR 0002;
+  as telas da esteira tambem sao montadas em `360x640`.
+- Acessibilidade sem cor (`#41`): a forma continua sendo pista junto da cor (familia de plataforma e marca do gecko por
+  variante, na arte da esteira); contraste `WCAG AA >= 4.5:1` nos pares de texto/UI e as 4 ancoras de cor de
+  `scripts/Enums.gd` como cor media de cada variante.
+- Musica dinamica, pausa, SFX e auditoria de licencas (secoes 4 e 5): fora do escopo da arte, sem mudanca.
+- Os ADRs 0004 (so no que a lista abaixo nao contraria), 0006, 0008 e 0014 seguem em vigor; a nevoa da base fica oculta no
+  `Zen` e sob `Global.sem_derrota`.
+
+**Muda:**
+
+- **Fonte (secao 2).** `m5x7` (CC0, nativa `16 px`, `TAMANHOS_UI = [32, 64]`) sai; entra **Jersey 15** (SIL OFL 1.1, nativa
+  `27 px`; `esteira-sprites/jogos/gecko-jump/export/ui/Jersey15-Regular.ttf` mais `Jersey15-OFL.txt`). A esteira mediu as
+  fontes candidatas por tamanho nativo (unidades por em dividido pelo menor passo do contorno) e so `m5x7`, `Press Start 2P`,
+  `Micro 5` e `Jersey 15` tem grade inteira; o dono escolheu a Jersey 15 por ter o pixel do tamanho dos sprites. Tamanhos:
+  texto e rotulo em `27 px` (escala `1`), titulo e rotulo do CTA em `54 px` (escala `2`); a escala `3` (`81 px`) so
+  aparece em `numero_placa` (pontos da derrota). Entao `UiHelpers.FONTE_NATIVO` passa de `16` para `27` e `TAMANHOS_UI` de
+  `[32, 64]` para `[27, 54]`, mais o `81` se `numero_placa` entrar. Os quatro parametros de import sem suavizacao
+  (`antialiasing`, `hinting`, `subpixel_positioning` = `0`, `oversampling = 1.0`) valem para a fonte nova. A licenca muda de
+  CC0 para OFL: `fonts/LICENSES.md` e a linha esperada em `test/test_sfx_licencas.gd` passam a citar a Jersey 15 na
+  entrega de kit de UI e fonte (este ADR so aponta; o inventario ainda lista a `m5x7`). As alternativas `m3x6`, `Tiny5` e
+  `Silkscreen` da secao 2 deixam de valer: a escolha da esteira e a vigente.
+- **Biomas (secao 1, "4 biomas luminosos").** `e0` deixa de ser "Floresta e Cachoeira" e passa a `manha` (sol nascente, ceu
+  verde-agua para pessego); `e1` = `ceu`, `e2` = `por_do_sol`, `e3` = `noite`. O dono reprovou a floresta (arvores e
+  nascentes), as auroras e os cristais; os quatro biomas usam so a familia aprovada (nuvens de gomos, cumulo, banco de
+  nuvem, sol, lua, estrela), com uma particula por bioma (`folha`, `fiapo`, `cisco`, `cintila`). A alternancia ciclica
+  por distancia (`2.400 px`) e `default_clear_color` nao mudam. A nevoa reativa da base passa de 1 faixa de `24 px` a duas
+  fileiras de `80 px`, com tinta por bioma; so a opacidade reage ao gecko (teto efetivo `0.70`, como antes). Medidas e
+  consumidores: linhas `M-CEN-01` a `M-CEN-07` do mapa.
+- **Pipeline de arte (secao 1, "Pipeline de arte"; nota da relacao com o ADR 0004).** O desenho passa a vir da esteira de
+  sprites (spec 3D renderizada para pixel art), nao do agente `pixel-artist` com acabamento manual no Aseprite. A paleta do
+  gecko vem de `jogo.variantes` (3 tons por cor) em `esteira-sprites/jogos/gecko-jump/tela.yaml`. Regra de entrada: o PNG
+  do export entra no jogo sem edicao; ajuste de arte e spec na esteira e novo export, nunca edicao do PNG. O original antigo
+  segue para `assets/src/_orig/` antes de substituir. Do ADR 0004 permanece so o que nao depende do Aseprite como
+  ferramenta de desenho; o acabamento manual do dono vira aprovacao nos portoes da esteira.
+- **Kit de UI e menu (secao 3).** O kit vem de `export/ui/` (9 pecas em 4 estados `normal`, `apertado`, `desligado` e
+  `foco`, mais icones e `ui.json`), esticado em 9-slice pelo `UiHelpers`; a madeira do `botao` e a placa creme substituem o
+  painel e os botoes antigos. Posicao e tamanho das telas vem de `esteira-sprites/jogos/gecko-jump/telas/*.yaml`; no menu
+  prevalece `telas/menu.yaml` sobre a tabela de coordenadas da secao 3 e sobre a nota de 2026-11-30 (a geometria em codigo
+  segue em `scripts/MenuLayout.gd` ate a feature dona de telas conferir cada clique dos smokes). O slot `Remover anuncios`
+  (E8) continua reservado e vazio, e a peca `icone-ad` antiga fica sem uso ate o E8 (linha `M-KIT-11`).
+- **Tutorial (secao 1, "mini-sprites rotulados no `TutorialCard`").** O `TutorialCard` com mini-sprites rotulados e
+  removido: o tutorial passa a ser a aula jogavel e as dicas descritas nos JSON de `export/tutorial/` da esteira, que o jogo
+  executa (decisao propria, em ADR a parte). O `gecko-amarelo.png` e `plataforma-<cor>.png` so saem depois do ultimo
+  consumidor trocado (linha `M-PER-06`).
+- **Ilustracoes, logo e power-ups.** Ilustracoes dos 5 modos, logo (duas linhas, GECKO verde e JUMP ambar) e power-ups vem
+  do export da esteira com os tamanhos dele (itens em quadro de `32x32`, mas com o desenho de cerca de `22x18`); o
+  `ICONE_FOLGA` precisa ser remedido contra o quadro novo. O gecko segue em celula de `64x64` (`GHOST_HALF_WIDTH = 32.0`).
