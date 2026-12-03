@@ -19,6 +19,8 @@ Base técnica evoluída (`ADR 0015` sobre `ADR 0002`): largura lógica fixa de *
 
 ### 1.2 Paleta de trabalho
 
+> **Nota (2026-12-03, E9): rampas e variantes do gecko.** Os tons por variante do gecko (rampa verde, amarelo e azul abaixo e a do vermelho) passam a vir de `jogo.variantes` em `esteira-sprites/jogos/gecko-jump/tela.yaml` (3 tons por cor: sombra, base e luz; linha `M-PER-04` de [`mapa-arte-esteira.md`](mapa-arte-esteira.md)), e não mais de `assets/src/palette.gpl` nem da ref mestra `gecko-idle-mestre`. As 4 âncoras de `scripts/Enums.gd` seguem como cor média de cada variante (ADR 0015 revisado). Sem mudança: o contorno `#052018`, os tokens de UI da tabela legada, a prova de contraste da seção 1.3 e a regra de matiz que acompanha a luminosidade. As rampas de terra, plataformas e menu abaixo descrevem o jogo atual; a arte nova delas vem dos exports da esteira, na feature dona de cada área (coluna "Dono" do mapa).
+
 A paleta é **aberta e organizada por rampas de material**, não por uma contagem fixa de cores: cada material (pele do gecko, barriga, olho, cobertura de cada variante, terra) tem uma rampa de **4–5 tons** em que o matiz muda junto com a luminosidade (sombras puxam para o frio/saturado, luzes para o quente/amarelado), em vez de só clarear e escurecer a mesma cor. O arquivo `assets/src/palette.gpl` (formato GIMP Palette) é a fonte das cores aceitas na quantização; rampa nova entra nele quando o material correspondente é pintado e aprovado.
 
 #### Rampa aprovada: gecko (pele, barriga, olho, rubor)
@@ -157,6 +159,8 @@ No menu remodelado, o cartão do placar `Last`/`Best` usa painel sólido `#1f273
 
 ### 1.4 Pipeline oficial de produção de arte e catálogo de referências
 
+> **Nota (2026-12-03, E9): o pipeline oficial passa a ser a esteira de sprites.** O desenho vem da esteira (`esteira-sprites/`, spec 3D renderizada para pixel art; saída em `esteira-sprites/jogos/gecko-jump/export/`), e o agente `pixel-artist` com o Aseprite fica como histórico do que já foi feito. Regra de entrada: o PNG do export entra no jogo sem edição; ajuste de arte é spec na esteira e novo export, nunca edição do PNG; o original antigo vai para `assets/src/_orig/` antes de substituir. O acabamento manual do dono vira aprovação nos portões da esteira (ADR 0015 revisado, que supera o ADR 0004 no que depende do Aseprite como ferramenta de desenho). Os 3 passos e o catálogo de `assets/src/refs/` abaixo descrevem o pipeline anterior e ficam como registro; o mapa asset a asset é [`mapa-arte-esteira.md`](mapa-arte-esteira.md).
+
 Conforme `ADR 0004`, a arte é pixel art desenhada de verdade, na grade e na paleta de trabalho, e o acabamento final é do dono no Aseprite local (`assets/src/` permanece fora do `.pck` via `assets/src/.gdignore`):
 
 1. **Desenho no Aseprite (agente `pixel-artist`, modelo opus):** o agente desenha cada peça pixel a pixel na grade de destino (`64×64`, `96×40`, `32×32`, `128×128`, `360×1034` do céu do fundo e `360×H`, com `H >= 960`, das camadas do fundo), com a paleta de trabalho (`assets/src/palette.gpl`), contorno `#052018` e rampas por material, medindo a estrutura contra a ref do dono e não contra a rodada anterior. Entrega os arquivos editáveis **`.aseprite`** com camadas/tags e a exportação **PNG** sem interpolação (`Nearest`).
@@ -186,6 +190,8 @@ O catálogo e a prova cinza das 4 variantes incluem o gecko vermelho promovido; 
 O arquivo `assets/src/direcao-arte.aseprite` foi removido: os arquivos de `assets/src/refs/` o substituem.
 
 ### 1.5 Guia de estilo: luz, rampas, contorno e proporções
+
+> **Nota (2026-12-03, E9): contorno e luz vêm das specs da esteira.** Contorno, direção de luz e rampas de cada peça passam a ser definidos nas specs da esteira (`esteira-sprites/`) e conferidos no export, não mais medidos contra `gecko-idle-mestre.aseprite`. Sem mudança de intenção: luz única vinda do alto à esquerda, contorno de `1 px` só na silhueta externa, linhas internas no menor tom da rampa do material e fundo sem contorno. A tabela de proporções abaixo (px sobre a ref mestra `64×64`) e os nomes de arquivo `gecko-<cor>.png` e `plataforma-<cor>.png` descrevem a arte antiga: o gecko novo é 1 folha `gecko.png` com célula `64×64` e as plataformas são folhas por família (linhas `M-PER-01` e `M-PLA-01` do [mapa](mapa-arte-esteira.md)).
 
 A ref mestra do estilo é **`assets/src/refs/gecko-idle-mestre.aseprite`** (idle `64×64` acabado pelo dono, export `gecko-idle-mestre.png` na mesma pasta). Toda variante, pose e peça nova é medida contra ela, não contra a rodada anterior.
 
@@ -245,6 +251,8 @@ Nenhuma informação essencial de gameplay depende exclusivamente de matiz. Cada
 ---
 
 ## 3. Especificação de sprites e animações
+
+> **Nota (2026-12-03, E9): seção substituída pelo mapa e pela esteira.** Quadros, animações, dimensões, 9-slice, rachadura, pedaços e ícones desta seção descrevem a arte anterior (ADR 0015 e ADR 0016 revisados). Valem agora os exports da esteira, asset a asset em [`mapa-arte-esteira.md`](mapa-arte-esteira.md) (personagem `M-PER-*`, plataformas `M-PLA-*`, itens `M-ITE-*`, efeitos `M-EFE-*`). Nenhuma tabela de tamanho, FPS ou coordenada abaixo vale como alvo da arte nova. O corpo é reescrito pela feature dona de cada área, que remove a parte correspondente daqui (o que sobrar é limpo em `E9 limpeza de docs`).
 
 Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (`seção 1.4`, `ADR 0004`) ancorado nas referências oficiais de `assets/src/refs/` e na paleta de trabalho (`assets/src/palette.gpl`).
 
@@ -330,6 +338,8 @@ Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (
 
 ## 4. Cenário — 4 biomas luminosos, parallax, partículas e névoa reativa
 
+> **Nota (2026-12-03, E9): seção substituída pelo mapa e pela esteira.** O bioma `e0` deixa de ser "Floresta e Cachoeira" (4.1) e passa a `manha`; `e1` = `ceu`, `e2` = `por_do_sol`, `e3` = `noite`, com uma partícula por bioma e a névoa da base em duas fileiras de `80 px` (ADR 0015 revisado). As tabelas de camadas, cores e partículas abaixo descrevem o cenário anterior e perderam validade como alvo de arte; medidas e consumidores estão nas linhas `M-CEN-01` a `M-CEN-07` do [mapa](mapa-arte-esteira.md). Sem mudança: a alternância cíclica por distância e a regra da névoa no `Zen`. O corpo é reescrito pela feature `E9 cenario`.
+
 ### 4.1 Mapeamento dos 4 biomas aos estágios (`ressources/curva_dificuldade.tres`)
 
 Todos os 4 biomas (`assets/src/refs/_inspiracao-ia/biomas-4-estagios-ref.jpg`) adotam paleta luminosa 16-bit SNES/GBA com **contraste interno suave (`<= 2.7:1`)** e **sem contorno `#052018`**, mantendo separação imediata em relação às ilhotas, power-ups e gecko contornados em `#052018`.
@@ -366,9 +376,11 @@ A névoa reativa saiu da entrega do fundo e HUD (decisão do dono em 2026-11-28:
 
 ### 5.1 Fonte comercial livre substituta
 
-A fonte do jogo é `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a distribuição comercial planejada (itch.io **E7** e anúncios/IAP na Play Store **E8**). Registro na seção 7.
+> **Revisado (2026-12-03, E9): a fonte do jogo passa a ser a Jersey 15.** `fonts/m5x7.ttf` (CC0 1.0) sai; entra `Jersey15-Regular.ttf` (de `esteira-sprites/jogos/gecko-jump/export/ui/`, com `Jersey15-OFL.txt`), licença **SIL OFL 1.1**, compatível com a distribuição comercial (E7 e E8). Tamanho nativo **`27 px`** (`UiHelpers.FONTE_NATIVO = 27`); `TAMANHOS_UI = [27, 54]` (texto e rótulo em `27 px`, escala `1`; título e rótulo do CTA em `54 px`, escala `2`), mais `81 px` (escala `3`) se `numero_placa` (pontos da derrota) entrar. Os mesmos tamanhos e a mesma licença estão no ADR 0015 revisado. Os 4 parâmetros do `.import` sem suavização (`antialiasing = 0`, `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0`) e `generate_mipmaps = false` valem para a fonte nova. As alternativas `m3x6`, `Tiny5` e `Silkscreen` deixam de valer. A atualização de `fonts/LICENSES.md`, do `.import` e dos testes é da feature `E9 kit de UI e fonte` (linhas `M-FON-01` a `M-FON-07` do [mapa](mapa-arte-esteira.md)). O texto abaixo descreve a escolha anterior (`m5x7`, `16 px`, `[32, 64]`) e fica como registro.
 
-- **Recomendação primária:** **`m5x7`** (autor: Daniel Linssen, licença **CC0 1.0 Universal** — domínio público, uso comercial irrestrito).
+A fonte do jogo até o E9 era `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a distribuição comercial planejada (itch.io **E7** e anúncios/IAP na Play Store **E8**). Registro na seção 7.
+
+- **Recomendação primária (anterior):** **`m5x7`** (autor: Daniel Linssen, licença **CC0 1.0 Universal** — domínio público, uso comercial irrestrito).
   - **Tamanho nativo:** **`16 px`** (`UiHelpers.FONTE_NATIVO = 16`), grade `5×7 px` por maiúscula (avanço típico `5–6 px` em `16 px`, `10–12 px` em `32 px` e `20–24 px` em `64 px`, compatível com `docs/fonte-pixel-tamanho-nativo.md`).
   - **Escala inteira exata em `360×640` (zero fração de pixel):** `UiHelpers.TAMANHOS_UI = [32, 64]` (ou `[16, 32, 64]` se algum detalhe auxiliar usar `16 px`), mantendo **texto principal em `32 px` (`2×` inteiro exato sobre `16 px`)** e **título / `"Play"` em `64 px` (`4×` inteiro exato sobre `16 px`)** — ambos múltiplos inteiros perfeitos de `UiHelpers.FONTE_NATIVO = 16`, atualizando de forma sincronizada o contrato de `test/test_ui_tamanhos.gd` na migração `360×640`.
   - **Parâmetros obrigatórios no `.import` (travados por `test/test_ui_tamanhos.gd:80-86`):**
@@ -383,6 +395,8 @@ A fonte do jogo é `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a di
   2. **`Tiny5`** ou **`Silkscreen`** (**SIL OFL 1.1**, nativo `8 px`, portanto múltiplos inteiros exatos em **`32 px` = `4×`** e **`64 px` = `8×`**, preservando escala inteira perfeita com cobertura Latin-1 completa).
 
 ### 5.2 Kit UI em pixel art (reutilizável em E6, E5 e E8)
+
+> **Revisado (2026-12-03, E9): o kit vem de `export/ui/` da esteira.** São **9 peças em 4 estados** (`normal`, `apertado`, `desligado`, `foco`; o jogo hoje usa `pressed`, `disabled` e `focus`), mais ícones e `ui.json`, entrando por `UiHelpers` em 9-slice: `botao`, `cta`, `placa` (no lugar do painel), `trilho` e `cheio` (no lugar do trilho e do preenchimento do slider), `botao_hud` (peça nova: botão sobre a partida, mais escuro que o `botao`), `aba`, `campo` e `linha`; o cursor do slider é o ícone `puxador` (`24×32`, sem versão maior ao arrastar). Medidas canônicas (ex.: `botao` `40×44`, margens `17/17/17/19`) vêm de `ui.json`, não da tabela abaixo; o miolo é chapado e o jogo o estica até o slot da tela. O rótulo do botão passa de `#052018` a `#fffdf5` com sombra de `2 px` em `#3a1f10`; a placa é creme com texto `#3a1f10`. A tabela abaixo (peças `296×52`, `296×72`, painel `27/16/16/18`, trilho `296×12`, pausa circular `48×48`) descreve o kit anterior e perdeu validade como alvo; o que muda por peça está nas linhas `M-KIT-01` a `M-KIT-17` do [mapa](mapa-arte-esteira.md), dono `E9 kit de UI e fonte`. O `TutorialCard` com mini-sprites (última linha da tabela) sai: o tutorial vira a aula jogável e as dicas da esteira (ADR 0015 revisado). O slot `Remover anuncios` (E8) segue reservado e vazio; o `icone-ad` antigo fica sem uso até o E8 (`M-KIT-11`).
 
 Todos os controles (`assets/src/refs/_inspiracao-ia/menu-mockup-ref.jpg`) migram de `StyleBoxFlat` liso para `StyleBoxTexture` 9-slice em pixel art (`filter = Nearest`, sem antialiasing), garantindo alvos interativos `>= 48×48 px` em `360×640` (`2×` sobre `24×24` da base anterior) e pistas não-cor em todos os estados:
 
@@ -405,6 +419,8 @@ Ordem visual e de foco do menu: **Modo → Play → Opcoes**, foco inicial no `P
 | **`TutorialCard`** | Card `328 px` de largura (`296 px` de conteúdo útil em `360×640`) com 9-slice de painel e botão `Pular`/`Voltar` no estilo padrão | Amostras `=` / `X` e legenda `2×2` exibem mini-sprites acessíveis (`#41`, seção 2) com nomes por escrito, mantendo toda linha `<= 296 px` em `32 px` |
 
 ### 5.3 Remodelagem completa do menu (`360×640` e `360×800+`)
+
+> **Revisado (2026-12-03, E9): coordenadas.** Posição e tamanho do menu e das demais telas passam a vir de `esteira-sprites/jogos/gecko-jump/telas/*.yaml` (px lógicos de `360×640`; `ancora: meio` e `base` contam a partir do meio e da base da tela), e no menu **prevalece `telas/menu.yaml`** sobre a tabela de coordenadas abaixo e sobre a nota de 2026-11-30 do ADR 0015. Enquanto a feature `E9 telas jogo e menu` não conferir cada clique dos smokes, a geometria em código segue em `scripts/MenuLayout.gd`. A tabela, as fórmulas de ancoragem e a prova de pior caso abaixo descrevem o layout anterior; sem mudança: a ordem de foco, a regra do `Logo` e do `Pontos` no menu e o slot `Remover anuncios` reservado e vazio. O `Logo` novo tem duas linhas (GECKO verde e JUMP âmbar) e as ilustrações dos 5 modos vêm do export, com os tamanhos dele.
 
 #### Decisão de produto para o slot E8 ("Remover anúncios") e slot E5 ("Ranking")
 
@@ -504,6 +520,8 @@ O foco inicial é o `Play`; a ordem visual é `Modo` → `Play` → `Opcoes`. `u
 - Em **E8:** `Modo` ↔ `Play` ↔ `Opcoes` ↔ `Ranking` ↔ `Remover anuncios`.
 
 ### 5.4 Nota de impacto em testes e roteiros de smoke na entrega de UI/Menu
+
+> **Revisado (2026-12-03, E9): impacto na arte da esteira.** A lista de testes GUT e smokes que mudam por feature (inclusive os que travam o nome de PNG, a fonte `m5x7` e as coordenadas do menu) está no levantamento do [mapa](mapa-arte-esteira.md), na coluna "Testes e smokes afetados" de cada linha, na seção "Testes e smokes por feature" e na "Cliques dos smokes contra as telas". Os arquivos citados abaixo seguem corretos como inventário do que já existe; os valores esperados (`TAMANHOS_UI = [32, 64]`, `fonts/m5x7.ttf.import`, `Rect2` de `296×52`) mudam com a troca para Jersey 15 e para o kit da esteira.
 
 A migração para `360×640`, a remodelagem completa do menu e a troca da fonte `.ttf` nas entregas correspondentes do E6 têm impacto previsto e planejado sobre os seguintes artefatos de validação:
 
@@ -624,7 +642,7 @@ Todo ativo embarcado no `.pck` (sprites, fontes, SFX, músicas) deve ser 100% co
 
 | Ativo atual no repositório | Tipo | Licença encontrada | Situação comercial (E7/E8) | Ação obrigatória no E6 |
 |---|---|---|---|---|
-| `fonts/m5x7.ttf` | Fonte | **CC0 1.0** (domínio público) | **Liberada** — uso comercial irrestrito | Nenhuma; registrada em `fonts/LICENSES.md` |
+| `fonts/m5x7.ttf` (sai no E9) → `Jersey15-Regular.ttf` | Fonte | **CC0 1.0** (`m5x7`); **SIL OFL 1.1** (`Jersey 15`, com `Jersey15-OFL.txt`) | **Liberada** — uso comercial irrestrito nas duas | Trocar a linha de `fonts/LICENSES.md` para a Jersey 15 na feature `E9 kit de UI e fonte`; até lá o inventário ainda lista a `m5x7` |
 | `sounds/jump.wav` | SFX | **Sem licença registrada** no repositório (provisório de game jam) | **BLOQUEADO** — ausência de licença impede distribuição comercial segura | Cópia histórica mantida em `assets/src/_orig/jump.wav` (isolada por `.gdignore`); substituir por síntese própria (`jsfxr`) + `jump.sfx.json` na entrega de SFX e registrar em `sounds/LICENSES.md` |
 | `sounds/lose.wav` | SFX | **Sem licença registrada** no repositório (provisório de game jam) | **BLOQUEADO** — ausência de licença impede distribuição comercial segura | Cópia histórica mantida em `assets/src/_orig/lose.wav` (isolada por `.gdignore`); substituir por síntese própria (`jsfxr`) + `lose.sfx.json` na entrega de SFX e registrar em `sounds/LICENSES.md` |
 | `assets/Gecko.png` (removido do jogo), `assets/GeckoPlataforma.png`, `icon.png` | Sprites | Autoral do projeto (provisórios de game jam) | Elegível (o gecko já foi substituído pelas folhas `assets/gecko-<cor>.png`; os demais o serão pela arte final E6) | Cópias históricas mantidas em `assets/src/_orig/`; arte final produzida no Aseprite (`ADR 0004`) |

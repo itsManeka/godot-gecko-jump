@@ -56,6 +56,7 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)     |
 | E7. Publicacao                                      | Web no itch.io; build Android                                                                                                                     | #19, #20                                             | planejado                           |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                           |
+| E9. Arte manual pela esteira de sprites             | Arte final da esteira de sprites, feature por feature (bloco E9 abaixo)                                                                           | #54                                                  | em andamento (`epic/gecko-e9-arte-manual`) |
 | ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | concluido                           |
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
@@ -256,6 +257,37 @@ aparelho) ainda depende do dono; #18 e #13 seguem abertas ate esse aval.
    Aseprite, das plataformas inclusive, fica para um epic de arte manual que o dono abre; #54 segue aberta ate la.
 6. FPS em aparelho real (Android de entrada e navegador do itch.io) e a otimizacao do fundo ficam para o E7
    (publicacao), com a medicao feita no aparelho.
+
+## Epic 9 — Arte manual pela esteira de sprites
+
+Escopo: trocar a arte antiga do jogo pela arte exportada da esteira de sprites (`esteira-sprites/`, fora deste repo),
+feature por feature. O mapa asset a asset, com um ID `M-<area>-<nn>` por linha, esta em
+[`planejamento-design/mapa-arte-esteira.md`](planejamento-design/mapa-arte-esteira.md); a coluna "Dono" dele usa os nomes
+abaixo. As decisoes estao nos ADRs [0015](adr/0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md) e
+[0016](adr/0016-visual-da-plataforma-ninepatch.md) (revisados no lugar) e nos propostos
+[0018](adr/0018-carregador-de-folha-e-json.md) e [0019](adr/0019-runner-de-tutorial.md).
+
+**Estado: em andamento** (branch `epic/gecko-e9-arte-manual`). O PNG do export entra no jogo sem edicao; ajuste de arte e
+spec na esteira e novo export.
+
+Features do epic (nomes usados na coluna "Dono" do mapa):
+
+| Feature | Conteudo |
+|---|---|
+| E9 levantamento e design | Mapa asset antigo -> export, revisao dos ADRs 0015 e 0016, direcao de arte e ADRs 0018 e 0019 |
+| E9 personagem | Gecko em folha unica do export, carregador de folha e troca de cor por codigo |
+| E9 plataformas | Folha animada por familia (grama, mel, gelo, cogumelo), rachadura e troca de cor por clipe |
+| E9 itens e efeitos | Power-ups em folha animada e efeitos de poeira, salto, brilho, respingo e recorde |
+| E9 cenario | Fundos dos 4 biomas, particulas por bioma e nevoa da base em duas fileiras |
+| E9 kit de UI e fonte | Pecas de 9-slice em 4 estados, icones, fonte Jersey 15 e renomeio dos estados |
+| E9 telas jogo e menu | Menu, HUD, pausa e modos (carrossel e ilustracoes) montados a partir das telas da esteira |
+| E9 telas opcoes, ranking e derrota | Opcoes, apelido, privacidade, apagar dados, ranking e derrota com as pecas e icones novos |
+| E9 tutorial eventos e runner | Runner puro que le os JSON de tutorial e os eventos emitidos pelo jogo |
+| E9 tutorial apresentacao | Aula e dicas na tela, roteiro de teclado e remocao do cartao antigo |
+| E9 limpeza de docs | Reescrita das secoes 3 e 4 de `direcao-de-arte.md` e das citacoes da fonte antiga |
+| E9 QA final | Camada automatica verde no fim do epic, jogada do dono (sensacao, legibilidade, audio) e fechamento da #54 |
+
+O `Depende de: E9` do E7 nao e registrado aqui: sera registrado ao fechar o epic, e o bloco do E7 segue sem alteracao.
 
 ## Regras de trabalho
 
