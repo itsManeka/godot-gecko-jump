@@ -379,7 +379,7 @@ Nenhum smoke depende do kit alem dos cliques de botao (ver as telas abaixo).
 
 | Arquivo | Linhas | O que trava | Muda quando |
 |---|---|---|---|
-| `scenes/Stage.tscn` (cena, nao teste) | `:71-78`, `:95-145` | `Logo` 312x96 (offsets 24,42 a 336,138), `Play` 248x72 com texto `Play`, `FaixaPlacar` 328x84, `Last` e `Best` de 312x34 | logo de 312x128, `Jogar`, placa 296x84 (M-TEL-01, M-ILU-01) |
+| `scenes/Stage.tscn` (cena, nao teste) | `:71-78`, `:95-145` | `Logo` 312x96 (offsets 24,42 a 336,138), `Play` gravado 248x72 com texto `Play` (o codigo dimensiona o Play em 296x72, `MenuLayout.gd:10`), `FaixaPlacar` 328x84, `Last` e `Best` de 312x34 | logo de 312x128, `Jogar`, placa 296x84 (M-TEL-01, M-ILU-01) |
 | `test/test_modos_ilustracoes.gd` | `:23-30`, `:69-86` | cada modo carrega `res://assets/modos/<id>.png` com 128x128 (`:29`, `:74`, `:84`) | so se a feature mudar o caminho; a arte nova 128x128 passa em `:28` |
 | idem | `:53-66`, `:119-126` | 5 imagens distintas por pixel; `TextureRect` Nearest e slot 128x128 | nao muda (o yaml mostra a arte em quadro de 128 dentro da `placa` de 136) |
 | `test/smoke/modos.smoke.json` | `:9`, `:13-16` (repete por modo, ate `:56`) | `[180,234]` abre o seletor, `[312,230]` seta direita, `[180,508]` OK | continuam dentro das telas do yaml (ver cliques abaixo); os prints dos 6 seletores mudam |
@@ -424,7 +424,7 @@ Fica para ler: `test_stage_tutorial_toque.gd` (achado por grep, nao lido).
 
 | Arquivo | Linhas | O que trava | Muda quando |
 |---|---|---|---|
-| `test/test_tutorial_card.gd` | `:89-111`, `:132-154`, `:165-270` (C195 a C198, C419 a C480, C521 a C528, C835) | o cartao: fundo 328x444 (328x512 com 3 linhas de controle), texto dentro de 296 px, linhas de controle por modo de toque (`Toque: Flick`...), variante teclado `Setas e espaco` | o cartao com mini-sprites e removido (M-TUT-01); a feature decide o que da reabertura continua |
+| `test/test_tutorial_card.gd` | `:89-111`, `:132-154`, `:165-270` (C195 a C198, C419 a C480, C521 a C528, C835) | o cartao: fundo 328x444 (328x512 com 3 linhas de controle; a constante `FUNDO` de `TutorialCard.gd:30` tem 344 de altura, e a diferenca nao foi resolvida), texto dentro de 296 px, linhas de controle por modo de toque (`Toque: Flick`...), variante teclado `Setas e espaco` | o cartao com mini-sprites e removido (M-TUT-01); a feature decide o que da reabertura continua |
 | idem | `:273-288`, `:294-318`, `:321-361`, `:364-373` (C199, C1189 a C1193) | amostras do gecko (`assets/gecko-amarelo.png`, regiao 0,0,64,64), das plataformas e a legenda das 4 cores por `plataforma-<cor>.png` em `TextureRect` 96x40 | saem com o cartao; o `gecko-amarelo.png` e os 4 `plataforma-*.png` so podem ser apagados depois (M-PER-06, M-PLA-01) |
 | idem | `:114-130`, `:534-552` (C196, C835, C1183) | `rect_pular` = (216,88,112,48) e o clique `[272,112]` dos smokes (`:543-544`) | o `Pular` vira `botao_hud` 88x48 em (264,8); o clique `[272,112]` cai fora |
 | idem | `:376-468`, `:470-486`, `:580-640` (C200 a C202, C1185 a C1188) | soltar dentro aciona, reabertura consome o toque, `ui_accept`/`pause` fecham, fade e camadas 1 e 12, foco por `>` | so o que a reabertura mantiver (M-TUT-01); nao muda por arte, e logica do cartao |
@@ -519,3 +519,26 @@ linha diz "nao verificado".
 | `modos` com texto direto sobre o veu e `menu`/`ranking` soltos na tela alta (924) | `ESTADO.md:533` (rodada 7, em aberto) | nenhum | E9 telas jogo e menu (menu, modos); E9 telas opcoes, ranking e derrota (ranking) |
 | A ponte nao conta a reabertura do tutorial como `aberto`; o runner novo precisa manter essa leitura ou o roteiro muda | `tutorial-reabertura.smoke.json:13` | `tutorial.smoke.json:11`, `tutorial-reabertura.smoke.json:13` | E9 tutorial eventos e runner |
 | Premissa da paleta: o export da esteira (placa, `botao_hud`, tinta por bioma) pode ter cores fora de `assets/src/palette.gpl` | `test_ui_kit.gd:96-100`; `test_nevoa_asset.gd:56-75` | os dois | E9 kit de UI e fonte (kit); E9 cenario (nevoa) |
+
+## Conferencia final
+
+Conferido em 2026-12-03, HEAD `7c31dbd` (branch `epic/gecko-e9-arte-manual`).
+
+- **`arquivo:linha`:** 26 citacoes de consumidor e 4 trechos de contradicao foram relidos no HEAD (`ressources/gecko_amarelo.tres:3`,
+  `scenes/Player.gd:169-175`, `scenes/Platform.tscn:3`, `scripts/PlatformVisuais.gd:8-11`, `scripts/FundoBiomas.gd:15-18`,
+  `scripts/UiHelpers.gd:9,70,72`, `scripts/GameModes.gd:107`, `scenes/Stage.tscn:6-7`, `scenes/TutorialCard.gd:49,384`,
+  `scenes/TouchHint.gd:15-16`, `scripts/MenuLayout.gd:17,96-98`, `scenes/PowerUpHud.gd:12`, `scenes/PauseBotao.gd:13`,
+  `scripts/PowerUpDesenho.gd:6,16`, `scripts/NevoaRegime.gd:8`, `scenes/Nevoa.gd:14`, `scripts/ZenRule.gd:7-12`,
+  `scripts/PlatformPedacos.gd:55`, `scripts/RankingTelaConstantes.gd:4`, `test/test_ui_tamanhos.gd:4`,
+  `test/test_player_frames_cor.gd:95`). Todas conferem. Desde o commit `c9fd7b6` (base do levantamento) nao ha diff em `scenes/`, `scripts/`, `test/`,
+  `ressources/`, `assets/` e `fonts/`, entao o codigo citado segue o mesmo no HEAD. As demais citacoes de linha nao foram
+  relidas uma a uma.
+- **Destinos em `export/`:** 38 caminhos de `export/` (pecas `ui`, icones, logo, modos, tutorial, cenarios, personagem e
+  efeitos) existem na esteira. Nao conferidos: estados `apertado`/`desligado`/`foco`, icones restantes, camadas por bioma
+  e `cena.json`.
+- **Identificadores proibidos:** nenhuma referencia a pasta de artefatos do workspace, nem ID de feature, de tarefa ou
+  de gate nas linhas do mapa. As ocorrencias do padrao de feature que sobram sao codigos hexadecimais de cor (ex.: `#ff443e`).
+- **Coluna "Dono":** todo valor usa nomes do bloco E9 de `docs/planejamento-implementacao.md`. Celulas com mais de um
+  nome (separadas por `;`) listam so nomes desse bloco. Cada uma das nove features com arte ou tela tem ao menos uma linha `M-` com o seu nome.
+- **Divergencias:** nenhuma entre as referencias conferidas. O cabecalho do mapa cita o HEAD `c9fd7b6`, base do
+  levantamento; desde entao so ha commits de docs.
