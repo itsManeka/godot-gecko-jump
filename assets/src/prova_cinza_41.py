@@ -6,8 +6,11 @@ Com --plataformas le as pecas finais assets/plataforma-<cor>.png (96x40), compoe
 metrica por par em cada largura e checa o topo opaco <= 2 linhas. NAO grava em refs/ (prancha aprovada
 intocada): sem --saida so imprime; --saida <caminho> grava a prancha (e recusa refs/). Cor ausente = PENDENTE.
 
-Com --folhas le assets/gecko-<cor>.png (256x384, uma linha por animacao) e compara as 4 cores
-quadro a quadro (mesma animacao e indice), com os mesmos limiares; nao grava prancha.
+Com --folhas le a folha unica assets/gecko/gecko.png (verde, `variante_base`; linhas e quadros pelo
+assets/gecko/gecko.json), gera as 4 cores com a regra do PaletaRecolor.gd (so o RGB exato dos 3 tons de corpo
+troca; rampas lidas de GeckoVariantes.VARIANTES em scripts/GeckoVariantes.gd) e compara as 4 cores quadro a
+quadro (mesma animacao e indice), com os mesmos limiares; nao grava prancha. Sem nenhum par medido (folha,
+json ou rampas ausentes/invalidos) sai 1: nunca "verde" sem medir.
 
 Le assets/src/refs/gecko-<cor>.png (64x64) e plataforma-<cor>.png (96x40), converte
 para cinza e grava assets/src/refs/prova-cinza-41.png (deterministico, sem metadado).
@@ -28,11 +31,19 @@ Limiar (fixado antes de rodar, nao ajustado ao resultado):
   LIMIAR_XOR = 5 % (silhueta que muda em 1 de cada 20 pixels e perceptivel como forma).
 """
 import hashlib
+import json
 import os
+import re
 import sys
 from itertools import combinations
 
-from PIL import Image
+sys.dont_write_bytecode = True
+
+try:
+    from PIL import Image
+except ImportError:
+    print("pre-voo: falta Pillow (pip install Pillow)")
+    sys.exit(3)
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 REFS = os.path.join(AQUI, "refs")
@@ -140,50 +151,135 @@ def celula(dados, size, escala):
     return la
 
 
-ANIMACOES = [("idle", 4), ("run", 4), ("jump", 2), ("fall", 2), ("lose", 3), ("color_change", 3)]
 QUADRO = 64
-CORPO = ("idle", "run", "jump", "fall", "lose")
+EXTRA = ("powerup",)  # animacao de efeito; as demais sao "corpo" no resumo
+
+FOLHA_GECKO = os.path.join(AQUI, "..", "gecko", "gecko.png")
+JSON_GECKO = os.path.join(AQUI, "..", "gecko", "gecko.json")
+VARIANTES_GD = os.path.join(AQUI, "..", "..", "scripts", "GeckoVariantes.gd")
 
 
-def recortar(dados, size, linha, col):
-    """Dados (luma, alfa) do quadro (linha, col) de uma folha com quadros QUADRO x QUADRO."""
+class EntradaAusente(Exception):
+    """Arquivo de entrada ausente ou com formato inesperado (o --folhas sai 1 com a mensagem)."""
+
+
+def _hex_rgb(h):
+    return (int(h[1:3], 16), int(h[3:5], 16), int(h[5:7], 16))
+
+
+def ler_rampas(caminho=None):
+    """(cor_base, {cor: [(r,g,b) x3]}) lidos de `GeckoVariantes.gd` (VARIANTES e COR_BASE), nomes em minusculo."""
+    caminho = caminho or VARIANTES_GD
+    if not os.path.exists(caminho):
+        raise EntradaAusente("rampas: %s nao existe" % caminho)
+    with open(caminho, encoding="utf-8") as f:
+        texto = f.read()
+    base = re.search(r"const\s+COR_BASE\s*:?=\s*Enums\.COLOR\.(\w+)", texto)
+    bloco = re.search(r"const\s+VARIANTES\s*:?=\s*\{(.*?)\n\}", texto, re.S)
+    if not base or not bloco:
+        raise EntradaAusente("rampas: COR_BASE/VARIANTES nao encontrados em %s" % caminho)
+    rampas = {}
+    for cor, lista in re.findall(r"Enums\.COLOR\.(\w+)\s*:\s*\[([^\]]*)\]", bloco.group(1)):
+        tons = [_hex_rgb(h) for h in re.findall(r'"(#[0-9a-fA-F]{6})"', lista)]
+        rampas[cor.lower()] = tons
+    cor_base = base.group(1).lower()
+    if cor_base not in rampas or any(len(t) != 3 for t in rampas.values()):
+        raise EntradaAusente("rampas: cor base ou rampa de 3 tons invalida em %s" % caminho)
+    return cor_base, rampas
+
+
+def recolorir(im, de, para):
+    """Regra do PaletaRecolor.recolorir_imagem: so o RGB exato de `de[i]` vira `para[i]`; alfa nunca muda;
+    alfa 0 e tom desconhecido ficam como estao. Devolve imagem RGBA nova."""
+    mapa = {de[i]: para[i] for i in range(len(de))}
+    out = []
+    for (r, g, b, a) in im.convert("RGBA").getdata():
+        novo = mapa.get((r, g, b)) if a != 0 else None
+        out.append((novo[0], novo[1], novo[2], a) if novo else (r, g, b, a))
+    res = Image.new("RGBA", im.size)
+    res.putdata(out)
+    return res
+
+
+def folhas_recoloridas(folha=None, rampas_gd=None):
+    """{cor: imagem RGBA} da folha unica recolorida para cada cor do jogo (a base fica identica)."""
+    folha = folha or FOLHA_GECKO
+    if not os.path.exists(folha):
+        raise EntradaAusente("folha nova: %s nao existe (a folha por cor assets/gecko-<cor>.png saiu na f746)" % folha)
+    cor_base, rampas = ler_rampas(rampas_gd)
+    im = Image.open(folha).convert("RGBA")
+    return {cor: recolorir(im, rampas[cor_base], rampas[cor]) for cor in ORDEM if cor in rampas}
+
+
+def animacoes(caminho=None):
+    """[(nome, linha, n_quadros)] de assets/gecko/gecko.json (1a direcao de cada animacao), e o lado do quadro."""
+    caminho = caminho or JSON_GECKO
+    if not os.path.exists(caminho):
+        raise EntradaAusente("json da folha: %s nao existe" % caminho)
+    with open(caminho, encoding="utf-8") as f:
+        dados = json.load(f)
+    meta = dados.get("spritekiln", {})
+    lista = []
+    for nome, anim in meta.get("animations", {}).items():
+        d = next(iter(anim["directions"].values()))
+        lista.append((nome, d["row"], len(d["frames"])))
+    if not lista:
+        raise EntradaAusente("json da folha: sem animacoes em %s" % caminho)
+    return lista, meta.get("frame_size", QUADRO)
+
+
+def recortar(dados, size, linha, col, lado=QUADRO):
+    """Dados (luma, alfa) do quadro (linha, col) de uma folha com quadros lado x lado."""
     px, _ = dados
     larg = size[0]
-    x0, y0 = col * QUADRO, linha * QUADRO
+    x0, y0 = col * lado, linha * lado
     out = []
-    for y in range(y0, y0 + QUADRO):
+    for y in range(y0, y0 + lado):
         base = y * larg
-        out.extend(px[base + x0 : base + x0 + QUADRO])
-    return out, (QUADRO, QUADRO)
+        out.extend(px[base + x0 : base + x0 + lado])
+    return out, (lado, lado)
 
 
-def folhas():
-    """Modo --folhas: compara as 4 cores quadro a quadro (mesma animacao e indice), mesmos limiares."""
+def folhas(folha=None, json_gecko=None, rampas_gd=None):
+    """Modo --folhas: compara as 4 cores quadro a quadro (mesma animacao e indice), mesmos limiares.
+
+    Sai 1 se nao houver par medido (entrada ausente ou folha menor que o json) ou se algum par falhar.
+    """
     print("formula: L = (299*R + 587*G + 114*B + 500) // 1000 (Rec.601, inteiro); alfa opaco >= %d" % ALFA_MIN)
-    print("[folhas] assets/gecko-<cor>.png (MAD>=%.0f OU XOR>=%.0f%%), par por quadro" % (LIMIAR_MAD, LIMIAR_XOR))
-    sheets = {}
-    for cor in ORDEM:
-        caminho = os.path.join(AQUI, "..", "gecko-%s.png" % cor)
-        if not os.path.exists(caminho):
-            print("folha %s: PENDENTE" % cor)
-            continue
-        im = Image.open(caminho).convert("RGBA")
-        sheets[cor] = (carregar_im(im), im.size)
-    total = falhas = falhas_corpo = 0
-    for linha, (nome, n) in enumerate(ANIMACOES):
+    print("[folhas] assets/gecko/gecko.png recolorida pelas rampas do jogo (MAD>=%.0f OU XOR>=%.0f%%), par por quadro" % (
+        LIMIAR_MAD, LIMIAR_XOR))
+    try:
+        imagens = folhas_recoloridas(folha, rampas_gd)
+        lista, lado = animacoes(json_gecko)
+    except EntradaAusente as e:
+        print("ERRO: %s" % e)
+        print("pares=0 falhas=0 -> FAIL (nada medido)")
+        return 1
+    sheets = {c: carregar_im(im) for c, im in imagens.items()}
+    total = falhas = falhas_corpo = falhas_extra = 0
+    for nome, linha, n in lista:
         for col in range(n):
-            quadros = {c: recortar(d, size, linha, col) for c, (d, size) in sheets.items()}
+            quadros = {}
+            for c, (d, size) in sheets.items():
+                if (col + 1) * lado > size[0] or (linha + 1) * lado > size[1]:
+                    continue
+                quadros[c] = recortar((d, size), size, linha, col, lado)
             for ca, cb in combinations(quadros, 2):
                 mad, xor = par(quadros[ca], quadros[cb])
                 ok = mad >= LIMIAR_MAD or xor >= LIMIAR_XOR
                 total += 1
                 if not ok:
                     falhas += 1
-                    falhas_corpo += 1 if nome in CORPO else 0
+                    if nome in EXTRA:
+                        falhas_extra += 1
+                    else:
+                        falhas_corpo += 1
                 print("  %s[%d] %s x %s: MAD=%.2f XOR=%.2f%% -> %s" % (
                     nome, col, ca, cb, mad, xor, "PASS" if ok else "FAIL"))
-    print("pares=%d falhas=%d (corpo idle/run/jump/fall/lose=%d, color_change=%d)" % (
-        total, falhas, falhas_corpo, falhas - falhas_corpo))
+    print("pares=%d falhas=%d (corpo=%d, %s=%d)" % (total, falhas, falhas_corpo, "/".join(EXTRA), falhas_extra))
+    if total == 0:
+        print("ERRO: nenhum par medido -> FAIL")
+        return 1
     return 1 if falhas else 0
 
 

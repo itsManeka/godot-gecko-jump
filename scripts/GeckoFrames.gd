@@ -8,6 +8,14 @@ const JSON_GECKO := "res://assets/gecko/gecko.json"
 const PNG_GECKO := "res://assets/gecko/gecko.png"
 
 static var _por_cor: Dictionary = {}
+## JSON da folha, lido e parseado 1 vez (f757 T1); vazio = ainda nao lido ou invalido (nao cacheado).
+static var _dados_json: Dictionary = {}
+## Quantas vezes o JSON foi lido e parseado de fato (seam de teste: o delta prova o cache).
+static var leituras_json := 0
+## Caminho do JSON (seam de teste para apontar a um arquivo invalido; restaurar em after_each).
+static var caminho_json: String = JSON_GECKO
+## Relato de erro de carga (seam de teste: o padrao e `push_error`; o teste troca por um coletor e restaura no after_each).
+static var relatar_erro: Callable = _push_error_padrao
 
 
 ## `SpriteFrames` do gecko na cor pedida. Mesmo objeto a cada chamada (cache); cor desconhecida cai em COR_INICIAL.
@@ -24,15 +32,32 @@ static func da_cor(cor: int) -> SpriteFrames:
 	return frames
 
 
-## Descarta o cache (so teste/medicao de carga fria).
+## Descarta o cache de `SpriteFrames` e do JSON (so teste/medicao de carga fria).
 static func limpar_cache() -> void:
 	_por_cor.clear()
+	_dados_json.clear()
+
+
+## Dicionario do JSON; lido e parseado so na 1a vez. JSON invalido devolve null, com `push_error`, sem cachear.
+static func _dados_do_json() -> Variant:
+	if not _dados_json.is_empty():
+		return _dados_json
+	leituras_json += 1
+	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(caminho_json))
+	if not (dados is Dictionary):
+		relatar_erro.call("GeckoFrames: JSON do gecko invalido em %s" % caminho_json)
+		return null
+	_dados_json = dados as Dictionary
+	return _dados_json
+
+
+static func _push_error_padrao(mensagem: String) -> void:
+	push_error(mensagem)
 
 
 static func _montar(cor: int) -> SpriteFrames:
-	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(JSON_GECKO))
-	if not (dados is Dictionary):
-		push_error("GeckoFrames: JSON do gecko invalido em %s" % JSON_GECKO)
+	var dados: Variant = _dados_do_json()
+	if dados == null:
 		return null
 	var textura := load(PNG_GECKO) as Texture2D
 	if textura == null:
