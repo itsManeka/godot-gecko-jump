@@ -11,3 +11,6 @@
 *.ogg binary
 *.fnt binary
 *.aseprite binary
+
+# Copia byte a byte do export da esteira (f746 T1): o hash fixo do teste exige o CRLF da origem, sem normalizar.
+assets/gecko/gecko.json -text
