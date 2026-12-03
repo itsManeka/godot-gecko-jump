@@ -21,11 +21,11 @@ const DE_MINIMO := 12.0
 
 
 func before_each() -> void:
-	GeckoVariantes.limpar_cache()
+	GeckoFrames.limpar_cache()
 
 
 func _folha_verde() -> SpriteFrames:
-	return SheetLoader.carregar(GeckoVariantes.JSON_GECKO, GeckoVariantes.PNG_GECKO)["frames"] as SpriteFrames
+	return SheetLoader.carregar(GeckoFrames.JSON_GECKO, GeckoFrames.PNG_GECKO)["frames"] as SpriteFrames
 
 
 func _quadro(sf: SpriteFrames, clipe: StringName, indice: int) -> Image:
@@ -88,7 +88,7 @@ func _de_cie76(a: Color, b: Color) -> float:
 func test_quadro_0_do_idle_tem_os_3_tons_de_corpo_exatos_de_cada_cor() -> void:
 	var original := _quadro(_folha_verde(), &"idle", 0)
 	for cor: int in ESPERADO.keys():
-		var imagem := _quadro(GeckoVariantes.frames_da_cor(cor), &"idle", 0)
+		var imagem := _quadro(GeckoFrames.da_cor(cor), &"idle", 0)
 		var nome: String = Enums.COLOR.keys()[cor]
 		for t in 3:
 			var esperados := _contar(original, VERDE[t])
@@ -107,7 +107,7 @@ func test_pixel_transparente_continua_transparente_e_o_alfa_e_igual_nas_4_cores(
 			var transparentes := referencia.count(0)
 			assert_gt(transparentes, 0, "%s/%d: o quadro tem pixel transparente" % [clipe, q])
 			for cor: int in ESPERADO.keys():
-				var alfa := _alfa(_quadro(GeckoVariantes.frames_da_cor(cor), clipe, q))
+				var alfa := _alfa(_quadro(GeckoFrames.da_cor(cor), clipe, q))
 				assert_true(alfa == referencia, "%s/%d cor %d: alfa identico ao da folha (mesma silhueta)" % [clipe, q, cor])
 	var sintetica := Image.create(2, 1, false, Image.FORMAT_RGBA8)
 	sintetica.set_pixel(0, 0, Color(Color.html(VERDE[1]), 0.0))
@@ -124,7 +124,7 @@ func test_tons_fora_dos_3_de_corpo_ficam_inalterados() -> void:
 	var original := _quadro(_folha_verde(), &"idle", 0)
 	var fora := 0
 	for cor: int in ESPERADO.keys():
-		var imagem := _quadro(GeckoVariantes.frames_da_cor(cor), &"idle", 0)
+		var imagem := _quadro(GeckoFrames.da_cor(cor), &"idle", 0)
 		var divergentes := 0
 		fora = 0
 		for y in original.get_height():
@@ -147,7 +147,7 @@ func test_tons_fora_dos_3_de_corpo_ficam_inalterados() -> void:
 # C1440: verde (cor base) devolve pixels identicos aos da folha original, em todos os quadros
 func test_verde_devolve_pixels_identicos_a_folha_original() -> void:
 	var original := _folha_verde()
-	var verde := GeckoVariantes.frames_da_cor(Enums.COLOR.VERDE)
+	var verde := GeckoFrames.da_cor(Enums.COLOR.VERDE)
 	assert_eq(verde.get_animation_names().size(), original.get_animation_names().size(), "mesmos clipes")
 	var diferentes := 0
 	for clipe: StringName in original.get_animation_names():
@@ -156,6 +156,14 @@ func test_verde_devolve_pixels_identicos_a_folha_original() -> void:
 			if _quadro(verde, clipe, q).get_data() != _quadro(original, clipe, q).get_data():
 				diferentes += 1
 	assert_eq(diferentes, 0, "quadros do verde com pixel diferente da folha original")
+	# mapa identidade do recolor (verde -> verde) tambem devolve os mesmos pixels
+	var identidade := PaletaRecolor.recolorir_frames(original, GeckoVariantes.tons(Enums.COLOR.VERDE), GeckoVariantes.tons(Enums.COLOR.VERDE))
+	var mudaram := 0
+	for clipe: StringName in original.get_animation_names():
+		for q in original.get_frame_count(clipe):
+			if _quadro(identidade, clipe, q).get_data() != _quadro(original, clipe, q).get_data():
+				mudaram += 1
+	assert_eq(mudaram, 0, "quadros que mudaram com o mapa identidade verde -> verde")
 
 
 # C1441: o recolor nao altera a Image de entrada (a folha original segue verde)
@@ -168,7 +176,7 @@ func test_recolor_nao_altera_a_image_de_entrada() -> void:
 	assert_false(saida == imagem, "devolve uma Image nova")
 	assert_true(imagem.get_data() == antes, "a Image de entrada segue com os mesmos bytes")
 	assert_false(saida.get_data() == antes, "a saida de fato mudou (azul)")
-	GeckoVariantes.frames_da_cor(Enums.COLOR.VERMELHO)
+	GeckoFrames.da_cor(Enums.COLOR.VERMELHO)
 	assert_gt(_contar(_quadro(_folha_verde(), &"idle", 0), VERDE[1]), 0, "a folha original segue verde depois dos recolores")
 	assert_gt(_contar(_quadro(original, &"idle", 0), VERDE[1]), 0, "o SpriteFrames de origem segue verde")
 
@@ -189,21 +197,18 @@ func test_gecko_de_cada_cor_nao_confunde_com_as_plataformas_das_outras_cores() -
 	gut.p("menor dE gecko x plataforma de outra cor: %.1f" % menor)
 
 
-# Cor fora do enum cai no fallback (cor base) e o recolor nao aloca copia nova a cada pedido (cache)
-func test_cache_devolve_o_mesmo_recurso_e_cor_desconhecida_cai_na_base() -> void:
-	var a := GeckoVariantes.frames_da_cor(Enums.COLOR.AZUL)
-	assert_true(a == GeckoVariantes.frames_da_cor(Enums.COLOR.AZUL), "mesma referencia a cada troca de cor")
-	assert_false(a == GeckoVariantes.frames_da_cor(Enums.COLOR.AMARELO), "cada cor tem o seu recurso")
-	var base := GeckoVariantes.frames_da_cor(GeckoVariantes.COR_BASE)
-	assert_true(GeckoVariantes.frames_da_cor(99) == base, "cor 99 cai no recurso da cor base")
-	assert_eq(GeckoVariantes.tons(99).size(), 3, "tons de cor desconhecida = os 3 da base")
+# Cor fora do enum: os tons caem nos da cor base (cache e fallback de frames: test_gecko_frames.gd)
+func test_tons_de_cor_desconhecida_sao_os_3_da_base() -> void:
+	var tons := GeckoVariantes.tons(99)
+	assert_eq(tons.size(), 3, "tons de cor desconhecida = 3 tons")
+	assert_eq(tons[1].to_html(false), "7fdb5a", "tom base = o do verde")
 
 
 # Medida (sem assercao de tempo): custo do recolor frio de uma cor, para comparar com o web na verificacao final
 func test_mede_o_tempo_do_recolor_de_uma_cor() -> void:
-	GeckoVariantes.limpar_cache()
+	GeckoFrames.limpar_cache()
 	var t0 := Time.get_ticks_msec()
-	var sf := GeckoVariantes.frames_da_cor(Enums.COLOR.AMARELO)
+	var sf := GeckoFrames.da_cor(Enums.COLOR.AMARELO)
 	var carga := Time.get_ticks_msec() - t0
 	var t1 := Time.get_ticks_msec()
 	var sf2 := PaletaRecolor.recolorir_frames(_folha_verde(), GeckoVariantes.tons(Enums.COLOR.VERDE), GeckoVariantes.tons(Enums.COLOR.VERMELHO))
