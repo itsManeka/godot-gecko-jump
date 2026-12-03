@@ -450,6 +450,14 @@ func _ready():
 	_on_viewport_size_changed()
 	# f528 T6: UI do dia do menu avaliada ao nascer (o _on_viewport_size_changed acima ja deixou o layout pronto)
 	_aplicar_ui_dia()
+	# Medicao de FPS (debug nativo, `--fps=<s>`): inicia a partida e coleta o tempo de quadro; sem o flag nada nasce
+	var duracao_fps: float = FpsMedicao.decide_duracao(FpsMedicao.read_raw(), OS.is_debug_build())
+	if duracao_fps > 0.0:
+		var coletor := FpsColetor.new()
+		coletor.duracao_s = duracao_fps
+		add_child(coletor)
+		partida_iniciada.connect(coletor.iniciar)
+		_on_Play_button_down.call_deferred()
 	# f665 T3: Stage recarregada pelo Reiniciar da pausa nasce jogando (flag consumida uma vez, antes de iniciar:
 	# a Stage seguinte volta a nascer no menu); o Play so gasta tentativa no Diario, que nunca reinicia
 	if Global.iniciar_ao_nascer:

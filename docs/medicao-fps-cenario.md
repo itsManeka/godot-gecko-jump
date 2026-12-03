@@ -1,0 +1,52 @@
+# Medicao de FPS do cenario
+
+Alvo: 60 fps no PC (janela nativa 360x640). Este arquivo registra o instrumento e a medicao "antes" (cenario antigo,
+antes da troca de arte); a medicao "depois" entra aqui com o mesmo comando.
+
+## Instrumento
+
+Flag de debug `--fps[=<segundos>]` (so nativo debug; release e web ignoram). A Stage cria um `FpsColetor`, inicia a
+partida e soma o delta de cada `_process` por `<segundos>` (padrao 10, maximo 120; os 10 primeiros quadros sao
+descartados como aquecimento). No fim imprime 1 linha no stdout e encerra o jogo:
+
+```
+FPS_MEDICAO fps_medio=<n> pior_ms=<ms> pior_fps=<n> quadros=<n>
+```
+
+- `fps_medio` = quadros / tempo total (media pelo tempo, nao media de FPS); `pior_ms` = maior tempo de quadro.
+- Sem quadro valido: `FPS_MEDICAO erro=sem quadros` (nunca divide por zero).
+- Agregador puro: `scripts/FpsMedicao.gd` (teste: `test/test_fps_medicao.gd`); coletor: `scripts/FpsColetor.gd`.
+
+Comando (godot = `tools.godot` do eco; `<repo>` = pasta do projeto):
+
+```
+<godot> --path <repo> [--disable-vsync] -- --fps=10 --semderrota=1 --tutorial=visto --progresso=<0..1>
+```
+
+`--semderrota=1` evita a derrota durante os 10 s; `--progresso` adianta a curva da dificuldade (bioma pelo estagio).
+
+## Maquina
+
+AMD Ryzen 7 4800H, NVIDIA GeForce GTX 1650 (Vulkan 1.4, Forward+), Windows 11, Godot 4.7.2, janela nativa 360x640.
+Rodada na sessao do Claude Code (sem interacao), com a maquina em uso normal (CPU ~56%).
+
+## Medicao "antes" (cenario antigo, commit 3319e84 + instrumento)
+
+Com vsync ligado (padrao do projeto), esta sessao mede ~7,5 fps em todos os pontos (pior quadro ~146 ms), identico em
+5 rodadas e independente do bioma: o presente do swapchain fica preso a ~133 ms nesta sessao (janela sem apresentacao
+real). Nao e custo do cenario e nao serve de linha de base. Linha de base valida = vsync desligado (`--disable-vsync`),
+que mede o custo de CPU+GPU sem o teto do monitor:
+
+| `--progresso` | fps medio | pior quadro (ms) | quadros em 10 s |
+| ------------- | --------- | ---------------- | --------------- |
+| 0             | 1049,68   | 3,34             | 10497           |
+| 0,34          | 1010,02   | 2,05             | 10101           |
+| 0,7           | 1028,08   | 1,91             | 10281           |
+| 1,0           | 928,39    | 2,09             | 9284            |
+
+Leitura: o cenario antigo custa ~1 ms por quadro neste PC (folga de ~15x sobre os 16,6 ms do alvo de 60 fps); o pior
+quadro fica em 2-3 ms. O mapeamento exato `--progresso` -> bioma segue a curva de dificuldade (`curva_dificuldade.tres`)
+e nao foi conferido por bioma nesta medicao. Variacao entre rodadas de ~10%; vale para comparar o "depois" com o mesmo
+comando e a mesma maquina.
+
+Pendente fora desta medicao: aparelho real (Android de entrada) e export web.
