@@ -1,6 +1,5 @@
-[gd_scene load_steps=6 format=2]
+[gd_scene load_steps=5 format=2]
 
-[ext_resource path="res://ressources/gecko_amarelo.tres" type="SpriteFrames" id=1]
 [ext_resource path="res://scenes/Player.gd" type="Script" id=2]
 [ext_resource path="res://sounds/jump.wav" type="AudioStream" id=3]
 
@@ -15,13 +14,9 @@ collision_mask = 2
 script = ExtResource( 2 )
 
 [node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="."]
-sprite_frames = ExtResource( 1 )
-animation = &"idle"
 
 [node name="Ghost" type="AnimatedSprite2D" parent="."]
 visible = false
-sprite_frames = ExtResource( 1 )
-animation = &"idle"
 
 [node name="CollisionShape2D" type="CollisionShape2D" parent="."]
 position = Vector2( 0.841858, -1.122468 )

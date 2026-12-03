@@ -106,11 +106,11 @@ func test_fantasma_espelha_sprite_real() -> void:
 	_spawn_quieto(10.0)
 	var g := _ghost()
 	assert_false(g.is_playing(), "fantasma nao toca: is_playing() == false")
-	_p.sprite.animation = "run"
+	_p.sprite.animation = "walk"
 	_p.sprite.frame = 1
 	_p.sprite.flip_h = true
 	_p._process(0.0)
-	assert_eq(g.animation, "run", "animacao espelhada")
+	assert_eq(g.animation, "walk", "animacao espelhada")
 	assert_eq(g.frame, 1, "frame espelhado")
 	assert_true(g.flip_h, "flip_h espelhado")
 	await wait_process_frames(10)
