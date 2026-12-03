@@ -9,7 +9,7 @@ const COR_BASE := Enums.COLOR.VERDE
 const VARIANTES := {
 	Enums.COLOR.VERDE: ["#4aae5f", "#7fdb5a", "#b2ee62"],
 	Enums.COLOR.AMARELO: ["#f5be3c", "#fce65e", "#fffa92"],
-	Enums.COLOR.AZUL: ["#5c5fc8", "#5991ff", "#61aff9"],
+	Enums.COLOR.AZUL: ["#2d3c9f", "#166bd4", "#2a88ce"],
 	Enums.COLOR.VERMELHO: ["#cd294c", "#ff443e", "#ff7a62"],
 }
 
