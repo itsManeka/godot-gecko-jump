@@ -1,6 +1,6 @@
 # 0018 — Carregador de folha e JSON da esteira de sprites
 
-- **Status:** proposto
+- **Status:** aceito
 - **Data:** 2026-12-03
 - **Decisores:** itsManeka + Claude
 
@@ -8,12 +8,12 @@
 
 A arte final do jogo passa a vir da esteira de sprites (`esteira-sprites/jogos/gecko-jump/export/`, ver
 [ADR 0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md)). Cada asset animado sai como um par
-`<asset>.png` + `<asset>.json`, em vez dos PNGs parados e das folhas por cor de hoje. O mapa asset a asset esta em
+`<asset>.png` + `<asset>.json`, em vez dos PNGs parados e das folhas por cor de antes. O mapa asset a asset esta em
 [`planejamento-design/mapa-arte-esteira.md`](../planejamento-design/mapa-arte-esteira.md).
 
-No HEAD o gecko monta o `SpriteFrames` por cor em `ressources/gecko_<cor>.tres` (`scenes/Player.gd:169-175`). As plataformas
-([ADR 0016](0016-visual-da-plataforma-ninepatch.md)), os power-ups, os efeitos e as particulas do fundo sao texturas
-paradas. Nada no jogo le o JSON da esteira.
+Antes deste ADR o gecko montava o `SpriteFrames` por cor em `.tres` (`ressources/gecko_<cor>.tres`). As plataformas
+([ADR 0016](0016-visual-da-plataforma-ninepatch.md)), os power-ups, os efeitos e as particulas do fundo eram texturas
+paradas, e nada no jogo lia o JSON da esteira.
 
 Formato do JSON, lido em `export/gecko/gecko.json` (formato Aseprite, exportado pelo `spritekiln`):
 
@@ -22,64 +22,69 @@ Formato do JSON, lido em `export/gecko/gecko.json` (formato Aseprite, exportado 
   `rotated`, `trimmed`, `spriteSourceSize`, `sourceSize` e `duration` (ms; 140 em `idle_e_0`).
 - `meta`: `app`, `version`, `image` (`gecko.png`), `format`, `size` (`512x576`), `scale` e `frameTags`.
 - `meta.frameTags`: lista de clipes, cada um com `name`, `from`, `to` e `direction` (`forward`).
+- `spritekiln.animations.<clipe>`: `loop` (bool) e `directions.e.durations`. O `loop` nao esta em `frameTags`, so aqui.
+  `spritekiln.animations.<clipe>.events` (ex.: `step_l`, `takeoff`) existe, mas nao tem consumidor no jogo.
 
 O `gecko.json` tem 48 quadros de `64x64` e 9 clipes, todos com sufixo de direcao `_e`: `idle_e` (0-7), `walk_e` (8-15),
 `jump_e` (16-19), `rise_e` (20-21), `fall_e` (22-23), `land_e` (24-27), `powerup_e` (28-35), `hurt_e` (36-39) e `lose_e`
-(40-47). Nao ha clipe `color_change`. As plataformas usam o mesmo formato em quadro de `128` com 6 clipes sufixados `_s`
-(`idle_s`, `land_s`, `crack_s`, `break_s`, `change_out_s`, `change_in_s`); as particulas do fundo, folhas de `16 px` com 8
-quadros e clipe `loop_s`; efeitos e itens, clipes `play_s`, `idle_s`, `spawn_s`, `collect_s` e `warn_s`.
+(40-47). Nao ha clipe `color_change`. As plataformas usam o mesmo formato em quadro de `128` com clipes sufixados `_s`;
+as particulas do fundo, folhas de `16 px` com clipe `loop_s`; efeitos e itens, clipes `play_s`, `idle_s`, `spawn_s`,
+`collect_s` e `warn_s`.
 
-Quatro consumidores diferentes (personagem, plataformas, itens/efeitos e particulas) precisam do mesmo trabalho: ler o JSON,
-cortar a folha em quadros e entregar clipes por nome com a duracao do JSON. Sem um ponto unico, cada um reimplementa o
-parse e a convencao de sufixo.
+Quatro consumidores diferentes (personagem, plataformas, itens/efeitos e particulas) precisam do mesmo trabalho: ler o
+JSON, cortar a folha em quadros e entregar clipes por nome com a duracao do JSON. Sem um ponto unico, cada um
+reimplementaria o parse e a convencao de sufixo.
 
 ## Decisao
 
-- **Um carregador generico, sem cena.** Um script `RefCounted` com funcoes estaticas (padrao dos scripts "sem cena" do
-  repo), nome generico (nao "gecko"), que recebe o caminho do JSON e da folha e devolve um `SpriteFrames` pronto para
-  `AnimatedSprite2D`. Testavel por GUT, sem instanciar cena.
-- **Entrada: o formato Aseprite de `export/*/*.json`.** Os campos lidos sao `frames[<nome>].frame`, `frames[<nome>].duration`,
-  `meta.image`, `meta.size` e `meta.frameTags` (`name`, `from`, `to`, `direction`). Os demais campos (`spritekiln`,
-  `spriteSourceSize`, `sourceSize`, `rotated`, `trimmed`) nao entram na leitura.
-- **Clipes por nome, duracoes do JSON.** Cada `frameTag` vira uma animacao com o nome da tag; cada quadro leva a `duration`
-  do JSON, nunca um FPS global. O quadro e cortado por `AtlasTexture` a partir de `frame`.
-- **Funcao pura de parse separada da carga.** Interpretar o dicionario (tags, quadros, duracoes) e uma funcao pura sobre
-  `Dictionary`; so a leitura do arquivo e da textura fica fina e isolada, como em `ModoTutorialVisto.read_raw`. O GUT cobre
-  o parse com dicionarios de fixture, sem depender do export.
+- **Um carregador generico, sem cena.** `scripts/SheetLoader.gd` (`class_name SheetLoader`, `RefCounted`, funcoes
+  estaticas). Nome generico, sem nada de gecko. `carregar(caminho_json, caminho_png)` le o arquivo e a textura e delega a
+  `parse(dados, textura)`, que e funcao pura sobre `Dictionary` e monta o `SpriteFrames`. Testavel por GUT sem cena.
+- **Retorno com erro controlado.** `{"ok", "erro", "frames", "direcoes"}`. Em falha, `ok` e `false`, `erro` diz o campo
+  ou arquivo faltante e `frames` e `null`; nunca um `SpriteFrames` parcial.
+- **Entrada: o formato Aseprite de `export/*/*.json`.** Lidos: `frames[<nome>].frame` e `.duration`, `meta.frameTags`
+  (`name`, `from`, `to`) e `spritekiln.animations.<clipe>.loop`. Ignorados: `events`, `spriteSourceSize`,
+  `sourceSize`, `rotated`, `trimmed` e `meta.image`/`meta.size` (o caminho da folha vem do chamador).
+- **Sufixo de direcao normalizado.** `normalizar_nome("idle_e")` devolve `idle` e guarda `e` em `direcoes`. Os
+  consumidores usam o nome sem sufixo (`idle`, `walk`, `jump`); a direcao fica disponivel para quem precisar.
+- **Clipes por nome, duracoes do JSON.** Cada `frameTag` vira uma animacao; cada quadro leva a `duration` do JSON
+  (velocidade fixa de 1000 fps, para o `frame_duration` do Godot valer em ms). O quadro e um `AtlasTexture` cortado a
+  partir de `frame`.
+- **Loop segue o JSON.** `loop` vem de `spritekiln.animations.<clipe>.loop`; clipe sem a chave e tratado como `true`.
+  Assim `jump`, `land`, `powerup`, `hurt` e `lose` nao repetem, e `idle`, `walk`, `rise` e `fall` repetem.
 - **O PNG entra sem edicao.** O carregador nao corrige a arte: ajuste e spec na esteira e novo export (regra do mapa).
+- **Caminho no projeto.** A folha e o JSON moram em `res://assets/<nome>/` (`assets/gecko/` para o personagem), copiados
+  byte a byte do export. O filtro e o default do projeto (Nearest, `default_texture_filter`), sem flag por arquivo.
+- **Troca de cor por codigo, nao por shader.** O carregador devolve uma folha por cor: a folha da cor base e recolorida
+  na carga, trocando os 3 tons de corpo (sombra, base, luz) das rampas `jogo.variantes` do `tela.yaml` da esteira. Linha,
+  brilho e barriga ficam como na folha. A montagem e o cache por cor ficam em `scripts/GeckoFrames.gd` (dono: personagem),
+  com o recolor generico em `scripts/PaletaRecolor.gd`.
+- **Cache.** O carregador das plataformas, quando existir, decide se a folha e o `SpriteFrames` sao compartilhados entre
+  instancias. `SheetLoader` em si nao guarda estado.
 - **Reusado pelos quatro consumidores.** Personagem (M-PER-02), plataformas (M-PLA-01, M-PLA-04 a M-PLA-07), itens e efeitos
-  (M-ITE-01 a M-ITE-03, M-EFE-01 a M-EFE-05) e particulas do fundo (M-CEN-05). Cada feature dona decide o que faz com
-  os clipes; o carregador so os entrega.
-
-### Em aberto
-
-- **Sufixo de direcao (`_e`, `_s`).** O carregador entrega o nome da tag como esta, ou normaliza (`idle_e` -> `idle`) e
-  guarda a direcao a parte. Dono: `E9 personagem` (o `Player.gd` chama `run`, `jump`, `fall` hoje; o mapa M-PER-03
-  registra o renomeio `run` -> `walk`).
-- **Troca de cor do gecko.** Shader de paleta (3 tons por cor, `jogo.variantes` de `tela.yaml`) ou recolor na carga, com o
-  carregador devolvendo uma folha por cor. Dono: `E9 personagem`. O carregador nao presume nenhuma das duas.
-- **Cache.** Se a folha e o `SpriteFrames` sao compartilhados entre instancias (plataformas sao muitas) ou carregados por
-  instancia. Dono: `E9 plataformas`.
-- **Cenas de clipe sem equivalente.** O que o pouso com troca de cor toca, ja que `color_change` nao existe no
-  `gecko.json` (mapa, "Lacunas"). Dono: `E9 personagem`.
-- **Caminho dos PNG/JSON dentro do projeto.** Onde o export copiado mora em `res://` e como o `.import` trata a folha
-  (filtro Nearest, [ADR 0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md)). Dono: `E9 personagem`, a
-  primeira a consumir o carregador.
+  (M-ITE-01 a M-ITE-03, M-EFE-01 a M-EFE-05) e particulas do fundo (M-CEN-05). Cada feature dona decide o que faz com os
+  clipes; o carregador so os entrega.
+- **Pouso com troca de cor.** O `gecko.json` nao tem `color_change`. O pouso toca o clipe `land` (4 quadros, sem loop) e
+  volta ao `idle` ao terminar; `walk`, `jump` e `fall` interrompem, `idle` espera o fim. A fisica do pouso nao depende da
+  animacao.
 
 ## Consequencias
 
-- **Positivas:** um parse so, testado uma vez; as quatro features de arte dependem de uma interface unica; a duracao de
-  cada quadro vem da arte, nao do codigo; novo asset animado entra sem script novo.
-- **Negativas / trade-offs:** a feature `E9 personagem` passa a depender do carregador antes de trocar a arte; o formato do
-  `spritekiln` pode mudar de versao (o JSON atual declara `version` `0.4.0`) e o carregador precisa falhar com mensagem
-  clara quando faltar campo.
+- **Positivas:** um parse so, testado uma vez; os quatro consumidores dependem de uma interface unica; a duracao e o loop
+  de cada quadro vem da arte, nao do codigo; novo asset animado entra sem script novo.
+- **Negativas / trade-offs:** o carregador depende do formato do `spritekiln`, que pode mudar de versao (o JSON atual
+  declara `version` `0.4.0`); por isso ele falha com mensagem clara quando falta campo, em vez de tentar adivinhar.
 - **Riscos aceitos:** o carregador le so o subconjunto de campos listado; campo novo do export e ignorado ate alguem precisar.
+  O recolor na carga custa uma conversao por cor no primeiro uso; o tempo e medido no portao visual.
 
 ## Alternativas consideradas
 
 - **Importador do Godot para Aseprite (plugin de `.json`):** nao escolhida. Acrescenta dependencia de addon e nao tem o
   sufixo de direcao nem as duracoes por quadro sob controle do jogo; o formato aqui e simples o bastante para ler direto.
-- **`SpriteFrames` montados a mao em `.tres` por asset (como `ressources/gecko_<cor>.tres`):** nao escolhida. Repete a
-  conversao a cada export novo e deixa a arte e o `.tres` divergirem.
+- **`SpriteFrames` montados a mao em `.tres` por asset:** nao escolhida. Repete a conversao a cada export novo e deixa a
+  arte e o `.tres` divergirem.
 - **Um carregador por consumidor:** nao escolhida. Repete o parse e a convencao de tags em quatro lugares.
 - **FPS global nos clipes:** nao escolhida. Os JSON trazem `duration` por quadro (140 ms no idle do gecko, 60 ms nos efeitos).
+- **Shader de paleta para a troca de cor:** nao escolhida. Recolor na carga usa o mesmo modelo de `SpriteFrames` por cor
+  de antes, sem custo por quadro, e e testavel por pixel em GUT; o shader exigiria teste de render e validacao do export
+  web (GL Compatibility).

@@ -56,7 +56,7 @@ test/smoke/ roteiros do game-smoke (export web), um por mecanica/tela/modo; o no
            Mudou input, fluxo de inicio/derrota ou tempos? ajuste-os. Parametros `?x=` de URL so valem no debug (`Modo*.gd` em `scripts/`).
            Todos usam `?tutorial=visto`, menos `tutorial.smoke.json` (1a partida com `user://` limpo); `?semderrota=1` onde a derrota nao e o assunto (queda pela borda segue); esperar `playing` antes de cada rajada; a derrota nao recarrega sozinha: esperar `lost` e tocar `KeyP` (Menu) ou um botao do overlay de derrota
 addons/    GUT v9.7.1 e chumgames (vendorizados; nao editar)
-assets/    gecko-<cor>.png (4 folhas 256x384, celula 64x64, uma linha por animacao; `ressources/gecko_<cor>.tres` monta o SpriteFrames), fontes em `assets/src/` (`.gdignore`; original antigo em `assets/src/_orig/Gecko.png`), plataformas `plataforma-<cor>.png` 96×40 (cor por textura, `NinePatchRect`; ADR 0016); fonts/, sounds/ (jump, lose)
+assets/    gecko/ (folha e JSON da esteira, celula 64x64; `SheetLoader` monta o SpriteFrames, `GeckoFrames` recolore por cor), fontes em `assets/src/` (`.gdignore`; original antigo em `assets/src/_orig/Gecko.png`), plataformas `plataforma-<cor>.png` 96×40 (cor por textura, `NinePatchRect`; ADR 0016); fonts/, sounds/ (jump, lose)
 export/    saida de build (ignorada; so o .gdignore e versionado, para o Godot nao importar o build)
 ressources/ curva_dificuldade.tres (curva de dificuldade, editada no inspector, com `raridade_power_up` e `pesos_power_ups` por estagio; ADR 0007) e power_ups.tres (duracao dos power-ups e fator do Desacelera; ADR 0014) e tempo.tres (duracao do Contra o tempo; ADR 0014)
 ```
