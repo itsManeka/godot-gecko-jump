@@ -54,23 +54,23 @@ parse e a convencao de sufixo.
 ### Em aberto
 
 - **Sufixo de direcao (`_e`, `_s`).** O carregador entrega o nome da tag como esta, ou normaliza (`idle_e` -> `idle`) e
-  guarda a direcao a parte. Dono: feature do personagem (o `Player.gd` chama `run`, `jump`, `fall` hoje; o mapa M-PER-03
+  guarda a direcao a parte. Dono: `E9 personagem` (o `Player.gd` chama `run`, `jump`, `fall` hoje; o mapa M-PER-03
   registra o renomeio `run` -> `walk`).
 - **Troca de cor do gecko.** Shader de paleta (3 tons por cor, `jogo.variantes` de `tela.yaml`) ou recolor na carga, com o
-  carregador devolvendo uma folha por cor. Dono: feature do personagem. O carregador nao presume nenhuma das duas.
+  carregador devolvendo uma folha por cor. Dono: `E9 personagem`. O carregador nao presume nenhuma das duas.
 - **Cache.** Se a folha e o `SpriteFrames` sao compartilhados entre instancias (plataformas sao muitas) ou carregados por
-  instancia. Dono: feature das plataformas.
+  instancia. Dono: `E9 plataformas`.
 - **Cenas de clipe sem equivalente.** O que o pouso com troca de cor toca, ja que `color_change` nao existe no
-  `gecko.json` (mapa, "Lacunas"). Dono: feature do personagem.
+  `gecko.json` (mapa, "Lacunas"). Dono: `E9 personagem`.
 - **Caminho dos PNG/JSON dentro do projeto.** Onde o export copiado mora em `res://` e como o `.import` trata a folha
-  (filtro Nearest, [ADR 0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md)). Dono: feature do personagem, a
+  (filtro Nearest, [ADR 0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md)). Dono: `E9 personagem`, a
   primeira a consumir o carregador.
 
 ## Consequencias
 
 - **Positivas:** um parse so, testado uma vez; as quatro features de arte dependem de uma interface unica; a duracao de
   cada quadro vem da arte, nao do codigo; novo asset animado entra sem script novo.
-- **Negativas / trade-offs:** a feature do personagem passa a depender do carregador antes de trocar a arte; o formato do
+- **Negativas / trade-offs:** a feature `E9 personagem` passa a depender do carregador antes de trocar a arte; o formato do
   `spritekiln` pode mudar de versao (o JSON atual declara `version` `0.4.0`) e o carregador precisa falhar com mensagem
   clara quando faltar campo.
 - **Riscos aceitos:** o carregador le so o subconjunto de campos listado; campo novo do export e ignorado ate alguem precisar.

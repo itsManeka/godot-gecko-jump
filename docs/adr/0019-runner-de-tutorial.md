@@ -57,16 +57,16 @@ O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
 
 - **Onde cada evento e emitido.** `andou` (quantos px contam), `pulou`, `pousou_na_cor` (`Player.add_point`),
   `pontuou_3` (3 pousos seguidos com a tela descendo), `power_up_a_vista`, `racha_a_vista`, `perto_da_borda`,
-  `cruzou_a_borda` e `pegou_power_up` (`Player.power_up_coletado`). Dono: feature de eventos e runner do tutorial.
-- **Granularidade das flags por mecanica** (uma por dica ou por mecanica, e a chave). Dono: feature de eventos e runner.
-- **Dicas `muda_cor` e `pisca`.** Existem a mecanica e o evento no `ui.yaml`, mas nao ha JSON no export. Dono: feature de
-  apresentacao do tutorial (pedir o roteiro na esteira).
+  `cruzou_a_borda` e `pegou_power_up` (`Player.power_up_coletado`). Dono: `E9 tutorial eventos e runner`.
+- **Granularidade das flags por mecanica** (uma por dica ou por mecanica, e a chave). Dono: `E9 tutorial eventos e runner`.
+- **Dicas `muda_cor` e `pisca`.** Existem a mecanica e o evento no `ui.yaml`, mas nao ha JSON no export. Dono:
+  `E9 tutorial apresentacao` (pedir o roteiro na esteira).
 - **Roteiro de teclado.** `tutoriais/primeira_partida_teclado.yaml` nao tem export nem revisao; falta a peca `tecla` do
-  kit. Dono: feature de apresentacao do tutorial.
+  kit. Dono: `E9 tutorial apresentacao`.
 - **Mapeamento do estado do runner para `tutorial` aberto/fechado** na ponte dos smokes, e o que acontece quando uma dica
-  dispara no meio de uma aula. Dono: feature de eventos e runner.
+  dispara no meio de uma aula. Dono: `E9 tutorial eventos e runner`.
 - **Como o jogo le os JSON** (caminho em `res://`, parse proprio ou o mesmo trecho do [ADR 0018](0018-carregador-de-folha-e-json.md)).
-  Dono: feature de eventos e runner.
+  Dono: `E9 tutorial eventos e runner`.
 
 ## Consequencias
 
@@ -74,7 +74,7 @@ O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
   runner puro tem teste GUT sem cena; os smokes seguem pulando o tutorial pelo mesmo seam.
 - **Negativas / trade-offs:** o jogo passa a emitir 14 eventos novos, espalhados por `Player`, `Platform` e `Stage`, e cada
   um precisa de teste; o cartao `TutorialCard` e o `TouchHint` saem, e os smokes e testes que clicam neles quebram e sao
-  refeitos pela feature de apresentacao (mapa, `M-TUT-01` e `M-TUT-02`).
+  refeitos pela feature `E9 tutorial apresentacao` (mapa, `M-TUT-01` e `M-TUT-02`).
 - **Riscos aceitos:** o `ui.yaml` e os JSON mudam na esteira sem o jogo saber; o runner precisa ignorar evento desconhecido
   e falhar com mensagem clara quando faltar campo.
 
