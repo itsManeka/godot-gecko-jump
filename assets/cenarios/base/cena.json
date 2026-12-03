@@ -1,0 +1,18 @@
+{
+ "nome": "base",
+ "largura": 360,
+ "faixas": [
+  {
+   "arquivo": "base-0.png",
+   "velocidade": 6.0,
+   "altura": 80,
+   "periodo": 360
+  },
+  {
+   "arquivo": "base-1.png",
+   "velocidade": 14.0,
+   "altura": 80,
+   "periodo": 360
+  }
+ ]
+}
