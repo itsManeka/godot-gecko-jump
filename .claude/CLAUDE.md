@@ -26,39 +26,19 @@ Antes de tocar codigo: [`docs/planejamento-implementacao.md`](../docs/planejamen
 
 ## Estrutura
 
+Quem e cada arquivo de `scenes/` e `scripts/`: [`architecture/estrutura-do-codigo.md`](../architecture/estrutura-do-codigo.md).
+
 ```
-scenes/    Stage (fluxo, pontuacao), Player, Platform, RunningPlatforms (gerador),
-           ScrollLevel (scroll vindo da curva de dificuldade + avanco suavizado quando o gecko sobe acima do limite de topo), PowerUpHud (icone colorido e barra de duracao do power-up ativo, parados, desenho pela fonte unica PowerUpDesenho), TouchControls (toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B padrao; ADR 0013), TouchHint (dica das zonas),
-           PauseBotao / PauseOverlay (pausa por toque, clique e acao `pause`: Continuar/Reiniciar/Opcoes/Sair, Diario sem Reiniciar; ADR 0008), OpcoesBotao / OptionsScreen (volumes, modo de toque, sensibilidade do modo Flick (A) com ele ativo, Ver tutorial, Privacidade → PrivacidadeScreen / ApagarDadosDialogo),
-           TutorialCard (card da 1a partida e reabertura modal), LevelUpFrame (vinheta branca nas 4 bordas da safe area que pulsa N vezes na subida de estagio), ModoBotao / ModosScreen (botao `Modo: <rotulo>` acima do Play e tela de modos em carrossel; so com o jogo nao iniciado), RankingBotao / RankingTela (botao Ranking no slot do menu e tela de ranking; so com o jogo nao iniciado) / RankingLista (lista rolavel da tela de ranking: linhas, rodape, arrasto e barra; filha da RankingTela, por codigo, sem `.tscn`), DerrotaOverlay (overlay de fim de jogo com o resumo do envio e Jogar de novo / Ver ranking / Menu; abre so no fim da animacao de derrota)
-scripts/   Global.gd (autoload: plataformas, estado), Enums.gd (cores, tipos de plataforma, COR_INICIAL),
-           ScoreKeeper.gd (pontuacao e recorde, sem I/O), BestScoreStore.gd (recorde por modo: `user://best_score_<id>.cfg`; Classico em `user://best_score.cfg`) / OptionsStore.gd (opcoes em user://; buses Music/SFX),
-           PlatformTypePicker.gd (tipo do gerador, sem cena),
-           StaticPlatformColors.gd (cores das estaticas iniciais, sem cena),
-           RowSeed.gd (rng por linha da partida com seed: indice pelo y local e canais layout/cor_movel, sem cena; `ScrollLevel.semente`),
-           InitialRows.gd (ys das linhas iniciais pela altura visivel, sem cena),
-           MovingRowFill.gd (x pre-colocados das linhas moveis a partir do ponto de nascimento, sem cena),
-           ReachableColors.gd (cor do gecko alcancavel no pouso e nas plataformas moveis, sem cena),
-           PlayArea.gd (largura jogavel 360, fonte unica de wrap, fantasma, cor do pouso e gerador),
-           TouchClassifier.gd (lado do toque para o esquema B, sem cena),
-           TouchMode.gd (modos de toque A/B, nomes Flick e Joy invisivel: enum, padrao B e validacao do valor salvo, sem cena),
-           TouchTuning.gd (valores de sensacao do toque — zona morta, flick, janela, rearme e sensibilidade do A — um simbolo cada),
-           TouchScheme.gd / TouchSchemes.gd / TouchSchemeA/B.gd (contrato e esquemas de toque, sem cena; ADR 0013),
-           DifficultyCurve.gd / DifficultyStage.gd (curva de dificuldade, sem cena; ADR 0007), PlatformModifier(s).gd + PlatformNarrower/PlatformCrumble/PlatformColorCycle.gd (mecanicas de plataforma, sem cena; ADR 0009/0010),
-           DifficultyState.gd (progresso da partida: pontos e tempo, snapshot, sinal `estagio_mudou`, sem cena),
-           PowerUp.gd / PowerUpState.gd (contrato do power-up com hooks virtuais de padrao neutro `ignora_cor()`/`fator_scroll()` e estado agregado de ativo/carga; sem cena; ADR 0014), PowerUps.gd (registro nome -> script; producao registra camaleao, desacelera e segunda_chance, fakes so via `registrar`), PowerUpCamaleao.gd / PowerUpDesacelera.gd (power-ups reais: cor livre por 5 s e scroll x fator por 5 s, duracao e fator de `power_ups.tres`), PowerUpConfig.gd (`ressources/power_ups.tres`: duracoes e fator, fallback do ADR quando ausente/invalido), PowerUpDraw.gd (sorteio do tipo por `raridade_power_up` e `pesos_power_ups` da curva; rng dedicado), PowerUpDesenho.gd (fonte unica dos comandos de desenho: os 3 tipos reais viram textura 32x32 colorida (`assets/powerup-*.png`); glifo 4x4 derivado do nome so para tipo sem forma, fakes), PowerUpIcone.gd (icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; so o desenho flutua, ±2 px em ~1,2 s, o HUD fica parado), PowerUpDeTeste.gd (fake dos testes, nunca no registro de producao),
-           CameraFollow.gd (limite de topo do gecko = 0,40 da altura visivel e avanco suavizado do excesso de subida, sem cena),
-           PauseState.gd (pausa = `get_tree().paused`, nunca `Global.iniciado`; sem cena; ADR 0008),
-           TutorialFlag.gd (flag "tutorial ja visto" no OptionsStore), DebugArgs.gd (args de usuario do nativo debug, `--nome=valor` depois de `--`), ModoTutorialVisto.gd (`?tutorial=` dos smokes, so debug), ModoProgressoInicial.gd (`?progresso=` dos smokes, so debug), ModoPowerUpInicial.gd (`?powerup=` dos smokes: power-up ativo ao iniciar a partida, so debug), ModoTempoInicial.gd (`?tempo=<s>` dos smokes: duracao do Contra o tempo, so debug), ModoDiaInicial.gd (`?dia=<int>` dos smokes: dia UTC forcado do Desafio diario via `Global.relogio_do_dia()`, so debug), ModoToqueInicial.gd (`?toque=` dos smokes, so debug), ModoMolduraFixa.gd (`?moldura=fixa`, so debug), ModoMolduraLenta.gd (`?moldura=lenta`, pulso em camera lenta dos smokes, so debug),
-           UiHelpers.gd (pele texturizada do kit `assets/ui/` (`estilo_*`), estilo de caixa, label e chave do mouse das telas de UI, sem cena), MenuLayout.gd (retangulos do menu e slots reservados pela safe area, sem cena), GameMode.gd / GameModes.gd / GameModeRule.gd / ClassicoRule.gd / PuroRule.gd / TempoRule.gd (relogio da partida na Stage, regra sem estado) / GameModeTeste.gd (modos de jogo, sem cena: id estavel e chave do recorde, registro com instancias reusadas e ciclo do seletor, hook de regra da Stage; Classico e o padrao, teste so com a flag de debug), TempoConfig.gd (duracao do Contra o tempo de `ressources/tempo.tres`, fallback 60 quando ausente/invalido), GameModesDebug.gd (decide `?modos=teste`, so debug), ranking online (ADR 0017; regras em `architecture/ranking-online.md`; sem cena): RankingConfigJogo.gd (le `ranking_local.cfg`), RankingDesligamento.gd (desliga sob automacao), PoliticaEnvioRanking.gd (decide se a partida envia), RankingPeriodo.gd (chaves de dia/semana UTC), RecordePeriodoStore.gd / EnvioDiarioStore.gd (melhores de periodo e "Diario ja enviado" em `user://`), RankingPrivacidade.gd (URL da politica por ambiente), RankingDadosLocais.gd (limpeza local do apagar meus dados; ADR 0017), RankingTelaDados.gd (modelo puro da tela de ranking: estados, linhas e formatacao, sem cena) / RankingTelaConstantes.gd (medidas da tela de ranking) / RankingResumoDerrota.gd (linhas do resumo do envio na derrota, modelo puro, sem cena)
-test/      testes GUT (`test_*.gd`, `extends GutTest`); `test_landing_restart.gd` regressao do pouso/reinicio (issue #3), sem skip
+scenes/    cenas e seus scripts de tela (Stage, Player, Platform, telas e overlays); mapa em `architecture/estrutura-do-codigo.md`
+scripts/   logica sem cena (regras, estado, stores, modos, power-ups, toque, ranking) e os seams `Modo*.gd` (so debug); cada arquivo em `architecture/estrutura-do-codigo.md`
+test/      testes GUT (`test_*.gd`, `extends GutTest`), sem skip
 test/smoke/ roteiros do game-smoke (export web), um por mecanica/tela/modo; o nome diz o que prova e o roteiro e a fonte (camadas do oraculo: docs/adr/0006).
            Mudou input, fluxo de inicio/derrota ou tempos? ajuste-os. Parametros `?x=` de URL so valem no debug (`Modo*.gd` em `scripts/`).
            Todos usam `?tutorial=visto`, menos `tutorial.smoke.json` (1a partida com `user://` limpo); `?semderrota=1` onde a derrota nao e o assunto (queda pela borda segue); esperar `playing` antes de cada rajada; a derrota nao recarrega sozinha: esperar `lost` e tocar `KeyP` (Menu) ou um botao do overlay de derrota
 addons/    GUT v9.7.1 e chumgames (vendorizados; nao editar)
-assets/    gecko/ (folha e JSON da esteira, celula 64x64; `SheetLoader` monta o SpriteFrames, `GeckoFrames` recolore por cor), fontes em `assets/src/` (`.gdignore`; original antigo em `assets/src/_orig/Gecko.png`), plataformas `plataforma-<cor>.png` 96×40 (cor por textura, `NinePatchRect`; ADR 0016); fonts/, sounds/ (jump, lose)
+assets/    gecko/ (folha e JSON da esteira, verde = cor base; rampas das 4 cores em `GeckoVariantes`, recolor na carga), fontes em `assets/src/` (`.gdignore`; `_orig/` so historico), plataformas `plataforma-<cor>.png` (ADR 0016), fonts/, sounds/
 export/    saida de build (ignorada; so o .gdignore e versionado, para o Godot nao importar o build)
-ressources/ curva_dificuldade.tres (curva de dificuldade, editada no inspector, com `raridade_power_up` e `pesos_power_ups` por estagio; ADR 0007) e power_ups.tres (duracao dos power-ups e fator do Desacelera; ADR 0014) e tempo.tres (duracao do Contra o tempo; ADR 0014)
+ressources/ curva_dificuldade.tres (ADR 0007), power_ups.tres e tempo.tres (ADR 0014): valores editados no inspector
 ```
 
 ## Convencoes

@@ -1,0 +1,130 @@
+# Estrutura do codigo
+
+## Contexto
+
+Mapa de `scenes/` e `scripts/`: quem e cada arquivo e o que ele decide. O `.claude/CLAUDE.md` so aponta para cá. Regras
+de negocio dos modos e power-ups: [`modos-e-power-ups.md`](modos-e-power-ups.md); musica, sons e ranking tem arquivo
+proprio nesta pasta. Valores numericos (duracoes, fatores, limites) vivem nos `.tres` e nas constantes de cada script,
+nunca aqui.
+
+## Regras
+
+### `scenes/`
+
+- Stage (fluxo, pontuacao), Player, Platform, RunningPlatforms (gerador).
+- ScrollLevel: scroll vindo da curva de dificuldade, com avanco suavizado quando o gecko sobe acima do limite de topo.
+- PowerUpHud: icone colorido e barra de duracao do power-up ativo, parados; desenho pela fonte unica `PowerUpDesenho`.
+- TouchControls: toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B
+  padrao (ADR 0013). TouchHint: dica das zonas.
+- PauseBotao / PauseOverlay: pausa por toque, clique e acao `pause` (Continuar/Reiniciar/Opcoes/Sair, Diario sem
+  Reiniciar; ADR 0008).
+- OpcoesBotao / OptionsScreen: volumes, modo de toque, sensibilidade do modo Flick (A) com ele ativo, Ver tutorial,
+  Privacidade -> PrivacidadeScreen / ApagarDadosDialogo.
+- TutorialCard: card da 1a partida e reabertura modal (consome `assets/gecko-amarelo.png`).
+- LevelUpFrame: vinheta branca nas 4 bordas da safe area que pulsa na subida de estagio.
+- ModoBotao / ModosScreen: botao `Modo: <rotulo>` acima do Play e tela de modos em carrossel; so com o jogo nao iniciado.
+- RankingBotao / RankingTela: botao Ranking no slot do menu e tela de ranking; so com o jogo nao iniciado.
+  RankingLista (lista rolavel: linhas, rodape, arrasto e barra) e filha da RankingTela, por codigo, sem `.tscn`.
+- DerrotaOverlay: fim de jogo com o resumo do envio e Jogar de novo / Ver ranking / Menu; abre so no fim da animacao de
+  derrota.
+
+### `scripts/` — nucleo e estado
+
+- Global.gd (autoload: plataformas, estado), Enums.gd (cores, tipos de plataforma, COR_INICIAL).
+- ScoreKeeper.gd (pontuacao e recorde, sem I/O), BestScoreStore.gd (recorde por modo: `user://best_score_<id>.cfg`;
+  Classico em `user://best_score.cfg`), OptionsStore.gd (opcoes em `user://`; buses Music/SFX).
+- PlatformTypePicker.gd (tipo do gerador), StaticPlatformColors.gd (cores das estaticas iniciais), ambos sem cena.
+- RowSeed.gd (rng por linha da partida com seed: indice pelo y local e canais layout/cor_movel; `ScrollLevel.semente`),
+  InitialRows.gd (ys das linhas iniciais pela altura visivel), MovingRowFill.gd (x pre-colocados das linhas moveis a
+  partir do ponto de nascimento), ReachableColors.gd (cor do gecko alcancavel no pouso e nas plataformas moveis), todos
+  sem cena.
+- PlayArea.gd: largura jogavel, fonte unica de wrap, fantasma, cor do pouso e gerador.
+- CameraFollow.gd: limite de topo do gecko e avanco suavizado do excesso de subida, sem cena.
+- PauseState.gd: pausa = `get_tree().paused`, nunca `Global.iniciado`; sem cena (ADR 0008).
+- TutorialFlag.gd: flag "tutorial ja visto" no OptionsStore.
+
+### `scripts/` — gecko (folha e cores)
+
+- SheetLoader.gd monta o `SpriteFrames` a partir da folha e do JSON da esteira (`assets/gecko/`, celula 64x64).
+- GeckoFrames.gd le e parseia o JSON uma vez (cache) e entrega o `SpriteFrames` por cor, recolorido na carga sobre
+  `assets/gecko/gecko.png` (verde = original).
+- GeckoVariantes.gd traz as rampas das 4 cores (3 tons de corpo cada); PaletaRecolor.gd aplica a troca dos 3 tons.
+  Mudar a cor de uma variante = editar a rampa, nunca o PNG.
+
+### `scripts/` — toque
+
+- TouchClassifier.gd (lado do toque para o esquema B), TouchMode.gd (modos A/B, nomes Flick e Joy invisivel: enum, padrao
+  B e validacao do valor salvo), TouchTuning.gd (valores de sensacao do toque — zona morta, flick, janela, rearme e
+  sensibilidade do A — um simbolo cada), TouchScheme.gd / TouchSchemes.gd / TouchSchemeA/B.gd (contrato e esquemas; ADR
+  0013). Todos sem cena.
+
+### `scripts/` — dificuldade e plataformas
+
+- DifficultyCurve.gd / DifficultyStage.gd (curva de dificuldade; ADR 0007), DifficultyState.gd (progresso da partida:
+  pontos e tempo, snapshot, sinal `estagio_mudou`).
+- PlatformModifier(s).gd + PlatformNarrower/PlatformCrumble/PlatformColorCycle.gd (mecanicas de plataforma; ADR
+  0009/0010). Todos sem cena.
+
+### `scripts/` — power-ups
+
+- PowerUp.gd / PowerUpState.gd: contrato com hooks virtuais de padrao neutro `ignora_cor()`/`fator_scroll()` e estado
+  agregado de ativo/carga; sem cena (ADR 0014).
+- PowerUps.gd: registro nome -> script; producao registra camaleao, desacelera e segunda_chance, fakes so via
+  `registrar`.
+- PowerUpCamaleao.gd / PowerUpDesacelera.gd: power-ups reais (cor livre; scroll multiplicado por um fator). Duracao e
+  fator vem de `power_ups.tres`.
+- PowerUpConfig.gd: le `ressources/power_ups.tres`, com o fallback do ADR quando ausente ou invalido.
+- PowerUpDraw.gd: sorteio do tipo por `raridade_power_up` e `pesos_power_ups` da curva; rng dedicado.
+- PowerUpDesenho.gd: fonte unica dos comandos de desenho; os 3 tipos reais viram textura 32x32 colorida
+  (`assets/powerup-*.png`); glifo 4x4 derivado do nome so para tipo sem forma (fakes).
+- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; so o desenho
+  flutua, o HUD fica parado.
+- PowerUpDeTeste.gd: fake dos testes, nunca no registro de producao.
+
+### `scripts/` — modos de debug dos smokes (so build debug)
+
+- DebugArgs.gd: args de usuario do nativo debug, `--nome=valor` depois de `--`.
+- ModoTutorialVisto.gd (`?tutorial=`), ModoProgressoInicial.gd (`?progresso=`), ModoPowerUpInicial.gd (`?powerup=`:
+  power-up ativo ao iniciar), ModoTempoInicial.gd (`?tempo=<s>`: duracao do Contra o tempo), ModoDiaInicial.gd
+  (`?dia=<int>`: dia UTC forcado do Desafio diario via `Global.relogio_do_dia()`), ModoToqueInicial.gd (`?toque=`),
+  ModoMolduraFixa.gd (`?moldura=fixa`), ModoMolduraLenta.gd (`?moldura=lenta`: pulso em camera lenta), ModoSemDerrota.gd
+  (`?semderrota=1`).
+
+### `scripts/` — UI e modos de jogo
+
+- UiHelpers.gd: pele texturizada do kit `assets/ui/` (`estilo_*`), estilo de caixa, label e chave do mouse das telas;
+  MenuLayout.gd: retangulos do menu e slots reservados pela safe area. Ambos sem cena.
+- GameMode.gd / GameModes.gd / GameModeRule.gd / ClassicoRule.gd / PuroRule.gd / TempoRule.gd / GameModeTeste.gd: modos de
+  jogo, sem cena. Id estavel e chave do recorde, registro com instancias reusadas e ciclo do seletor, hook de regra da
+  Stage (TempoRule = relogio da partida, regra sem estado). Classico e o padrao; o modo de teste so com a flag de debug.
+- TempoConfig.gd: duracao do Contra o tempo de `ressources/tempo.tres`, com fallback quando ausente ou invalido.
+- GameModesDebug.gd: decide `?modos=teste`, so debug.
+
+### `scripts/` — ranking online (ADR 0017; regras em `ranking-online.md`; sem cena)
+
+- RankingConfigJogo.gd (le `ranking_local.cfg`), RankingDesligamento.gd (desliga sob automacao), PoliticaEnvioRanking.gd
+  (decide se a partida envia), RankingPeriodo.gd (chaves de dia/semana UTC).
+- RecordePeriodoStore.gd / EnvioDiarioStore.gd: melhores de periodo e "Diario ja enviado" em `user://`.
+- RankingPrivacidade.gd (URL da politica por ambiente), RankingDadosLocais.gd (limpeza local do apagar meus dados).
+- RankingTelaDados.gd (modelo puro da tela: estados, linhas e formatacao) / RankingTelaConstantes.gd (medidas da tela) /
+  RankingResumoDerrota.gd (linhas do resumo do envio na derrota).
+
+### `assets/`
+
+- `assets/gecko/`: folha e JSON da esteira, verde como cor base. Fontes de arte em `assets/src/` (`.gdignore`);
+  `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` permanece: o TutorialCard o consome.
+- Plataformas `plataforma-<cor>.png` 96x40 (cor por textura, `NinePatchRect`; ADR 0016); `fonts/`, `sounds/`.
+
+## Integracao
+
+- A Stage conduz a partida e consome as regras de `scripts/`; as cenas se falam por sinais, o estado global fica no
+  autoload `Global`.
+- Os roteiros de `test/smoke/` dependem do `window.__GAME_STATE__` (`GameState.gd`) e dos seams `Modo*.gd`. O roteiro
+  `gecko-troca-de-cor.smoke.json` cobre a troca de cor a cada pouso sem `semderrota`; so estado e pontos, porque nao ha
+  ponte para a cor do gecko.
+
+## Gotchas
+
+- Mudou input, fluxo de inicio/derrota ou tempos? Ajuste os roteiros de smoke.
+- Rampa nova = mesmos 3 hex em `GeckoVariantes.gd` e nos dados da esteira; os testes de recolor travam o hex.
+- O cache de `GeckoFrames` guarda JSON e `SpriteFrames`; `limpar_cache()` descarta os dois.
