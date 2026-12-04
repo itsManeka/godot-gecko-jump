@@ -333,6 +333,7 @@ func _ready():
 	# sem_derrota ocultam), reavaliada em _mostrar_menu(true)
 	nevoa = Nevoa.new()
 	nevoa.jogador = player
+	nevoa.fundo = fundo
 	add_child(nevoa)
 	# Camada de toque de um polegar (criada por codigo; inerte fora de partida em curso)
 	touch_controls = TouchControls.new()

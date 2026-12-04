@@ -268,6 +268,82 @@ func test_c1484_base_com_duas_faixas_de_80_px_de_altura() -> void:
 		assert_not_null(_nevoa.imagens()[i].texture, "C1484: a faixa %d tem a textura do bioma" % i)
 
 
+# Soma de alfa dos grupos da nuvem e quantos estao visiveis
+func _soma_alfa_grupos(nevoa: Nevoa) -> float:
+	var soma: float = 0.0
+	for grupo in nevoa.grupos():
+		soma += grupo.modulate.a
+	return soma
+
+
+func _visiveis(nevoa: Nevoa) -> int:
+	var n: int = 0
+	for grupo in nevoa.grupos():
+		if grupo.visible:
+			n += 1
+	return n
+
+
+# C1491
+func test_c1491_tinta_da_nuvem_segue_o_bioma_ativo() -> void:
+	_sv = SubViewport.new()
+	_sv.size = Vector2i(360, int(ALTURA))
+	add_child_autofree(_sv)
+	_nevoa = Nevoa.new()
+	_nevoa.bioma = 2
+	_sv.add_child(_nevoa)
+	await wait_process_frames(1)
+	_nevoa.atualizar()
+	var imagens: Array[TextureRect] = _nevoa.imagens()
+	assert_eq(imagens.size(), 2, "C1491: 2 faixas no grupo ativo")
+	for i in range(imagens.size()):
+		assert_eq(imagens[i].texture.resource_path, "res://assets/cenarios/por_do_sol/base-%d.png" % i, "C1491: a faixa %d usa a textura do bioma 2 (por_do_sol)" % i)
+	assert_eq(_visiveis(_nevoa), 1, "C1491: so o grupo do bioma ativo fica visivel")
+	assert_almost_eq(_nevoa.grupos()[2].modulate.a, 1.0, EPS, "C1491: o grupo do bioma 2 esta opaco")
+
+
+# C1492
+func test_c1492_crossfade_soma_alfa_1_e_fora_dele_so_um_grupo_visivel() -> void:
+	await _spawn_stage()
+	var fundo: Fundo = _stage.fundo
+	fundo.set_process(false)
+	var nevoa: Nevoa = _stage.nevoa
+	nevoa.set_process(false)
+	nevoa.atualizar()
+	assert_eq(_visiveis(nevoa), 1, "C1492: fora do crossfade so 1 grupo visivel")
+	fundo.trocar_bioma(1)
+	fundo.avancar_crossfade(Fundo.DURACAO_CROSSFADE * 0.25)
+	nevoa.atualizar()
+	assert_true(fundo.crossfade_ativo(), "C1492: crossfade em curso")
+	assert_eq(_visiveis(nevoa), 2, "C1492: no meio do crossfade as nuvens do bioma que sai e do que entra aparecem")
+	assert_almost_eq(_soma_alfa_grupos(nevoa), 1.0, EPS, "C1492: alfa do que sai + alfa do que entra = 1 (sem pulo nem buraco)")
+	for g in range(FundoBiomas.QUANTIDADE):
+		assert_almost_eq(nevoa.grupos()[g].modulate.a, fundo.opacidade(g), EPS, "C1492: o alfa do grupo %d e o lido do Fundo" % g)
+	fundo.avancar_crossfade(Fundo.DURACAO_CROSSFADE)
+	nevoa.atualizar()
+	assert_false(fundo.crossfade_ativo(), "C1492: crossfade encerrado")
+	assert_eq(_visiveis(nevoa), 1, "C1492: apos o crossfade so 1 grupo visivel")
+	assert_almost_eq(nevoa.grupos()[1].modulate.a, 1.0, EPS, "C1492: o bioma que entrou fica opaco")
+
+
+# C1493
+func test_c1493_stage_liga_a_nevoa_ao_fundo_e_a_troca_de_estagio_troca_a_nuvem() -> void:
+	await _spawn_stage()
+	var nevoa: Nevoa = _stage.nevoa
+	assert_eq(nevoa.fundo, _stage.fundo, "C1493: a nevoa le o Fundo criado antes dela")
+	var retangulos: int = 0
+	for controle in _controles(nevoa):
+		if controle is TextureRect:
+			retangulos += 1
+	assert_eq(retangulos, 8, "C1493: 4 grupos x 2 faixas = 8 TextureRect")
+	_stage.fundo.set_process(false)
+	nevoa.set_process(false)
+	_stage._on_estagio_mudou(1)
+	_stage.fundo.avancar_crossfade(Fundo.DURACAO_CROSSFADE)
+	nevoa.atualizar()
+	assert_eq(nevoa.imagens()[0].texture.resource_path, "res://assets/cenarios/ceu/base-0.png", "C1493: a troca de estagio trocou a nuvem para a do bioma 1")
+
+
 # C956
 func test_c956_menu_nao_desliza_e_partida_iniciada_desliza() -> void:
 	await _spawn_nevoa(0.0, false)

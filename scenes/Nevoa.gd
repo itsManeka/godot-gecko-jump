@@ -6,8 +6,11 @@ extends CanvasLayer
 # HUD e pausa (decisao do dono no gate T5). So desenho, todo Control com mouse_filter IGNORE (o toque passa).
 # Faixas ancoradas em y = H e sobrepostas na mesma faixa de altura fixa (composicao da esteira, cena.py Base): cada faixa
 # e uma textura repetida na horizontal que desliza na propria velocidade; velocidade, altura e periodo vem do JSON da base
-# (FundoBiomas.base()), a tinta e a do bioma `bioma` (0 = manha ate a T4b ligar ao bioma corrente). So a opacidade reage
-# ao gecko (NevoaRegra). Desliza so com a partida iniciada (parada no menu, congelada na pausa porque a arvore pausa).
+# (FundoBiomas.base()), o offset e comum aos grupos. A tinta e por bioma (f749 T4b): 1 grupo de faixas por bioma (4 grupos),
+# cada um com as texturas `base-N.png` da pasta do bioma; a opacidade de cada grupo segue o crossfade do `fundo` (lida a
+# cada atualizacao, entao a nuvem que sai e a que entra somam 1); sem `fundo`, o grupo de `bioma` fica em 1 e os demais em
+# 0. So a opacidade reage ao gecko (NevoaRegra). Desliza so com a partida iniciada (parada no menu, congelada na pausa
+# porque a arvore pausa).
 # Oculta (visible = false) no Zen e sob Global.sem_derrota; o modo e lido de Global (nunca da regra injetada na Stage) e
 # reavaliado em _ready e por `reavaliar()`. Numeros do regime: NevoaRegime/NevoaRegra.
 
@@ -15,15 +18,19 @@ const LAYER_NEVOA: int = Fundo.LAYER_FUNDO
 
 # Gecko lido para o y (injetado pela Stage; null = zona segura)
 var jogador: Node2D = null
+# Fundo cujo crossfade a tinta segue (injetado pela Stage, criado antes da nuvem; null = so o grupo de `bioma`)
+var fundo: Fundo = null
 # Seams de teste (setar ANTES do add_child): definicao das faixas ({arquivo, velocidade, altura, periodo}; vazio = JSON
-# da base) e a textura de cada uma (vazio = `arquivo` na pasta do bioma)
+# da base) e a textura de cada uma (vazio = `arquivo` na pasta de cada bioma; preenchido = a mesma em todos os grupos)
 var faixas_def: Array = []
 var texturas: Array[Texture2D] = []
-# Bioma da tinta (indice de FundoBiomas.PASTAS)
+# Bioma ativo sem `fundo` (indice de FundoBiomas.PASTAS)
 var bioma: int = 0
 
 var _faixa: Control = null
-var _imagens: Array[TextureRect] = []
+# Por bioma: o Control do grupo e os TextureRect das faixas dele
+var _grupos: Array[Control] = []
+var _imagens_por_grupo: Array = []
 # Por faixa: deslocamento em [0, periodo) (o wrap no periodo fecha o loop sem costura), velocidade (px/s) e periodo (px)
 var _deslocamentos: Array[float] = []
 var _velocidades: Array[float] = []
@@ -53,27 +60,36 @@ func _process(delta: float) -> void:
 	atualizar()
 
 
-# Cria um TextureRect por faixa (a ordem do JSON = a ordem de desenho)
+# Cria 1 grupo por bioma, cada um com um TextureRect por faixa (a ordem do JSON = a ordem de desenho); o deslocamento,
+# a velocidade e o periodo sao por faixa e comuns aos grupos
 func _montar_faixas() -> void:
 	var definicao: Array = faixas_def if not faixas_def.is_empty() else FundoBiomas.base()
-	var pasta: String = FundoBiomas.RAIZ + FundoBiomas.PASTAS[clampi(bioma, 0, FundoBiomas.QUANTIDADE - 1)] + "/"
 	for i in range(definicao.size()):
 		var faixa_json: Dictionary = definicao[i]
-		var imagem := TextureRect.new()
-		imagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		imagem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		imagem.stretch_mode = TextureRect.STRETCH_TILE
-		if i < texturas.size():
-			imagem.texture = texturas[i]
-		else:
-			var caminho: String = pasta + str(faixa_json["arquivo"])
-			if ResourceLoader.exists(caminho):
-				imagem.texture = load(caminho) as Texture2D
-		_faixa.add_child(imagem)
-		_imagens.append(imagem)
 		_deslocamentos.append(0.0)
 		_velocidades.append(float(faixa_json["velocidade"]))
 		_periodos.append(float(faixa_json["periodo"]))
+	for g in range(FundoBiomas.QUANTIDADE):
+		var pasta: String = FundoBiomas.RAIZ + FundoBiomas.PASTAS[g] + "/"
+		var grupo := Control.new()
+		grupo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var imagens_do_grupo: Array[TextureRect] = []
+		for i in range(definicao.size()):
+			var imagem := TextureRect.new()
+			imagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			imagem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			imagem.stretch_mode = TextureRect.STRETCH_TILE
+			if i < texturas.size():
+				imagem.texture = texturas[i]
+			else:
+				var caminho: String = pasta + str((definicao[i] as Dictionary)["arquivo"])
+				if ResourceLoader.exists(caminho):
+					imagem.texture = load(caminho) as Texture2D
+			grupo.add_child(imagem)
+			imagens_do_grupo.append(imagem)
+		_faixa.add_child(grupo)
+		_grupos.append(grupo)
+		_imagens_por_grupo.append(imagens_do_grupo)
 
 
 # Oculta no Zen e sob sem_derrota (onde nao ha derrota pela base); visivel nos demais. Modo lido de Global.
@@ -92,6 +108,7 @@ func atualizar() -> void:
 	_faixa.size = Vector2(float(PlayArea.LARGURA), _altura)
 	_faixa.modulate.a = _opacidade
 	_posicionar_imagens()
+	_aplicar_grupos()
 
 
 # Desliza em `delta` s so com a partida iniciada; negativo nunca anda para tras
@@ -115,22 +132,50 @@ func _avancar_deslocamento(delta: float) -> bool:
 
 # Imagem de (tela + periodo) de largura: o wrap em [0, periodo) mantem a tela sempre coberta, sem costura
 func _posicionar_imagens() -> void:
-	for i in range(_imagens.size()):
-		_imagens[i].position = Vector2(_deslocamentos[i] - _periodos[i], 0.0)
-		_imagens[i].size = Vector2(float(PlayArea.LARGURA) + _periodos[i], _altura)
+	for grupo: Array in _imagens_por_grupo:
+		for i in range(grupo.size()):
+			var imagem: TextureRect = grupo[i]
+			imagem.position = Vector2(_deslocamentos[i] - _periodos[i], 0.0)
+			imagem.size = Vector2(float(PlayArea.LARGURA) + _periodos[i], _altura)
+
+
+# Opacidade e visibilidade de cada grupo: a do `fundo` (crossfade), ou 1 no bioma ativo e 0 nos demais sem ele
+func _aplicar_grupos() -> void:
+	for g in range(_grupos.size()):
+		var alfa: float = _alfa_do_grupo(g)
+		_grupos[g].modulate.a = alfa
+		_grupos[g].visible = alfa > 0.0
+
+
+func _alfa_do_grupo(grupo: int) -> float:
+	if is_instance_valid(fundo):
+		return fundo.opacidade(grupo)
+	return 1.0 if grupo == _grupo_ativo() else 0.0
+
+
+# Grupo do bioma ativo: o do fundo, ou `bioma` sem ele
+func _grupo_ativo() -> int:
+	var ativo: int = fundo.bioma if is_instance_valid(fundo) else bioma
+	return clampi(ativo, 0, FundoBiomas.QUANTIDADE - 1)
 
 
 func faixa() -> Control:
 	return _faixa
 
 
-# TextureRect de cada faixa, na ordem do JSON
-func imagens() -> Array[TextureRect]:
-	return _imagens
+# TextureRect de cada faixa do grupo (-1 = bioma ativo), na ordem do JSON
+func imagens(grupo: int = -1) -> Array[TextureRect]:
+	return _imagens_por_grupo[_grupo_ativo() if grupo < 0 else clampi(grupo, 0, FundoBiomas.QUANTIDADE - 1)]
 
 
+# Grupos (1 por bioma) e seus Controls
+func grupos() -> Array[Control]:
+	return _grupos
+
+
+# Faixas por grupo
 func quantidade() -> int:
-	return _imagens.size()
+	return _deslocamentos.size()
 
 
 # Deslocamento horizontal (px, em [0, periodo)) da faixa `i`
