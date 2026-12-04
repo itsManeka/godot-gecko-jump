@@ -158,8 +158,9 @@ func test_c39_pouso_real_nao_toca_o_arquivo_real_do_dono() -> void:
 	assert_eq(Global.get_best_score(), 7, "C39: pouso real registrou o recorde 7 em memoria")
 	_assert_default_intacto("C39")
 	assert_not_null(stage, "C39: Stage instanciada")
-	# Devolve o keeper compartilhado ao estado inicial (sem conexao), para nao vazar best = 7 aos testes seguintes
-	Global.pontuacao = ScoreKeeper.new()
+	# Zera os keepers por modo (o do Classico guardado em Global._keepers ficou com best = 7) e devolve um keeper limpo,
+	# para nao vazar o recorde aos testes seguintes (trocar so Global.pontuacao deixava o keeper sujo no cache)
+	Global.isolar_recordes()
 
 
 func test_c40_hook_deixa_global_pontuacao_sem_conexao() -> void:

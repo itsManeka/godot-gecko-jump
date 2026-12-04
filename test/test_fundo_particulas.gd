@@ -185,7 +185,8 @@ func test_deriva_continua_de_8_px_por_s_do_jogo_e_particulas_nao_andam_no_menu_n
 	for i in range(inicio.size()):
 		var dy: float = fposmod(depois[i].y - inicio[i].y, float(ALTURA))
 		assert_between(dy, 8.0 * 0.6 - 0.01, 8.0 * 1.4 + 0.01, "C1478: em 1 s a particula %d derivou %.2f px (8 px/s x fator 0,6..1,4)" % [i, dy])
-		assert_eq(depois[i].x, inicio[i].x, "C1478: a deriva e so vertical")
+		var dx: float = fposmod(depois[i].x - inicio[i].x, float(LARGURA))
+		assert_almost_eq(dx, fposmod(-0.5 * dy, float(LARGURA)), 0.01, "C1478: a deriva e diagonal como a esteira (dx = -0,5 dy), particula %d andou dx %.2f para dy %.2f" % [i, dx, dy])
 	# Zen: scroll forcado a 0 nao para a deriva
 	var scroll := ScrollLevel.new()
 	autofree(scroll)
@@ -194,6 +195,55 @@ func test_deriva_continua_de_8_px_por_s_do_jogo_e_particulas_nao_andam_no_menu_n
 	var antes_zen := _posicoes(fundo)
 	fundo.avancar_particulas(1.0)
 	assert_gt(_movidas(antes_zen, _posicoes(fundo)), 0, "C913: no Zen (scroll forcado a 0) as particulas derivam")
+
+
+func test_deriva_x_reenvolve_em_360_na_borda_esquerda() -> void:
+	var fundo := await _spawn_fundo()
+	Global.iniciado = true
+	var bases: Array = fundo._particulas_base[0]
+	bases[0] = Vector3(1.0, 100.0, 1.0)
+	fundo.avancar_particulas(2.0)
+	var x: float = (fundo.particulas(0)[0] as Sprite2D).position.x
+	assert_almost_eq(x, 353.0, 0.01, "C1478: x = 1 - 0,5 x 8 x 2 s = -7 reenvolve para perto de 360 (lido %.2f)" % x)
+
+
+func test_parallax_a_particula_desce_com_o_scroll_acumulado_vezes_0_4() -> void:
+	var fundo := await _spawn_fundo()
+	assert_eq(Fundo.FATOR_PARALLAX_PARTICULA, 0.4, "C1478: o fator de parallax da particula e 0,4 (acima da c2 = 0,3)")
+	Global.iniciado = true
+	var scroll := ScrollLevel.new()
+	autofree(scroll)
+	fundo.scroll_level = scroll
+	var inicio := _posicoes(fundo)
+	scroll.position_scrolled = 100.0
+	# Mesma ordem do _process: le o scroll e reposiciona as particulas uma vez (delta 0 = sem deriva)
+	fundo.atualizar()
+	fundo.avancar_particulas(0.0)
+	var depois := _posicoes(fundo)
+	assert_eq(depois.size(), inicio.size(), "pre-condicao: mesma quantidade de particulas")
+	for i in range(inicio.size()):
+		assert_almost_eq(depois[i].y, fposmod(inicio[i].y + 100.0 * 0.4, float(ALTURA)), 0.01, "C1478: a particula %d desceu 100 x 0,4 px com o scroll (y %.2f -> %.2f)" % [i, inicio[i].y, depois[i].y])
+		assert_almost_eq(depois[i].x, inicio[i].x, 0.01, "C1478: o scroll sozinho nao move o x da particula %d" % i)
+
+
+func test_parallax_no_menu_e_na_pausa_nao_move_a_particula() -> void:
+	var fundo := await _spawn_fundo()
+	var scroll := ScrollLevel.new()
+	autofree(scroll)
+	fundo.scroll_level = scroll
+	var inicio := _posicoes(fundo)
+	Global.iniciado = false
+	scroll.position_scrolled = 100.0
+	fundo.atualizar()
+	fundo.avancar_particulas(0.0)
+	assert_eq(_movidas(inicio, _posicoes(fundo)), 0, "C913: no menu o scroll nao move as particulas")
+	Global.iniciado = true
+	get_tree().paused = true
+	scroll.position_scrolled = 200.0
+	fundo.atualizar()
+	fundo.avancar_particulas(0.0)
+	assert_eq(_movidas(inicio, _posicoes(fundo)), 0, "C913: com a arvore pausada o scroll nao move as particulas")
+	assert_eq(fundo.acumulado, 0.0, "C913: o scroll andado no menu/pausa nao acumula")
 
 
 # --- C1479 ---

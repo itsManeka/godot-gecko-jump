@@ -8,7 +8,8 @@ extends CanvasLayer
 #     textura, fatores do cena.json (FundoBiomas.fatores; o offset e compartilhado, entao o fator e unico: o do bioma 0).
 # - Particulas (f749 T3): `particulas.el`/`n` do cena.json (a noite usa FundoBiomas.PARTICULAS_NOITE); folha animada
 #   carregada pelo SheetLoader (clipe `loop`). O quadro e escolhido pelo tempo de deriva (determinista, sem Timer do
-#   AnimatedSprite2D) e so avanca em grupo visivel.
+#   AnimatedSprite2D) e so avanca em grupo visivel. A deriva e diagonal como a da esteira (cena.py): desce e vai para a
+#   esquerda (dx = -0,5 dy) com wrap em 360, e desce tambem com o scroll acumulado vezes FATOR_PARALLAX_PARTICULA.
 # - O bioma ativo (`bioma`) segue o estagio da dificuldade (troca com crossfade de DURACAO_CROSSFADE, sem pulo de offset,
 #   porque o offset e acumulado uma vez so, nunca por grupo). Sem ciclo por distancia; apos o ultimo estagio fica nele.
 # - Zen (`sorteia_bioma`): sorteia 1 bioma ao iniciar a partida, sem crossfade, e o mantem (estagio nao troca).
@@ -24,6 +25,8 @@ const DURACAO_CROSSFADE: float = 1.2
 const EPS_CROSSFADE: float = 0.000001
 # Particulas ambientais: deriva lenta (px/s, do jogo, nao do JSON), seed fixa do layout e lado do quadro (px)
 const VELOCIDADE_PARTICULA: float = 8.0
+# Parallax das particulas: fracao do scroll acumulado somada ao y (acima da c2 = 0,3, para ficarem a frente do cenario)
+const FATOR_PARALLAX_PARTICULA: float = 0.4
 const SEMENTE_PARTICULAS: int = 559
 const LADO_PARTICULA: float = 16.0
 const RAIZ_PARTICULAS: String = "res://assets/particulas/"
@@ -351,8 +354,10 @@ func _quadro_em(frames: SpriteFrames, tempo: float) -> int:
 	return ultimo
 
 
-# Posicao de cada particula pela deriva vigente (cai devagar e reenvolve na altura da tela); o quadro so avanca em grupo
-# visivel (opacidade > 0)
+# Posicao de cada particula pela deriva vigente e pelo scroll acumulado: deriva diagonal como a esteira (x = base.x -
+# 0,5 * deriva, y = base.y + deriva, ambos vezes a velocidade e o fator da particula), mais o parallax do scroll no y
+# (acumulado * FATOR_PARALLAX_PARTICULA); x reenvolve em 360 e y na altura da tela. O quadro so avanca em grupo visivel
+# (opacidade > 0)
 func _posicionar_particulas() -> void:
 	if _altura_tela <= 0.0:
 		return
@@ -362,8 +367,9 @@ func _posicionar_particulas() -> void:
 		var visivel: bool = g < _alfa.size() and _alfa[g] > 0.0
 		for i in range(sprites.size()):
 			var base: Vector3 = bases[i]
-			var y: float = fposmod(base.y + _deriva * VELOCIDADE_PARTICULA * base.z, _altura_tela)
-			(sprites[i] as Sprite2D).position = Vector2(base.x, y)
+			var x: float = fposmod(base.x - 0.5 * base.z * VELOCIDADE_PARTICULA * _deriva, LARGURA_TELA)
+			var y: float = fposmod(base.y + _deriva * VELOCIDADE_PARTICULA * base.z + acumulado * FATOR_PARALLAX_PARTICULA, _altura_tela)
+			(sprites[i] as Sprite2D).position = Vector2(x, y)
 			if visivel:
 				var quadro: int = _quadro_em(_particulas_frames[g], _deriva + float((_particulas_fase[g] as Array)[i]))
 				(_particulas_quadro[g] as Array)[i] = quadro

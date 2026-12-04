@@ -34,6 +34,8 @@ func before_each() -> void:
 	Global.iniciado = false
 	Global.cor_gecko = Enums.COLOR.AZUL
 	PowerUps.restaurar_padrao()
+	# Keepers por modo limpos: recorde deixado por outro arquivo de teste (autoload compartilhado) nao vaza aqui
+	Global.isolar_recordes()
 
 
 func after_each() -> void:

@@ -9,7 +9,8 @@ extends CanvasLayer
 # (FundoBiomas.base()), o offset e comum aos grupos. A tinta e por bioma (f749 T4b): 1 grupo de faixas por bioma (4 grupos),
 # cada um com as texturas `base-N.png` da pasta do bioma; a opacidade de cada grupo segue o crossfade do `fundo` (lida a
 # cada atualizacao, entao a nuvem que sai e a que entra somam 1); sem `fundo`, o grupo de `bioma` fica em 1 e os demais em
-# 0. So a opacidade reage ao gecko (NevoaRegra). Desliza so com a partida iniciada (parada no menu, congelada na pausa
+# 0. A opacidade e 1.0 em todo regime (nuvem opaca como a da esteira, decisao do dono no portao da nuvem): nada visivel reage ao gecko; a
+# NevoaRegra segue com as distancias do regime. Desliza so com a partida iniciada (parada no menu, congelada na pausa
 # porque a arvore pausa).
 # Oculta (visible = false) no Zen e sob Global.sem_derrota; o modo e lido de Global (nunca da regra injetada na Stage) e
 # reavaliado em _ready e por `reavaliar()`. Numeros do regime: NevoaRegime/NevoaRegra.
