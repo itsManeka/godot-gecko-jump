@@ -334,7 +334,7 @@ func _atualizar_visual() -> void:
 		_paineis[b].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
-		_rotulos[b].position = UiHelpers.deslocamento_rotulo(estado)
+		UiHelpers.animar_pressao(_rotulos[b], estado)
 
 
 # Altura do bloco (handoff 9.2, 2x), derivada dos botoes visiveis: 236 com 2, 316 com 3, 396 com 4

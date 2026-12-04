@@ -155,4 +155,4 @@ func _atualizar_visual() -> void:
 		return
 	var estado := "apertado" if _pressed else "normal"
 	_desenho.add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(PECA, estado))
-	_glifo.position = Vector2(GLIFO_X, GLIFO_Y) + UiHelpers.deslocamento_rotulo(estado, PECA)
+	UiHelpers.animar_pressao(_glifo, estado, PECA, Vector2(GLIFO_X, GLIFO_Y))

@@ -203,4 +203,4 @@ func _atualizar_visual() -> void:
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 	_moldura.visible = _foco
 	_rotulo.text = ("> " if _foco else "") + PREFIXO + _modo.rotulo
-	_rotulo.position = UiHelpers.deslocamento_rotulo(estado)
+	UiHelpers.animar_pressao(_rotulo, estado)

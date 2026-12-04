@@ -362,7 +362,7 @@ func _atualizar_botao() -> void:
 	var estado := "apertado" if _pressionado else "normal"
 	_botao_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 	_botao_rotulo.text = ("> " + TEXTO_VOLTAR) if reabertura else TEXTO_PULAR
-	_botao_rotulo.position = UiHelpers.deslocamento_rotulo(estado)
+	UiHelpers.animar_pressao(_botao_rotulo, estado)
 
 
 func _montar_botao() -> void:

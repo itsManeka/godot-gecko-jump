@@ -533,6 +533,20 @@ func test_c1122_sliders_texturizados_cursor_24x32_ao_arrastar_e_mudo_so_com_valo
 	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1122: soltar devolve 24x32")
 
 
+# f750 T6b (Q2): o cursor `puxador` usa o `aperta` do movimento ao arrastar e assenta no repouso ao soltar
+func test_puxador_desce_rotulo_desce_px_ao_arrastar_e_assenta_no_repouso_ao_soltar() -> void:
+	var o := _nova()
+	var repouso_y: float = o._cursores[1].position.y
+	var desce := float(UiHelpers.kit().rotulo_desce("botao"))
+	var cy := o.rect_sfx().get_center().y
+	o.tratar_evento(_toque(Vector2(180, cy), true))
+	assert_eq(o._cursores[1].position.y, repouso_y + desce, "puxador arrastando desce rotulo_desce px")
+	assert_eq(o._cursores[0].position.y, o.rect_music().get_center().y - 16.0, "o slider parado nao anima")
+	o.tratar_evento(_toque(Vector2(180, cy), false))
+	await wait_process_frames(80)
+	assert_eq(o._cursores[1].position.y, repouso_y, "puxador solto assenta exatamente no repouso")
+
+
 # C1523: trilho/`cheio` 16x8 do kit esticados a 296x12 nas Opcoes, `puxador` 24x32 como cursor, e o clique [20,270] do
 # `opcoes.smoke.json` cai dentro da area do slider SFX (retangulo medido, nao presumido)
 func test_c1523_trilho_e_cheio_esticados_a_296x12_puxador_24x32_e_clique_do_smoke_cai_no_slider() -> void:

@@ -877,7 +877,7 @@ func _atualizar_visual() -> void:
 			estado = "apertado" if apertado else "normal"
 		painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		rotulo.text = (PREFIXO_FOCO if foco else "") + texto_item(item)
-		rotulo.position = UiHelpers.deslocamento_rotulo(estado)
+		UiHelpers.animar_pressao(rotulo, estado)
 	_titulo.text = TEXTO_TITULO
 	_msg_1.text = texto_mensagem_1()
 	_msg_2.text = texto_mensagem_2()

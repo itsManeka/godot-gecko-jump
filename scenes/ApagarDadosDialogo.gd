@@ -404,7 +404,7 @@ func _atualizar_visual() -> void:
 		_botao_paineis[i].visible = visivel
 		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + nomes[i]
-		_botao_rotulos[i].position = UiHelpers.deslocamento_rotulo(estado)
+		UiHelpers.animar_pressao(_botao_rotulos[i], estado)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

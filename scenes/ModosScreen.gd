@@ -478,7 +478,7 @@ func _colocar_botao(painel: Panel, r: Rect2) -> void:
 func _estilizar_botao(painel: Panel, pressionado: bool, _e_seta: bool) -> void:
 	var estado := "apertado" if pressionado else "normal"
 	painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
-	(painel.get_child(0) as Label).position = UiHelpers.deslocamento_rotulo(estado)
+	UiHelpers.animar_pressao(painel.get_child(0) as Label, estado)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

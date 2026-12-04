@@ -733,7 +733,7 @@ func _atualizar_visual() -> void:
 		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		var prefixo := PREFIXO_FOCO if focado and (com_prefixo or i == Item.OK) else ""
 		_botao_rotulos[i].text = prefixo + texto_item(i)
-		_botao_rotulos[i].position = UiHelpers.deslocamento_rotulo(estado)
+		UiHelpers.animar_pressao(_botao_rotulos[i], estado)
 	_sincronizar_foco_do_campo()
 
 

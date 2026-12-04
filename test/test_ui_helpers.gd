@@ -156,6 +156,7 @@ func test_c1521_rotulo_do_botao_tem_cor_e_sombra_do_estilo_rotulo_e_o_cta_usa_ro
 
 # C1522 [mutacao]: apertado desce o rotulo `rotulo_desce` px (3 no botao, 4 no CTA) e o repouso volta a 0
 func test_c1522_apertado_desce_o_rotulo_rotulo_desce_px_e_o_repouso_volta_a_zero() -> void:
+	var passa := float(UiHelpers.movimento().px("solta", "passa"))
 	var dados := JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/kit/ui.json")) as Dictionary
 	var pecas := dados["pecas"] as Dictionary
 	assert_eq(UiHelpers.deslocamento_rotulo("apertado"), Vector2(0.0, float((pecas["botao"] as Dictionary)["rotulo_desce"])), "botao apertado desce rotulo_desce")
@@ -172,7 +173,48 @@ func test_c1522_apertado_desce_o_rotulo_rotulo_desce_px_e_o_repouso_volta_a_zero
 	assert_eq(botao._rotulo.position, Vector2(0.0, 3.0), "OpcoesBotao apertado: rotulo desce 3 px")
 	botao._pressed = false
 	botao._atualizar_visual()
-	assert_eq(botao._rotulo.position, Vector2.ZERO, "OpcoesBotao solto: rotulo volta a 0")
+	assert_eq(botao._rotulo.position, Vector2(0.0, -passa), "OpcoesBotao solto: rotulo passa solta.passa px acima de 0")
+	await wait_process_frames(80)
+	assert_eq(botao._rotulo.position, Vector2.ZERO, "OpcoesBotao solto: rotulo assenta em 0 depois de solta.ms")
+
+
+# C1532 [mutacao]: botao do kit apertado desce o rotulo rotulo_desce px e solto volta ao repouso; o puxador usa `aperta`
+# ao arrastar (Q2); botao `desligado` nao anima. O tween avanca por quadros (nenhuma espera em tempo real).
+func test_c1532_botao_apertado_desce_rotulo_solto_volta_puxador_aperta_e_desligado_nao_anima() -> void:
+	var kit := UiHelpers.kit()
+	var botao: OpcoesBotao = add_child_autofree(OpcoesBotao.new())
+	botao.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	botao.tratar_evento(_toque_tela(true, botao.rect_botao().get_center()))
+	assert_eq(botao._rotulo.position.y, float(kit.rotulo_desce("botao")), "C1532: botao pressionado desce o rotulo rotulo_desce px")
+	botao.tratar_evento(_toque_tela(false, botao.rect_botao().get_center()))
+	assert_eq(botao._rotulo.position.y, -1.0, "C1532: solto passa 1 px acima do repouso")
+	await wait_process_frames(80)
+	assert_eq(botao._rotulo.position, Vector2.ZERO, "C1532: solto volta exatamente ao repouso")
+	# puxador: `aperta` ao arrastar (repouso do cursor muda com o valor; a posicao final e a do repouso)
+	var cursor := Panel.new()
+	add_child_autofree(cursor)
+	var repouso := Vector2(50.0, 60.0)
+	UiHelpers.animar_pressao(cursor, "apertado", "botao", repouso)
+	assert_eq(cursor.position, repouso + Vector2(0.0, float(kit.rotulo_desce("botao"))), "C1532: puxador arrastando desce rotulo_desce px")
+	UiHelpers.animar_pressao(cursor, "normal", "botao", repouso)
+	await wait_process_frames(80)
+	assert_eq(cursor.position, repouso, "C1532: puxador solto assenta no repouso")
+	# desligado nao anima: nunca sai do repouso, nem apos ter sido apertado
+	var rotulo := Label.new()
+	add_child_autofree(rotulo)
+	UiHelpers.animar_pressao(rotulo, "desligado")
+	assert_eq(rotulo.position, Vector2.ZERO, "C1532: botao desligado nao anima (rotulo no repouso)")
+	UiHelpers.animar_pressao(rotulo, "apertado")
+	UiHelpers.animar_pressao(rotulo, "desligado")
+	assert_eq(rotulo.position, Vector2.ZERO, "C1532: apertado -> desligado volta direto ao repouso, sem solta")
+
+
+func _toque_tela(pressionado: bool, pos: Vector2) -> InputEventScreenTouch:
+	var ev := InputEventScreenTouch.new()
+	ev.index = 0
+	ev.pressed = pressionado
+	ev.position = pos
+	return ev
 
 
 func test_novo_label_alinhamento_explicito_das_opcoes() -> void:

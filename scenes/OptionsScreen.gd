@@ -595,7 +595,8 @@ func _atualizar_visual() -> void:
 			var tam := CURSOR_NORMAL
 			_cursores[s].add_theme_stylebox_override("panel", UiHelpers.estilo_cursor(arrastando))
 			_cursores[s].size = tam
-			_cursores[s].position = Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0)
+			# Q2: arrastando, o puxador usa o `aperta` do movimento (desce `rotulo_desce` px); soltar passa e assenta
+			UiHelpers.animar_pressao(_cursores[s], "apertado" if arrastando else "normal", "botao", Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0))
 			_preenchimentos[s].position = Vector2(SliderMath.X_MIN, cy - TRILHA_ALTURA / 2.0)
 			_preenchimentos[s].size = Vector2(cx - SliderMath.X_MIN, TRILHA_ALTURA)
 			# Valor 0: preenchimento sem largura nao desenha (a 9-slice tem 12 px de margens)
@@ -606,7 +607,7 @@ func _atualizar_visual() -> void:
 			_botao_paineis[i].visible = vis
 			_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 			_botao_rotulos[i].text = ("> " if _foco == i else "") + _texto_item(i)
-			_botao_rotulos[i].position = UiHelpers.deslocamento_rotulo(estado)
+			UiHelpers.animar_pressao(_botao_rotulos[i], estado)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

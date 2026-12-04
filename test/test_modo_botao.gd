@@ -161,7 +161,9 @@ func test_c1119_botoes_do_menu_tem_tamanho_do_layout_pele_de_textura_apertado_e_
 		assert_eq(apertado.texture, UiHelpers.kit().textura_peca("botao", "apertado"), "apertado usa a textura apertado")
 		assert_eq(rotulo.position.y, float(UiHelpers.kit().rotulo_desce("botao")), "apertado move o rotulo rotulo_desce px em Y")
 		botao.tratar_evento(_toque(false, Vector2(1.0, 1.0)))
-		assert_eq(rotulo.position.y, 0.0, "soltar fora volta o rotulo")
+		assert_eq(rotulo.position.y, -1.0, "soltar fora passa 1 px acima do repouso (solta)")
+		await wait_process_frames(80)
+		assert_eq(rotulo.position.y, 0.0, "soltar fora volta o rotulo ao repouso")
 		botao.focar(true)
 		var foco := moldura.get_theme_stylebox("panel") as StyleBoxTexture
 		assert_eq(foco.texture, UiHelpers.kit().textura_peca("botao", "foco"), "foco usa a textura foco")

@@ -362,7 +362,7 @@ func _atualizar_visual() -> void:
 		_paineis[b].add_theme_stylebox_override("panel", _estilo(b, estado))
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
-		_rotulos[b].position = UiHelpers.deslocamento_rotulo(estado, "cta" if b == Botao.JOGAR_DE_NOVO else "botao")
+		UiHelpers.animar_pressao(_rotulos[b], estado, "cta" if b == Botao.JOGAR_DE_NOVO else "botao")
 
 
 # CTA (Jogar de novo) usa a pele do CTA; os demais, a do botao

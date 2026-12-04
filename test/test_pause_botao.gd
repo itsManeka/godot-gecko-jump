@@ -243,6 +243,8 @@ func test_c1121_base_48x48_glifo_20x22_desce_3_px_no_pressed_e_pausa_nao_altera_
 	assert_eq(base_pressed.texture, UiHelpers.kit().textura_peca("botao_hud", "apertado"), "C1121: base apertado do kit")
 	b.tratar_evento(_toque(Vector2(12.0, 12.0), false))
 	assert_eq(_pedidos, 1, "C1121: soltar dentro pausa")
+	assert_eq(b._glifo.position.y, y_repouso - 1.0, "C1121: soltar passa 1 px acima (solta)")
+	await wait_process_frames(80)
 	assert_eq(b._glifo.position.y, y_repouso, "C1121: soltar devolve o glifo")
 	assert_true(Global.iniciado, "C1121: pausar nao altera Global.iniciado (ADR 0008)")
 

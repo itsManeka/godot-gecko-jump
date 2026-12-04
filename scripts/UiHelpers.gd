@@ -103,6 +103,73 @@ static func deslocamento_rotulo(estado: String, peca: String = "botao") -> Vecto
 	return Vector2(0.0, float(kit().rotulo_desce(peca)))
 
 
+## Movimento do kit (f750 T6b): uma instancia so, lida do bloco `movimento` do `ui.json`.
+static var _movimento: UiMovimento = null
+const META_ESTADO: StringName = &"ui_estado_mov"
+const META_SOLTA: StringName = &"ui_solta_mov"
+
+
+static func movimento() -> UiMovimento:
+	if _movimento == null:
+		_movimento = UiMovimento.new()
+	return _movimento
+
+
+## Ponto unico do `aperta`/`solta` (f750 T6b): leva `no` (rotulo do botao, icone da pausa, cursor `puxador`) ao estado.
+## `apertado` desce `rotulo_desce` px na hora (`UiMovimento.aperta`); sair de `apertado` para `normal` passa `solta.passa`
+## px acima e assenta em `repouso` (`UiMovimento.solta`); `desligado` e os demais nao animam (posicao = repouso).
+## Chamavel a cada refresh: so o estado anterior (guardado no no) decide se ha transicao. Fora da arvore, ou com o
+## kit sem movimento, a posicao final e aplicada direto. `repouso` = posicao do no em repouso (0,0 num rotulo).
+static func animar_pressao(no: Control, estado: String, peca: String = "botao", repouso: Vector2 = Vector2.ZERO) -> void:
+	if no == null:
+		return
+	var anterior: String = no.get_meta(META_ESTADO) if no.has_meta(META_ESTADO) else "normal"
+	no.set_meta(META_ESTADO, estado)
+	var mov := movimento()
+	var desloc := deslocamento_rotulo(estado, peca)
+	if estado == "apertado":
+		_encerrar_solta(no)
+		if anterior == "apertado":
+			no.position = repouso + desloc
+			return
+		no.position = repouso
+		if not mov.pronto() or mov.aperta(no, int(desloc.y)) == null:
+			no.position = repouso + desloc
+		return
+	if anterior == "apertado" and estado == "normal":
+		_encerrar_solta(no)
+		no.position = Vector2(repouso.x, no.position.y)
+		var t: Tween = mov.solta(no, repouso.y) if mov.pronto() else null
+		if t == null:
+			no.position = repouso
+		else:
+			no.set_meta(META_SOLTA, t)
+		return
+	var em_curso := _tween_solta(no)
+	if em_curso != null and em_curso.is_running():
+		no.position = Vector2(repouso.x, no.position.y)
+		return
+	no.position = repouso
+
+
+## Tween de `solta` ainda valido neste no, ou null.
+static func _tween_solta(no: Control) -> Tween:
+	if not no.has_meta(META_SOLTA):
+		return null
+	var t: Variant = no.get_meta(META_SOLTA)
+	if t is Tween and (t as Tween).is_valid():
+		return t as Tween
+	return null
+
+
+static func _encerrar_solta(no: Control) -> void:
+	var antigo := _tween_solta(no)
+	if antigo != null:
+		antigo.kill()
+	if no.has_meta(META_SOLTA):
+		no.remove_meta(META_SOLTA)
+
+
 ## Retangulo do painel que envolve um bloco de conteudo: margens iguais dos dois lados (fonte unica das telas).
 static func rect_painel(conteudo: Rect2) -> Rect2:
 	var topo_esq := conteudo.position - Vector2(PAINEL_MARGENS_H.x, PAINEL_TOPO)
@@ -139,7 +206,7 @@ static func estilo_preenchimento() -> StyleBoxTexture:
 	return kit().estilo_peca("cheio")
 
 
-## Cursor do slider: icone `puxador` 24x32, sem 9-slice. Arrastando usa o mesmo icone (o `aperta` do movimento e a T6b).
+## Cursor do slider: icone `puxador` 24x32, sem 9-slice. Arrastando usa o mesmo icone; o `aperta` do movimento vem de `animar_pressao` (feito pela tela).
 static func estilo_cursor(_arrastando: bool = false) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
 	s.texture = kit().icone_texturas("puxador")[0]
