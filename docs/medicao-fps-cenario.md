@@ -70,3 +70,8 @@ normal); esta medicao nao isola a troca de arte, entao o numero serve como prova
 como ganho atribuido a ele.
 
 Export web: nao medido (instrumento so nativo debug); fica com a medicao no aparelho (T7c).
+
+## Aparelho (celular do dono, export web pelo tunel de playtest, 2026-12-04)
+
+Nao medido: o navegador do celular nao mostrou contador de FPS. Avaliacao so perceptiva do dono: o jogo roda
+normalmente, transicao de cenario fluida. Numero no aparelho segue pendente para o QA final do epic.
