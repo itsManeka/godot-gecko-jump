@@ -27,6 +27,11 @@ nunca aqui.
   RankingLista (lista rolavel: linhas, rodape, arrasto e barra) e filha da RankingTela, por codigo, sem `.tscn`.
 - DerrotaOverlay: fim de jogo com o resumo do envio e Jogar de novo / Ver ranking / Menu; abre so no fim da animacao de
   derrota.
+- Fundo: fundo de gameplay (CanvasLayer abaixo do jogo, criado pela Stage): um grupo por bioma com ceu e tres camadas
+  de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o estagio com crossfade e, no Zen,
+  e sorteado uma vez por partida.
+- Nevoa: nuvem da base (CanvasLayer na mesma camada do fundo, criada logo depois dele): duas faixas por bioma com a
+  tinta do bioma; a opacidade de cada grupo segue o crossfade do Fundo. Oculta no Zen e sob sem derrota.
 
 ### `scripts/` — nucleo e estado
 
@@ -81,6 +86,19 @@ nunca aqui.
   flutua, o HUD fica parado.
 - PowerUpDeTeste.gd: fake dos testes, nunca no registro de producao.
 
+### `scripts/` — fundo, nuvem e medicao de FPS
+
+- FundoBiomas.gd: tabela bioma -> cenario, lida de `assets/cenarios/<bioma>/cena.json` (texturas, fatores de parallax,
+  particulas e faixas da base). Ordem dos biomas: manha, ceu, por_do_sol, noite. Falha de leitura vira erro explicito,
+  nunca tabela parcial. Sem cena.
+- FundoParallax.gd: regra pura do offset com wrap na altura da propria textura e da quantidade de tiles por camada.
+- NevoaRegime.gd (constantes da nuvem) e NevoaRegra.gd (altura e opacidade pelo regime; opacidade efetiva de N faixas
+  sobrepostas). Velocidade, periodo e altura de cada faixa vem do `cena.json` da base, nao daqui.
+- FundoCamuflagem.gd: medida de camuflagem do fundo por bioma, contra as cores do jogo (diferenca de cor em Lab sobre
+  os pixels visiveis de cada PNG); usada pelo teste de camuflagem. Sem cena.
+- FpsMedicao.gd (agregador puro) e FpsColetor.gd (no coletor): instrumento de FPS, ligado pela flag `--fps` so em build
+  nativo de debug; a Stage cria o coletor com a flag. Comando e registro em [`docs/medicao-fps-cenario.md`](../docs/medicao-fps-cenario.md).
+
 ### `scripts/` — modos de debug dos smokes (so build debug)
 
 - DebugArgs.gd: args de usuario do nativo debug, `--nome=valor` depois de `--`.
@@ -113,6 +131,10 @@ nunca aqui.
 
 - `assets/gecko/`: folha e JSON da esteira, verde como cor base. Fontes de arte em `assets/src/` (`.gdignore`);
   `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` permanece: o TutorialCard o consome.
+- `assets/cenarios/<bioma>/`: `cena.json` (nome, texturas do ceu e das camadas, fator de parallax, particulas e faixas da
+  base) e as PNG do bioma; `assets/cenarios/base/` tem a nuvem da base. Fonte de verdade do fundo e da nuvem: o JSON.
+- `assets/particulas/<elemento>/`: folha animada das particulas do fundo (`loop`), lida pelo carregador de folha.
+- Antigo fundo e nevoa so em `assets/src/_orig/` (historico).
 - Plataformas `plataforma-<cor>.png` 96x40 (cor por textura, `NinePatchRect`; ADR 0016); `fonts/`, `sounds/`.
 
 ## Integracao
@@ -128,3 +150,8 @@ nunca aqui.
 - Mudou input, fluxo de inicio/derrota ou tempos? Ajuste os roteiros de smoke.
 - Rampa nova = mesmos 3 hex em `GeckoVariantes.gd` e nos dados da esteira; os testes de recolor travam o hex.
 - O cache de `GeckoFrames` guarda JSON e `SpriteFrames`; `limpar_cache()` descarta os dois.
+- Fatores de parallax tem de ser iguais nos quatro `cena.json`: o offset do crossfade e um so para os biomas
+  (`FundoBiomas.verificar_fator_unico` confere). Bioma novo com fator diferente quebra a troca sem pulo.
+- Na noite a quantidade de particulas e uma constante do jogo, que sobrepoe o `n` do JSON; os outros biomas usam o JSON.
+- A nuvem nao tem fator de parallax: a opacidade de cada grupo vem de `fundo.opacidade()`; sem `Fundo` injetado, so o
+  grupo do bioma ativo aparece.

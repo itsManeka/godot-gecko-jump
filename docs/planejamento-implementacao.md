@@ -46,18 +46,18 @@ env `GODOT_PATH`.
 
 Divisao em epics (as fases 1 a 3 acima formam o E1):
 
-| Epic                                                | Conteudo                                                                                                                                          | Issues                                               | Estado                              |
-| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ----------------------------------- |
-| E1. Migracao e base solida                          | Migracao para Godot 4.7, oraculo headless, testes GUT, bugs da jam, recorde salvo (fases 1 a 3)                                                   | #8, #14, #7, #3, #4, #5, #6, #9                      | concluido (2026-11-09)              |
-| E2. CI, tela mobile e jogabilidade da base          | CI, roteiros de smoke, tela 180 px, borda lateral, linhas moveis, cor alcancavel                                                                  | #28, #26, #15, #25, #24, #23 (+ #38, achada no epic) | QA concluido em 2026-11-11 (PR #31) |
-| E3. Controles, dificuldade e pausa/opcoes/tutorial  | Primeiro as issues herdadas do E2; depois toque, dificuldade, pausa, opcoes, tutorial e camera que acompanha o gecko no alto                      | #36, #37, #39, #40, #42, #11, #10, #12, #44-#48      | entregue em 2026-11-18 (PR do epic) |
-| E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                                        | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic) |
-| E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | concluido                           |
-| E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)     |
-| E7. Publicacao                                      | Web no itch.io; build Android                                                                                                                     | #19, #20                                             | planejado                           |
-| E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                           |
+| Epic                                                | Conteudo                                                                                                                                          | Issues                                               | Estado                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- | ------------------------------------------ |
+| E1. Migracao e base solida                          | Migracao para Godot 4.7, oraculo headless, testes GUT, bugs da jam, recorde salvo (fases 1 a 3)                                                   | #8, #14, #7, #3, #4, #5, #6, #9                      | concluido (2026-11-09)                     |
+| E2. CI, tela mobile e jogabilidade da base          | CI, roteiros de smoke, tela 180 px, borda lateral, linhas moveis, cor alcancavel                                                                  | #28, #26, #15, #25, #24, #23 (+ #38, achada no epic) | QA concluido em 2026-11-11 (PR #31)        |
+| E3. Controles, dificuldade e pausa/opcoes/tutorial  | Primeiro as issues herdadas do E2; depois toque, dificuldade, pausa, opcoes, tutorial e camera que acompanha o gecko no alto                      | #36, #37, #39, #40, #42, #11, #10, #12, #44-#48      | entregue em 2026-11-18 (PR do epic)        |
+| E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                                        | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic)        |
+| E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | concluido                                  |
+| E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)            |
+| E7. Publicacao                                      | Web no itch.io; build Android                                                                                                                     | #19, #20                                             | planejado                                  |
+| E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                                  |
 | E9. Arte manual pela esteira de sprites             | Arte final da esteira de sprites, feature por feature (bloco E9 abaixo)                                                                           | #54                                                  | em andamento (`epic/gecko-e9-arte-manual`) |
-| ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | concluido                           |
+| ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | concluido                                  |
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
 intermitente por sorteio da partida).
@@ -272,23 +272,30 @@ spec na esteira e novo export.
 
 Features do epic (nomes usados na coluna "Dono" do mapa):
 
-| Feature | Conteudo |
-|---|---|
-| E9 levantamento e design | Mapa asset antigo -> export, revisao dos ADRs 0015 e 0016, direcao de arte e ADRs 0018 e 0019 |
-| E9 personagem | Gecko em folha unica do export, carregador de folha e troca de cor por codigo |
-| E9 plataformas | Folha animada por familia (grama, mel, gelo, cogumelo), rachadura e troca de cor por clipe |
-| E9 itens e efeitos | Power-ups em folha animada e efeitos de poeira, salto, brilho, respingo e recorde |
-| E9 cenario | Fundos dos 4 biomas, particulas por bioma e nevoa da base em duas fileiras |
-| E9 kit de UI e fonte | Pecas de 9-slice em 4 estados, icones, fonte Jersey 15 e renomeio dos estados |
-| E9 telas jogo e menu | Menu, HUD, pausa e modos (carrossel e ilustracoes) montados a partir das telas da esteira |
-| E9 telas opcoes, ranking e derrota | Opcoes, apelido, privacidade, apagar dados, ranking e derrota com as pecas e icones novos |
-| E9 tutorial eventos e runner | Runner puro que le os JSON de tutorial e os eventos emitidos pelo jogo |
-| E9 tutorial apresentacao | Aula e dicas na tela, roteiro de teclado e remocao do cartao antigo |
-| E9 limpeza de docs | Reescrita das secoes 3 e 4 de `direcao-de-arte.md` e das citacoes da fonte antiga |
-| E9 QA final | Camada automatica verde no fim do epic, jogada do dono (sensacao, legibilidade, audio) e fechamento da #54 |
+| Feature                            | Conteudo                                                                                                   |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| E9 levantamento e design           | Mapa asset antigo -> export, revisao dos ADRs 0015 e 0016, direcao de arte e ADRs 0018 e 0019              |
+| E9 personagem                      | Gecko em folha unica do export, carregador de folha e troca de cor por codigo                              |
+| E9 plataformas                     | Folha animada por familia (grama, mel, gelo, cogumelo), rachadura e troca de cor por clipe                 |
+| E9 itens e efeitos                 | Power-ups em folha animada e efeitos de poeira, salto, brilho, respingo e recorde                          |
+| E9 cenario                         | Fundos dos 4 biomas, particulas por bioma e nevoa da base em duas fileiras                                 |
+| E9 kit de UI e fonte               | Pecas de 9-slice em 4 estados, icones, fonte Jersey 15 e renomeio dos estados                              |
+| E9 telas jogo e menu               | Menu, HUD, pausa e modos (carrossel e ilustracoes) montados a partir das telas da esteira                  |
+| E9 telas opcoes, ranking e derrota | Opcoes, apelido, privacidade, apagar dados, ranking e derrota com as pecas e icones novos                  |
+| E9 tutorial eventos e runner       | Runner puro que le os JSON de tutorial e os eventos emitidos pelo jogo                                     |
+| E9 tutorial apresentacao           | Aula e dicas na tela, roteiro de teclado e remocao do cartao antigo                                        |
+| E9 limpeza de docs                 | Reescrita das secoes 3 e 4 de `direcao-de-arte.md` e das citacoes da fonte antiga                          |
+| E9 QA final                        | Camada automatica verde no fim do epic, jogada do dono (sensacao, legibilidade, audio) e fechamento da #54 |
 
 **E9 personagem: feito (2026-12-03).** O gecko usa a folha unica do export, sem edicao, montada pelo carregador de folha e
 JSON (ADR 0018); a troca de cor e por codigo, a partir das rampas da esteira. Pendente so o portao visual do dono.
+
+**E9 cenario: codigo feito (2026-12-04).** Os fundos dos 4 biomas leem o `cena.json` de cada bioma, e a nuvem da base le as faixas de `assets/cenarios/base/cena.json`
+(com as PNG de cada pasta). A nuvem tem 2 faixas por bioma, opacas, com a tinta do bioma e acopladas ao crossfade do fundo; a
+particula anima pela folha da esteira. Os fundos e a nevoa antigos nao estao mais em `assets/` (copias em
+`assets/src/_orig/`). Medicao de FPS no PC, com folga grande sobre o alvo de 60 fps: [`medicao-fps-cenario.md`](medicao-fps-cenario.md).
+Pendente: a medicao no aparelho nao foi feita (Android de entrada e navegador do itch.io, como no item 6 do E6); ela
+segue para o QA final do epic e para o E7.
 
 O `Depende de: E9` do E7 nao e registrado aqui: sera registrado ao fechar o epic, e o bloco do E7 segue sem alteracao.
 
