@@ -10,6 +10,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Gecko com arte nova da esteira de sprites: uma folha so com 9 animacoes (parado, andando, pulo, subida, queda, pouso, power-up, dano e derrota); o pouso com troca de cor toca a animacao de pouso.
 - As 4 cores do gecko saem da mesma folha, recolorida ao carregar pelas rampas de cada cor (sombra, base e luz), no lugar de uma folha desenhada por cor.
 - Gecko azul mais escuro (azul-marinho): em tons de cinza ele agora se distingue do gecko vermelho, para quem nao enxerga a diferenca de cor.
+- Cenario novo da esteira de sprites nos 4 estagios (manha, ceu, por do sol e noite): ceu e tres camadas em parallax, com particulas animadas (folhas, fiapos, ciscos, cintilas) caindo em diagonal e acompanhando a subida.
+- A nevoa da base virou uma nuvem opaca em duas faixas que deslizam em velocidades diferentes, na cor de cada cenario e trocando junto com ele.
 
 ### Fixed
 

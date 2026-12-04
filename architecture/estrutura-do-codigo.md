@@ -29,9 +29,10 @@ nunca aqui.
   derrota.
 - Fundo: fundo de gameplay (CanvasLayer abaixo do jogo, criado pela Stage): um grupo por bioma com ceu e tres camadas
   de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o estagio com crossfade e, no Zen,
-  e sorteado uma vez por partida.
-- Nevoa: nuvem da base (CanvasLayer na mesma camada do fundo, criada logo depois dele): duas faixas por bioma com a
-  tinta do bioma; a opacidade de cada grupo segue o crossfade do Fundo. Oculta no Zen e sob sem derrota.
+  e sorteado uma vez por partida. As particulas caem em diagonal para a esquerda (como na esteira, com wrap na largura)
+  e descem tambem com o scroll, num parallax proprio acima da camada mais proxima; paradas no menu e na pausa.
+- Nevoa: nuvem da base (CanvasLayer na mesma camada do fundo, criada logo depois dele): duas faixas opacas por bioma
+  com a tinta do bioma; a opacidade de cada grupo segue o crossfade do Fundo. Oculta no Zen e sob sem derrota.
 
 ### `scripts/` — nucleo e estado
 
