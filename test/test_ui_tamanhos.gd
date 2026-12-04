@@ -100,18 +100,20 @@ func test_c344_stage_tscn_tem_quatro_tamanhos_da_escala() -> void:
 	assert_eq(valores, [54, 54, 27, 27] as Array[int], "Pontos, Play, Last, Best")
 
 
-# C1513 [mutacao]: nenhum arquivo de scenes/, scripts/ nem o Stage.tscn cita a fonte antiga (m5x7), nem em comentario.
+# C1513 [mutacao]: nenhum arquivo de scenes/, scripts/ nem o Stage.tscn cita a fonte antiga, nem em comentario.
+# O nome da fonte antiga sai montado em duas partes: o proprio teste nao pode conter o termo que varre.
 func test_c1513_nenhum_arquivo_de_scenes_e_scripts_cita_a_m5x7() -> void:
+	var termo := "m5" + "x7"
 	var citam: Array[String] = []
 	var lidos := 0
 	for pasta in PASTAS_VARREDURA:
 		for caminho in _arquivos(pasta, ".gd") + _arquivos(pasta, ".tscn"):
 			lidos += 1
-			if FileAccess.get_file_as_string(caminho).to_lower().contains("m5x7"):
+			if FileAccess.get_file_as_string(caminho).to_lower().contains(termo):
 				citam.append(caminho)
 	assert_gt(lidos, 30, "a varredura leu os arquivos de scenes/ e scripts/ (e o Stage.tscn)")
 	assert_true(FileAccess.file_exists(STAGE), "Stage.tscn existe")
-	assert_eq(citam.size(), 0, "arquivos que ainda citam m5x7: %s" % ", ".join(citam))
+	assert_eq(citam.size(), 0, "arquivos que ainda citam a fonte antiga: %s" % ", ".join(citam))
 
 
 # C346: import da fonte com os valores provados (sem hinting nem subpixel, oversampling 1).

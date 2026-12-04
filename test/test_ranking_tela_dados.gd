@@ -177,7 +177,7 @@ func test_apelido_de_11_inteiro_12_corta_vazio_jogador() -> void:
 	assert_eq(RankingTelaDados.formatar_apelido("   "), "Jogador", "so espacos")
 
 
-# C1516 [mutacao]: strings esperadas recalculadas por medicao na Jersey 15 em 27 px (nao as "WWWWWWWW" da m5x7):
+# C1516 [mutacao]: strings esperadas recalculadas por medicao na Jersey 15 em 27 px (nao as larguras da fonte antiga):
 # `W` 17 px e `...` 15 px, entao 7 `W` + `...` = 134 px cabe nos 140 e 8 `W` + `...` = 151 px nao cabe.
 func test_c1516_apelido_por_pixel_na_coluna_de_140_com_a_jersey() -> void:
 	var fonte := load("res://fonts/Jersey15-Regular.ttf") as Font

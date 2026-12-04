@@ -156,14 +156,6 @@ func test_c966_fonts_licenses_cabecalho_tem_7_colunas_da_secao_7_3() -> void:
 	assert_eq(cabecalho[6], "Uso comercial (E7/E8)", "ultima coluna deve ser Uso comercial (E7/E8)")
 
 
-func test_c965_fonte_m5x7_citada_com_cc0_e_liberada() -> void:
-	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "m5x7.ttf")
-	assert_ne(linha, "", "fonte m5x7.ttf nao citada em fonts/LICENSES.md")
-	assert_true(linha.contains("CC0"), "linha da fonte sem CC0")
-	assert_true(linha.contains("Liberada"), "linha da fonte sem Liberada")
-	assert_false(_licenca_bloqueada(linha), "linha da fonte com licenca NC/ND")
-
-
 func test_c1504_jersey15_citada_com_7_colunas_ofl_sha256_e_bytes() -> void:
 	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "Jersey15-Regular.ttf")
 	assert_ne(linha, "", "Jersey15-Regular.ttf nao citada em fonts/LICENSES.md")
@@ -180,6 +172,14 @@ func test_c1504_jersey15_citada_com_7_colunas_ofl_sha256_e_bytes() -> void:
 	assert_eq(FileAccess.get_sha256("res://fonts/Jersey15-Regular.ttf"), "dbe00479d62bb3b9fcf0d28f88a021ffc4bd7b01d6ad5c6f74b5fa371bb210ed", "ttf no disco = sha256 declarado")
 
 
+func test_c965_fonte_jersey_citada_com_ofl_e_liberada() -> void:
+	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "Jersey15-Regular.ttf")
+	assert_ne(linha, "", "fonte Jersey15-Regular.ttf nao citada em fonts/LICENSES.md")
+	assert_true(linha.contains("SIL OFL"), "linha da fonte sem SIL OFL")
+	assert_true(linha.contains("Liberada"), "linha da fonte sem Liberada")
+	assert_false(_licenca_bloqueada(linha), "linha da fonte com licenca NC/ND")
+
+
 # Nome da fonte antiga montado em duas partes: o proprio teste nao pode conter o termo que varre.
 func _termo_antigo() -> String:
 	return "alter" + "ebro"
@@ -193,7 +193,7 @@ func _arquivos_de_texto(pasta: String) -> Array[String]:
 	return saida
 
 
-func test_c1103_nenhum_arquivo_cita_a_fonte_antiga_e_licenca_da_m5x7_tem_url_e_cc0() -> void:
+func test_c1103_nenhum_arquivo_cita_a_fonte_antiga_e_licenca_da_jersey_tem_url_e_ofl() -> void:
 	var termo := _termo_antigo()
 	var citam: Array[String] = []
 	for pasta in ["res://scenes", "res://scripts", "res://test", "res://fonts"]:
@@ -202,9 +202,10 @@ func test_c1103_nenhum_arquivo_cita_a_fonte_antiga_e_licenca_da_m5x7_tem_url_e_c
 				citam.append(caminho)
 	assert_eq(citam.size(), 0, "arquivos que ainda citam a fonte antiga: %s" % ", ".join(citam))
 	assert_false(FileAccess.file_exists("res://fonts/%s-pixel-font.ttf" % termo), "o .ttf da fonte antiga foi removido")
-	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "m5x7.ttf")
-	assert_true(linha.contains("managore.itch.io/m5x7"), "linha da m5x7 sem a URL de origem")
-	assert_true(linha.contains("CC0"), "linha da m5x7 sem CC0")
+	assert_false(FileAccess.file_exists("res://fonts/" + "m5x7" + ".ttf"), "o .ttf da fonte antiga foi removido de fonts/")
+	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "Jersey15-Regular.ttf")
+	assert_true(linha.contains("github.com/scfried/soft-type-jersey"), "linha da Jersey sem a URL de origem")
+	assert_true(linha.contains("SIL OFL"), "linha da Jersey sem SIL OFL")
 
 
 func test_c967_originais_de_assets_src_orig_iguais_ao_head_de_sounds() -> void:

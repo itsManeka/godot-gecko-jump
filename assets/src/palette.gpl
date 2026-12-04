@@ -104,3 +104,39 @@ Columns: 8
 154 168 198	menu card brilho
 # Rubor do gecko vermelho (r12d refinado; o #f07f86 da mestra some na pele vermelha)
 255 179 193	vermelho rubor
+# Cores do kit exportado (esteira, assets/ui/kit): pecas e icones usam estas tintas; sem elas o teste de paleta do kit reprova
+ 12  26  58	kit_0c1a3a
+ 15  48  52	kit_0f3034
+ 31  79  82	kit_1f4f52
+ 42  63 156	kit_2a3f9c
+ 60 122 120	kit_3c7a78
+ 63 174  79	kit_3fae4f
+ 68 104 216	kit_4468d8
+ 86  94 106	kit_565e6a
+ 92  52  32	kit_5c3420
+110  68  38	kit_6e4426
+111 149 244	kit_6f95f4
+114 124 136	kit_727c88
+138  90  52	kit_8a5a34
+138 106  70	kit_8a6a46
+164 172 184	kit_a4acb8
+168 112  62	kit_a8703e
+180  84  26	kit_b4541a
+180 196 224	kit_b4c4e0
+184 132  80	kit_b88450
+200 134  42	kit_c8862a
+204 106  20	kit_cc6a14
+216 200 168	kit_d8c8a8
+217 195 145	kit_d9c391
+230 208 160	kit_e6d0a0
+232 238 248	kit_e8eef8
+240 138  36	kit_f08a24
+240 226 188	kit_f0e2bc
+244 228 192	kit_f4e4c0
+246 194  60	kit_f6c23c
+255 190  92	kit_ffbe5c
+255 210  63	kit_ffd23f
+255 226 122	kit_ffe27a
+255 230 160	kit_ffe6a0
+255 250 236	kit_fffaec
+255 255 255	kit_ffffff

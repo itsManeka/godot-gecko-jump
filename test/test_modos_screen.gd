@@ -59,7 +59,7 @@ func _centro(r: Rect2) -> Vector2:
 	return r.get_center()
 
 
-# Altura de uma linha da descricao medida no proprio Label (fonte real m5x7 a 32 px, sem espacamento extra).
+# Altura de uma linha da descricao medida no proprio Label (fonte real da tela, Jersey 15 a 27 px, sem espacamento extra).
 func _altura_linha() -> float:
 	return _tela.rotulo_descricao().get_line_height()
 
@@ -236,7 +236,7 @@ func _abrir_no(modo: GameMode, altura: float, safe: Rect2) -> void:
 
 
 # C1165: a descricao inteira de todo modo (inclui o `teste`) cabe no rect_descricao sem clip_text e sem linha oculta, com a
-# fonte m5x7 real; a altura nao e mais o DESC_ALTURA fixo de 68 px.
+# fonte Jersey 15 real; a altura nao e mais o DESC_ALTURA fixo de 68 px.
 func test_c1165_descricao_inteira_de_todo_modo_cabe_sem_corte_e_sem_linha_oculta() -> void:
 	var maior_linhas: int = 0
 	for modo in GameModes.lista(true):

@@ -1,6 +1,6 @@
 extends GutTest
 ## Medicao da fonte da tela de ranking (Jersey 15, FontFile.get_string_size em 27 px / 54 px) e conferencia das
-## constantes de RankingTelaConstantes. Cenarios C1514 e C1515 (a medicao antiga na m5x7 foi refeita na Jersey).
+## constantes de RankingTelaConstantes. Cenarios C1514 e C1515 (medicao feita na Jersey 15).
 
 const FONTE_CAMINHO: String = "res://fonts/Jersey15-Regular.ttf"
 const LIMITE_MENSAGEM_CARACTERES: int = 26

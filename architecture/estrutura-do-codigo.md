@@ -111,7 +111,12 @@ nunca aqui.
 
 ### `scripts/` — UI e modos de jogo
 
-- UiHelpers.gd: pele texturizada do kit `assets/ui/` (`estilo_*`), estilo de caixa, label e chave do mouse das telas;
+- UiKit.gd: leitor do kit (`assets/ui/kit/ui.json`, fonte de verdade): pecas por estado (`StyleBoxTexture`), estilos de
+  texto (escala x nativo), icones e o bloco `movimento`. Sem cena.
+- UiMovimento.gd: tweens do kit (`aperta`/`solta`, `entra_tela`/`sai_tela`, `pop`, `recorde`) em deslocamento de pixel
+  inteiro, com as duracoes do `ui.json`. Sem cena.
+- UiHelpers.gd: fabricas de estilo sobre o `UiKit` (`estilo_*`), fonte e tamanhos do jogo, veus (`COR_VEU`, `COR_FAIXA`),
+  estilo de caixa, label e chave do mouse das telas;
   MenuLayout.gd: retangulos do menu e slots reservados pela safe area. Ambos sem cena.
 - GameMode.gd / GameModes.gd / GameModeRule.gd / ClassicoRule.gd / PuroRule.gd / TempoRule.gd / GameModeTeste.gd: modos de
   jogo, sem cena. Id estavel e chave do recorde, registro com instancias reusadas e ciclo do seletor, hook de regra da

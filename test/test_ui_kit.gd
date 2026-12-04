@@ -4,26 +4,11 @@ extends GutTest
 const PASTA: String = "res://assets/ui/"
 const CAMINHO_PALETA: String = "res://assets/src/palette.gpl"
 
-## Arquivo -> tamanho exato (px logicos). Fonte: plano T3a-T5b e direcao de arte 5.2.
+## Arquivo -> tamanho exato (px logicos) dos PNG que ficam em assets/ui/ (logo e icone-ad; o kit novo vive em assets/ui/kit/).
 const DIMENSOES: Dictionary = {
 	"logo": Vector2i(312, 96),
-	"botao-normal": Vector2i(296, 52),
-	"botao-pressed": Vector2i(296, 52),
-	"botao-disabled": Vector2i(296, 52),
-	"botao-focus": Vector2i(300, 56),
-	"cta-normal": Vector2i(296, 72),
-	"cta-pressed": Vector2i(296, 72),
-	"cta-disabled": Vector2i(296, 72),
-	"cta-focus": Vector2i(300, 76),
-	"slider-trilho": Vector2i(296, 12),
-	"slider-preenchimento": Vector2i(296, 12),
-	"slider-cursor": Vector2i(24, 32),
-	"slider-cursor-arrastando": Vector2i(28, 40),
-	"icone-trofeu": Vector2i(24, 24),
 	"icone-ad": Vector2i(24, 24),
 }
-## painel e 9-slice: so o minimo (soma das margens) e conferido, o tamanho nativo e livre.
-const ARQUIVOS_EXTRAS: Array[String] = ["painel"]
 
 
 func _imagem(nome: String) -> Image:
@@ -69,31 +54,58 @@ func _todos() -> Array[String]:
 	var nomes: Array[String] = []
 	for k in DIMENSOES.keys():
 		nomes.append(k)
-	nomes.append_array(ARQUIVOS_EXTRAS)
 	return nomes
 
 
-func test_c1106_dimensao_exata_de_cada_png_do_kit() -> void:
+func test_c1106_dimensao_exata_de_cada_png_fora_do_kit() -> void:
 	for nome in DIMENSOES.keys():
 		var imagem: Image = _imagem(nome)
 		var esperado: Vector2i = DIMENSOES[nome]
 		assert_eq(Vector2i(imagem.get_width(), imagem.get_height()), esperado, "%s: dimensao" % nome)
 
 
-func test_c1106_painel_cabe_as_margens_do_9_slice() -> void:
-	var imagem: Image = _imagem("painel")
-	assert_gt(imagem.get_width(), 27 + 16, "painel: largura maior que margens esq+dir")
-	assert_gt(imagem.get_height(), 16 + 18, "painel: altura maior que margens topo+base")
-
-
 func test_c1107_paleta_de_trabalho_tem_24_cores_ou_mais() -> void:
 	assert_gte(_paleta().size(), 24, "paleta lida do palette.gpl")
 
 
-func test_c1107_png_do_kit_so_usa_cores_da_paleta() -> void:
+func test_c1107_png_de_assets_ui_so_usa_cores_da_paleta() -> void:
 	var paleta: Dictionary = _paleta()
 	for nome in _todos():
 		assert_eq(_fora_da_paleta(_imagem(nome), paleta), 0, "%s: pixels fora da paleta" % nome)
+
+
+## Cores (hex) visiveis da imagem que nao estao na paleta, sem repetir (para a mensagem de falha dizer qual cor falta).
+func _cores_fora(imagem: Image, paleta: Dictionary) -> PackedStringArray:
+	var vistas: Dictionary = {}
+	for y in imagem.get_height():
+		for x in imagem.get_width():
+			var c: Color = imagem.get_pixel(x, y)
+			if c.a8 > 0 and not paleta.has(_chave(c)):
+				vistas["#%02x%02x%02x" % [c.r8, c.g8, c.b8]] = true
+	var saida := PackedStringArray()
+	for hex in vistas.keys():
+		saida.append(hex)
+	return saida
+
+
+# Todo PNG do kit novo (pecas e icones em assets/ui/kit/) usa so cores da paleta de trabalho (palette.gpl).
+func test_c1107_png_do_kit_novo_so_usa_cores_da_paleta() -> void:
+	var paleta: Dictionary = _paleta()
+	var lidos := 0
+	for nome in DirAccess.get_files_at(PASTA_KIT):
+		if nome.get_extension() != "png":
+			continue
+		lidos += 1
+		var textura: Texture2D = load(PASTA_KIT + nome) as Texture2D
+		assert_not_null(textura, "%s importa como Texture2D" % nome)
+		if textura == null:
+			continue
+		var imagem: Image = textura.get_image()
+		if imagem.get_format() != Image.FORMAT_RGBA8:
+			imagem.convert(Image.FORMAT_RGBA8)
+		var fora := _cores_fora(imagem, paleta)
+		assert_eq(fora.size(), 0, "%s: cores fora de palette.gpl: %s" % [nome, ", ".join(fora)])
+	assert_gt(lidos, 60, "a varredura leu os PNG do kit novo (36 pecas + icones)")
 
 
 func test_c1107_pixel_fora_da_paleta_e_detectado() -> void:

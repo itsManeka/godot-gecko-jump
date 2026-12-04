@@ -290,6 +290,11 @@ Features do epic (nomes usados na coluna "Dono" do mapa):
 **E9 personagem: feito (2026-12-03).** O gecko usa a folha unica do export, sem edicao, montada pelo carregador de folha e
 JSON (ADR 0018); a troca de cor e por codigo, a partir das rampas da esteira. Pendente so o portao visual do dono.
 
+**E9 kit de UI e fonte: codigo feito (2026-12-04).** O kit novo (9 pecas em 4 estados, icones e movimento) vive em
+`assets/ui/kit/` e e lido do `ui.json` pelo `UiKit`; a fonte e a Jersey 15, com tamanho nativo 27 px e escalas 27/54/81.
+O kit antigo e a m5x7 saíram do jogo (copias em `assets/src/_orig/`). Pendente: o portao visual do dono (captura do Godot
+contra a montagem aprovada) e a decisao do contorno de texto.
+
 **E9 cenario: codigo feito (2026-12-04).** Os fundos dos 4 biomas leem o `cena.json` de cada bioma, e a nuvem da base le as faixas de `assets/cenarios/base/cena.json`
 (com as PNG de cada pasta). A nuvem tem 2 faixas por bioma, opacas, com a tinta do bioma e acopladas ao crossfade do fundo; a
 particula anima pela folha da esteira. Os fundos e a nevoa antigos nao estao mais em `assets/` (copias em
