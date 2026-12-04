@@ -6,13 +6,13 @@ extends Node2D
 # retangulo, a posicao do no e a coleta nao mudam. O relogio da flutuacao e `tempo` (injetavel no teste) e so avanca
 # em `_process`, que a arvore pausada nao chama.
 
-const TAMANHO_PX: int = 32
+const LADO_PX: int = 32
 # Amplitude (px) e periodo (s) da flutuacao
 const FLUTUACAO_AMPLITUDE: float = 2.0
 const FLUTUACAO_PERIODO: float = 1.2
 
 var tipo: StringName = &""
-var tamanho: Vector2 = Vector2(TAMANHO_PX, TAMANHO_PX)
+var tamanho: Vector2 = Vector2(LADO_PX, LADO_PX)
 # Tempo acumulado da flutuacao (s), sempre dentro de [0, FLUTUACAO_PERIODO)
 var tempo: float = 0.0
 

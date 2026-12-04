@@ -6,12 +6,12 @@ extends RefCounted
 # Chave do mouse no dicionario de toques (dedos do toque sao indices pequenos)
 const DEDO_MOUSE: int = 1000
 
-const FONTE: Font = preload("res://fonts/m5x7.ttf")
+const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 ## Rotulo de todo botao com pele do kit (`estilo_botao`/`estilo_cta`): ink_contorno #052018 sobre o corpo claro (~9:1).
 const COR_ROTULO_BOTAO: Color = Color8(0x05, 0x20, 0x18)
-## Contorno do rotulo de botao: nenhum. O contorno preto borra o rotulo escuro na m5x7 sobre o corpo texturizado;
+## Contorno do rotulo de botao: nenhum. O contorno preto borra o rotulo escuro sobre o corpo texturizado;
 ## texto claro sobre fundo escuro (placar, titulos de overlay) segue com contorno.
 const CONTORNO_ROTULO_BOTAO: int = 0
 const RAIO_BOTAO: int = 8
@@ -66,14 +66,16 @@ const TEX_PAUSA: Dictionary = {
 	"pressed": preload("res://assets/ui/pausa-pressed.png"),
 }
 
-## Tamanho nativo da m5x7 em px (docs/fonte-pixel-tamanho-nativo.md); a UI usa so multiplos inteiros dele.
-const FONTE_NATIVO: int = 16
-## Escala de UI = multiplos inteiros do nativo: titulo/placar = 64, botao = 64 (ou 32), texto = 32.
-const TAMANHOS_UI: Array[int] = [32, 64]
-## Papeis da escala: titulo/placar e botao grande = 4x o nativo, texto e botoes de menu = 2x.
-const TAMANHO_TITULO: int = 64
-const TAMANHO_BOTAO: int = 64
-const TAMANHO_TEXTO: int = 32
+## Tamanho nativo da Jersey 15 em px (`fontes.pixel.nativo` do `assets/ui/kit/ui.json`); a UI usa so multiplos inteiros
+## dele. Os valores abaixo sao constantes porque as cenas os usam em `const`; `test_ui_tamanhos` os confere contra o
+## `UiKit` (escala x nativo de cada estilo), e e o JSON que manda.
+const FONTE_NATIVO: int = 27
+## Escalas inteiras do nativo no `ui.json`: 1x (texto), 2x (titulo, CTA), 3x (`numero_placa`).
+const TAMANHOS_UI: Array[int] = [27, 54, 81]
+## Papeis da escala: titulo e botao grande = 2x o nativo (estilos `titulo`/`rotulo_cta`), texto e botoes de menu = 1x.
+const TAMANHO_TITULO: int = 54
+const TAMANHO_BOTAO: int = 54
+const TAMANHO_TEXTO: int = 27
 
 
 ## Caixa com fundo, borda e raio explicitos.
@@ -132,7 +134,7 @@ static func rect_painel(conteudo: Rect2) -> Rect2:
 	return Rect2(topo_esq, conteudo.size + Vector2(PAINEL_MARGENS_H.x + PAINEL_MARGENS_H.y, PAINEL_TOPO + PAINEL_BASE))
 
 
-## Rotulo de botao do kit: m5x7, ink_contorno #052018 e sem contorno (`CONTORNO_ROTULO_BOTAO`).
+## Rotulo de botao do kit: Jersey 15, ink_contorno #052018 e sem contorno (`CONTORNO_ROTULO_BOTAO`).
 static func novo_rotulo_botao(
 	texto: String, tamanho: int, alinhamento: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
 ) -> Label:

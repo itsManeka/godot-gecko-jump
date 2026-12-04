@@ -13,7 +13,7 @@ signal acionado
 # Stage usa o sinal para nao iniciar a partida com essa mesma tecla segurada.
 signal foco_por_tecla
 
-const FONTE: Font = preload("res://fonts/m5x7.ttf")
+const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1

@@ -14,7 +14,7 @@ signal foco_por_tecla
 # `ui_up` devolve o foco ao Opcoes (o botao anterior da ordem; a Stage faz `opcoes.focar(true)`).
 signal foco_voltou
 
-const FONTE: Font = preload("res://fonts/m5x7.ttf")
+const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1

@@ -10,7 +10,7 @@ extends CanvasLayer
 # Disparado quando o fade-out termina e a dica fica oculta.
 signal ocultada
 
-const FONTE: Font = preload("res://fonts/m5x7.ttf")
+const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const FONT_SIZE: int = UiHelpers.TAMANHO_TEXTO
 const TEXTURA_SETA: Texture2D = preload("res://assets/touchhint-seta.png")
 const TEXTURA_LINHA: Texture2D = preload("res://assets/touchhint-linha.png")

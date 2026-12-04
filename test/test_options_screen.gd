@@ -530,7 +530,7 @@ func test_c1122_sliders_texturizados_cursor_28x40_ao_arrastar_e_mudo_so_com_valo
 	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1122: soltar devolve 24x32")
 
 
-# C1123: conteudo <= 224 com a m5x7 medida por get_string_size; fundo = COR_FUNDO_TELA
+# C1123: conteudo <= 224 com a Jersey medida por get_string_size; fundo = COR_FUNDO_TELA
 func test_c1123_conteudo_das_opcoes_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
 	var o := _nova()

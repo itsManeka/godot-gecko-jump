@@ -203,7 +203,7 @@ static func formatar_apelido(apelido: String) -> String:
 
 
 # Apelido na linha com corte por pixel: aplica `formatar_apelido` e, se o texto medido passar de `largura`, encurta o
-# prefixo ate `prefixo + "..."` caber (11 `W` = 176 px na m5x7 em 32 px, coluna de 140 px).
+# prefixo ate `prefixo + "..."` caber (11 `W` = 187 px na Jersey em 27 px, coluna de 140 px).
 static func formatar_apelido_px(apelido: String, fonte: Font, tamanho: int, largura: float) -> String:
 	var base := formatar_apelido(apelido)
 	if _largura_texto(base, fonte, tamanho) <= largura:

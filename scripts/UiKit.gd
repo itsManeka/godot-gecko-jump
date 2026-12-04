@@ -3,7 +3,7 @@ extends RefCounted
 ## Kit de interface como dado (f750 T2): le `assets/ui/kit/ui.json` (export da esteira, sem edicao) e expoe
 ## `StyleBoxTexture` por peca/estado, estilos de texto, icones e o bloco `movimento`. Nenhum numero do JSON e copiado
 ## para constante: margens, folga, escala e nativo da fonte vem sempre do arquivo.
-## Falha alto sem `push_error`: `carregar` devolve um kit com `ok == false` e `erro` explicito (arquivo ausente, JSON
+## Falha alto: `carregar` nao faz `push_error` (o teste de falha nao imprime `ERROR:`), mas `padrao()` faz; `carregar` devolve um kit com `ok == false` e `erro` explicito (arquivo ausente, JSON
 ## invalido ou chave obrigatoria faltando); nunca um kit com default silencioso. Kit com `ok == false` devolve null
 ## nos acessores.
 
@@ -30,6 +30,8 @@ var _pasta: String = ""
 static func padrao() -> UiKit:
 	if _padrao == null:
 		_padrao = carregar(CAMINHO_PADRAO)
+		if not _padrao.ok:
+			push_error("UiKit: kit embarcado invalido: %s" % _padrao.erro)
 	return _padrao
 
 

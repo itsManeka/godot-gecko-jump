@@ -1,7 +1,10 @@
 extends GutTest
-## Escala de fontes da UI (multiplos do nativo, 16 e 32): import da fonte, varredura de tamanhos literais e layout.
+## Escala de fontes da UI (multiplos do nativo da Jersey 15, 27): import da fonte, varredura de tamanhos literais e layout.
 
-const FONTE_IMPORT: String = "res://fonts/m5x7.ttf.import"
+const FONTE_CAMINHO: String = "res://fonts/Jersey15-Regular.ttf"
+const FONTE_IMPORT: String = "res://fonts/Jersey15-Regular.ttf.import"
+const UI_JSON: String = "res://assets/ui/kit/ui.json"
+const PASTAS_VARREDURA: Array[String] = ["res://scenes", "res://scripts"]
 const STAGE: String = "res://scenes/Stage.tscn"
 const LARGURA_TELA: float = 360.0
 const ALTURA_TELA: float = 640.0
@@ -60,12 +63,33 @@ func _tamanhos_literais() -> Dictionary:
 	return achados
 
 
-# C344: varredura estrutural; reverter qualquer cena para 20/26/36 reprova.
-func test_c344_todo_font_size_literal_pertence_a_tamanhos_ui() -> void:
+# Tamanhos validos = escala x nativo de cada estilo de texto do `ui.json` (27, 54 e 81), lidos do arquivo.
+func _tamanhos_do_json() -> Array[int]:
+	var dados := JSON.parse_string(FileAccess.get_file_as_string(UI_JSON)) as Dictionary
+	var fontes := dados["fontes"] as Dictionary
+	var validos: Array[int] = []
+	for nome: String in dados["estilos"]:
+		var estilo := (dados["estilos"] as Dictionary)[nome] as Dictionary
+		var tamanho := int(estilo["escala"]) * int((fontes[estilo["fonte"]] as Dictionary)["nativo"])
+		if not validos.has(tamanho):
+			validos.append(tamanho)
+	validos.sort()
+	return validos
+
+
+# C1512 [mutacao]: todo `TAMANHO_*`/`font_size` literal de scenes/ e scripts/ e multiplo inteiro do nativo (27) e consta
+# nas escalas do `ui.json` ({27, 54, 81}); um 32 ou 64 sobrando reprova.
+func test_c1512_todo_font_size_literal_e_multiplo_de_27_e_consta_no_ui_json() -> void:
+	var validos := _tamanhos_do_json()
+	assert_eq(validos, [27, 54, 81] as Array[int], "as escalas do ui.json sao 27, 54 e 81")
+	var nativo := int(((JSON.parse_string(FileAccess.get_file_as_string(UI_JSON)) as Dictionary)["fontes"] as Dictionary)["pixel"]["nativo"])
 	var achados := _tamanhos_literais()
-	assert_gte(achados.size(), 7, "a varredura achou os 4 tamanhos do Stage.tscn e as 3 constantes de UiHelpers")
+	assert_gte(achados.size(), 4, "a varredura achou os 4 tamanhos do Stage.tscn")
 	for chave in achados:
-		assert_true(UiHelpers.TAMANHOS_UI.has(achados[chave]), "%s = %d fora de TAMANHOS_UI" % [chave, achados[chave]])
+		assert_eq(int(achados[chave]) % nativo, 0, "%s = %d nao e multiplo inteiro de %d" % [chave, achados[chave], nativo])
+		assert_true(validos.has(achados[chave]), "%s = %d fora das escalas do ui.json %s" % [chave, achados[chave], str(validos)])
+	for tamanho in UiHelpers.TAMANHOS_UI:
+		assert_true(validos.has(tamanho), "UiHelpers.TAMANHOS_UI %d consta no ui.json" % tamanho)
 
 
 func test_c344_stage_tscn_tem_quatro_tamanhos_da_escala() -> void:
@@ -73,7 +97,21 @@ func test_c344_stage_tscn_tem_quatro_tamanhos_da_escala() -> void:
 	var valores: Array[int] = []
 	for m in _re_tscn.search_all(texto):
 		valores.append(int(m.get_string(1)))
-	assert_eq(valores, [64, 64, 32, 32] as Array[int], "Pontos, Play, Last, Best")
+	assert_eq(valores, [54, 54, 27, 27] as Array[int], "Pontos, Play, Last, Best")
+
+
+# C1513 [mutacao]: nenhum arquivo de scenes/, scripts/ nem o Stage.tscn cita a fonte antiga (m5x7), nem em comentario.
+func test_c1513_nenhum_arquivo_de_scenes_e_scripts_cita_a_m5x7() -> void:
+	var citam: Array[String] = []
+	var lidos := 0
+	for pasta in PASTAS_VARREDURA:
+		for caminho in _arquivos(pasta, ".gd") + _arquivos(pasta, ".tscn"):
+			lidos += 1
+			if FileAccess.get_file_as_string(caminho).to_lower().contains("m5x7"):
+				citam.append(caminho)
+	assert_gt(lidos, 30, "a varredura leu os arquivos de scenes/ e scripts/ (e o Stage.tscn)")
+	assert_true(FileAccess.file_exists(STAGE), "Stage.tscn existe")
+	assert_eq(citam.size(), 0, "arquivos que ainda citam m5x7: %s" % ", ".join(citam))
 
 
 # C346: import da fonte com os valores provados (sem hinting nem subpixel, oversampling 1).
@@ -86,10 +124,10 @@ func test_c346_import_da_fonte_sem_hinting_nem_subpixel() -> void:
 	assert_eq(int(cfg.get_value("params", "antialiasing")), 0)
 
 
-# C1104: cada chave do import da m5x7 tem o valor provado (um assert por chave).
-func test_c1104_import_da_m5x7_mantem_cada_chave_pixel_perfeita() -> void:
+# C1104: cada chave do import da Jersey tem o valor provado (um assert por chave).
+func test_c1104_import_da_jersey_mantem_cada_chave_pixel_perfeita() -> void:
 	var cfg := ConfigFile.new()
-	assert_eq(cfg.load(FONTE_IMPORT), OK, "carrega o .import da m5x7")
+	assert_eq(cfg.load(FONTE_IMPORT), OK, "carrega o .import da Jersey")
 	assert_eq(int(cfg.get_value("params", "antialiasing")), 0, "antialiasing = 0")
 	assert_eq(int(cfg.get_value("params", "hinting")), 0, "hinting = 0")
 	assert_eq(int(cfg.get_value("params", "subpixel_positioning")), 0, "subpixel_positioning = 0")
@@ -97,17 +135,20 @@ func test_c1104_import_da_m5x7_mantem_cada_chave_pixel_perfeita() -> void:
 	assert_false(bool(cfg.get_value("params", "generate_mipmaps")), "generate_mipmaps = false")
 
 
-# C1105: os 4 preloads e o ext_resource da Stage apontam para a m5x7 (um assert por consumidor).
-func test_c1105_consumidores_da_fonte_apontam_para_a_m5x7() -> void:
-	var alvo := "res://fonts/m5x7.ttf"
+# C1105: os 5 preloads e o ext_resource da Stage apontam para a Jersey (um assert por consumidor).
+func test_c1105_consumidores_da_fonte_apontam_para_a_jersey() -> void:
+	var alvo := FONTE_CAMINHO
 	assert_eq(UiHelpers.FONTE.resource_path, alvo, "UiHelpers.FONTE")
-	for caminho in ["res://scenes/ModoBotao.gd", "res://scenes/OpcoesBotao.gd", "res://scenes/TouchHint.gd"]:
+	for caminho in ["res://scenes/ModoBotao.gd", "res://scenes/OpcoesBotao.gd", "res://scenes/RankingBotao.gd", "res://scenes/TouchHint.gd"]:
 		var texto := FileAccess.get_file_as_string(caminho)
-		assert_true(texto.contains("preload(\"%s\")" % alvo), "%s precarrega a m5x7" % caminho)
+		assert_true(texto.contains("preload(\"%s\")" % alvo), "%s precarrega a Jersey" % caminho)
 	assert_eq(ModoBotao.FONTE.resource_path, alvo, "ModoBotao.FONTE")
 	assert_eq(OpcoesBotao.FONTE.resource_path, alvo, "OpcoesBotao.FONTE")
+	assert_eq(RankingBotao.FONTE.resource_path, alvo, "RankingBotao.FONTE")
 	assert_eq(TouchHint.FONTE.resource_path, alvo, "TouchHint.FONTE")
-	assert_true(FileAccess.get_file_as_string(STAGE).contains("[ext_resource path=\"%s\" type=\"FontFile\"" % alvo), "Stage.tscn aponta para a m5x7")
+	assert_true(FileAccess.get_file_as_string(STAGE).contains("[ext_resource path=\"%s\" type=\"FontFile\"" % alvo), "Stage.tscn aponta para a Jersey")
+	var kit := UiKit.padrao()
+	assert_eq((kit.fonte("texto") as Font).resource_path, alvo, "a fonte do estilo `texto` do UiKit e a mesma Jersey")
 
 
 # C347: com a fonte em 16 o texto mais longo cabe e nenhum retangulo passa da viewport.
@@ -146,7 +187,7 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 	var play := stage.get_node("CanvasLayer/Play") as Control
 	var largura_play := UiHelpers.FONTE.get_string_size("Play", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_BOTAO).x
 	assert_lte(largura_play, play.get_global_rect().size.x, "'Play' cabe no botao")
-	assert_gte(play.get_global_rect().size.y, play.get_minimum_size().y, "altura do Play comporta a fonte de 32 px")
+	assert_gte(play.get_global_rect().size.y, play.get_minimum_size().y, "altura do Play comporta a fonte de 54 px")
 	# O Button cresce sozinho ate o minimo do texto; o que a cena declara (offsets) tem de comportar o rotulo por si
 	var declarado := _offsets_do_play()
 	assert_gte(declarado.size.x, largura_play, "largura declarada do Play comporta 'Play'")
@@ -194,6 +235,23 @@ func test_c516_rotulo_do_toque_de_cada_nome_cabe_no_botao_e_na_tela() -> void:
 		var largura := UiHelpers.FONTE.get_string_size("> Toque: %s" % nome, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
 		assert_lte(largura, opcoes.rect_toque().size.x, "'> Toque: %s' cabe nos 224 px do botao" % nome)
 		assert_lte(largura, LARGURA_TELA, "'> Toque: %s' cabe nos 360 px da tela" % nome)
+
+
+# C1517 [mutacao]: rotulos medidos na Jersey (27 px) cabem nos 224 px dos botoes da pausa e das Opcoes.
+func test_c1517_rotulos_medidos_de_botao_cabem_em_224_px() -> void:
+	var pausa: PauseOverlay = add_child_autofree(PauseOverlay.new())
+	pausa.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
+	pausa.definir_permite_sair(true)
+	pausa.definir_permite_reiniciar(true)
+	var opcoes: OptionsScreen = add_child_autofree(OptionsScreen.new())
+	opcoes.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
+	var casos: Array = [["> Reiniciar", pausa.rect_reiniciar()], ["> Continuar", pausa.rect_continuar()], ["> Sair", pausa.rect_sair()], ["> Ver tutorial", opcoes.rect_ver_tutorial()]]
+	for nome in TouchMode.NOMES:
+		casos.append(["> Toque: %s" % nome, opcoes.rect_toque()])
+	for caso in casos:
+		var largura := UiHelpers.FONTE.get_string_size(caso[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+		assert_eq((caso[1] as Rect2).size.x, 224.0, "'%s': o botao tem 224 px" % caso[0])
+		assert_lte(largura, 224.0, "'%s' mede %s px na Jersey e cabe em 224 px" % [caso[0], str(largura)])
 
 
 # T2 corr1: o Play da Stage usa o papel TAMANHO_BOTAO da escala.

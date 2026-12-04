@@ -92,7 +92,7 @@ func test_play_centrado_na_largura_visivel() -> void:
 
 # C827 [mutacao]: Diario bloqueado: "Ja jogado hoje" na fonte 32 (medida, nao constante) cabe no Play estendido (296).
 func test_c827_texto_do_dia_na_fonte_32_cabe_em_play_width_dia() -> void:
-	assert_eq(STAGE_SCRIPT.TAMANHO_TEXTO_DIA, UiHelpers.TAMANHO_TEXTO, "texto do dia usa TAMANHO_TEXTO (32)")
+	assert_eq(STAGE_SCRIPT.TAMANHO_TEXTO_DIA, UiHelpers.TAMANHO_TEXTO, "texto do dia usa TAMANHO_TEXTO (27)")
 	assert_eq(MenuLayout.PLAY_TAMANHO_ESTENDIDO.x, 296.0, "Play estendido do dia tem 296 px")
 	var largura: float = UiHelpers.FONTE.get_string_size(
 		STAGE_SCRIPT.TEXTO_DIA_JA_JOGADO, HORIZONTAL_ALIGNMENT_LEFT, -1, STAGE_SCRIPT.TAMANHO_TEXTO_DIA

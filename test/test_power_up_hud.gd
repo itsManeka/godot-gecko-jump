@@ -164,7 +164,7 @@ func test_c828_moldura_relogio_e_desenhos_contidos_em_2x() -> void:
 	assert_lte(largura_relogio, hud.rect_relogio().size.x, "0:59 cabe na caixa do relogio na fonte 32")
 	assert_lte(hud.rect_relogio().position.x + largura_relogio, 360.0, "0:59 nao passa de x=360")
 	assert_eq(PowerUpDesenho.TAM, 32.0, "TAM do desenho = 32")
-	assert_eq(PowerUpIcone.TAMANHO_PX, 32, "TAMANHO_PX do icone = 32")
+	assert_eq(PowerUpIcone.LADO_PX, 32, "LADO_PX do icone = 32")
 	var caixa := Rect2(0.0, 0.0, 32.0, 32.0)
 	for nome in [&"camaleao", &"desacelera", &"segunda_chance", &"fake_sem_forma"]:
 		var comandos: Array = PowerUpDesenho.comandos(nome)

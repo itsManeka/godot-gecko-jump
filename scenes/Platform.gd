@@ -107,7 +107,7 @@ func topo_visual() -> float:
 func _posicionar_icone() -> void:
 	if icone_power_up == null:
 		return
-	icone_power_up.position = Vector2(0.0, topo_visual() - ICONE_FOLGA - PowerUpIcone.TAMANHO_PX / 2.0)
+	icone_power_up.position = Vector2(0.0, topo_visual() - ICONE_FOLGA - PowerUpIcone.LADO_PX / 2.0)
 
 
 # f522 T3 (C603): so com o efeito de cor livre ativo a regra vigente e aplicada no nascimento (piscar oculto

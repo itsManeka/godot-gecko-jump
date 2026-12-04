@@ -301,7 +301,7 @@ func _achados_flat(raiz: Node) -> Array[String]:
 	return achados
 
 
-# C1123: conteudo <= 224 com a m5x7 medida por get_string_size; fundo = COR_FUNDO_TELA
+# C1123: conteudo <= 224 com a Jersey medida por get_string_size; fundo = COR_FUNDO_TELA
 func test_c1123_conteudo_da_pausa_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
 	var o := _novo_zen(PEQUENA)
 	assert_eq(o._fundo.color, UiHelpers.COR_FUNDO_TELA, "C1123: fundo usa COR_FUNDO_TELA")

@@ -13,10 +13,10 @@ const HUD_RIGHT_MARGIN: float = 4.0
 const POINTS_WIDTH: float = 274.0
 const POINTS_HEIGHT: float = 60.0
 # f528 T6 (D3): Play desabilitado com o texto do dia ("Ja jogado hoje", sem contagem regressiva), no estilo
-# existente de Play desabilitado. O texto do dia usa a fonte 32 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
+# existente de Play desabilitado. O texto do dia usa a fonte 27 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
 # (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
 const TEXTO_DIA_JA_JOGADO: String = "Ja jogado hoje"
-const TAMANHO_TEXTO_DIA: int = 32
+const TAMANHO_TEXTO_DIA: int = UiHelpers.TAMANHO_TEXTO
 const COR_TEXTO_DIA: Color = UiHelpers.COR_ROTULO_BOTAO
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA
@@ -568,7 +568,7 @@ func _aplicar_pele_do_menu() -> void:
 	# Rotulo do Play em ink_contorno em todos os estados (corpo claro do CTA, inclusive o disabled do Diario)
 	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_disabled_color"]:
 		playbutton.add_theme_color_override(cor, UiHelpers.COR_ROTULO_BOTAO)
-	# Sem contorno: o preto borra o rotulo escuro na m5x7 (o .tscn traz outline_size 2 so para o Play antigo)
+	# Sem contorno: o preto borra o rotulo escuro (o .tscn traz outline_size 2 so para o Play antigo)
 	playbutton.add_theme_constant_override("outline_size", UiHelpers.CONTORNO_ROTULO_BOTAO)
 	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
 

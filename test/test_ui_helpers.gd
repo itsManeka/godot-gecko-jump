@@ -9,25 +9,32 @@ func test_dedo_mouse_e_1000() -> void:
 	assert_eq(UiHelpers.DEDO_MOUSE, 1000)
 
 
-## Medicao (02-impact.md): unitsPerEm 1024 e grade de 64 unidades = 1/16 em, logo 16 px por pixel da fonte.
-func test_fonte_nativo_e_16_e_tamanhos_ui_sao_multiplos_inteiros() -> void:
-	assert_eq(UiHelpers.FONTE_NATIVO, 16)
+## O nativo e as escalas vem do `ui.json` (`fontes.pixel.nativo` = 27; escalas 1, 2 e 3 dos estilos).
+func test_fonte_nativo_e_27_e_tamanhos_ui_sao_multiplos_inteiros() -> void:
+	var kit := UiKit.padrao()
+	assert_true(kit.ok, "o kit embarcado carrega")
+	assert_eq(UiHelpers.FONTE_NATIVO, kit.tamanho_fonte("texto"), "nativo = estilo `texto` (escala 1) do ui.json")
+	assert_eq(UiHelpers.FONTE_NATIVO, 27)
 	assert_gt(UiHelpers.TAMANHOS_UI.size(), 0)
 	for t in UiHelpers.TAMANHOS_UI:
-		assert_eq(t % 16, 0, "tamanho %d fora da grade nativa de 16" % t)
+		assert_eq(t % UiHelpers.FONTE_NATIVO, 0, "tamanho %d fora da grade nativa de 27" % t)
 
 
-func test_tamanhos_ui_so_32_e_64() -> void:
-	var esperado: Array[int] = [32, 64]
-	assert_eq(UiHelpers.TAMANHOS_UI, esperado, "TAMANHOS_UI deve ser [32, 64]")
-	for fora in [16, 20, 26, 36]:
-		assert_false(UiHelpers.TAMANHOS_UI.has(fora), "tamanho %d fora da escala 2x" % fora)
+func test_tamanhos_ui_so_27_54_e_81() -> void:
+	var esperado: Array[int] = [27, 54, 81]
+	assert_eq(UiHelpers.TAMANHOS_UI, esperado, "TAMANHOS_UI deve ser [27, 54, 81]")
+	for fora in [16, 20, 26, 32, 36, 64]:
+		assert_false(UiHelpers.TAMANHOS_UI.has(fora), "tamanho %d fora da escala da Jersey" % fora)
 
 
-func test_papeis_da_escala_ui_em_2x() -> void:
-	assert_eq(UiHelpers.TAMANHO_TITULO, 64, "TAMANHO_TITULO")
-	assert_eq(UiHelpers.TAMANHO_BOTAO, 64, "TAMANHO_BOTAO")
-	assert_eq(UiHelpers.TAMANHO_TEXTO, 32, "TAMANHO_TEXTO")
+func test_papeis_da_escala_ui_seguem_os_estilos_do_kit() -> void:
+	var kit := UiKit.padrao()
+	assert_eq(UiHelpers.TAMANHO_TITULO, 54, "TAMANHO_TITULO")
+	assert_eq(UiHelpers.TAMANHO_BOTAO, 54, "TAMANHO_BOTAO")
+	assert_eq(UiHelpers.TAMANHO_TEXTO, 27, "TAMANHO_TEXTO")
+	assert_eq(UiHelpers.TAMANHO_TITULO, kit.tamanho_fonte("titulo"), "TAMANHO_TITULO = estilo `titulo` do ui.json")
+	assert_eq(UiHelpers.TAMANHO_BOTAO, kit.tamanho_fonte("rotulo_cta"), "TAMANHO_BOTAO = estilo `rotulo_cta` do ui.json")
+	assert_eq(UiHelpers.TAMANHO_TEXTO, kit.tamanho_fonte("texto"), "TAMANHO_TEXTO = estilo `texto` do ui.json")
 	assert_eq(UiHelpers.RAIO_BOTAO, 8, "RAIO_BOTAO")
 
 
@@ -85,21 +92,21 @@ func test_c1110_cor_fundo_tela_e_ink_contorno_a_70_por_cento() -> void:
 
 
 func test_novo_label_desenho_do_pause_overlay() -> void:
-	var l: Label = autofree(UiHelpers.novo_label("Pausado", 32, 2))
+	var l: Label = autofree(UiHelpers.novo_label("Pausado", UiHelpers.TAMANHO_TEXTO, 2))
 	assert_eq(l.text, "Pausado")
 	assert_eq(l.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 	assert_eq(l.focus_mode, Control.FOCUS_NONE)
 	assert_eq(l.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
 	assert_eq(l.vertical_alignment, VERTICAL_ALIGNMENT_CENTER)
-	assert_eq(l.get_theme_font("font"), load("res://fonts/m5x7.ttf"))
-	assert_eq(l.get_theme_font_size("font_size"), 32)
+	assert_eq(l.get_theme_font("font"), load("res://fonts/Jersey15-Regular.ttf"))
+	assert_eq(l.get_theme_font_size("font_size"), 27)
 	assert_eq(l.get_theme_color("font_color"), Color(1.0, 1.0, 1.0, 1.0))
 	assert_eq(l.get_theme_color("font_outline_color"), PRETO)
 	assert_eq(l.get_theme_constant("outline_size"), 2)
 
 
 func test_novo_rotulo_botao_escuro_sem_contorno_e_rect_painel_simetrico() -> void:
-	var l: Label = autofree(UiHelpers.novo_rotulo_botao("Play", 32))
+	var l: Label = autofree(UiHelpers.novo_rotulo_botao("Play", UiHelpers.TAMANHO_TEXTO))
 	assert_eq(l.get_theme_color("font_color"), UiHelpers.COR_ROTULO_BOTAO)
 	assert_eq(l.get_theme_constant("outline_size"), 0)
 	assert_eq(l.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
@@ -108,9 +115,9 @@ func test_novo_rotulo_botao_escuro_sem_contorno_e_rect_painel_simetrico() -> voi
 
 
 func test_novo_label_alinhamento_explicito_das_opcoes() -> void:
-	var esq: Label = autofree(UiHelpers.novo_label("Music", 16, 1, HORIZONTAL_ALIGNMENT_LEFT))
-	var dir: Label = autofree(UiHelpers.novo_label("", 16, 1, HORIZONTAL_ALIGNMENT_RIGHT))
+	var esq: Label = autofree(UiHelpers.novo_label("Music", UiHelpers.FONTE_NATIVO, 1, HORIZONTAL_ALIGNMENT_LEFT))
+	var dir: Label = autofree(UiHelpers.novo_label("", UiHelpers.FONTE_NATIVO, 1, HORIZONTAL_ALIGNMENT_RIGHT))
 	assert_eq(esq.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT)
 	assert_eq(dir.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
-	assert_eq(esq.get_theme_font_size("font_size"), 16)
+	assert_eq(esq.get_theme_font_size("font_size"), 27)
 	assert_eq(esq.get_theme_constant("outline_size"), 1)

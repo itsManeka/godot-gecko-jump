@@ -1,17 +1,17 @@
 class_name RankingTelaConstantes
 extends RefCounted
 ## Constantes da tela de ranking, sem cena. Os valores de texto e de largura saem da medicao com FontFile.get_string_size
-## sobre res://fonts/m5x7.ttf (test/test_ranking_medicao_glifo.gd); os de geometria vem do handoff de ranking (secoes
-## 4.1, 4.3 e 4.4).
-## Medidas (px, 32 px / 64 px): `#` 12/24, `+` 12/24, `.` 4/8, `:` 4/8; digitos, maiusculas e minusculas comuns 12/24,
-## `M` `W` `m` `w` 16/32; `> Semana` 94/188; `#1000` 60/120; `Carregando...` 128/256; `Servidor com problema` 236/472;
-## `Proximo envio: 23:59` 210/420; `Sem recorde, sem pressa.` 268/536 (maior literal, 24 caracteres); 8 `W` 128, 9 `W` 144,
-## 11 `W` 176 (apelido de 11 caracteres com glifo largo estoura 140; 8 `W` + `...` = 140 exato).
+## sobre res://fonts/Jersey15-Regular.ttf (test/test_ranking_medicao_glifo.gd); os de geometria vem do handoff de
+## ranking (secoes 4.1, 4.3 e 4.4).
+## Medidas na Jersey 15 (px, 27 px / 54 px): `#` 17/34, `W` e `m` 17/34, `i` 5/10, `...` 15/30; `> Semana` 96/192;
+## `#1000` 57/114; `Carregando...` 131/262; `Servidor com problema` 231/462; `Proximo envio: 23:59` 202/404;
+## `Sem recorde, sem pressa.` 261/522 (maior literal, 24 caracteres); `Ultima pontuacao: 9999` 232; 7 `W` + `...` = 134,
+## 8 `W` + `...` = 151, 11 `W` = 187 (apelido de 11 caracteres com glifo largo estoura 140; 7 `W` + `...` cabe).
 
-## Prefixo da posicao (`#137`). A m5x7 tem o `#` (has_char true, 12 px em 32 px); sem ele seria "No".
+## Prefixo da posicao (`#137`). A Jersey tem o `#` (has_char true, 17 px em 27 px); sem ele seria "No".
 const PREFIXO_POSICAO: String = "#"
 
-## Escopo `Geral|Semana|Hoje`: `> Semana` mede 94 px em 32 px (medido), acima de 80 px: vale a contingencia 4.4, 100 px por
+## Escopo `Geral|Semana|Hoje`: `> Semana` mede 96 px em 27 px (medido), acima de 80 px: vale a contingencia 4.4, 100 px por
 ## botao e folga 6 (3 x 100 + 2 x 6 = 312). Sem a contingencia seriam 96 e 12.
 const LARGURA_ESCOPO: float = 100.0
 const FOLGA_ESCOPO: float = 6.0

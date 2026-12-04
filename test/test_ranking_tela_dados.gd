@@ -177,19 +177,22 @@ func test_apelido_de_11_inteiro_12_corta_vazio_jogador() -> void:
 	assert_eq(RankingTelaDados.formatar_apelido("   "), "Jogador", "so espacos")
 
 
-func test_apelido_por_pixel_na_coluna_de_140() -> void:
-	var fonte := load("res://fonts/m5x7.ttf") as Font
+# C1516 [mutacao]: strings esperadas recalculadas por medicao na Jersey 15 em 27 px (nao as "WWWWWWWW" da m5x7):
+# `W` 17 px e `...` 15 px, entao 7 `W` + `...` = 134 px cabe nos 140 e 8 `W` + `...` = 151 px nao cabe.
+func test_c1516_apelido_por_pixel_na_coluna_de_140_com_a_jersey() -> void:
+	var fonte := load("res://fonts/Jersey15-Regular.ttf") as Font
+	var tamanho := UiHelpers.TAMANHO_TEXTO
 	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
-	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijk", fonte, 32, larg), "abcdefghijk", "132 px fica inteiro")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "11 W cortam em 8 W")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "12 W cortam em 8 W")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "10 W (160 px) encurtam o prefixo")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, 32, 100.0), "WWWWW...", "largura menor encurta mais")
-	var misto := RankingTelaDados.formatar_apelido_px("WWWWWmmabcd", fonte, 32, larg)
-	assert_true(fonte.get_string_size(misto, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x <= larg, "misto nunca passa de 140 px")
-	assert_eq(misto, "WWWWWmma...", "misto largo: 8 caracteres + reticencias (136 px)")
-	assert_eq(RankingTelaDados.formatar_apelido_px("", fonte, 32, larg), "Jogador", "vazio")
-	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, 32, larg), "abcdefgh...", "regra de caracteres antes")
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijk", fonte, tamanho, larg), "abcdefghijk", "114 px fica inteiro")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "11 W cortam em 7 W")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "12 W cortam em 7 W")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "10 W (170 px) encurtam o prefixo")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, 100.0), "WWWWW...", "largura menor encurta mais")
+	var misto := RankingTelaDados.formatar_apelido_px("WWWWWmmabcd", fonte, tamanho, larg)
+	assert_true(fonte.get_string_size(misto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x <= larg, "misto nunca passa de 140 px")
+	assert_eq(misto, "WWWWWmm...", "misto largo: 7 caracteres + reticencias (134 px; com 'a' seriam 146 px)")
+	assert_eq(RankingTelaDados.formatar_apelido_px("", fonte, tamanho, larg), "Jogador", "vazio")
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, tamanho, larg), "abcdefgh...", "regra de caracteres antes")
 
 
 func _lista_com_apelido(apelido: String) -> ChumGamesClient.Result:
@@ -201,11 +204,11 @@ func _lista_com_apelido(apelido: String) -> ChumGamesClient.Result:
 
 # Cada entrada passa pelo item do servidor (`linhas`) e por `formatar_apelido_px`: os dois pontos de uso do filtro.
 func _confere_filtro(entrada: String, esperado: String, rotulo: String) -> void:
-	var fonte := load("res://fonts/m5x7.ttf") as Font
+	var fonte := load("res://fonts/Jersey15-Regular.ttf") as Font
 	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
 	var linhas := RankingTelaDados.linhas(_lista_com_apelido(entrada), _sem_posicao())
 	assert_eq(linhas[0]["apelido"], esperado, "%s: linha montada do item do servidor" % rotulo)
-	assert_eq(RankingTelaDados.formatar_apelido_px(entrada, fonte, 32, larg), esperado, "%s: formatar_apelido_px" % rotulo)
+	assert_eq(RankingTelaDados.formatar_apelido_px(entrada, fonte, UiHelpers.TAMANHO_TEXTO, larg), esperado, "%s: formatar_apelido_px" % rotulo)
 	assert_eq(RankingTelaDados.formatar_apelido(entrada), esperado, "%s: formatar_apelido" % rotulo)
 
 

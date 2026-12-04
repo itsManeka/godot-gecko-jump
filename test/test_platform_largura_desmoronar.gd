@@ -115,7 +115,7 @@ func test_icone_de_power_up_fica_acima_do_topo_visual_da_plataforma() -> void:
 	p.definir_power_up(&"camaleao")
 	add_child_autofree(p)
 	assert_eq(p.topo_visual(), CORPO_Y, "topo do visual = topo do NinePatchRect na cena (-16, conta de mesa)")
-	var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.TAMANHO_PX / 2.0
+	var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
 	assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x")
 	assert_almost_eq(base_icone, CORPO_Y - 4.0, 0.001, "base do icone ICONE_FOLGA acima do topo (-16 - 4)")
 	assert_lt(base_icone, CORPO_Y, "icone nao afunda no corpo visual da plataforma")

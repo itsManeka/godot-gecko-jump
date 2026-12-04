@@ -88,7 +88,7 @@ func test_c352_contorno_do_placar_permanece_2px_a_32px() -> void:
 	for nome in ["Last", "Best"]:
 		var l := _no(nome)
 		assert_eq(l.get_theme_constant("outline_size"), 2, "%s outline 2 px" % nome)
-		assert_eq(l.get_theme_font_size("font_size"), 32, "%s fonte 32 px" % nome)
+		assert_eq(l.get_theme_font_size("font_size"), UiHelpers.TAMANHO_TEXTO, "%s fonte 27 px" % nome)
 
 
 # C353: a faixa nao intercepta toque e nao encosta no Play nem no botao Opcoes.

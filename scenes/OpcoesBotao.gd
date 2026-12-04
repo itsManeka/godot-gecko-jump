@@ -15,7 +15,7 @@ signal foco_por_tecla
 # `ui_down` com foco levou ao proximo botao da ordem (Ranking); a Stage faz `ranking.focar(true)`.
 signal foco_adiante
 
-const FONTE: Font = preload("res://fonts/m5x7.ttf")
+const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1
