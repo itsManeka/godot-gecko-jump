@@ -304,7 +304,7 @@ func _achados_flat(raiz: Node) -> Array[String]:
 # C1123: conteudo <= 224 com a Jersey medida por get_string_size; fundo = COR_FUNDO_TELA
 func test_c1123_conteudo_da_pausa_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
 	var o := _novo_zen(PEQUENA)
-	assert_eq(o._fundo.color, UiHelpers.COR_FUNDO_TELA, "C1123: fundo usa COR_FUNDO_TELA")
+	assert_eq(o._fundo.color, UiHelpers.COR_VEU, "C1123: fundo usa COR_VEU (veu 0.7 do yaml)")
 	var titulo := UiHelpers.FONTE.get_string_size(PauseOverlay.TEXTO_TITULO, HORIZONTAL_ALIGNMENT_LEFT, -1, PauseOverlay.TAMANHO_TITULO).x
 	assert_lte(titulo, 224.0, "C1123: titulo cabe em 224")
 	for b in [PauseOverlay.Botao.CONTINUAR, PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.SAIR]:

@@ -174,7 +174,7 @@ func test_f472_faixa_de_fundo_atras_dos_textos_de_cada_bloco() -> void:
 		assert_eq(faixas.size(), 1, "uma faixa por bloco")
 		assert_eq(labels.size(), 2, "pula e segura: anda")
 		var faixa := faixas[0] as ColorRect
-		assert_eq(faixa.color, UiHelpers.COR_FUNDO_OVERLAY, "faixa usa a cor do fundo do overlay")
+		assert_eq(faixa.color, UiHelpers.COR_FAIXA, "faixa usa COR_FAIXA (preto 0.6, nao o veu)")
 		assert_eq(faixa.mouse_filter, Control.MOUSE_FILTER_IGNORE, "faixa nao recebe mouse")
 		assert_eq(faixa.get_index(), 0, "faixa fica atras dos textos")
 		for l in labels:

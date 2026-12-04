@@ -15,7 +15,7 @@ const FONT_SIZE: int = UiHelpers.TAMANHO_TEXTO
 const TEXTURA_SETA: Texture2D = preload("res://assets/touchhint-seta.png")
 const TEXTURA_LINHA: Texture2D = preload("res://assets/touchhint-linha.png")
 # Faixa atras dos textos de cada bloco (legibilidade sobre as plataformas): mesma cor da faixa do placar
-const COR_FAIXA: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FAIXA: Color = UiHelpers.COR_FAIXA
 const OUTLINE_SIZE: int = 2
 
 # Textos por modo de toque (issue #47). Cada bloco tem 2 linhas e precisa caber em 152 px (lateral) / 332 px (centro).

@@ -3,7 +3,7 @@ extends CanvasLayer
 
 # Dialogo de apelido do ranking online (handoff 6): pede 3 a 24 caracteres e salva pelo servico. Montado por codigo, no
 # molde de `ApagarDadosDialogo`: camada 14 (acima de Apagar = 13), `process_mode = ALWAYS` (roda com a arvore pausada),
-# fundo COR_FUNDO_OVERLAY, painel do kit. Texto sem acento.
+# fundo COR_VEU, painel do kit. Texto sem acento.
 # Entrada de texto: um `LineEdit` real (so ele abre o teclado do sistema), entao o `_input` do dialogo NAO consome
 # toque/clique dentro do retangulo do campo; todo o resto e consumido e o fundo nao fecha nada. Botao aciona ao soltar
 # com o dedo dentro do retangulo. Com o campo focado so Esc cancela: a letra P (acao `pause`) e o Espaco (`ui_accept`)
@@ -22,7 +22,7 @@ enum Item { CAMPO, SALVAR, CANCELAR, OK }
 
 # Acima do Apagar dados (ApagarDadosDialogo.CAMADA = 13)
 const CAMADA: int = 14
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
 # Medidas em px logicos de 360x640 (handoff 6.2), relativas ao topo do bloco (y0)
 const LARGURA: float = 360.0

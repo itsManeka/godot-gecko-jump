@@ -2,7 +2,7 @@ class_name PrivacidadeScreen
 extends CanvasLayer
 
 # Subtela Privacidade das Opcoes (handoff 8.2 e 8.3): titulo, linha de apelido, Ver politica, aviso, Apagar meus dados e
-# Voltar, num bloco de 396 px centrado na altura visivel, com fundo COR_FUNDO_TELA e painel 9-slice como as Opcoes.
+# Voltar, num bloco de 396 px centrado na altura visivel, com fundo COR_VEU e painel 9-slice como as Opcoes.
 # Montada por codigo (a Stage a instancia e injeta o layout: `aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com
 # a arvore pausada. Todo toque/clique e consumido e o fundo nao fecha nada. Botao aciona ao soltar com o dedo dentro do
 # retangulo; Esc/P (acao `pause`) = Voltar. Texto sem acento.
@@ -23,7 +23,7 @@ enum Item { APELIDO, VER_POLITICA, APAGAR, VOLTAR }
 
 # Acima das Opcoes (OptionsScreen.CAMADA = 11)
 const CAMADA: int = 12
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
 const NOMES: Array[String] = ["Definir apelido", "Ver politica", "Apagar meus dados", "Voltar"]
 const TEXTO_TITULO: String = "Privacidade"

@@ -240,7 +240,7 @@ func _criar_linha(pai: Control, y: float, textos: Array[String], destaque: bool)
 	var faixa: ColorRect = null
 	if destaque:
 		faixa = ColorRect.new()
-		faixa.color = UiHelpers.COR_FUNDO_OVERLAY
+		faixa.color = UiHelpers.COR_FAIXA
 		faixa.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		faixa.position = Vector2(0.0, y)
 		faixa.size = Vector2(RankingTelaConstantes.LARGURA_LINHA, LINHA_ALTURA)

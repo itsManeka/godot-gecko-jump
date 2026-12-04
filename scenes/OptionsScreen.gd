@@ -1,7 +1,7 @@
 class_name OptionsScreen
 extends CanvasLayer
 
-# Tela de Opcoes (handoff 10): fundo COR_FUNDO_TELA, sliders e botoes do kit, titulo "Opcoes", sliders Music e SFX e botao Voltar, num bloco
+# Tela de Opcoes (handoff 10): fundo COR_VEU, sliders e botoes do kit, titulo "Opcoes", sliders Music e SFX e botao Voltar, num bloco
 # centrado na safe area. Montada por codigo; a Stage a instancia e injeta o layout (`aplicar_layout`).
 # `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque/clique e consumido (fundo nao faz nada).
 # O toque pertence ao slider desde o pressionar na area e se mantem fora dela, com x limitado (eixo vertical ignorado).
@@ -24,7 +24,7 @@ signal privacidade
 enum Item { MUSIC, SFX, SENSIBILIDADE, TOQUE, VER_TUTORIAL, PRIVACIDADE, VOLTAR }
 enum Tipo { SLIDER, BOTAO }
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 # Acima do overlay de pausa (PauseOverlay.CAMADA = 10)
 const CAMADA: int = 11
 

@@ -19,7 +19,7 @@ signal voltar
 enum Variante { TOQUE, TECLADO }
 enum Modo { PARTIDA, REABERTURA }
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FUNDO: Color = UiHelpers.COR_FAIXA
 # Entre a dica (0) e o botao de pausa (2) na partida; acima de Opcoes (11) na reabertura
 const CAMADA_PARTIDA: int = 1
 const CAMADA_REABERTURA: int = 12

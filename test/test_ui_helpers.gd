@@ -82,7 +82,32 @@ func test_estilo_raio_explicito_para_pausa_e_opcoes_botao() -> void:
 func test_c1109_estilo_e_estilo_opcoes_seguem_stylebox_flat_e_overlay_mantem_valor() -> void:
 	assert_true(UiHelpers.estilo(COR_BOTAO, 1, PRETO, 0) is StyleBoxFlat, "estilo")
 	assert_true(UiHelpers.estilo_opcoes(COR_BOTAO, 1, PRETO, COR_BOTAO) is StyleBoxFlat, "estilo_opcoes")
-	assert_eq(UiHelpers.COR_FUNDO_OVERLAY, Color(0.0, 0.0, 0.0, 0.6), "COR_FUNDO_OVERLAY")
+	assert_eq(UiHelpers.COR_FAIXA, Color(0.0, 0.0, 0.0, 0.6), "COR_FAIXA mantem preto 0.6")
+
+
+# C1536 [mutacao]: veu #052018 a 0.7 nos seis overlays (Apagar dados, Apelido, Derrota, Pausa, Opcoes, Privacidade);
+# cada assert le a cor da instancia montada (o `_fundo` do overlay, criado no `_ready`).
+func test_c1536_veu_052018_a_07_nos_seis_overlays() -> void:
+	var veu := Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.7)
+	var apagar: ApagarDadosDialogo = add_child_autofree(ApagarDadosDialogo.new())
+	assert_eq(apagar._fundo.color, veu, "C1536: Apagar dados com veu #052018 a 0.7")
+	var apelido: ApelidoDialogo = add_child_autofree(ApelidoDialogo.new())
+	assert_eq(apelido._fundo.color, veu, "C1536: Apelido com veu #052018 a 0.7")
+	var derrota: DerrotaOverlay = add_child_autofree(DerrotaOverlay.new())
+	assert_eq(derrota._fundo.color, veu, "C1536: Derrota com veu #052018 a 0.7")
+	var pausa: PauseOverlay = add_child_autofree(PauseOverlay.new())
+	assert_eq(pausa._fundo.color, veu, "C1536: Pausa com veu #052018 a 0.7")
+	var opcoes: OptionsScreen = add_child_autofree(OptionsScreen.new())
+	assert_eq(opcoes._fundo.color, veu, "C1536: Opcoes com veu #052018 a 0.7")
+	var privacidade: PrivacidadeScreen = add_child_autofree(PrivacidadeScreen.new())
+	assert_eq(privacidade._fundo.color, veu, "C1536: Privacidade com veu #052018 a 0.7")
+	assert_eq(UiHelpers.COR_VEU, veu, "C1536: constante COR_VEU = #052018 a 0.7")
+
+
+# C1537 [mutacao]: COR_FAIXA (TouchHint, RankingLista, faixa do placar, tutorial) mantem o preto 0.6; faixa a 0.7 reprova
+func test_c1537_cor_faixa_mantem_preto_06_e_nao_e_o_veu() -> void:
+	assert_eq(UiHelpers.COR_FAIXA, Color(0.0, 0.0, 0.0, 0.6), "C1537: COR_FAIXA = preto 0.6 (valor atual)")
+	assert_ne(UiHelpers.COR_FAIXA, UiHelpers.COR_VEU, "C1537: faixa nao e o veu")
 
 
 func test_c1110_cor_fundo_tela_e_ink_contorno_a_70_por_cento() -> void:

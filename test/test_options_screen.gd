@@ -577,7 +577,7 @@ func test_c1523_trilho_e_cheio_esticados_a_296x12_puxador_24x32_e_clique_do_smok
 func test_c1123_conteudo_das_opcoes_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
 	var o := _nova()
-	assert_eq(o._fundo.color, UiHelpers.COR_FUNDO_TELA, "C1123: fundo usa COR_FUNDO_TELA")
+	assert_eq(o._fundo.color, UiHelpers.COR_VEU, "C1123: fundo usa COR_VEU (veu 0.7 do yaml)")
 	var titulo := UiHelpers.FONTE.get_string_size(OptionsScreen.TEXTO_TITULO, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TITULO).x
 	assert_lte(titulo, 224.0, "C1123: titulo cabe em 224")
 	var textos: Array[String] = ["100%", "mudo"]

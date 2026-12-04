@@ -1,7 +1,7 @@
 class_name PauseOverlay
 extends CanvasLayer
 
-# Overlay de pausa (handoff 9): fundo COR_FUNDO_TELA, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco
+# Overlay de pausa (handoff 9): fundo COR_VEU, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco
 # de 236 px centrado na safe area; f527 T6 (D5): com a regra do modo permitindo saida o bloco cresce para 316 px e
 # ganha o botao `Sair`; f665 T2: `Reiniciar` (entre Continuar e Opcoes) leva o bloco a 396 px com os 4 (mesmo estilo
 # 224x64 e espaco de 16 px; botao oculto nao ocupa lugar, foco, toque nem aciona). O painel (UiHelpers.rect_painel) envolve o
@@ -22,7 +22,7 @@ signal reiniciar
 
 enum Botao { CONTINUAR, REINICIAR, OPCOES, SAIR }
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
 # Medidas em px logicos (handoff 9.2); f665 T2: a altura do bloco deriva da quantidade de botoes visiveis
 # (titulo + n x botao + (n - 1) x espaco: 236 com 2, 316 com 3, 396 com 4)

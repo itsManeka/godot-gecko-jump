@@ -2,7 +2,7 @@ class_name ApagarDadosDialogo
 extends CanvasLayer
 
 # Dialogo de apagar os dados do ranking, em 2 passos (handoff 8.4 e 8.5): pergunta -> confirmacao -> pedido ao servico.
-# Overlay modal (camada 13, `process_mode = ALWAYS`, fundo COR_FUNDO_OVERLAY); todo toque/clique e consumido e o fundo
+# Overlay modal (camada 13, `process_mode = ALWAYS`, fundo COR_VEU); todo toque/clique e consumido e o fundo
 # nao fecha nada. Botao aciona ao soltar com o dedo dentro do retangulo; Esc/P (acao `pause`) = Cancelar (ou `OK` no
 # sucesso). Texto sem acento. Nenhum retangulo muda entre passos e estados: so o texto e o rotulo trocam.
 # O foco inicial e sempre o Cancelar (o destrutivo nunca nasce focado) em todo passo e estado; no sucesso, sem Cancelar,
@@ -19,7 +19,7 @@ enum Item { PRIMARIO, CANCELAR }
 
 # Acima da subtela Privacidade (PrivacidadeScreen.CAMADA = 12)
 const CAMADA: int = 13
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
 # Medidas em px logicos de 360x640 (handoff 8.4), relativas ao topo do bloco (y0)
 const LARGURA: float = 360.0

@@ -14,7 +14,7 @@ signal menu
 
 enum Botao { JOGAR_DE_NOVO, VER_RANKING, MENU }
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
 # Medidas em px logicos (handoff 7.3): conteudo de 296 px, 12 px entre blocos
 const LARGURA: float = 360.0

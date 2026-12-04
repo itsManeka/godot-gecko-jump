@@ -10,10 +10,12 @@ const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
 const RAIO_BOTAO: int = 8
-## Fundo translucido compartilhado: overlay de pausa, faixa do placar e faixa da dica de toque.
-const COR_FUNDO_OVERLAY: Color = Color(0.0, 0.0, 0.0, 0.6)
+## Veu dos seis overlays com `veu 0.7` no yaml da esteira (Apagar dados, Apelido, Derrota, Pausa, Opcoes, Privacidade): ink_contorno #052018 a 70%.
+const COR_VEU: Color = Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.7)
+## Faixa translucida preta, nao e veu: dica de toque, linha de destaque do ranking e fundo do tutorial.
+const COR_FAIXA: Color = Color(0.0, 0.0, 0.0, 0.6)
 
-## Fundo das telas de pausa e opcoes: ink_contorno #052018 a 70% (direcao de arte 5.2). COR_FUNDO_OVERLAY nao muda.
+## Fundo de tela cheia de Modos e Ranking: ink_contorno #052018 a 70%.
 const COR_FUNDO_TELA: Color = Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.7)
 
 ## Kit de UI em pixel art (assets/ui): tamanho dos slots de cada peca, em px logicos.
