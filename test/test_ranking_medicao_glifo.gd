@@ -9,9 +9,9 @@ const LIMITE_PREFIXO_ESCOPO_PX: float = 80.0
 const APELIDOS_PIOR_CASO: Array[String] = ["WWWWWWWWWWW", "abcdefghijk"]
 ## Literais das secoes 4 e 5 do handoff que a tela mostra em mensagem, linha ou botao (fonte de texto, 27 px).
 const MENSAGENS_LITERAIS: Array[String] = [
-	"#1000", "Carregando...", "Servidor com problema", "Proximo envio: 23:59", "Proximo envio: amanha",
-	"Sem conexao", "Confira sua internet.", "Tente em instantes.", "Ninguem pontuou ainda", "Seja o primeiro!",
-	"Zen nao tem ranking", "Sem recorde, sem pressa.", "Sem posicao ainda", "Ja enviado hoje", "Tentar de novo",
+	"#1000", "Carregando...", "Servidor com problema", "Próximo envio: 23:59", "Próximo envio: amanhã",
+	"Sem conexão", "Confira sua internet.", "Tente em instantes.", "Ninguém pontuou ainda", "Seja o primeiro!",
+	"Zen nao tem ranking", "Sem recorde, sem pressa.", "Sem posicao ainda", "Já enviado hoje", "Tentar de novo",
 ]
 const GLIFOS_MEDIDOS: Array[String] = ["#", "+", "."]
 

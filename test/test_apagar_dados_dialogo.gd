@@ -173,7 +173,7 @@ func test_c1274_sem_conexao_e_erro_de_servidor_mostram_nada_foi_apagado_com_canc
 	var d := _novo(rede)
 	await _apagar_mesmo(d)
 	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.SEM_CONEXAO, "C1274: SEM_CONEXAO -> estado Sem conexao")
-	assert_eq(d.texto_linha1(), "Sem conexao", "C1274: linha 1 sem conexao")
+	assert_eq(d.texto_linha1(), "Sem conexão", "C1274: linha 1 sem conexao")
 	assert_eq(d.texto_linha2(), "Nada foi apagado.", "C1274: linha 2 sem conexao")
 	assert_eq(d.texto_primario(), "Tentar de novo", "C1274: primario sem conexao")
 	assert_true(d.item_habilitado(ApagarDadosDialogo.Item.CANCELAR), "C1274: Cancelar habilitado sem conexao")
@@ -226,7 +226,7 @@ func test_c1277_desligado_recebido_mesmo_assim_mostra_sem_conexao() -> void:
 	var d := _novo(duplo)
 	await _apagar_mesmo(d)
 	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.SEM_CONEXAO, "C1277: DESLIGADO -> Sem conexao")
-	assert_eq(d.texto_linha1(), "Sem conexao", "C1277: linha 1 do DESLIGADO")
+	assert_eq(d.texto_linha1(), "Sem conexão", "C1277: linha 1 do DESLIGADO")
 
 
 func test_servico_sem_apagar_meus_dados_vira_servidor_com_problema_sem_erro_de_engine() -> void:

@@ -236,7 +236,7 @@ func _textos(estado: int) -> Array[String]:
 		Estado.SUCESSO:
 			return ["Dados apagados.", LINHA_RECORDE, "OK"]
 		Estado.SEM_CONEXAO:
-			return ["Sem conexao", LINHA_NADA_APAGADO, "Tentar de novo"]
+			return ["Sem conexão", LINHA_NADA_APAGADO, "Tentar de novo"]
 		Estado.ERRO_SERVIDOR:
 			return ["Servidor com problema", LINHA_NADA_APAGADO, "Tentar de novo"]
 	return ["Apagar dados do ranking?", LINHA_RECORDE, "Continuar"]

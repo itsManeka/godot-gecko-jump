@@ -25,7 +25,7 @@ const ALTURA: float = MenuLayout.OPCOES_TAMANHO.y
 const TOPO: float = MenuLayout.Y_OPCOES
 const LARGURA_TELA: float = 360.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const TEXTO: String = "Opcoes"
+const TEXTO: String = "Opções"
 
 var _rect: Rect2 = MenuLayout.opcoes(Vector2(LARGURA_TELA, 640.0), Rect2(0.0, 0.0, LARGURA_TELA, 640.0))
 var _moldura: Panel

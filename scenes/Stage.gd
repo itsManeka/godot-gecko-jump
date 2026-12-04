@@ -15,7 +15,7 @@ const POINTS_HEIGHT: float = 60.0
 # f528 T6 (D3): Play desabilitado com o texto do dia ("Ja jogado hoje", sem contagem regressiva), no estilo
 # existente de Play desabilitado. O texto do dia usa a fonte 27 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
 # (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
-const TEXTO_DIA_JA_JOGADO: String = "Ja jogado hoje"
+const TEXTO_DIA_JA_JOGADO: String = "Já jogado hoje"
 const TAMANHO_TEXTO_DIA: int = UiHelpers.TAMANHO_TEXTO
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA

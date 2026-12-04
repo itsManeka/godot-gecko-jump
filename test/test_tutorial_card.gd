@@ -227,10 +227,10 @@ func test_c522_toda_linha_com_o_nome_cabe_em_296_px_e_o_fundo_segue_em_360x640()
 func test_c523_b_nao_mostra_zonas_invisiveis_e_a_mantem_sensibilidade() -> void:
 	var a := TutorialCard.linhas_controle_toque(TouchMode.Modo.A)
 	var b := TutorialCard.linhas_controle_toque(TouchMode.Modo.B)
-	assert_eq(a, ["Toque: Flick", "Arraste anda, flick pula", "Sensibilidade: Opcoes"] as Array[String], "linhas do A")
+	assert_eq(a, ["Toque: Flick", "Arraste anda, flick pula", "Sensibilidade: Opções"] as Array[String], "linhas do A")
 	assert_eq(b, ["Toque: Joy invisivel", "Esquerda segura: anda", "Direita toca: pula"] as Array[String], "linhas do B")
 	assert_false(b.has("Zonas invisiveis"), "B sem 'Zonas invisiveis'")
-	assert_true(a.has("Sensibilidade: Opcoes"), "A mantem a Sensibilidade")
+	assert_true(a.has("Sensibilidade: Opções"), "A mantem a Sensibilidade")
 
 
 func test_c528_modo_fora_da_faixa_cai_no_rotulo_do_padrao_no_card() -> void:

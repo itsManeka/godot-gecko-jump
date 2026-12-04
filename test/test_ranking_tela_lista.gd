@@ -171,7 +171,7 @@ func test_c1360_jogador_no_top_tem_faixa_e_fora_tem_rodape() -> void:
 	await _abrir(no_top)
 	var linha: Array[String] = no_top.textos_linha(4)
 	assert_eq(linha[0], "+", "marcador + na linha do jogador no top")
-	assert_eq(linha.slice(1), ["#5", "Voce", "4.960"] as Array[String], "posicao, Voce e pontos do jogador no top")
+	assert_eq(linha.slice(1), ["#5", "Você", "4.960"] as Array[String], "posicao, Voce e pontos do jogador no top")
 	assert_eq(no_top.textos_linha(3)[0], "", "linha vizinha sem marcador")
 	assert_eq(no_top.textos_linha(3)[2], "Jog4", "linha vizinha com o apelido")
 	assert_eq(no_top.faixas_na_lista(), 1, "uma faixa de destaque na lista")
@@ -181,11 +181,11 @@ func test_c1360_jogador_no_top_tem_faixa_e_fora_tem_rodape() -> void:
 	var fora := _nova(_duplo(_lista(20), _meu(137, 1240)))
 	await _abrir(fora)
 	assert_true(fora.rodape_visivel(), "fora do top ha rodape")
-	assert_eq(fora.textos_rodape(), ["+", "#137", "Voce", "1.240"] as Array[String], "rodape + #137 Voce 1.240")
+	assert_eq(fora.textos_rodape(), ["+", "#137", "Você", "1.240"] as Array[String], "rodape + #137 Voce 1.240")
 	assert_true(fora.rodape_tem_faixa(), "rodape com faixa")
 	assert_eq(fora.faixas_na_lista(), 0, "sem faixa na lista")
 	for i in fora.total_linhas():
-		assert_ne(fora.textos_linha(i)[2], "Voce", "nenhuma linha da lista e o jogador (linha %d)" % i)
+		assert_ne(fora.textos_linha(i)[2], "Você", "nenhuma linha da lista e o jogador (linha %d)" % i)
 
 
 func test_c1361_sem_posicao_mostra_o_aviso_sem_marcador_nem_faixa() -> void:
@@ -204,8 +204,8 @@ func test_c1362_diario_ja_enviado_encurta_a_lista_e_so_aparece_na_lista() -> voi
 	var com := _nova(_duplo(_lista(20), _meu(137, 1240)), 640.0, 0.0, true)
 	await _abrir(com, "diario")
 	assert_true(com.aviso_5_8_visivel(), "aviso 5.8 visivel com a lista")
-	assert_eq(com.texto_mensagem_1(), "Ja enviado hoje", "linha 1 do 5.8")
-	var re := RegEx.create_from_string("^Proximo envio: [0-9][0-9]:[0-9][0-9]$")
+	assert_eq(com.texto_mensagem_1(), "Já enviado hoje", "linha 1 do 5.8")
+	var re := RegEx.create_from_string("^Próximo envio: [0-9][0-9]:[0-9][0-9]$")
 	assert_not_null(re.search(com.texto_mensagem_2()), "linha 2 do 5.8 em HH:MM: %s" % com.texto_mensagem_2())
 	assert_eq(com.rect_area_lista(), Rect2(24, 308, 312, 204), "lista em (24, 308) com L-80 (com rodape)")
 	assert_eq(com.linhas_inteiras_visiveis(), 6, "6 linhas com rodape em 360x640")
@@ -225,7 +225,7 @@ func test_c1362_diario_ja_enviado_encurta_a_lista_e_so_aparece_na_lista() -> voi
 	var offline := _nova(_duplo(_falha("OFFLINE"), null), 640.0, 0.0, true)
 	await _abrir(offline, "diario")
 	assert_false(offline.aviso_5_8_visivel(), "5.3 oculta a faixa 5.8")
-	assert_eq(offline.texto_mensagem_1(), "Sem conexao", "5.3 prevalece")
+	assert_eq(offline.texto_mensagem_1(), "Sem conexão", "5.3 prevalece")
 	var erro := _nova(_duplo(_falha("SERVER_ERROR"), null), 640.0, 0.0, true)
 	await _abrir(erro, "diario")
 	assert_false(erro.aviso_5_8_visivel(), "5.4 oculta a faixa 5.8")

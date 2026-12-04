@@ -417,7 +417,7 @@ func _linhas_mensagem() -> Array[String]:
 		Estado.INVALIDO:
 			return ["Apelido invalido.", "Use letras e numeros."]
 		Estado.SEM_CONEXAO:
-			return ["Sem conexao.", "Conecte e salve de novo."]
+			return ["Sem conexão.","Conecte e salve de novo."]
 		Estado.ERRO_SERVIDOR:
 			return ["Servidor com problema", "Tente em instantes."]
 	return [RankingApelido.texto_estado(RankingApelido.estado_local(_texto_campo(), _atual)), ""]

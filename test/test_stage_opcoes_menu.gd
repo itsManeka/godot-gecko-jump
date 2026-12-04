@@ -231,7 +231,7 @@ func test_ui_down_leva_o_foco_para_opcoes_e_ui_accept_abre_a_tela() -> void:
 	var consumido: bool = stage.opcoes_botao.tratar_evento(_acao("ui_down"))
 	assert_true(consumido, "ui_down do Play consumido pelo Opcoes")
 	assert_true(stage.opcoes_botao.tem_foco(), "foco em Opcoes")
-	assert_eq(stage.opcoes_botao.texto(), "> Opcoes", "marcador > no botao")
+	assert_eq(stage.opcoes_botao.texto(), "> Opções", "marcador > no botao")
 	assert_false(stage.options_screen.esta_aberta(), "ainda nao abriu")
 	stage.opcoes_botao.tratar_evento(_acao("ui_accept"))
 	assert_true(stage.options_screen.esta_aberta(), "ui_accept abre a tela")

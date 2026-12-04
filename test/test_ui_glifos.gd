@@ -77,6 +77,23 @@ func test_c1100_todo_caractere_dos_literais_de_ui_existe_na_jersey() -> void:
 	assert_eq(ausentes.size(), 0, "caracteres de UI ausentes na Jersey: %s" % ", ".join(ausentes))
 
 
+# C1533 [mutacao]: nenhuma palavra da lista fechada aparece sem acento em literal visivel de scenes/, scripts/ e Stage.tscn.
+func test_c1533_palavras_da_lista_fechada_nao_aparecem_sem_acento_em_literal_visivel() -> void:
+	var re_palavra := RegEx.create_from_string("\\b(Opcoes|Voce|Musica|Ultima|pontuacao|Proximo|conexao|Ninguem|Ja)\\b")
+	var arquivos: Array[String] = []
+	for pasta in PASTAS_FONTE:
+		arquivos.append_array(_arquivos(pasta))
+	assert_true(arquivos.has("res://scenes/Stage.tscn"), "C1533: a varredura inclui Stage.tscn")
+	assert_gt(arquivos.size(), 20, "C1533: a lista de arquivos varridos nao e vazia")
+	var achados: Array[String] = []
+	for caminho in arquivos:
+		for m in _re_literal.search_all(_sem_comentarios(caminho)):
+			var achou := re_palavra.search(m.get_string(1))
+			if achou != null:
+				achados.append("%s: \"%s\"" % [caminho, m.get_string(1)])
+	assert_eq(achados.size(), 0, "C1533: literais visiveis sem acento: %s" % ", ".join(achados))
+
+
 # C1101: os acentos do portugues existem na Jersey (falha = escolha de fonte do dono, nunca contornada).
 func test_c1101_acentos_do_portugues_existem_na_jersey() -> void:
 	var fonte := _fonte()

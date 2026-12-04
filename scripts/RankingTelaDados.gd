@@ -24,10 +24,10 @@ const ESCOPO_DIARIO: String = "daily"
 const ROTULO_ESCOPO_DIARIO: String = "Hoje"
 
 const TEXTO_JOGADOR: String = "Jogador"
-const TEXTO_VOCE: String = "Voce"
+const TEXTO_VOCE: String = "Você"
 const MARCA_VOCE: String = "+"
 const PREFIXO_POSICAO: String = "#"
-const PREFIXO_PROXIMO_ENVIO: String = "Proximo envio: "
+const PREFIXO_PROXIMO_ENVIO: String = "Próximo envio: "
 const SEGUNDOS_DIA: int = 86400
 const SEGUNDOS_HORA: int = 3600
 

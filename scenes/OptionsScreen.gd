@@ -31,7 +31,7 @@ const CAMADA: int = 11
 # Itens na ordem de foco e de cima para baixo; espaco acima de cada item (handoff 10.2)
 const TIPOS: Array[int] = [Tipo.SLIDER, Tipo.SLIDER, Tipo.SLIDER, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO]
 const ESPACO_ANTES: Array[float] = [16.0, 8.0, 8.0, 16.0, 8.0, 8.0, 8.0]
-const NOMES: Array[String] = ["Music", "SFX", "Sensibilidade", "Toque", "Ver tutorial", "Privacidade", "Voltar"]
+const NOMES: Array[String] = ["Música", "Efeitos", "Sensibilidade", "Toque", "Ver tutorial", "Privacidade", "Voltar"]
 
 # Medidas em px logicos de 360x640 (2x do handoff 10.2)
 const LARGURA: float = 360.0
@@ -55,7 +55,7 @@ const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TITULO: int = 4
 const CONTORNO_TEXTO: int = 2
 
-const TEXTO_TITULO: String = "Opcoes"
+const TEXTO_TITULO: String = "Opções"
 
 var _fundo: ColorRect
 var _painel: Panel

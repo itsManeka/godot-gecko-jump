@@ -25,10 +25,10 @@ const TEXTOS: Dictionary = {
 	Estado.OCULTO: ["", ""],
 	Estado.ENVIANDO: ["Enviando...", "Pode jogar de novo."],
 	Estado.ENVIADO: [TEXTO_ENVIADO, TEXTO_RECORDE_ENVIADO],
-	Estado.NA_FILA: ["Sem conexao", "Envio ao reconectar."],
+	Estado.NA_FILA: ["Sem conexão", "Envio ao reconectar."],
 	Estado.DESCARTADO: ["Nao enviado", "Pontos salvos so aqui."],
 	Estado.SEM_RECORDE: ["Nao foi recorde hoje", "Nada a enviar."],
-	Estado.DIARIO_JA_ENVIADO: ["Ja enviado hoje", "Proximo envio: amanha"],
+	Estado.DIARIO_JA_ENVIADO: ["Já enviado hoje", "Próximo envio: amanhã"],
 }
 
 

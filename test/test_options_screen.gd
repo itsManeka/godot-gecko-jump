@@ -592,6 +592,20 @@ func test_c1123_conteudo_das_opcoes_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> 
 		assert_lte((r as Rect2).size.x, 224.0, "C1123: botao com no maximo 224 de largura")
 
 
+# C1534 [mutacao]: o nome visivel dos sliders e "Música" e "Efeitos"; o bus de audio segue chamado SFX/Music.
+func test_c1534_sliders_mostram_musica_e_efeitos_e_os_buses_seguem_music_e_sfx() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var o := _nova()
+	assert_eq(OptionsScreen.NOMES[OptionsScreen.Item.MUSIC], "Música", "C1534: nome visivel do slider de musica")
+	assert_eq(OptionsScreen.NOMES[OptionsScreen.Item.SFX], "Efeitos", "C1534: nome visivel do slider de efeitos")
+	assert_true((o._nomes[OptionsScreen.Item.MUSIC] as Label).text.ends_with("Música"), "C1534: rotulo desenhado do 1o slider e Música")
+	assert_true((o._nomes[OptionsScreen.Item.SFX] as Label).text.ends_with("Efeitos"), "C1534: rotulo desenhado do 2o slider e Efeitos")
+	assert_gte(AudioServer.get_bus_index("SFX"), 0, "C1534: o bus SFX permanece")
+	assert_gte(AudioServer.get_bus_index("Music"), 0, "C1534: o bus Music permanece")
+	Global.set_volume_sfx(0.5, false)
+	assert_almost_eq(_db("SFX"), -6.02, 0.01, "C1534: o slider de Efeitos continua atuando no bus SFX")
+
+
 func test_c1121b_painel_das_opcoes_texturizado_envolve_o_bloco_com_as_margens_9_slice() -> void:
 	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
 		Global.set_touch_mode(modo, false)

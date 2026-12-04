@@ -523,7 +523,7 @@ func test_c1149_arrays_indexados_pelo_enum_alinhados() -> void:
 	assert_eq(PauseOverlay.Botao.CONTINUAR, 0, "C1149: CONTINUAR primeiro")
 	assert_eq(PauseOverlay.Botao.REINICIAR, 1, "C1149: REINICIAR entre CONTINUAR e OPCOES")
 	assert_eq(PauseOverlay.Botao.OPCOES, 2, "C1149: OPCOES depois de REINICIAR")
-	var esperados: Array[String] = ["Continuar", "Reiniciar", "Opcoes", "Sair"]
+	var esperados: Array[String] = ["Continuar", "Reiniciar", "Opções", "Sair"]
 	for b in n:
 		assert_eq(PauseOverlay.TEXTOS[b], esperados[b], "C1149: texto do botao %d bate com o enum" % b)
 		var com_foco: bool = o.foco_atual() == b

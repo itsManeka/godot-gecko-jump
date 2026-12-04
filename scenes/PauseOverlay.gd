@@ -40,7 +40,7 @@ const CONTORNO_TITULO: int = 4
 const CAMADA: int = 10
 
 const TEXTO_TITULO: String = "Pausado"
-const TEXTOS: Array[String] = ["Continuar", "Reiniciar", "Opcoes", "Sair"]
+const TEXTOS: Array[String] = ["Continuar", "Reiniciar", "Opções", "Sair"]
 const TODOS: Array[int] = [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]
 
 var _fundo: ColorRect

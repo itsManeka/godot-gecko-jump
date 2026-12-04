@@ -25,7 +25,7 @@ func test_c1384_motivos_sem_envio() -> void:
 	assert_eq(_linhas(true, false, "sem_recorde", R.NAO_CHEGOU, ""), ["Nao foi recorde hoje", "Nada a enviar."] as Array[String], "sem_recorde")
 	assert_eq(
 		_linhas(true, false, "diario_ja_enviado_hoje", R.NAO_CHEGOU, "", "diario"),
-		["Ja enviado hoje", "Proximo envio: amanha"] as Array[String],
+		["Já enviado hoje", "Próximo envio: amanhã"] as Array[String],
 		"diario_ja_enviado_hoje"
 	)
 
@@ -36,7 +36,7 @@ func test_c1385_erro_por_codigo() -> void:
 	assert_eq(R.estado(true, true, "recorde_dia", S.ERROR, "HTTP_500"), R.Estado.DESCARTADO, "ERROR outro codigo deve ser Descartado")
 	assert_eq(R.estado(true, true, "recorde_dia", S.QUEUED, ""), R.Estado.NA_FILA, "QUEUED = NaFila")
 	assert_eq(R.estado(true, true, "recorde_dia", S.DROPPED, ""), R.Estado.DESCARTADO, "DROPPED = Descartado")
-	assert_eq(_linhas(true, true, "recorde_dia", S.QUEUED, ""), ["Sem conexao", "Envio ao reconectar."] as Array[String], "texto NaFila")
+	assert_eq(_linhas(true, true, "recorde_dia", S.QUEUED, ""), ["Sem conexão", "Envio ao reconectar."] as Array[String], "texto NaFila")
 	assert_eq(_linhas(true, true, "recorde_dia", S.DROPPED, ""), ["Nao enviado", "Pontos salvos so aqui."] as Array[String], "texto Descartado")
 
 
