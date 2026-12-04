@@ -52,7 +52,7 @@ func test_fatores_de_parallax_vem_do_json_e_nao_de_constante_do_jogo() -> void:
 	assert_true(bool(lido["ok"]), "C1466: fixture valida")
 	var camadas: Array = (lido["cena"] as Dictionary)["camadas"]
 	assert_eq(float((camadas[0] as Dictionary)["fator"]), 0.5, "C1466: o fator lido de c0 e 0.5 (do JSON)")
-	assert_ne(0.5, FundoParallax.FATORES[0], "C1466: pre-condicao, 0.5 nao e o valor da constante antiga")
+	assert_ne(0.5, FundoBiomas.fatores(0)[0], "C1466: pre-condicao, 0.5 nao e o fator real do manha.json")
 	var reais: Array[float] = FundoBiomas.fatores(0)
 	assert_eq(reais.size(), 3, "C1466: 3 fatores por bioma")
 	assert_almost_eq(reais[0], 0.05, 0.0001, "C1466: c0 do manha.json = 0.05")

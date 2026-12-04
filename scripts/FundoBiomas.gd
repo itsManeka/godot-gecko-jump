@@ -26,23 +26,6 @@ static var _cenas: Array = []
 static var _texturas: Array = []
 static var _base: Dictionary = {}
 
-# Tabela [ceu, c0, c1, c2] de cada bioma (mantida ate o Fundo migrar para as funcoes abaixo)
-static var TEXTURAS: Array = _montar_texturas()
-
-# Sprite 8x8 da particula ambiental de cada bioma (legado; sai quando a particula passar a vir do SheetLoader)
-const PARTICULAS: Array = [
-	preload("res://assets/fundo/e0-particula.png"),
-	preload("res://assets/fundo/e1-particula.png"),
-	preload("res://assets/fundo/e2-particula.png"),
-	preload("res://assets/fundo/e3-particula.png"),
-]
-
-
-# Textura da particula do bioma; indice fora de 0..3 vale o mais proximo
-static func particula(bioma: int) -> Texture2D:
-	return PARTICULAS[clampi(bioma, 0, QUANTIDADE - 1)]
-
-
 # [ceu, c0, c1, c2] do bioma; indice fora de 0..3 vale o mais proximo. Vazio se o cenario nao pode ser lido
 static func texturas(bioma: int) -> Array:
 	var indice: int = clampi(bioma, 0, QUANTIDADE - 1)
@@ -169,13 +152,6 @@ static func parse(dados: Dictionary) -> Dictionary:
 	if faixas is String:
 		return _erro(faixas as String)
 	return {"ok": true, "erro": "", "cena": dados.duplicate(true)}
-
-
-static func _montar_texturas() -> Array:
-	var tabela: Array = []
-	for bioma in range(QUANTIDADE):
-		tabela.append(texturas(bioma))
-	return tabela
 
 
 static func _carregar_texturas() -> Array:

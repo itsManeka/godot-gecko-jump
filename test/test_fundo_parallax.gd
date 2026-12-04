@@ -128,7 +128,7 @@ func test_cobertura_no_pior_offset_sem_faixa_em_todas_as_alturas() -> void:
 			for i in range(3):
 				var h: float = float(alturas[i])
 				for offset_alvo in [0.0, h - 0.01]:
-					_fundo.acumulado = offset_alvo / FundoParallax.FATORES[i]
+					_fundo.acumulado = offset_alvo / _fundo.fator_camada(i)
 					_fundo.atualizar_posicoes()
 					var rotulo := "C900 H_tex=%d camada %d tela %d offset %.2f" % [int(h), i, altura_tela, offset_alvo]
 					var uniao: Dictionary = _uniao(_fundo.retangulos_camada(i))
@@ -284,3 +284,45 @@ func test_ceu_fica_fixo_no_topo_e_cobre_360x1034_enquanto_as_camadas_andam() -> 
 		if filho is Sprite2D and (filho as Sprite2D).texture == ceu.texture:
 			camadas_do_ceu += 1
 	assert_eq(camadas_do_ceu, 1, "C936: sem tiles repetidos do ceu")
+
+
+# --- C1482 ---
+
+
+func test_cobertura_de_tiles_com_as_alturas_novas_1100_1240_1420_sem_fresta() -> void:
+	var alturas: Array = FundoBiomas.alturas(0).slice(1)
+	assert_eq(alturas, [1100, 1240, 1420], "C1482: pre-condicao, alturas de c0/c1/c2 do JSON")
+	await _spawn_fundo(alturas, 640)
+	for i in range(3):
+		var h: float = float(alturas[i])
+		assert_eq(_fundo.tiles_da_camada(i).size(), FundoParallax.quantidade_tiles(640.0, h), "C1482: camada %d com a contagem de tiles da regra" % i)
+		for offset_alvo in [0.0, h - 1.0]:
+			_fundo.acumulado = offset_alvo / _fundo.fator_camada(i)
+			_fundo.atualizar_posicoes()
+			var rotulo := "C1482 H=%d offset %.1f" % [int(h), offset_alvo]
+			var uniao: Dictionary = _uniao(_fundo.retangulos_camada(i))
+			assert_lte(float(uniao["inicio"]), 0.0, rotulo + ": comeca em y <= 0")
+			assert_lte(float(uniao["furo"]), EPS, rotulo + ": sem furo entre tiles")
+			assert_gte(float(uniao["fim"]), 640.0, rotulo + ": chega a altura da tela de 640")
+
+
+# --- C1483 ---
+
+
+func _fontes_gd(pasta: String) -> Array[String]:
+	var lista: Array[String] = []
+	var dir := DirAccess.open(pasta)
+	assert_not_null(dir, "pre-condicao: pasta %s abre" % pasta)
+	for arquivo in dir.get_files():
+		if arquivo.ends_with(".gd"):
+			lista.append(pasta + arquivo)
+	return lista
+
+
+func test_nenhum_preload_ou_load_de_assets_fundo_em_scenes_e_scripts() -> void:
+	var antigo: String = "res://assets/" + "fundo/"
+	var arquivos: Array[String] = _fontes_gd("res://scenes/")
+	arquivos.append_array(_fontes_gd("res://scripts/"))
+	assert_gt(arquivos.size(), 10, "C1483: a varredura achou os fontes")
+	for caminho in arquivos:
+		assert_false(FileAccess.get_file_as_string(caminho).contains(antigo), "C1483: %s nao cita %s" % [caminho, antigo])
