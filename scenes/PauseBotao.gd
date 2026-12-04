@@ -1,7 +1,7 @@
 class_name PauseBotao
 extends CanvasLayer
 
-# Botao de pausa por toque (handoff 7, 2x): 48x48 no canto superior esquerdo, base e glifo do kit.
+# Botao de pausa por toque (handoff 7, 2x): 48x48 no canto superior esquerdo, peca `botao_hud` e `icone-pausa` do kit.
 # Montado por codigo; a Stage o instancia depois de touch_controls/touch_hint (ordem de `_input`), injeta `player`
 # e o layout (`aplicar_layout`) e liga `pausar_pedido` ao PauseState. Visivel so em partida ativa (7.2): oculto,
 # nao desabilitado. Fora da cadeia de foco. Aciona ao soltar com o dedo dentro do retangulo (7.3).
@@ -9,16 +9,15 @@ extends CanvasLayer
 # Disparado ao soltar o dedo dentro do retangulo, com o botao visivel.
 signal pausar_pedido
 
-# Glifo de pausa do kit (20x24), centrado na base de 48x48; desce DESLOCAMENTO_PRESSED px no pressed.
-const TEX_GLIFO: Texture2D = preload("res://assets/ui/pausa-glifo.png")
-
 # Acima da dica de toque (layer 0) e do HUD (layer 1); abaixo do overlay de pausa (7.4).
 const CAMADA: int = 2
 const TAMANHO: float = 48.0
 const OFFSET: float = 4.0
+# Peca do kit e icone da pausa (`icone-pausa`, 20x22), centrado na base de 48x48 (14, 13); desce `rotulo_desce` no apertado.
+const PECA: String = "botao_hud"
+const ICONE: String = "pausa"
 const GLIFO_X: float = 14.0
-const GLIFO_Y: float = 12.0
-const DESLOCAMENTO_PRESSED: float = 2.0
+const GLIFO_Y: float = 13.0
 
 var player: Node = null
 
@@ -37,11 +36,13 @@ func _ready() -> void:
 	_desenho.focus_mode = Control.FOCUS_NONE
 	add_child(_desenho)
 	_glifo = TextureRect.new()
-	_glifo.texture = TEX_GLIFO
+	var texturas := UiHelpers.kit().icone_texturas(ICONE)
+	_glifo.texture = texturas[0] if not texturas.is_empty() else null
 	_glifo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_glifo.focus_mode = Control.FOCUS_NONE
 	_glifo.stretch_mode = TextureRect.STRETCH_KEEP
-	_glifo.size = Vector2(UiHelpers.PAUSA_GLIFO_TAMANHO)
+	var dados := UiHelpers.kit().icone(ICONE)
+	_glifo.size = Vector2(float(dados.get("largura", 0)), float(dados.get("altura", 0)))
 	_desenho.add_child(_glifo)
 	_aplicar_rect()
 	_atualizar_visual()
@@ -148,9 +149,10 @@ func _aplicar_rect() -> void:
 	_desenho.size = _rect.size
 
 
-# Base do kit (normal/pressed) e glifo 20x24; o glifo desce 2 px Y no pressed.
+# Peca `botao_hud` (normal/apertado) e icone 20x22; o icone desce `rotulo_desce` px Y no apertado.
 func _atualizar_visual() -> void:
 	if _desenho == null:
 		return
-	_desenho.add_theme_stylebox_override("panel", UiHelpers.estilo_pausa(_pressed))
-	_glifo.position = Vector2(GLIFO_X, GLIFO_Y + (DESLOCAMENTO_PRESSED if _pressed else 0.0))
+	var estado := "apertado" if _pressed else "normal"
+	_desenho.add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(PECA, estado))
+	_glifo.position = Vector2(GLIFO_X, GLIFO_Y) + UiHelpers.deslocamento_rotulo(estado, PECA)

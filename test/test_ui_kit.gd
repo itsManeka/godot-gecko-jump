@@ -19,9 +19,6 @@ const DIMENSOES: Dictionary = {
 	"slider-preenchimento": Vector2i(296, 12),
 	"slider-cursor": Vector2i(24, 32),
 	"slider-cursor-arrastando": Vector2i(28, 40),
-	"pausa-normal": Vector2i(48, 48),
-	"pausa-pressed": Vector2i(48, 48),
-	"pausa-glifo": Vector2i(20, 24),
 	"icone-trofeu": Vector2i(24, 24),
 	"icone-ad": Vector2i(24, 24),
 }
@@ -223,13 +220,30 @@ func test_c1520_nenhum_estado_antigo_pressed_disabled_focus_em_scenes_e_scripts(
 	assert_false(FileAccess.get_file_as_string("res://scenes/ModosScreen.gd").contains("\"disabled\""), "ModosScreen:127 usa `desligado`")
 
 
-# Placa, trilho, cheio e puxador do ui.json nos estilos do UiHelpers; a base da pausa mantem a textura antiga ate a T5
-func test_c1108_estilos_de_painel_slider_e_pausa() -> void:
+# Placa, trilho, cheio e puxador do ui.json nos estilos do UiHelpers
+func test_c1108_estilos_de_painel_slider() -> void:
 	assert_eq(_margens(UiHelpers.estilo_painel()), _margens_do_json("placa"), "painel = placa do ui.json")
 	assert_eq(_margens(UiHelpers.estilo_trilho()), _margens_do_json("trilho"), "trilho do ui.json")
 	assert_eq(_margens(UiHelpers.estilo_preenchimento()), _margens_do_json("cheio"), "cheio do ui.json")
 	assert_eq(UiHelpers.estilo_cursor(false).texture.get_size(), Vector2(24, 32), "cursor = puxador 24x32")
 	assert_eq(UiHelpers.estilo_cursor(true).texture.get_size(), Vector2(24, 32), "cursor arrastando = o mesmo puxador")
-	assert_eq(UiHelpers.estilo_pausa(false).texture.get_size(), Vector2(48, 48), "pausa normal")
-	assert_eq(UiHelpers.estilo_pausa(true).texture.get_size(), Vector2(48, 48), "pausa apertada")
-	assert_ne(UiHelpers.estilo_pausa(true).texture, UiHelpers.estilo_pausa(false).texture, "apertada e outra textura")
+
+
+# C1527 [mutacao]: nenhum PNG antigo da pausa (base normal/pressed e glifo) e citado em scenes/, scripts/ e test/. Os nomes
+# sao montados aqui por concatenacao para o proprio teste nao ser achado pela varredura.
+func test_c1527_nenhuma_referencia_aos_png_antigos_da_pausa() -> void:
+	var prefixo := "pausa" + "-"
+	var antigos: Array[String] = [prefixo + "normal", prefixo + "pressed", prefixo + "glifo"]
+	var achados: Array[String] = []
+	var lidos := 0
+	for pasta in ["res://scenes/", "res://scripts/", "res://test/"]:
+		for nome in DirAccess.get_files_at(pasta):
+			if not (nome.ends_with(".gd") or nome.ends_with(".tscn")):
+				continue
+			lidos += 1
+			var texto := FileAccess.get_file_as_string(pasta.path_join(nome))
+			for antigo in antigos:
+				if texto.contains(antigo):
+					achados.append("%s%s: %s" % [pasta, nome, antigo])
+	assert_gt(lidos, 30, "a varredura leu os .gd/.tscn das tres pastas")
+	assert_eq(achados.size(), 0, "PNG antigo da pausa ainda citado em: %s" % ", ".join(achados))

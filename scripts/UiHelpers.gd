@@ -22,8 +22,6 @@ const BOTAO_TAMANHO: Vector2i = Vector2i(296, 52)
 const CTA_TAMANHO: Vector2i = Vector2i(296, 72)
 const TRILHO_TAMANHO: Vector2i = Vector2i(296, 12)
 const CURSOR_TAMANHO: Vector2i = Vector2i(24, 32)
-const PAUSA_TAMANHO: Vector2i = Vector2i(48, 48)
-const PAUSA_GLIFO_TAMANHO: Vector2i = Vector2i(20, 24)
 const ICONE_TAMANHO: Vector2i = Vector2i(24, 24)
 
 ## Painel (`placa`, margens 14 no `ui.json`): distancia do conteudo a borda do painel. O conteudo fica a pelo menos as
@@ -35,12 +33,6 @@ const PAINEL_BORDA: float = 1.0
 
 ## Estados das pecas do kit (`ui.json`: normal, apertado, desligado, foco). Estado fora dela cai em `normal`.
 const ESTADOS_BOTAO: Array[String] = ["normal", "apertado", "desligado", "foco"]
-
-## Base circular da pausa (a T5 a troca por `botao_hud`): so a textura antiga, estados `normal` e `apertado`.
-const TEX_PAUSA: Dictionary = {
-	"normal": preload("res://assets/ui/pausa-normal.png"),
-	"apertado": preload("res://assets/ui/pausa-pressed.png"),
-}
 
 ## Tamanho nativo da Jersey 15 em px (`fontes.pixel.nativo` do `assets/ui/kit/ui.json`); a UI usa so multiplos inteiros
 ## dele. Os valores abaixo sao constantes porque as cenas os usam em `const`; `test_ui_tamanhos` os confere contra o
@@ -151,13 +143,6 @@ static func estilo_preenchimento() -> StyleBoxTexture:
 static func estilo_cursor(_arrastando: bool = false) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
 	s.texture = kit().icone_texturas("puxador")[0]
-	return s
-
-
-## Base da pausa (48x48, circulo, sem 9-slice); o glifo e `assets/ui/pausa-glifo.png`.
-static func estilo_pausa(apertado: bool = false) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = TEX_PAUSA["apertado" if apertado else "normal"]
 	return s
 
 

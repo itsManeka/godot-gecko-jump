@@ -223,8 +223,8 @@ func _achados_flat(raiz: Node) -> Array[String]:
 	return achados
 
 
-# C1121: base 48x48, glifo TextureRect 20x24 desce 2 px Y no pressed, oculto fora de partida; a pausa nunca mexe em Global.iniciado (ADR 0008)
-func test_c1121_base_48x48_glifo_20x24_desce_2_px_no_pressed_e_pausa_nao_altera_iniciado() -> void:
+# C1121: base 48x48, glifo TextureRect 20x22 desce `rotulo_desce` (3) px Y no apertado, oculto fora de partida; a pausa nunca mexe em Global.iniciado (ADR 0008)
+func test_c1121_base_48x48_glifo_20x22_desce_3_px_no_pressed_e_pausa_nao_altera_iniciado() -> void:
 	var b := _novo_botao()
 	b.atualizar_visibilidade()
 	assert_false(b.visible, "C1121: oculto fora de partida")
@@ -232,19 +232,36 @@ func test_c1121_base_48x48_glifo_20x24_desce_2_px_no_pressed_e_pausa_nao_altera_
 	_ativo(b)
 	assert_eq(b._desenho.size, Vector2(48.0, 48.0), "C1121: base 48x48")
 	assert_true(b._glifo is TextureRect, "C1121: glifo e TextureRect")
-	assert_eq(b._glifo.size, Vector2(20.0, 24.0), "C1121: glifo 20x24")
-	assert_eq(b._glifo.texture, PauseBotao.TEX_GLIFO, "C1121: glifo usa a textura do kit")
+	assert_eq(b._glifo.size, Vector2(20.0, 22.0), "C1121: glifo 20x22")
+	assert_eq(b._glifo.texture, UiHelpers.kit().icone_texturas("pausa")[0], "C1121: glifo usa o icone-pausa do kit")
 	var y_repouso: float = b._glifo.position.y
 	var base_normal := b._desenho.get_theme_stylebox("panel") as StyleBoxTexture
-	assert_eq(base_normal.texture, UiHelpers.TEX_PAUSA["normal"], "C1121: base normal do kit")
+	assert_eq(base_normal.texture, UiHelpers.kit().textura_peca("botao_hud", "normal"), "C1121: base normal do kit")
 	b.tratar_evento(_toque(Vector2(10.0, 10.0), true))
-	assert_eq(b._glifo.position.y, y_repouso + 2.0, "C1121: glifo desce 2 px Y no pressed")
+	assert_eq(b._glifo.position.y, y_repouso + 3.0, "C1121: glifo desce 3 px Y no apertado")
 	var base_pressed := b._desenho.get_theme_stylebox("panel") as StyleBoxTexture
-	assert_eq(base_pressed.texture, UiHelpers.TEX_PAUSA["apertado"], "C1121: base apertado do kit")
+	assert_eq(base_pressed.texture, UiHelpers.kit().textura_peca("botao_hud", "apertado"), "C1121: base apertado do kit")
 	b.tratar_evento(_toque(Vector2(12.0, 12.0), false))
 	assert_eq(_pedidos, 1, "C1121: soltar dentro pausa")
 	assert_eq(b._glifo.position.y, y_repouso, "C1121: soltar devolve o glifo")
 	assert_true(Global.iniciado, "C1121: pausar nao altera Global.iniciado (ADR 0008)")
+
+
+# C1526: PauseBotao usa botao_hud 48x48 e icone-pausa 20x22; o clique [28,28] do roteiro cai dentro do retangulo do botao
+func test_c1526_usa_botao_hud_48x48_e_icone_pausa_20x22_com_ponto_28_28_dentro() -> void:
+	var b := _novo_botao()
+	_ativo(b)
+	var kit := UiHelpers.kit()
+	assert_true(kit.tem_peca("botao_hud"), "C1526: o kit tem a peca botao_hud")
+	assert_eq(b._desenho.size, Vector2(48.0, 48.0), "C1526: botao_hud esticado a 48x48")
+	var base := b._desenho.get_theme_stylebox("panel") as StyleBoxTexture
+	assert_eq(base.texture, kit.textura_peca("botao_hud", "normal"), "C1526: base e a peca botao_hud")
+	assert_eq(b._glifo.texture.get_size(), Vector2(20.0, 22.0), "C1526: icone-pausa 20x22")
+	assert_eq(b._glifo.texture, kit.icone_texturas("pausa")[0], "C1526: glifo e o icone-pausa")
+	assert_true(b.rect_botao().has_point(Vector2(28.0, 28.0)), "C1526: [28,28] dentro do retangulo do botao")
+	assert_true(b.tratar_evento(_toque(Vector2(28.0, 28.0), true)), "C1526: toque em [28,28] pertence ao botao")
+	b.tratar_evento(_toque(Vector2(28.0, 28.0), false))
+	assert_eq(_pedidos, 1, "C1526: soltar em [28,28] pausa")
 
 
 # C1124: PauseBotao sem StyleBoxFlat (nos nem fonte)

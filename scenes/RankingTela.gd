@@ -822,13 +822,9 @@ func _criar_botao(item: int, circular: bool) -> void:
 	if not circular:
 		moldura = _novo_panel(UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
-	var painel := _novo_panel(UiHelpers.estilo_pausa() if circular else UiHelpers.estilo_botao("normal"))
+	var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
 	add_child(painel)
-	var rotulo: Label
-	if circular:
-		rotulo = UiHelpers.novo_label(texto_item(item), TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
-	else:
-		rotulo = UiHelpers.novo_rotulo_botao(texto_item(item), TAMANHO_TEXTO)
+	var rotulo: Label = UiHelpers.novo_rotulo_botao(texto_item(item), TAMANHO_TEXTO)
 	painel.add_child(rotulo)
 	_botoes[item] = {"moldura": moldura, "painel": painel, "rotulo": rotulo, "circular": circular}
 
@@ -878,9 +874,8 @@ func _atualizar_visual() -> void:
 		elif apertado:
 			estado = "apertado"
 		if circular:
-			painel.add_theme_stylebox_override("panel", UiHelpers.estilo_pausa(apertado))
-		else:
-			painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
+			estado = "apertado" if apertado else "normal"
+		painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		rotulo.text = (PREFIXO_FOCO if foco else "") + texto_item(item)
 		rotulo.position = UiHelpers.deslocamento_rotulo(estado)
 	_titulo.text = TEXTO_TITULO

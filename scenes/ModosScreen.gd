@@ -474,8 +474,7 @@ func _colocar_botao(painel: Panel, r: Rect2) -> void:
 	(painel.get_child(0) as Label).size = r.size
 
 
-# Setas (48x48) e OK usam a peca `botao` do kit (a base circular da pausa tem rotulo claro ilegivel; a T5 poe o icone da
-# seta). Apertado = pele `apertado` e rotulo `rotulo_desce` px abaixo.
+# Setas (48x48) e OK usam a peca `botao` do kit (a base circular da pausa saiu na f750 T5). Apertado = pele `apertado` e rotulo `rotulo_desce` px abaixo.
 func _estilizar_botao(painel: Panel, pressionado: bool, _e_seta: bool) -> void:
 	var estado := "apertado" if pressionado else "normal"
 	painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
