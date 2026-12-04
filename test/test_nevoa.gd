@@ -244,7 +244,7 @@ func test_c955_gecko_em_dois_y_muda_a_opacidade_aplicada_como_na_regra() -> void
 	var opacidade_b: float = _nevoa.faixa().modulate.a
 	assert_almost_eq(opacidade_b, NevoaRegra.opacidade(true, y_b, ALTURA), EPS, "C955: opacidade em y_b igual a da regra")
 	assert_almost_eq(_nevoa.faixa().size.y, NevoaRegra.altura(true, y_b, ALTURA), EPS, "C955: altura em y_b igual a da regra")
-	assert_gt(opacidade_b, opacidade_a, "C955: mais perto da borda, mais opaca")
+	assert_gte(opacidade_b, opacidade_a, "C955: mais perto da borda, nunca menos opaca (nuvem opaca: iguais)")
 	assert_almost_eq(_nevoa.faixa().position.y + _nevoa.faixa().size.y, ALTURA, EPS, "C955: a faixa termina na base")
 	# Menu: regime de menu, independente do y
 	Global.iniciado = false
