@@ -6,11 +6,15 @@ extends GutTest
 const STAGE := "res://scenes/Stage.tscn"
 const ALTURA := 640.0
 const EPS := 0.0001
-const SEGUNDOS_POR_PERIODO: int = 10
+# Fixtures da nuvem (f749 T4): periodo e altura da definicao em memoria, como no JSON da base
+const PERIODO: int = 360
+const ALTURA_FAIXA: int = 80
 const ARQUIVOS_SEM_LITERAL: Array[String] = [
 	"res://scenes/Nevoa.gd",
 	"res://scripts/NevoaRegra.gd",
 ]
+# Numeros do regime da nuvem que so podem existir no JSON da base e em NevoaRegime (velocidades, periodo, alturas antigas e novas)
+const LITERAIS_DO_REGIME: Array[float] = [6.0, 14.0, 360.0, 80.0, 12.0, 24.0]
 var _sv: SubViewport
 var _stage: Node
 var _nevoa: Nevoa
@@ -32,15 +36,23 @@ func after_each() -> void:
 	Global.platforms = []
 
 
-func _textura_teste() -> Texture2D:
-	var largura: int = int(NevoaRegime.VELOCIDADE_DESLIZE) * SEGUNDOS_POR_PERIODO
+func _textura_teste(largura: int) -> Texture2D:
 	var imagem := Image.create(largura, 1, false, Image.FORMAT_RGBA8)
 	imagem.fill(Color(1.0, 1.0, 1.0, 0.0))
 	return ImageTexture.create_from_image(imagem)
 
 
-# Nevoa avulsa num SubViewport 360x640 com o gecko falso em y; `dirigir` desliga o _process (o teste chama a mao)
-func _spawn_nevoa(y: float, iniciada: bool, dirigir: bool = true) -> void:
+# Faixas de fixture (velocidade e periodo vem da definicao, como no JSON): 1 por velocidade
+func _faixas_teste(velocidades: Array[float]) -> Array:
+	var definicao: Array = []
+	for v in velocidades:
+		definicao.append({"arquivo": "fixture.png", "velocidade": v, "altura": ALTURA_FAIXA, "periodo": PERIODO})
+	return definicao
+
+
+# Nevoa avulsa num SubViewport 360x640 com o gecko falso em y; `dirigir` desliga o _process (o teste chama a mao).
+# `velocidades` vazio = a definicao e as texturas reais (JSON da base + manha); preenchido = fixture em memoria
+func _spawn_nevoa(y: float, iniciada: bool, dirigir: bool = true, velocidades: Array[float] = []) -> void:
 	_sv = SubViewport.new()
 	_sv.size = Vector2i(360, int(ALTURA))
 	add_child_autofree(_sv)
@@ -49,7 +61,10 @@ func _spawn_nevoa(y: float, iniciada: bool, dirigir: bool = true) -> void:
 	_sv.add_child(_jogador)
 	_nevoa = Nevoa.new()
 	_nevoa.jogador = _jogador
-	_nevoa.textura = _textura_teste()
+	if not velocidades.is_empty():
+		_nevoa.faixas_def = _faixas_teste(velocidades)
+		for v in velocidades:
+			_nevoa.texturas.append(_textura_teste(PERIODO))
 	_sv.add_child(_nevoa)
 	if dirigir:
 		_nevoa.set_process(false)
@@ -240,32 +255,67 @@ func test_c955_gecko_em_dois_y_muda_a_opacidade_aplicada_como_na_regra() -> void
 		assert_almost_eq(_nevoa.faixa().size.y, NevoaRegime.ALTURA_MENU, EPS, "C955: menu usa a altura de menu")
 
 
+# C1484
+func test_c1484_base_com_duas_faixas_de_80_px_de_altura() -> void:
+	await _spawn_nevoa(0.0, true)
+	assert_eq(_nevoa.quantidade(), 2, "C1484: a nuvem expoe 2 faixas")
+	assert_eq(_nevoa.imagens().size(), 2, "C1484: 2 TextureRect, uma por faixa")
+	assert_eq(NevoaRegra.altura(true, 0.0, ALTURA), 80.0, "C1484: NevoaRegra.altura = 80 (nao a faixa unica de 24 px)")
+	assert_lte(NevoaRegra.altura(true, 0.0, ALTURA), 96.0, "C1484: altura dentro do teto da tela (tela.yaml base.altura_max)")
+	assert_eq(_nevoa.altura_atual(), 80.0, "C1484: altura aplicada = 80")
+	for i in range(_nevoa.quantidade()):
+		assert_eq(_nevoa.imagens()[i].size.y, 80.0, "C1484: a faixa %d tem 80 px de altura" % i)
+		assert_not_null(_nevoa.imagens()[i].texture, "C1484: a faixa %d tem a textura do bioma" % i)
+
+
 # C956
 func test_c956_menu_nao_desliza_e_partida_iniciada_desliza() -> void:
 	await _spawn_nevoa(0.0, false)
 	for i in range(5):
 		_nevoa._process(1.0)
-	assert_eq(_nevoa.deslocamento(), 0.0, "C956: no menu o offset nao avanca")
+	for i in range(_nevoa.quantidade()):
+		assert_eq(_nevoa.deslocamento(i), 0.0, "C956: no menu o offset da faixa %d nao avanca" % i)
 	Global.iniciado = true
 	_nevoa._process(1.0)
-	assert_gt(_nevoa.deslocamento(), 0.0, "C956: em partida iniciada o offset avanca")
+	for i in range(_nevoa.quantidade()):
+		assert_gt(_nevoa.deslocamento(i), 0.0, "C956: em partida iniciada o offset da faixa %d avanca" % i)
 
 
-# C957
-func test_c957_loop_sem_costura_apos_um_periodo_inteiro() -> void:
+# C1485
+func test_c1485_velocidades_das_faixas_vem_do_json_da_base() -> void:
 	await _spawn_nevoa(0.0, true)
-	assert_eq(_nevoa.periodo(), NevoaRegime.VELOCIDADE_DESLIZE * float(SEGUNDOS_POR_PERIODO), "C957: periodo = largura da textura")
-	for i in range(SEGUNDOS_POR_PERIODO):
-		_nevoa._process(1.0)
-	assert_eq(_nevoa.deslocamento(), 0.0, "C957: apos um periodo o offset volta a 0")
-	_nevoa._process(1.0)
-	assert_eq(_nevoa.deslocamento(), NevoaRegime.VELOCIDADE_DESLIZE, "C957: depois da virada anda um passo, sem salto")
-	assert_eq(_nevoa.imagem().position.x, _nevoa.deslocamento() - _nevoa.periodo(), "C957: a imagem cobre a tela")
+	assert_eq(_nevoa.velocidade(0), 6.0, "C1485: faixa 0 a 6 px/s (JSON)")
+	assert_eq(_nevoa.velocidade(1), 14.0, "C1485: faixa 1 a 14 px/s (JSON)")
+	_nevoa.avancar(1.0)
+	assert_eq(_nevoa.deslocamento(0), 6.0, "C1485: em 1 s a faixa 0 percorre 6 px")
+	assert_eq(_nevoa.deslocamento(1), 14.0, "C1485: em 1 s a faixa 1 percorre 14 px, nao 12")
 
 
-# C958
-func test_c958_nenhum_literal_do_regime_fora_do_arquivo_de_constantes() -> void:
-	var valores: Array[float] = []
+# C1485
+func test_c1485_fixture_com_velocidades_3_e_9_faz_as_faixas_andarem_3_e_9() -> void:
+	var velocidades: Array[float] = [3.0, 9.0]
+	await _spawn_nevoa(0.0, true, true, velocidades)
+	_nevoa.avancar(1.0)
+	assert_eq(_nevoa.deslocamento(0), 3.0, "C1485: a faixa 0 da fixture anda 3")
+	assert_eq(_nevoa.deslocamento(1), 9.0, "C1485: a faixa 1 da fixture anda 9")
+
+
+# C1486
+func test_c1486_loop_sem_costura_por_fposmod_com_periodo_360() -> void:
+	await _spawn_nevoa(0.0, true)
+	assert_eq(_nevoa.periodo(0), 360.0, "C1486: periodo da faixa 0 = 360 (JSON)")
+	assert_eq(_nevoa.periodo(1), 360.0, "C1486: periodo da faixa 1 = 360 (JSON)")
+	for i in range(26):
+		_nevoa.avancar(1.0)
+	assert_eq(_nevoa.deslocamento(1), 4.0, "C1486: a 14 px/s apos 26 s (364 px) o offset e 4, nao 364")
+	assert_eq(_nevoa.deslocamento(0), 156.0, "C1486: a 6 px/s apos 26 s (156 px) o offset segue na janela")
+	_nevoa.atualizar()
+	assert_eq(_nevoa.imagens()[1].position.x, _nevoa.deslocamento(1) - _nevoa.periodo(1), "C1486: a imagem cobre a tela")
+
+
+# C1488
+func test_c1488_nenhum_literal_do_regime_fora_do_arquivo_de_constantes() -> void:
+	var valores: Array[float] = LITERAIS_DO_REGIME.duplicate()
 	var mapa: Dictionary = (load("res://scripts/NevoaRegime.gd") as GDScript).get_script_constant_map()
 	for chave in mapa:
 		var v: Variant = mapa[chave]
@@ -291,17 +341,17 @@ func test_c958_nenhum_literal_do_regime_fora_do_arquivo_de_constantes() -> void:
 func test_c959_pausa_congela_a_nevoa_sem_erro_e_despausar_retoma() -> void:
 	await _spawn_nevoa(0.0, true, false)
 	await wait_process_frames(3)
-	assert_gt(_nevoa.deslocamento(), 0.0, "C959: antes da pausa a nevoa desliza")
+	assert_gt(_nevoa.deslocamento(1), 0.0, "C959: antes da pausa a nevoa desliza")
 	get_tree().paused = true
 	await get_tree().process_frame
-	var congelado: float = _nevoa.deslocamento()
+	var congelado: float = _nevoa.deslocamento(1)
 	for i in range(5):
 		await get_tree().process_frame
-	assert_eq(_nevoa.deslocamento(), congelado, "C959: pausada, o offset nao avanca")
+	assert_eq(_nevoa.deslocamento(1), congelado, "C959: pausada, o offset nao avanca")
 	assert_true(_nevoa.visible, "C959: a nevoa segue visivel na pausa")
 	get_tree().paused = false
 	await wait_process_frames(3)
-	assert_gt(_nevoa.deslocamento(), congelado, "C959: despausada, o offset retoma")
+	assert_gt(_nevoa.deslocamento(1), congelado, "C959: despausada, o offset retoma")
 
 
 # C960
