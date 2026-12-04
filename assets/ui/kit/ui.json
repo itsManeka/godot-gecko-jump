@@ -1,0 +1,378 @@
+{
+ "pecas": {
+  "botao": {
+   "largura": 40,
+   "altura": 44,
+   "folga": 3,
+   "rotulo_desce": 3,
+   "rotulo_sobe": 2,
+   "margens": {
+    "esquerda": 17,
+    "direita": 17,
+    "cima": 17,
+    "baixo": 19
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "rotulo"
+  },
+  "cta": {
+   "largura": 56,
+   "altura": 64,
+   "folga": 3,
+   "rotulo_desce": 4,
+   "rotulo_sobe": 3,
+   "margens": {
+    "esquerda": 23,
+    "direita": 23,
+    "cima": 23,
+    "baixo": 27
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "rotulo_cta"
+  },
+  "botao_hud": {
+   "largura": 40,
+   "altura": 44,
+   "folga": 3,
+   "rotulo_desce": 3,
+   "rotulo_sobe": 2,
+   "margens": {
+    "esquerda": 17,
+    "direita": 17,
+    "cima": 17,
+    "baixo": 19
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "texto"
+  },
+  "aba": {
+   "largura": 40,
+   "altura": 44,
+   "folga": 3,
+   "rotulo_desce": 3,
+   "rotulo_sobe": 2,
+   "margens": {
+    "esquerda": 17,
+    "direita": 17,
+    "cima": 17,
+    "baixo": 19
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "rotulo"
+  },
+  "placa": {
+   "largura": 40,
+   "altura": 40,
+   "folga": 0,
+   "rotulo_desce": 0,
+   "rotulo_sobe": 0,
+   "margens": {
+    "esquerda": 14,
+    "direita": 14,
+    "cima": 14,
+    "baixo": 14
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "placa"
+  },
+  "campo": {
+   "largura": 40,
+   "altura": 32,
+   "folga": 3,
+   "rotulo_desce": 0,
+   "rotulo_sobe": 0,
+   "margens": {
+    "esquerda": 17,
+    "direita": 17,
+    "cima": 17,
+    "baixo": 17
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "placa"
+  },
+  "trilho": {
+   "largura": 16,
+   "altura": 8,
+   "folga": 0,
+   "rotulo_desce": 0,
+   "rotulo_sobe": 0,
+   "margens": {
+    "esquerda": 6,
+    "direita": 6,
+    "cima": 3,
+    "baixo": 3
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "placa"
+  },
+  "cheio": {
+   "largura": 16,
+   "altura": 8,
+   "folga": 0,
+   "rotulo_desce": 0,
+   "rotulo_sobe": 0,
+   "margens": {
+    "esquerda": 6,
+    "direita": 6,
+    "cima": 3,
+    "baixo": 3
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "placa"
+  },
+  "linha": {
+   "largura": 24,
+   "altura": 24,
+   "folga": 2,
+   "rotulo_desce": 0,
+   "rotulo_sobe": 0,
+   "margens": {
+    "esquerda": 12,
+    "direita": 12,
+    "cima": 12,
+    "baixo": 12
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "placa"
+  }
+ },
+ "estilos": {
+  "titulo": {
+   "fonte": "pixel",
+   "escala": 2,
+   "cor": "#fffdf5",
+   "contorno": 2,
+   "sombra": 2,
+   "cor_contorno": "#052018"
+  },
+  "texto": {
+   "fonte": "pixel",
+   "escala": 1,
+   "cor": "#fffdf5",
+   "contorno": 2,
+   "cor_contorno": "#052018"
+  },
+  "rotulo": {
+   "fonte": "pixel",
+   "escala": 1,
+   "cor": "#fffdf5",
+   "sombra": 2,
+   "cor_contorno": "#3a1f10",
+   "cor_desligado": "#e4e8ee"
+  },
+  "rotulo_cta": {
+   "fonte": "pixel",
+   "escala": 2,
+   "cor": "#fffdf5",
+   "contorno": 2,
+   "sombra": 2,
+   "cor_contorno": "#052018",
+   "cor_desligado": "#e4e8ee"
+  },
+  "placa": {
+   "fonte": "pixel",
+   "escala": 1,
+   "cor": "#3a1f10"
+  },
+  "titulo_placa": {
+   "fonte": "pixel",
+   "escala": 2,
+   "cor": "#3a1f10"
+  },
+  "numero_placa": {
+   "fonte": "pixel",
+   "escala": 3,
+   "cor": "#3a1f10"
+  },
+  "nome": {
+   "fonte": "pixel",
+   "escala": 2,
+   "cor": "#fffdf5",
+   "contorno": 2,
+   "cor_contorno": "#052018"
+  },
+  "placa_sec": {
+   "fonte": "pixel",
+   "escala": 1,
+   "cor": "#7a5636"
+  },
+  "placa_esq": {
+   "fonte": "pixel",
+   "escala": 1,
+   "cor": "#3a1f10",
+   "alinha": "esq"
+  }
+ },
+ "fontes": {
+  "pixel": {
+   "arquivo": "Jersey15-Regular.ttf",
+   "nativo": 27
+  }
+ },
+ "movimento": {
+  "aperta": {
+   "segura_ms": 120
+  },
+  "solta": {
+   "ms": 90,
+   "passa": 1
+  },
+  "entra_tela": {
+   "ms": 180,
+   "px": 16
+  },
+  "sai_tela": {
+   "ms": 120
+  },
+  "pop": {
+   "ms": 160,
+   "px": [
+    -3,
+    -4,
+    -2,
+    0
+   ]
+  },
+  "recorde": {
+   "pisca_ms": 90,
+   "vezes": 3
+  }
+ },
+ "icones": {
+  "pausa": {
+   "largura": 20,
+   "altura": 22,
+   "quadros": 1
+  },
+  "seta_esq": {
+   "largura": 17,
+   "altura": 22,
+   "quadros": 1
+  },
+  "seta_dir": {
+   "largura": 17,
+   "altura": 22,
+   "quadros": 1
+  },
+  "trofeu": {
+   "largura": 24,
+   "altura": 23,
+   "quadros": 1
+  },
+  "engrenagem": {
+   "largura": 24,
+   "altura": 24,
+   "quadros": 1
+  },
+  "casa": {
+   "largura": 22,
+   "altura": 23,
+   "quadros": 1
+  },
+  "reiniciar": {
+   "largura": 19,
+   "altura": 21,
+   "quadros": 1
+  },
+  "som": {
+   "largura": 24,
+   "altura": 22,
+   "quadros": 2
+  },
+  "fechar": {
+   "largura": 22,
+   "altura": 22,
+   "quadros": 1
+  },
+  "check": {
+   "largura": 22,
+   "altura": 20,
+   "quadros": 1
+  },
+  "puxador": {
+   "largura": 24,
+   "altura": 32,
+   "quadros": 1
+  },
+  "recorde": {
+   "largura": 44,
+   "altura": 37,
+   "quadros": 6
+  },
+  "relogio": {
+   "largura": 26,
+   "altura": 19,
+   "quadros": 8
+  },
+  "marca": {
+   "largura": 12,
+   "altura": 12,
+   "quadros": 2
+  },
+  "dedo": {
+   "largura": 27,
+   "altura": 38,
+   "quadros": 2
+  },
+  "aponta": {
+   "largura": 22,
+   "altura": 21,
+   "quadros": 1
+  },
+  "lua": {
+   "largura": 34,
+   "altura": 38,
+   "quadros": 1
+  },
+  "calendario": {
+   "largura": 36,
+   "altura": 39,
+   "quadros": 1
+  }
+ }
+}

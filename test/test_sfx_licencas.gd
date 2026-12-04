@@ -164,6 +164,22 @@ func test_c965_fonte_m5x7_citada_com_cc0_e_liberada() -> void:
 	assert_false(_licenca_bloqueada(linha), "linha da fonte com licenca NC/ND")
 
 
+func test_c1504_jersey15_citada_com_7_colunas_ofl_sha256_e_bytes() -> void:
+	var linha := _linha_de_tabela_com(_ler(FONTS_LICENSES), "Jersey15-Regular.ttf")
+	assert_ne(linha, "", "Jersey15-Regular.ttf nao citada em fonts/LICENSES.md")
+	var colunas := PackedStringArray()
+	for parte in linha.trim_prefix("|").trim_suffix("|").split("|"):
+		colunas.append(parte.strip_edges())
+	assert_eq(colunas.size(), 7, "linha da Jersey 15 com 7 colunas")
+	assert_true(linha.contains("SIL OFL"), "linha da Jersey sem SIL OFL")
+	assert_true(linha.contains("Liberada"), "linha da Jersey sem Liberada")
+	assert_false(_licenca_bloqueada(linha), "linha da Jersey com licenca NC/ND")
+	var texto := _ler(FONTS_LICENSES)
+	assert_true(texto.contains("dbe00479d62bb3b9fcf0d28f88a021ffc4bd7b01d6ad5c6f74b5fa371bb210ed"), "sha256 do ttf novo ausente")
+	assert_true(texto.contains("104236 bytes"), "bytes do ttf novo ausentes")
+	assert_eq(FileAccess.get_sha256("res://fonts/Jersey15-Regular.ttf"), "dbe00479d62bb3b9fcf0d28f88a021ffc4bd7b01d6ad5c6f74b5fa371bb210ed", "ttf no disco = sha256 declarado")
+
+
 # Nome da fonte antiga montado em duas partes: o proprio teste nao pode conter o termo que varre.
 func _termo_antigo() -> String:
 	return "alter" + "ebro"
