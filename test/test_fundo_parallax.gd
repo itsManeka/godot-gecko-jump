@@ -111,7 +111,9 @@ func test_biomas_tem_4_entradas_de_4_texturas() -> void:
 		var texturas: Array = FundoBiomas.texturas(bioma)
 		assert_eq(texturas.size(), 4, "bioma %d: ceu + c0 + c1 + c2" % bioma)
 		assert_eq(texturas[0].get_height(), ALTURA_CEU, "bioma %d: ceu 1034 de altura" % bioma)
+		assert_eq(texturas[0].get_height(), FundoBiomas.alturas(bioma)[0], "bioma %d: ceu com a altura do cena.json" % bioma)
 		for i in range(1, 4):
+			assert_eq(texturas[i].get_height(), FundoBiomas.alturas(bioma)[i], "bioma %d: camada %d com a altura do cena.json" % [bioma, i])
 			assert_gte(texturas[i].get_height(), 960, "bioma %d: camada %d com H >= 960" % [bioma, i])
 
 
