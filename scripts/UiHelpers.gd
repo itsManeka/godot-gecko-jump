@@ -1,7 +1,7 @@
 class_name UiHelpers
 extends RefCounted
 ## Helpers de UI compartilhados pelas telas de toque/menu (sem cena): estilo de caixa, label e a chave do mouse.
-## Refactor puro: o desenho e identico ao das copias que existiam em OptionsScreen, OpcoesBotao, PauseOverlay e TouchHint.
+## As pecas do kit (botao, cta, placa, trilho, cheio, puxador) e os estilos de texto vem do `UiKit` (le o `ui.json`).
 
 # Chave do mouse no dicionario de toques (dedos do toque sao indices pequenos)
 const DEDO_MOUSE: int = 1000
@@ -9,11 +9,6 @@ const DEDO_MOUSE: int = 1000
 const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 const COR_TEXTO: Color = Color(1.0, 1.0, 1.0, 1.0)
 const COR_CONTORNO: Color = Color(0.0, 0.0, 0.0, 1.0)
-## Rotulo de todo botao com pele do kit (`estilo_botao`/`estilo_cta`): ink_contorno #052018 sobre o corpo claro (~9:1).
-const COR_ROTULO_BOTAO: Color = Color8(0x05, 0x20, 0x18)
-## Contorno do rotulo de botao: nenhum. O contorno preto borra o rotulo escuro sobre o corpo texturizado;
-## texto claro sobre fundo escuro (placar, titulos de overlay) segue com contorno.
-const CONTORNO_ROTULO_BOTAO: int = 0
 const RAIO_BOTAO: int = 8
 ## Fundo translucido compartilhado: overlay de pausa, faixa do placar e faixa da dica de toque.
 const COR_FUNDO_OVERLAY: Color = Color(0.0, 0.0, 0.0, 0.6)
@@ -27,43 +22,24 @@ const BOTAO_TAMANHO: Vector2i = Vector2i(296, 52)
 const CTA_TAMANHO: Vector2i = Vector2i(296, 72)
 const TRILHO_TAMANHO: Vector2i = Vector2i(296, 12)
 const CURSOR_TAMANHO: Vector2i = Vector2i(24, 32)
-const CURSOR_ARRASTANDO_TAMANHO: Vector2i = Vector2i(28, 40)
 const PAUSA_TAMANHO: Vector2i = Vector2i(48, 48)
 const PAUSA_GLIFO_TAMANHO: Vector2i = Vector2i(20, 24)
 const ICONE_TAMANHO: Vector2i = Vector2i(24, 24)
-## Folga da moldura de foco (300x56 / 300x76) alem do botao/CTA.
-const FOCO_FOLGA: int = 2
 
-## Painel das telas de pausa e opcoes: distancia do conteudo a borda desenhada (a borda tem 1 px), igual nos dois lados
-## (esquerda, direita), e acima/abaixo do bloco.
+## Painel (`placa`, margens 14 no `ui.json`): distancia do conteudo a borda do painel. O conteudo fica a pelo menos as
+## margens 14 da placa (2 px no eixo vertical e 10 px no horizontal alem delas), igual em cima e embaixo (sem assimetria).
 const PAINEL_MARGENS_H: Vector2 = Vector2(24.0, 24.0)
 const PAINEL_TOPO: float = 16.0
-const PAINEL_BASE: float = 18.0
+const PAINEL_BASE: float = 16.0
 const PAINEL_BORDA: float = 1.0
 
-## Estados das pecas com 4 texturas (botao e CTA).
-const ESTADOS_BOTAO: Array[String] = ["normal", "pressed", "disabled", "focus"]
+## Estados das pecas do kit (`ui.json`: normal, apertado, desligado, foco). Estado fora dela cai em `normal`.
+const ESTADOS_BOTAO: Array[String] = ["normal", "apertado", "desligado", "foco"]
 
-const TEX_BOTAO: Dictionary = {
-	"normal": preload("res://assets/ui/botao-normal.png"),
-	"pressed": preload("res://assets/ui/botao-pressed.png"),
-	"disabled": preload("res://assets/ui/botao-disabled.png"),
-	"focus": preload("res://assets/ui/botao-focus.png"),
-}
-const TEX_CTA: Dictionary = {
-	"normal": preload("res://assets/ui/cta-normal.png"),
-	"pressed": preload("res://assets/ui/cta-pressed.png"),
-	"disabled": preload("res://assets/ui/cta-disabled.png"),
-	"focus": preload("res://assets/ui/cta-focus.png"),
-}
-const TEX_PAINEL: Texture2D = preload("res://assets/ui/painel.png")
-const TEX_TRILHO: Texture2D = preload("res://assets/ui/slider-trilho.png")
-const TEX_PREENCHIMENTO: Texture2D = preload("res://assets/ui/slider-preenchimento.png")
-const TEX_CURSOR: Texture2D = preload("res://assets/ui/slider-cursor.png")
-const TEX_CURSOR_ARRASTANDO: Texture2D = preload("res://assets/ui/slider-cursor-arrastando.png")
+## Base circular da pausa (a T5 a troca por `botao_hud`): so a textura antiga, estados `normal` e `apertado`.
 const TEX_PAUSA: Dictionary = {
 	"normal": preload("res://assets/ui/pausa-normal.png"),
-	"pressed": preload("res://assets/ui/pausa-pressed.png"),
+	"apertado": preload("res://assets/ui/pausa-pressed.png"),
 }
 
 ## Tamanho nativo da Jersey 15 em px (`fontes.pixel.nativo` do `assets/ui/kit/ui.json`); a UI usa so multiplos inteiros
@@ -93,39 +69,46 @@ static func estilo_opcoes(fundo: Color, borda: int, cor_borda: Color, cor_botao:
 	return estilo(fundo, borda, cor_borda, RAIO_BOTAO if borda > 0 and fundo == cor_botao else 0)
 
 
-## StyleBoxTexture 9-slice (margens left/right/top/bottom); o filtro Nearest vem do default do projeto.
-static func _caixa_textura(tex: Texture2D, e: int, d: int, c: int, b: int, expande: int = 0) -> StyleBoxTexture:
-	var s := StyleBoxTexture.new()
-	s.texture = tex
-	s.texture_margin_left = e
-	s.texture_margin_right = d
-	s.texture_margin_top = c
-	s.texture_margin_bottom = b
-	if expande > 0:
-		s.set_expand_margin_all(expande)
-	return s
+## Kit do jogo (`UiKit.padrao()`, o `ui.json` embarcado).
+static func kit() -> UiKit:
+	return UiKit.padrao()
 
 
+## Estado fora de `ESTADOS_BOTAO` vira `normal`.
 static func _estado_valido(estado: String) -> String:
 	return estado if ESTADOS_BOTAO.has(estado) else "normal"
 
 
-## Botao pilula (296x52, margens 32/32/26/26); `focus` e 300x56 e desenha 2 px alem do botao.
+## Botao do kit (peca `botao`, margens do `ui.json`); o PNG do `foco` tem o mesmo corpo dos demais (anel na folga).
 static func estilo_botao(estado: String = "normal") -> StyleBoxTexture:
-	var e: String = _estado_valido(estado)
-	return _caixa_textura(TEX_BOTAO[e], 32, 32, 26, 26, FOCO_FOLGA if e == "focus" else 0)
+	return kit().estilo_peca("botao", _estado_valido(estado))
 
 
-## CTA Play (296x72, margens 36/36/30/30); `focus` e 300x76.
+## CTA Play (peca `cta`, margens do `ui.json`).
 static func estilo_cta(estado: String = "normal") -> StyleBoxTexture:
-	var e: String = _estado_valido(estado)
-	return _caixa_textura(TEX_CTA[e], 36, 36, 30, 30, FOCO_FOLGA if e == "focus" else 0)
+	return kit().estilo_peca("cta", _estado_valido(estado))
 
 
-## Painel 9-slice (margens de textura 27/16/16/18, miolo chapado). As margens de TEXTURA sao so a geometria dos cantos;
-## a distancia do conteudo a borda desenhada (1 px) e `PAINEL_MARGENS_H` e `PAINEL_TOPO`/`PAINEL_BASE`.
+## Painel 9-slice (peca `placa`, margens 14). A distancia do conteudo a borda e `PAINEL_MARGENS_H`/`PAINEL_TOPO`/`PAINEL_BASE`.
 static func estilo_painel() -> StyleBoxTexture:
-	return _caixa_textura(TEX_PAINEL, 27, 16, 16, 18)
+	return kit().estilo_peca("placa")
+
+
+## Campo de texto (peca `campo`); o texto dentro dele usa `cor_texto_campo`.
+static func estilo_campo(estado: String = "normal") -> StyleBoxTexture:
+	return kit().estilo_peca("campo", _estado_valido(estado))
+
+
+## Cor do texto sobre a `placa` e o `campo` (estilo `placa` do `ui.json`).
+static func cor_texto_campo() -> Color:
+	return kit().label_settings("placa").font_color
+
+
+## Quanto o rotulo desce com a peca no estado `apertado` (`rotulo_desce` do `ui.json`: 3 no botao, 4 no CTA); 0 nos demais.
+static func deslocamento_rotulo(estado: String, peca: String = "botao") -> Vector2:
+	if estado != "apertado":
+		return Vector2.ZERO
+	return Vector2(0.0, float(kit().rotulo_desce(peca)))
 
 
 ## Retangulo do painel que envolve um bloco de conteudo: margens iguais dos dois lados (fonte unica das telas).
@@ -134,33 +117,48 @@ static func rect_painel(conteudo: Rect2) -> Rect2:
 	return Rect2(topo_esq, conteudo.size + Vector2(PAINEL_MARGENS_H.x + PAINEL_MARGENS_H.y, PAINEL_TOPO + PAINEL_BASE))
 
 
-## Rotulo de botao do kit: Jersey 15, ink_contorno #052018 e sem contorno (`CONTORNO_ROTULO_BOTAO`).
+## Rotulo de botao do kit: estilo `rotulo` (`#fffdf5` + sombra de 2 px `#3a1f10`) ou `rotulo_cta` (`estilo` explicito, ou
+## deduzido quando `tamanho` e o do CTA); cor, sombra e contorno saem do `LabelSettings` do `ui.json`.
 static func novo_rotulo_botao(
-	texto: String, tamanho: int, alinhamento: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER
+	texto: String,
+	tamanho: int,
+	alinhamento: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER,
+	estilo_forcado: String = ""
 ) -> Label:
-	var l := novo_label(texto, tamanho, CONTORNO_ROTULO_BOTAO, alinhamento)
-	l.add_theme_color_override("font_color", COR_ROTULO_BOTAO)
+	var k := kit()
+	var estilo := estilo_forcado
+	if estilo == "":
+		estilo = "rotulo_cta" if tamanho == k.tamanho_fonte("rotulo_cta") else "rotulo"
+	var l := novo_label(texto, tamanho, 0, alinhamento)
+	var ls := k.label_settings(estilo)
+	ls.font_size = tamanho
+	l.label_settings = ls
+	l.add_theme_color_override("font_color", ls.font_color)
 	return l
 
 
-## Trilho do slider (296x12, margens 6/6/0/0).
+## Trilho do slider (peca `trilho` 16x8, margens 6/6/3/3, esticada a 296x12).
 static func estilo_trilho() -> StyleBoxTexture:
-	return _caixa_textura(TEX_TRILHO, 6, 6, 0, 0)
+	return kit().estilo_peca("trilho")
 
 
-## Preenchimento do slider (mesmas margens do trilho).
+## Preenchimento do slider (peca `cheio`, mesmas margens do trilho).
 static func estilo_preenchimento() -> StyleBoxTexture:
-	return _caixa_textura(TEX_PREENCHIMENTO, 6, 6, 0, 0)
+	return kit().estilo_peca("cheio")
 
 
-## Cursor do slider: 24x32, ou 28x40 enquanto arrasta; sem 9-slice.
-static func estilo_cursor(arrastando: bool = false) -> StyleBoxTexture:
-	return _caixa_textura(TEX_CURSOR_ARRASTANDO if arrastando else TEX_CURSOR, 0, 0, 0, 0)
+## Cursor do slider: icone `puxador` 24x32, sem 9-slice. Arrastando usa o mesmo icone (o `aperta` do movimento e a T6b).
+static func estilo_cursor(_arrastando: bool = false) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = kit().icone_texturas("puxador")[0]
+	return s
 
 
 ## Base da pausa (48x48, circulo, sem 9-slice); o glifo e `assets/ui/pausa-glifo.png`.
-static func estilo_pausa(pressed: bool = false) -> StyleBoxTexture:
-	return _caixa_textura(TEX_PAUSA["pressed" if pressed else "normal"], 0, 0, 0, 0)
+static func estilo_pausa(apertado: bool = false) -> StyleBoxTexture:
+	var s := StyleBoxTexture.new()
+	s.texture = TEX_PAUSA["apertado" if apertado else "normal"]
+	return s
 
 
 ## Label de pixel art (fonte, cor e contorno do jogo), sem interceptar mouse nem foco.

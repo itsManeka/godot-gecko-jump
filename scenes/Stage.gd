@@ -17,7 +17,6 @@ const POINTS_HEIGHT: float = 60.0
 # (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
 const TEXTO_DIA_JA_JOGADO: String = "Ja jogado hoje"
 const TAMANHO_TEXTO_DIA: int = UiHelpers.TAMANHO_TEXTO
-const COR_TEXTO_DIA: Color = UiHelpers.COR_ROTULO_BOTAO
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA
 const CTX_DIA_DA_STAGE: String = PartidaCtx.DIA_DA_STAGE
@@ -555,22 +554,31 @@ func _place(control: Control, left: float, top: float, right: float, bottom: flo
 func _place_rect(control: Control, rect: Rect2) -> void:
 	_place(control, rect.position.x, rect.position.y, rect.end.x, rect.end.y)
 
-# Pele texturizada do Play (CTA, 5 estados) e do card do placar (painel). A margem de conteudo do CTA zera: o 9-slice
-# so desenha (margens 30/36), e sem isso o Button cresceria alem dos 72 px do slot ao medir o texto de 64 px.
+# Pele texturizada do Play (CTA, 5 estados do Button -> 4 do kit) e do card do placar (placa). A margem de conteudo do CTA
+# zera: o 9-slice so desenha, e sem isso o Button cresceria alem do slot ao medir o texto de 54 px. No `apertado` o
+# rotulo desce `rotulo_desce` px (margem de cima = 2x, porque o Button centra o texto na area de conteudo).
 func _aplicar_pele_do_menu() -> void:
-	var estados := {
-		"normal": "normal", "hover": "normal", "pressed": "pressed", "disabled": "disabled", "focus": "focus"
-	}
-	for estado in estados:
-		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(estados[estado])
+	# chave = nome do estilo do Button (nomes do Godot); valor = estado do kit
+	var estados := {"normal": "normal", "hover": "normal", "pressed": "apertado", "disabled": "desligado", "focus": "foco"}
+	var kit := UiHelpers.kit()
+	for estilo_button in estados:
+		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(estados[estilo_button])
 		estilo.set_content_margin_all(0.0)
-		playbutton.add_theme_stylebox_override(estado, estilo)
-	# Rotulo do Play em ink_contorno em todos os estados (corpo claro do CTA, inclusive o disabled do Diario)
-	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color", "font_disabled_color"]:
-		playbutton.add_theme_color_override(cor, UiHelpers.COR_ROTULO_BOTAO)
-	# Sem contorno: o preto borra o rotulo escuro (o .tscn traz outline_size 2 so para o Play antigo)
-	playbutton.add_theme_constant_override("outline_size", UiHelpers.CONTORNO_ROTULO_BOTAO)
+		if estados[estilo_button] == "apertado":
+			estilo.content_margin_top = float(2 * kit.rotulo_desce("cta"))
+		playbutton.add_theme_stylebox_override(estilo_button, estilo)
+	# Rotulo do Play = estilo `rotulo_cta` do kit (cor e contorno do `ui.json`; `cor_desligado` no desligado). O `Button`
+	# nao tem sombra de texto no tema (so o `Label` tem): a sombra do `rotulo_cta` fica fora do Play.
+	var ls := kit.label_settings("rotulo_cta")
+	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color"]:
+		playbutton.add_theme_color_override(cor, ls.font_color)
+	playbutton.add_theme_color_override("font_disabled_color", kit.cor_desligado("rotulo_cta") as Color)
+	playbutton.add_theme_color_override("font_outline_color", ls.outline_color)
+	playbutton.add_theme_constant_override("outline_size", ls.outline_size)
 	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
+	# Texto sobre a placa (creme) usa a cor do estilo `placa` do kit; o branco antigo (fundo escuro) daria contraste 1,26:1.
+	lastscore.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
+	bestscore.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
 
 # `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
 func _aplicar_visibilidade_pontos() -> void:

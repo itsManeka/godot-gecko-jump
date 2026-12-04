@@ -105,13 +105,74 @@ func test_novo_label_desenho_do_pause_overlay() -> void:
 	assert_eq(l.get_theme_constant("outline_size"), 2)
 
 
-func test_novo_rotulo_botao_escuro_sem_contorno_e_rect_painel_simetrico() -> void:
+func test_novo_rotulo_botao_claro_sem_contorno_e_rect_painel_simetrico() -> void:
 	var l: Label = autofree(UiHelpers.novo_rotulo_botao("Play", UiHelpers.TAMANHO_TEXTO))
-	assert_eq(l.get_theme_color("font_color"), UiHelpers.COR_ROTULO_BOTAO)
-	assert_eq(l.get_theme_constant("outline_size"), 0)
+	assert_eq(l.get_theme_color("font_color"), Color.html("#fffdf5"))
+	assert_eq(l.label_settings.outline_size, 0)
 	assert_eq(l.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
 	var caixa := UiHelpers.rect_painel(Rect2(32.0, 100.0, 296.0, 400.0))
-	assert_eq(caixa, Rect2(8.0, 84.0, 344.0, 434.0), "margens 24/24 nos lados, 16 no topo e 18 na base")
+	assert_eq(caixa, Rect2(8.0, 84.0, 344.0, 432.0), "margens 24/24 nos lados, 16 no topo e 16 na base")
+
+
+# C1525: margens de conteudo do painel refeitas contra as margens 14 da `placa` (ui.json): nenhuma abaixo delas e sem
+# assimetria entre topo e base nem entre esquerda e direita
+func test_c1525_margens_do_painel_contra_a_placa_de_margem_14_sem_assimetria() -> void:
+	var kit := UiHelpers.kit()
+	var m := kit.margens("placa")
+	assert_eq(int(m["esquerda"]), 14, "placa: margem 14 no ui.json")
+	var minima := float(m["esquerda"])
+	assert_gte(UiHelpers.PAINEL_TOPO, minima, "topo >= margem da placa")
+	assert_gte(UiHelpers.PAINEL_BASE, minima, "base >= margem da placa")
+	assert_gte(UiHelpers.PAINEL_MARGENS_H.x, minima, "esquerda >= margem da placa")
+	assert_gte(UiHelpers.PAINEL_MARGENS_H.y, minima, "direita >= margem da placa")
+	assert_eq(UiHelpers.PAINEL_TOPO, UiHelpers.PAINEL_BASE, "topo e base iguais (sem assimetria)")
+	assert_eq(UiHelpers.PAINEL_MARGENS_H.x, UiHelpers.PAINEL_MARGENS_H.y, "esquerda e direita iguais")
+	var estilo := UiHelpers.estilo_painel()
+	assert_eq(estilo.texture, kit.textura_peca("placa"), "painel usa a textura da placa")
+	assert_eq(estilo.texture_margin_left, 14.0, "9-slice da placa: margem 14 lida do ui.json")
+	assert_eq(estilo.expand_margin_left, 0.0, "placa sem folga")
+
+
+# C1521 [mutacao]: rotulo do botao = estilo `rotulo`: `#fffdf5`, sombra de 2 px `#3a1f10` (shadow_offset e shadow_color do
+# LabelSettings iguais ao ui.json); rotulo do CTA = `rotulo_cta`
+func test_c1521_rotulo_do_botao_tem_cor_e_sombra_do_estilo_rotulo_e_o_cta_usa_rotulo_cta() -> void:
+	var dados := JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/kit/ui.json")) as Dictionary
+	var estilo := (dados["estilos"] as Dictionary)["rotulo"] as Dictionary
+	var l: Label = autofree(UiHelpers.novo_rotulo_botao("OK", UiHelpers.TAMANHO_TEXTO))
+	var ls := l.label_settings
+	assert_not_null(ls, "o rotulo do botao usa LabelSettings do kit")
+	assert_eq(ls.font_color, Color.html(String(estilo["cor"])), "cor do rotulo = #fffdf5 do ui.json")
+	assert_eq(ls.shadow_offset, Vector2(0.0, float(estilo["sombra"])), "sombra do rotulo = 2 px do ui.json (offset 1 reprova)")
+	assert_eq(ls.shadow_offset.y, 2.0, "sombra de 2 px")
+	assert_eq(ls.shadow_color, Color.html(String(estilo["cor_contorno"])), "cor da sombra = #3a1f10 do ui.json")
+	assert_eq(ls.shadow_color, Color.html("#3a1f10"), "sombra #3a1f10")
+	var cta: Label = autofree(UiHelpers.novo_rotulo_botao("Play", UiHelpers.TAMANHO_BOTAO))
+	var estilo_cta := (dados["estilos"] as Dictionary)["rotulo_cta"] as Dictionary
+	assert_eq(cta.label_settings.font_size, 54, "rotulo do CTA = escala 2 (rotulo_cta)")
+	assert_eq(cta.label_settings.outline_size, int(estilo_cta["contorno"]), "CTA: contorno do rotulo_cta")
+	assert_eq(cta.label_settings.shadow_offset, Vector2(0.0, float(estilo_cta["sombra"])), "CTA: sombra do rotulo_cta")
+	assert_eq(cta.label_settings.outline_color, Color.html(String(estilo_cta["cor_contorno"])), "CTA: cor do contorno do rotulo_cta")
+
+
+# C1522 [mutacao]: apertado desce o rotulo `rotulo_desce` px (3 no botao, 4 no CTA) e o repouso volta a 0
+func test_c1522_apertado_desce_o_rotulo_rotulo_desce_px_e_o_repouso_volta_a_zero() -> void:
+	var dados := JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/kit/ui.json")) as Dictionary
+	var pecas := dados["pecas"] as Dictionary
+	assert_eq(UiHelpers.deslocamento_rotulo("apertado"), Vector2(0.0, float((pecas["botao"] as Dictionary)["rotulo_desce"])), "botao apertado desce rotulo_desce")
+	assert_eq(UiHelpers.deslocamento_rotulo("apertado").y, 3.0, "botao desce 3 px")
+	assert_eq(UiHelpers.deslocamento_rotulo("apertado", "cta"), Vector2(0.0, float((pecas["cta"] as Dictionary)["rotulo_desce"])), "cta apertado desce rotulo_desce")
+	assert_eq(UiHelpers.deslocamento_rotulo("apertado", "cta").y, 4.0, "cta desce 4 px")
+	for repouso in ["normal", "desligado", "foco"]:
+		assert_eq(UiHelpers.deslocamento_rotulo(repouso), Vector2.ZERO, "%s: rotulo no repouso (0)" % repouso)
+	var botao: OpcoesBotao = add_child_autofree(OpcoesBotao.new())
+	botao.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	assert_eq(botao._rotulo.position, Vector2.ZERO, "OpcoesBotao em repouso: rotulo em 0")
+	botao._pressed = true
+	botao._atualizar_visual()
+	assert_eq(botao._rotulo.position, Vector2(0.0, 3.0), "OpcoesBotao apertado: rotulo desce 3 px")
+	botao._pressed = false
+	botao._atualizar_visual()
+	assert_eq(botao._rotulo.position, Vector2.ZERO, "OpcoesBotao solto: rotulo volta a 0")
 
 
 func test_novo_label_alinhamento_explicito_das_opcoes() -> void:

@@ -181,25 +181,35 @@ func test_c1128_contraste_do_rotulo_sobre_o_pixel_real_do_corpo_do_kit() -> void
 	var play: Button = _no("Play") as Button
 	var cor_modo: Color = _stage.modo_botao._rotulo.get_theme_color("font_color")
 	var cor_opcoes: Color = _stage.opcoes_botao._rotulo.get_theme_color("font_color")
-	_afere("Play normal", play.get_theme_color("font_color"), _pixel_do_corpo(UiHelpers.TEX_CTA["normal"]))
-	# Disabled: a Stage poe COR_TEXTO_DIA em font_disabled_color so quando o Play fica bloqueado (Diario ja jogado)
-	var cor_play_desabilitado: Color = play.get_theme_color("font_disabled_color")
-	if not play.has_theme_color_override("font_disabled_color"):
-		cor_play_desabilitado = (load("res://scenes/Stage.gd") as GDScript).COR_TEXTO_DIA
-	_afere("Play disabled", cor_play_desabilitado, _pixel_do_corpo(UiHelpers.TEX_CTA["disabled"]))
-	_afere("Modo normal", cor_modo, _pixel_do_corpo(UiHelpers.TEX_BOTAO["normal"]))
-	_afere("Opcoes normal", cor_opcoes, _pixel_do_corpo(UiHelpers.TEX_BOTAO["normal"]))
-	_afere("Modo disabled", cor_modo, _pixel_do_corpo(UiHelpers.TEX_BOTAO["disabled"]))
-	_afere("Opcoes disabled", cor_opcoes, _pixel_do_corpo(UiHelpers.TEX_BOTAO["disabled"]))
-	var painel: Color = _pixel_do_corpo(UiHelpers.TEX_PAINEL)
+	var kit: UiKit = UiHelpers.kit()
+	# Cores de rotulo e rotulo desligado vem do `ui.json` (contraste ja passado pelo oraculo da esteira, nao remedido): o
+	# teste confere que o jogo usa essas cores e que o corpo do kit e opaco; o contraste pixel a pixel so vale onde o texto
+	# nao tem contorno proprio (placar sobre a placa, rotulo normal do botao).
+	var cor_desligado: Color = kit.cor_desligado("rotulo") as Color
+	assert_eq(play.get_theme_color("font_color"), kit.label_settings("rotulo_cta").font_color, "Play normal usa a cor do rotulo_cta")
+	assert_eq(play.get_theme_color("font_disabled_color"), kit.cor_desligado("rotulo_cta") as Color, "Play desligado usa a cor_desligado do rotulo_cta")
+	assert_eq(_pixel_do_corpo(kit.textura_peca("cta", "normal")).a8, 255, "corpo do CTA normal opaco")
+	assert_eq(_pixel_do_corpo(kit.textura_peca("cta", "desligado")).a8, 255, "corpo do CTA desligado opaco")
+	assert_eq(cor_modo, kit.label_settings("rotulo").font_color, "Modo normal usa a cor do rotulo")
+	assert_eq(cor_opcoes, kit.label_settings("rotulo").font_color, "Opcoes normal usa a cor do rotulo")
+	assert_eq(_pixel_do_corpo(kit.textura_peca("botao", "desligado")).a8, 255, "corpo do botao desligado opaco")
+	assert_eq(cor_desligado, kit.cor_desligado("rotulo_cta") as Color, "rotulo e rotulo_cta dividem a cor desligada")
+	_afere("Modo normal", cor_modo, _pixel_do_corpo(kit.textura_peca("botao", "normal")))
+	_afere("Opcoes normal", cor_opcoes, _pixel_do_corpo(kit.textura_peca("botao", "normal")))
+	var painel: Color = _pixel_do_corpo(kit.textura_peca("placa"))
 	for nome in ["Last", "Best"]:
 		_afere("%s sobre painel" % nome, _no(nome).get_theme_color("font_color"), painel)
 
 
-# C1136: rotulo escuro (#052018) sobre corpo de botao texturizado sai sem contorno; texto claro sobre fundo escuro mantem.
-func test_c1136_rotulo_escuro_do_botao_sai_sem_contorno_e_texto_claro_mantem_o_contorno() -> void:
+# C1136: rotulo de botao do kit usa o estilo `rotulo` do ui.json (cor, sem contorno, sombra de 2 px) e o Play o `rotulo_cta`
+# (cor e contorno do JSON); texto claro sobre fundo escuro mantem o contorno.
+func test_c1136_rotulo_do_botao_usa_o_estilo_do_kit_e_texto_claro_mantem_o_contorno() -> void:
+	var kit: UiKit = UiHelpers.kit()
+	var play: Control = _no("Play")
+	var cta: LabelSettings = kit.label_settings("rotulo_cta")
+	assert_eq(play.get_theme_color("font_color"), cta.font_color, "C1136: Play usa a cor do rotulo_cta")
+	assert_eq(play.get_theme_constant("outline_size"), cta.outline_size, "C1136: Play usa o contorno do rotulo_cta")
 	var escuros: Dictionary = {
-		"Play": _no("Play"),
 		"Modo": _stage.modo_botao._rotulo,
 		"Opcoes": _stage.opcoes_botao._rotulo,
 	}
@@ -209,11 +219,14 @@ func test_c1136_rotulo_escuro_do_botao_sai_sem_contorno_e_texto_claro_mantem_o_c
 		var rotulo: Label = _stage.options_screen._botao_rotulos[i]
 		if rotulo != null:
 			escuros["Opcoes tela botao %d" % i] = rotulo
-	assert_eq(escuros.size(), 3 + 4 + 4, "C1136: Play, Modo, Opcoes, 4 da pausa e 4 da tela de opcoes")
+	assert_eq(escuros.size(), 2 + 4 + 4, "C1136: Modo, Opcoes, 4 da pausa e 4 da tela de opcoes")
+	var rotulo: LabelSettings = kit.label_settings("rotulo")
 	for nome in escuros:
 		var c: Control = escuros[nome]
-		assert_eq(c.get_theme_color("font_color"), UiHelpers.COR_ROTULO_BOTAO, "C1136: %s usa o rotulo escuro" % nome)
-		assert_eq(c.get_theme_constant("outline_size"), 0, "C1136: %s sem contorno (outline_size 0)" % nome)
+		assert_eq(c.get_theme_color("font_color"), rotulo.font_color, "C1136: %s usa a cor do rotulo do kit" % nome)
+		assert_eq(c.get_theme_constant("outline_size"), rotulo.outline_size, "C1136: %s sem contorno (rotulo do kit)" % nome)
+		if c is Label and (c as Label).label_settings != null:
+			assert_eq((c as Label).label_settings.shadow_offset, rotulo.shadow_offset, "C1136: %s com a sombra do rotulo do kit" % nome)
 	var claros: Dictionary = {
 		"Last": _no("Last"),
 		"Best": _no("Best"),

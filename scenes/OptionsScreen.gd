@@ -48,8 +48,8 @@ const BOTAO_X: float = 68.0
 const BOTAO_LARGURA: float = 224.0
 # Alvo interativo >= 48 px (ADR 0015); o 9-slice do botao tem margens de 26 px
 const BOTAO_ALTURA: float = 56.0
+# Cursor = icone `puxador` 24x32 do kit, no repouso e arrastando (o `aperta` do movimento e a T6b)
 const CURSOR_NORMAL: Vector2 = Vector2(24.0, 32.0)
-const CURSOR_ARRASTANDO: Vector2 = Vector2(28.0, 40.0)
 const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const CONTORNO_TITULO: int = 4
@@ -113,7 +113,7 @@ func _ready() -> void:
 	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_titulo)
 	for i in TIPOS.size():
-		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
+		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		_botao_paineis.append(null)
@@ -232,7 +232,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s := 0
 	for i in TIPOS.size():
 		var r: Rect2 = _rects[i]
-		# A moldura de foco desenha FOCO_FOLGA px alem do retangulo (expand margin do estilo)
+		# A moldura de foco desenha a folga do kit alem do retangulo (expand margin do estilo)
 		_molduras[i].position = r.position
 		_molduras[i].size = r.size
 		if TIPOS[i] == Tipo.SLIDER:
@@ -592,7 +592,7 @@ func _atualizar_visual() -> void:
 			_valores_lbl[s].text = SliderMath.rotulo(_valores[i])
 			var cx := SliderMath.x_do_valor(_valores[i])
 			var cy := r.position.y + r.size.y / 2.0
-			var tam := CURSOR_ARRASTANDO if arrastando else CURSOR_NORMAL
+			var tam := CURSOR_NORMAL
 			_cursores[s].add_theme_stylebox_override("panel", UiHelpers.estilo_cursor(arrastando))
 			_cursores[s].size = tam
 			_cursores[s].position = Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0)
@@ -602,11 +602,11 @@ func _atualizar_visual() -> void:
 			_preenchimentos[s].visible = vis and cx > SliderMath.X_MIN
 			s += 1
 		else:
-			var pressed: bool = _pressionado == i
+			var estado := "apertado" if _pressionado == i else "normal"
 			_botao_paineis[i].visible = vis
-			_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if pressed else "normal"))
+			_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 			_botao_rotulos[i].text = ("> " if _foco == i else "") + _texto_item(i)
-			_botao_rotulos[i].position = Vector2(0.0, 2.0 if pressed else 0.0)
+			_botao_rotulos[i].position = UiHelpers.deslocamento_rotulo(estado)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

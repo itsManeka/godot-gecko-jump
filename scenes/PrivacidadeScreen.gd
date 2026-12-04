@@ -98,7 +98,7 @@ func _ready() -> void:
 	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_titulo)
 	for i in NOMES.size():
-		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
+		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
@@ -378,13 +378,13 @@ func _atualizar_visual() -> void:
 		var habilitado := item_habilitado(i)
 		var estado := "normal"
 		if not habilitado:
-			estado = "disabled"
+			estado = "desligado"
 		elif _pressionado == i:
-			estado = "pressed"
+			estado = "apertado"
 		_molduras[i].visible = habilitado and _foco == i
 		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + texto_item(i)
-		_botao_rotulos[i].position = Vector2(0.0, 2.0 if estado == "pressed" else 0.0)
+		_botao_rotulos[i].position = UiHelpers.deslocamento_rotulo(estado)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

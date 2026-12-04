@@ -100,7 +100,7 @@ func test_c1257_modo_b_retangulos_de_privacidade_voltar_e_painel_da_8_1() -> voi
 	assert_eq(priv, Rect2(68, 456, 224, 56), "C1257: Privacidade 456-512 no modo B")
 	assert_eq(voltar, Rect2(68, 520, 224, 56), "C1257: Voltar 520-576 no modo B")
 	assert_eq(o.rect_painel().position.y, 48.0, "C1257: painel B comeca em 48")
-	assert_eq(o.rect_painel().end.y, 594.0, "C1257: painel B termina em 594")
+	assert_eq(o.rect_painel().end.y, 592.0, "C1257: painel B termina em 592 (base 16, simetrica ao topo)")
 	assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "C1257: painel dentro da safe area cheia")
 
 
@@ -115,7 +115,7 @@ func test_c1258_modo_a_retangulos_de_privacidade_voltar_e_painel_da_8_1() -> voi
 	assert_eq(o.rect_privacidade(), Rect2(68, 501, 224, 56), "C1258: Privacidade 501-557 no modo A")
 	assert_eq(o.rect_voltar(), Rect2(68, 565, 224, 56), "C1258: Voltar 565-621 no modo A")
 	assert_eq(o.rect_painel().position.y, 3.0, "C1258: painel A comeca em 3")
-	assert_eq(o.rect_painel().end.y, 639.0, "C1258: painel A termina em 639")
+	assert_eq(o.rect_painel().end.y, 637.0, "C1258: painel A termina em 637 (base 16, simetrica ao topo)")
 	assert_true(safe.encloses(o.rect_painel()), "C1258: painel A dentro da safe area")
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 
@@ -126,7 +126,7 @@ func test_c1259_bloco_privacidade_cresce_64_px_e_painel_b_tem_546() -> void:
 	var o := _nova()
 	assert_eq(OptionsScreen.BOTAO_ALTURA + OptionsScreen.ESPACO_ANTES[OptionsScreen.Item.PRIVACIDADE], 64.0, "C1259: bloco Privacidade = 56 + 8 = 64")
 	assert_eq(o.rect_voltar().position.y - o.rect_privacidade().position.y, 64.0, "C1259: Privacidade.y -> Voltar.y = 64")
-	assert_eq(o.rect_painel().size.y, 546.0, "C1259: altura do painel B = 546")
+	assert_eq(o.rect_painel().size.y, 544.0, "C1259: altura do painel B = 544 (512 + 16 + 16)")
 	assert_eq(o.rect_bloco().size.y, 512.0, "C1259: bloco B = 448 + 64")
 	assert_eq(o.rect_ver_tutorial().position.y, 392.0, "C1259: Ver tutorial 452 -> 420 de centro (y 392)")
 	assert_eq(o.rect_voltar().get_center().y, 548.0, "C1259: Voltar 516 -> 548 de centro")
@@ -508,26 +508,55 @@ func _textura_do(painel: Panel) -> Texture2D:
 	return (painel.get_theme_stylebox("panel") as StyleBoxTexture).texture
 
 
-# C1122: sliders com trilho/preenchimento/cursor do kit; cursor 28x40 ao arrastar e 24x32 em repouso; "mudo" so com valor 0
-func test_c1122_sliders_texturizados_cursor_28x40_ao_arrastar_e_mudo_so_com_valor_zero() -> void:
+# C1122: sliders com trilho (`trilho`), preenchimento (`cheio`) e cursor (icone `puxador`) do kit; desde a f750 T4 o cursor
+# tem 24x32 tambem ao arrastar (o `aperta` do movimento e a T6b); "mudo" so com valor 0
+func test_c1122_sliders_texturizados_cursor_24x32_ao_arrastar_e_mudo_so_com_valor_zero() -> void:
 	Global.set_volume_music(0.0, false)
 	Global.set_volume_sfx(0.01, false)
 	var o := _nova()
+	var kit := UiHelpers.kit()
+	var puxador := kit.icone_texturas("puxador")[0]
 	assert_eq(o._valores_lbl[0].text, "mudo", "C1122: valor 0 mostra mudo")
 	assert_eq(o._valores_lbl[1].text, "1%", "C1122: valor 1 nao mostra mudo")
 	for s in [0, 1]:
-		assert_eq(_textura_do(o._trilhas[s]), UiHelpers.TEX_TRILHO, "C1122: trilho do kit no slider %d" % s)
-		assert_eq(_textura_do(o._preenchimentos[s]), UiHelpers.TEX_PREENCHIMENTO, "C1122: preenchimento do kit no slider %d" % s)
-		assert_eq(_textura_do(o._cursores[s]), UiHelpers.TEX_CURSOR, "C1122: cursor em repouso do kit no slider %d" % s)
+		assert_eq(_textura_do(o._trilhas[s]), kit.textura_peca("trilho"), "C1122: trilho do kit no slider %d" % s)
+		assert_eq(_textura_do(o._preenchimentos[s]), kit.textura_peca("cheio"), "C1122: preenchimento do kit no slider %d" % s)
+		assert_eq(_textura_do(o._cursores[s]), puxador, "C1122: cursor em repouso (puxador) no slider %d" % s)
 		assert_eq(o._cursores[s].size, Vector2(24.0, 32.0), "C1122: cursor em repouso 24x32 no slider %d" % s)
 	var cy := o.rect_sfx().get_center().y
 	o.tratar_evento(_toque(Vector2(180, cy), true))
-	assert_eq(_textura_do(o._cursores[1]), UiHelpers.TEX_CURSOR_ARRASTANDO, "C1122: cursor arrastando do kit")
-	assert_eq(o._cursores[1].size, Vector2(28.0, 40.0), "C1122: cursor arrastando 28x40")
+	assert_eq(_textura_do(o._cursores[1]), puxador, "C1122: cursor arrastando = puxador do kit")
+	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1122: cursor arrastando segue 24x32 (sem escala fracionaria)")
 	assert_eq(o._cursores[0].size, Vector2(24.0, 32.0), "C1122: o slider parado segue 24x32")
 	o.tratar_evento(_toque(Vector2(180, cy), false))
-	assert_eq(_textura_do(o._cursores[1]), UiHelpers.TEX_CURSOR, "C1122: soltar devolve o cursor em repouso")
+	assert_eq(_textura_do(o._cursores[1]), puxador, "C1122: soltar mantem o puxador")
 	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1122: soltar devolve 24x32")
+
+
+# C1523: trilho/`cheio` 16x8 do kit esticados a 296x12 nas Opcoes, `puxador` 24x32 como cursor, e o clique [20,270] do
+# `opcoes.smoke.json` cai dentro da area do slider SFX (retangulo medido, nao presumido)
+func test_c1523_trilho_e_cheio_esticados_a_296x12_puxador_24x32_e_clique_do_smoke_cai_no_slider() -> void:
+	var kit := UiHelpers.kit()
+	assert_eq(kit.tamanho("trilho"), Vector2i(16, 8), "trilho 16x8 no ui.json")
+	assert_eq(kit.tamanho("cheio"), Vector2i(16, 8), "cheio 16x8 no ui.json")
+	assert_eq(kit.icone("puxador")["largura"], 24, "puxador 24 de largura")
+	assert_eq(kit.icone("puxador")["altura"], 32, "puxador 32 de altura")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var o := _nova()
+	var trilha: Panel = o._trilhas[1]
+	assert_eq(trilha.size, Vector2(296.0, 12.0), "C1523: trilho esticado a 296x12")
+	assert_eq(_textura_do(trilha).get_size(), Vector2(16.0, 8.0), "C1523: textura do trilho 16x8")
+	assert_eq((o._preenchimentos[1] as Panel).size.y, 12.0, "C1523: cheio esticado a 12 de altura")
+	assert_eq(_textura_do(o._preenchimentos[1]).get_size(), Vector2(16.0, 8.0), "C1523: textura do cheio 16x8")
+	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1523: puxador 24x32 como cursor")
+	var smoke := JSON.parse_string(FileAccess.get_file_as_string("res://test/smoke/opcoes.smoke.json")) as Dictionary
+	var clique := Vector2(20.0, 270.0)
+	var achou := false
+	for passo: Dictionary in smoke["steps"]:
+		if passo.has("click") and Vector2(float(passo["click"][0]), float(passo["click"][1])) == clique:
+			achou = true
+	assert_true(achou, "C1523: o roteiro ainda clica em [20,270]")
+	assert_true(o.rect_sfx().has_point(clique), "C1523: [20,270] dentro da area do slider SFX %s" % str(o.rect_sfx()))
 
 
 # C1123: conteudo <= 224 com a Jersey medida por get_string_size; fundo = COR_FUNDO_TELA
@@ -556,12 +585,12 @@ func test_c1121b_painel_das_opcoes_texturizado_envolve_o_bloco_com_as_margens_9_
 		var painel: Panel = o._painel
 		var estilo := painel.get_theme_stylebox("panel") as StyleBoxTexture
 		assert_not_null(estilo, "painel com StyleBoxTexture")
-		assert_eq(estilo.texture, UiHelpers.TEX_PAINEL, "textura do painel do kit")
+		assert_eq(estilo.texture, UiHelpers.kit().textura_peca("placa"), "textura do painel do kit (placa)")
 		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "painel nao intercepta input")
 		var bloco := o.rect_bloco()
 		var conteudo := Rect2(32.0, bloco.position.y, 296.0, bloco.size.y)
-		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 34.0))
-		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/18 (topo/base) (modo %d)" % modo)
+		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 32.0))
+		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/16 (topo/base) (modo %d)" % modo)
 		for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 			assert_true(o.rect_painel().encloses(r), "painel contem %s" % str(r))
 		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
@@ -586,7 +615,7 @@ func test_c1137_painel_das_opcoes_centrado_no_conteudo_e_cursor_em_100_com_folga
 		for arrastando in [false, true]:
 			if arrastando:
 				o.tratar_evento(_toque(Vector2(340.0, cy), true))
-				assert_eq(o._cursores[0].size, Vector2(28.0, 40.0), "C1137: cursor arrastando 28x40")
+				assert_eq(o._cursores[0].size, Vector2(24.0, 32.0), "C1137: cursor arrastando segue 24x32 (puxador)")
 			var cursor: Panel = o._cursores[0]
 			var cursor_rect := Rect2(cursor.position, cursor.size)
 			assert_true(interna.encloses(cursor_rect), "C1137: cursor %s dentro do painel %s (arrastando %s)" % [cursor_rect, interna, arrastando])

@@ -359,14 +359,15 @@ func _atualizar_botao() -> void:
 		return
 	var reabertura := _modo == Modo.REABERTURA
 	_moldura.visible = reabertura
-	_botao_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if _pressionado else "normal"))
+	var estado := "apertado" if _pressionado else "normal"
+	_botao_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 	_botao_rotulo.text = ("> " + TEXTO_VOLTAR) if reabertura else TEXTO_PULAR
-	_botao_rotulo.position = Vector2(0.0, 2.0 if _pressionado else 0.0)
+	_botao_rotulo.position = UiHelpers.deslocamento_rotulo(estado)
 
 
 func _montar_botao() -> void:
-	# Moldura de foco do kit (300x56 sobre o botao de 296x52: desenha FOCO_FOLGA px alem do retangulo)
-	_moldura = _novo_panel("Moldura", UiHelpers.estilo_botao("focus"))
+	# Moldura de foco do kit (mesmo corpo do botao; o anel desenha na folga do kit alem do retangulo)
+	_moldura = _novo_panel("Moldura", UiHelpers.estilo_botao("foco"))
 	_moldura.position = BOTAO.position
 	_moldura.size = BOTAO.size
 	_raiz.add_child(_moldura)

@@ -3,7 +3,7 @@ extends GutTest
 # Dialogo de apagar em 2 passos (ApagarDadosDialogo): retangulos e rotulos das tabelas 8.4/8.5, foco, chamadas ao servico
 # e estados do resultado. O servico e um duplo roteirizado (conta chamadas; resultado adiavel por sinal).
 const Resultado := RankingService.ResultadoApagar
-const PAINEL := Rect2(8, 206, 344, 230)
+const PAINEL := Rect2(8, 206, 344, 228)
 const TEXTO := Rect2(32, 222, 296, 68)
 const PRIMARIO := Rect2(32, 302, 296, 52)
 const CANCELAR := Rect2(32, 366, 296, 52)

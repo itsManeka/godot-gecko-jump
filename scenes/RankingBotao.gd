@@ -15,7 +15,6 @@ signal foco_por_tecla
 signal foco_voltou
 
 const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
-const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1
 
@@ -40,7 +39,7 @@ func _ready() -> void:
 	_moldura = Panel.new()
 	_moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_moldura.focus_mode = Control.FOCUS_NONE
-	_moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("focus"))
+	_moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("foco"))
 	add_child(_moldura)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -184,7 +183,8 @@ func _aplicar_rect() -> void:
 func _atualizar_visual() -> void:
 	if _painel == null:
 		return
-	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if _pressed else "normal"))
+	var estado := "apertado" if _pressed else "normal"
+	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 	_moldura.visible = _foco
 	_rotulo.text = ("> " if _foco else "") + TEXTO
-	_rotulo.position = Vector2(0.0, 2.0 if _pressed else 0.0)
+	_rotulo.position = UiHelpers.deslocamento_rotulo(estado)

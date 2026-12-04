@@ -57,10 +57,10 @@ func _tocar(o: DerrotaOverlay, r: Rect2) -> void:
 
 func test_c1397_altura_398_com_tres_botoes_e_314_no_diario() -> void:
 	var o := _novo(PEQUENA)
-	assert_true(o.rect_painel() == Rect2(8, 105, 344, 432), "360x640 completo: painel (8,105,344,432), veio %s" % o.rect_painel())
+	assert_true(o.rect_painel() == Rect2(8, 105, 344, 430), "360x640 completo: painel (8,105,344,430), veio %s" % o.rect_painel())
 	assert_true(o.rect_conteudo() == Rect2(32, 121, 296, 398), "conteudo completo (32,121,296,398), veio %s" % o.rect_conteudo())
 	var diario := _novo(PEQUENA, false)
-	assert_true(diario.rect_painel() == Rect2(8, 147, 344, 348), "360x640 Diario: painel (8,147,344,348), veio %s" % diario.rect_painel())
+	assert_true(diario.rect_painel() == Rect2(8, 147, 344, 346), "360x640 Diario: painel (8,147,344,346), veio %s" % diario.rect_painel())
 	assert_true(diario.rect_conteudo() == Rect2(32, 163, 296, 314), "conteudo Diario (32,163,296,314), veio %s" % diario.rect_conteudo())
 	var alta := _novo(ALTA)
 	assert_eq(alta.rect_conteudo().position.y, 201.0, "360x800 completo: y0 = 201")

@@ -2,7 +2,7 @@ extends GutTest
 
 # Dialogo de apelido com teclado virtual (handoff 6.3): layout compacto decidido pelo seam `teclado_aberto`.
 const Resultado := RankingApelido.ResultadoApelido
-const PAINEL := Rect2(8, 8, 344, 276)
+const PAINEL := Rect2(8, 8, 344, 274)
 const DICA := Rect2(32, 24, 220, 34)
 const CONTADOR := Rect2(264, 24, 64, 34)
 const CAMPO := Rect2(32, 70, 296, 52)
@@ -67,7 +67,7 @@ func test_c1311_teclado_aberto_usa_os_retangulos_da_tabela_6_3_sem_titulo() -> v
 	d.atualizar_teclado()
 	assert_true(d.teclado_ativo(), "C1311: o seam ligou o layout compacto")
 	assert_false(d.titulo_visivel(), "C1311: titulo oculto com o teclado aberto")
-	assert_eq(d.rect_painel(), PAINEL, "C1311: painel (8, 8, 344, 276)")
+	assert_eq(d.rect_painel(), PAINEL, "C1311: painel (8, 8, 344, 274)")
 	assert_eq(d.rect_dica(), DICA, "C1311: dica (32, 24, 220, 34)")
 	assert_eq(d.rect_contador(), CONTADOR, "C1311: contador (264, 24, 64, 34)")
 	assert_eq(d.rect_campo(), CAMPO, "C1311: campo (32, 70, 296, 52)")

@@ -129,31 +129,107 @@ func _margens(s: StyleBoxTexture) -> Array[int]:
 	]
 
 
-func test_c1108_estilo_botao_e_stylebox_texture_com_margens_32_32_26_26() -> void:
-	for estado in UiHelpers.ESTADOS_BOTAO:
-		var s: StyleBoxTexture = UiHelpers.estilo_botao(estado)
-		assert_not_null(s.texture, "botao %s: textura" % estado)
-		assert_eq(_margens(s), [32, 32, 26, 26], "botao %s: margens" % estado)
-		assert_eq(s.texture.get_size(), Vector2(DIMENSOES["botao-" + estado]), "botao %s: textura certa" % estado)
-	assert_eq(UiHelpers.estilo_botao("focus").expand_margin_left, 2.0, "focus desenha 2 px alem")
-	assert_eq(UiHelpers.estilo_botao("normal").expand_margin_left, 0.0, "normal sem folga")
+const PASTA_KIT: String = "res://assets/ui/kit/"
+const UI_JSON: String = "res://assets/ui/kit/ui.json"
+const PASTAS_VARREDURA: Array[String] = ["res://scenes", "res://scripts"]
+
+
+func _peca_do_json(peca: String) -> Dictionary:
+	var dados := JSON.parse_string(FileAccess.get_file_as_string(UI_JSON)) as Dictionary
+	return (dados["pecas"] as Dictionary)[peca] as Dictionary
+
+
+## Margens esperadas (esquerda, direita, cima, baixo), lidas do ui.json do export e nunca de literal.
+func _margens_do_json(peca: String) -> Array[int]:
+	var m := _peca_do_json(peca)["margens"] as Dictionary
+	return [int(m["esquerda"]), int(m["direita"]), int(m["cima"]), int(m["baixo"])]
+
+
+## Botao e CTA no `estado`: textura do export (`<peca>-<estado>.png` em assets/ui/kit), margens do ui.json e a folga do
+## ui.json como unica margem de expansao (igual em todos os estados, `foco` inclusive: sem `FOCO_FOLGA`).
+func _confere_estado_do_kit(estado: String) -> void:
+	var casos: Array = [["botao", UiHelpers.estilo_botao(estado)], ["cta", UiHelpers.estilo_cta(estado)]]
+	for caso in casos:
+		var peca: String = caso[0]
+		var s: StyleBoxTexture = caso[1]
+		var json := _peca_do_json(peca)
+		assert_not_null(s.texture, "%s %s: textura" % [peca, estado])
+		assert_eq(s.texture.resource_path, "%s%s-%s.png" % [PASTA_KIT, peca, estado], "%s %s: textura do export" % [peca, estado])
+		assert_eq(_margens(s), _margens_do_json(peca), "%s %s: margens do ui.json" % [peca, estado])
+		assert_eq(s.expand_margin_left, float(json["folga"]), "%s %s: folga do ui.json (nao 2)" % [peca, estado])
+		assert_eq(s.expand_margin_bottom, float(json["folga"]), "%s %s: folga embaixo igual" % [peca, estado])
+		# O PNG tem a peca canonica mais `folga` px em cada lado, igual em todo estado
+		assert_eq(
+			s.texture.get_size(),
+			Vector2(float(json["largura"]) + 2.0 * float(json["folga"]), float(json["altura"]) + 2.0 * float(json["folga"])),
+			"%s %s: PNG = peca + folga dos dois lados" % [peca, estado]
+		)
+
+
+# C1519 [mutacao]: estado `normal` de botao e CTA = textura do export e margens do ui.json (botao 17/17/17/19, cta 23/23/23/27)
+func test_c1519_botao_e_cta_normal_usam_textura_do_export_e_margens_do_ui_json() -> void:
+	_confere_estado_do_kit("normal")
+	assert_eq(_margens_do_json("botao"), [17, 17, 17, 19] as Array[int], "botao: margens do export")
+	assert_eq(_margens_do_json("cta"), [23, 23, 23, 27] as Array[int], "cta: margens do export")
+
+
+# C1538 [mutacao]: estado `apertado`
+func test_c1538_botao_e_cta_apertado_usam_textura_do_export_e_margens_do_ui_json() -> void:
+	_confere_estado_do_kit("apertado")
+
+
+# C1539 [mutacao]: estado `desligado`
+func test_c1539_botao_e_cta_desligado_usam_textura_do_export_e_margens_do_ui_json() -> void:
+	_confere_estado_do_kit("desligado")
+
+
+# C1540 [mutacao]: estado `foco`, com o mesmo tamanho de conteudo dos demais e sem `FOCO_FOLGA`
+func test_c1540_botao_e_cta_foco_usam_textura_do_export_e_margens_do_ui_json_com_o_mesmo_tamanho() -> void:
+	_confere_estado_do_kit("foco")
+	for fabrica in [UiHelpers.estilo_botao, UiHelpers.estilo_cta]:
+		var normal: StyleBoxTexture = fabrica.call("normal")
+		var foco: StyleBoxTexture = fabrica.call("foco")
+		assert_eq(foco.texture.get_size(), normal.texture.get_size(), "foco com o mesmo tamanho de PNG que normal")
+		assert_eq(foco.get_minimum_size(), normal.get_minimum_size(), "foco com o mesmo conteudo minimo que normal")
+		assert_eq(foco.expand_margin_left, normal.expand_margin_left, "foco sem folga extra sobre normal")
+		assert_ne(foco.expand_margin_left, 2.0, "FOCO_FOLGA = 2 nao existe mais")
 	assert_eq(UiHelpers.estilo_botao("invalido").texture, UiHelpers.estilo_botao("normal").texture, "estado ruim = normal")
+	for antigo in ["pressed", "disabled", "focus"]:
+		assert_eq(UiHelpers.estilo_botao(antigo).texture, UiHelpers.estilo_botao("normal").texture, "'%s' (nome antigo) cai em normal" % antigo)
 
 
-func test_c1108_estilo_cta_margens_36_36_30_30() -> void:
-	for estado in UiHelpers.ESTADOS_BOTAO:
-		var s: StyleBoxTexture = UiHelpers.estilo_cta(estado)
-		assert_eq(_margens(s), [36, 36, 30, 30], "cta %s: margens" % estado)
-		assert_eq(s.texture.get_size(), Vector2(DIMENSOES["cta-" + estado]), "cta %s: textura certa" % estado)
-	assert_eq(UiHelpers.estilo_cta("focus").expand_margin_top, 2.0, "focus desenha 2 px alem")
+# C1520 [mutacao]: grep zero de "pressed"/"disabled"/"focus" como estado de botao do kit em scenes/ e scripts/. As unicas
+# ocorrencias permitidas sao nomes de estilo do proprio Godot (`add_theme_stylebox_override("focus", ...)` do LineEdit e as
+# chaves do Button do Stage, na linha que traz "hover").
+func test_c1520_nenhum_estado_antigo_pressed_disabled_focus_em_scenes_e_scripts() -> void:
+	var re := RegEx.create_from_string("\"(pressed|disabled|focus)\"")
+	var achados: Array[String] = []
+	var lidos := 0
+	for pasta in PASTAS_VARREDURA:
+		for nome in DirAccess.get_files_at(pasta):
+			if not nome.ends_with(".gd"):
+				continue
+			lidos += 1
+			var linhas := FileAccess.get_file_as_string(pasta.path_join(nome)).split("\n")
+			for i in linhas.size():
+				var linha: String = linhas[i]
+				if re.search(linha) == null:
+					continue
+				if linha.contains("add_theme_stylebox_override(\"focus\"") or linha.contains("\"hover\":"):
+					continue
+				achados.append("%s:%d" % [nome, i + 1])
+	assert_gt(lidos, 30, "a varredura leu os .gd de scenes/ e scripts/")
+	assert_eq(achados.size(), 0, "estado antigo ainda em: %s" % ", ".join(achados))
+	assert_false(FileAccess.get_file_as_string("res://scenes/ModosScreen.gd").contains("\"disabled\""), "ModosScreen:127 usa `desligado`")
 
 
+# Placa, trilho, cheio e puxador do ui.json nos estilos do UiHelpers; a base da pausa mantem a textura antiga ate a T5
 func test_c1108_estilos_de_painel_slider_e_pausa() -> void:
-	assert_eq(_margens(UiHelpers.estilo_painel()), [27, 16, 16, 18], "painel")
-	assert_eq(_margens(UiHelpers.estilo_trilho()), [6, 6, 0, 0], "trilho")
-	assert_eq(_margens(UiHelpers.estilo_preenchimento()), [6, 6, 0, 0], "preenchimento")
-	assert_eq(UiHelpers.estilo_cursor(false).texture.get_size(), Vector2(24, 32), "cursor")
-	assert_eq(UiHelpers.estilo_cursor(true).texture.get_size(), Vector2(28, 40), "cursor arrastando")
+	assert_eq(_margens(UiHelpers.estilo_painel()), _margens_do_json("placa"), "painel = placa do ui.json")
+	assert_eq(_margens(UiHelpers.estilo_trilho()), _margens_do_json("trilho"), "trilho do ui.json")
+	assert_eq(_margens(UiHelpers.estilo_preenchimento()), _margens_do_json("cheio"), "cheio do ui.json")
+	assert_eq(UiHelpers.estilo_cursor(false).texture.get_size(), Vector2(24, 32), "cursor = puxador 24x32")
+	assert_eq(UiHelpers.estilo_cursor(true).texture.get_size(), Vector2(24, 32), "cursor arrastando = o mesmo puxador")
 	assert_eq(UiHelpers.estilo_pausa(false).texture.get_size(), Vector2(48, 48), "pausa normal")
-	assert_eq(UiHelpers.estilo_pausa(true).texture.get_size(), Vector2(48, 48), "pausa pressed")
-	assert_ne(UiHelpers.estilo_pausa(true).texture, UiHelpers.estilo_pausa(false).texture, "pressed e outra textura")
+	assert_eq(UiHelpers.estilo_pausa(true).texture.get_size(), Vector2(48, 48), "pausa apertada")
+	assert_ne(UiHelpers.estilo_pausa(true).texture, UiHelpers.estilo_pausa(false).texture, "apertada e outra textura")

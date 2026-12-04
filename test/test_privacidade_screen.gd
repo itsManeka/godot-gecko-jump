@@ -65,7 +65,7 @@ func _ordem(p: PrivacidadeScreen, passos: int) -> Array[int]:
 	return ordem
 
 
-func test_c1262_retangulos_da_8_3_exatos_sem_sobreposicao_12_px_entre_eles_e_painel_106_536() -> void:
+func test_c1262_retangulos_da_8_3_exatos_sem_sobreposicao_12_px_entre_eles_e_painel_106_534() -> void:
 	var p := _nova()
 	assert_eq(p.rect_titulo(), Rect2(32, 122, 296, 60), "C1262: titulo")
 	assert_eq(p.rect_apelido(), Rect2(32, 194, 296, 52), "C1262: Apelido")
@@ -78,7 +78,7 @@ func test_c1262_retangulos_da_8_3_exatos_sem_sobreposicao_12_px_entre_eles_e_pai
 		assert_false(rects[i].intersects(rects[i + 1]), "C1262: retangulos %d e %d nao se sobrepoem" % [i, i + 1])
 		assert_eq(rects[i + 1].position.y - rects[i].end.y, 12.0, "C1262: 12 px entre %d e %d" % [i, i + 1])
 	assert_eq(p.rect_painel().position.y, 106.0, "C1262: painel comeca em 106")
-	assert_eq(p.rect_painel().end.y, 536.0, "C1262: painel termina em 536")
+	assert_eq(p.rect_painel().end.y, 534.0, "C1262: painel termina em 534 (margens simetricas de 16)")
 	var justa := _nova(false, "", Vector2(360.0, 430.0))
 	for r in [justa.rect_titulo(), justa.rect_apelido(), justa.rect_voltar()]:
 		assert_true(Rect2(0, 0, 360, 430).encloses(r), "C1262: cabe com U = 430 (%s)" % str(r))

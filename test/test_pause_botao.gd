@@ -240,7 +240,7 @@ func test_c1121_base_48x48_glifo_20x24_desce_2_px_no_pressed_e_pausa_nao_altera_
 	b.tratar_evento(_toque(Vector2(10.0, 10.0), true))
 	assert_eq(b._glifo.position.y, y_repouso + 2.0, "C1121: glifo desce 2 px Y no pressed")
 	var base_pressed := b._desenho.get_theme_stylebox("panel") as StyleBoxTexture
-	assert_eq(base_pressed.texture, UiHelpers.TEX_PAUSA["pressed"], "C1121: base pressed do kit")
+	assert_eq(base_pressed.texture, UiHelpers.TEX_PAUSA["apertado"], "C1121: base apertado do kit")
 	b.tratar_evento(_toque(Vector2(12.0, 12.0), false))
 	assert_eq(_pedidos, 1, "C1121: soltar dentro pausa")
 	assert_eq(b._glifo.position.y, y_repouso, "C1121: soltar devolve o glifo")

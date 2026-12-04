@@ -304,12 +304,13 @@ func test_c1167_teto_de_4_linhas_nao_empurra_o_ok_para_fora_da_safe_area_em_360x
 # C1169: nenhum StyleBoxFlat nem _estilo_imagem: painel, slot, OK e setas usam StyleBoxTexture do kit.
 func test_c1169_painel_botoes_e_setas_usam_stylebox_texture_do_kit_sem_flat_verde() -> void:
 	_abrir([_modo_a, _modo_b] as Array[GameMode])
+	var uikit: UiKit = UiHelpers.kit()
 	var kit: Dictionary = {
-		"painel": [_tela._painel, UiHelpers.TEX_PAINEL],
-		"imagem": [_tela._imagem, UiHelpers.TEX_BOTAO["disabled"]],
-		"seta_esq": [_tela._seta_esq, UiHelpers.TEX_PAUSA["normal"]],
-		"seta_dir": [_tela._seta_dir, UiHelpers.TEX_PAUSA["normal"]],
-		"ok": [_tela._ok, UiHelpers.TEX_BOTAO["normal"]],
+		"painel": [_tela._painel, uikit.textura_peca("placa")],
+		"imagem": [_tela._imagem, uikit.textura_peca("botao", "desligado")],
+		"seta_esq": [_tela._seta_esq, uikit.textura_peca("botao", "normal")],
+		"seta_dir": [_tela._seta_dir, uikit.textura_peca("botao", "normal")],
+		"ok": [_tela._ok, uikit.textura_peca("botao", "normal")],
 	}
 	for nome in kit:
 		var estilo := (kit[nome][0] as Panel).get_theme_stylebox("panel")
@@ -318,10 +319,10 @@ func test_c1169_painel_botoes_e_setas_usam_stylebox_texture_do_kit_sem_flat_verd
 		if estilo is StyleBoxTexture:
 			assert_eq((estilo as StyleBoxTexture).texture, kit[nome][1], "C1169: %s com a textura do kit" % nome)
 	_toque(0, true, _centro(_tela.rect_ok()))
-	assert_eq((_tela._ok.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["pressed"], "C1169: OK pressionado usa a pele pressed do kit")
+	assert_eq((_tela._ok.get_theme_stylebox("panel") as StyleBoxTexture).texture, uikit.textura_peca("botao", "apertado"), "C1169: OK pressionado usa a pele apertado do kit")
 	_toque(0, false, Vector2(2.0, 2.0))
 	_toque(0, true, _centro(_tela.rect_seta_dir()))
-	assert_eq((_tela._seta_dir.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_PAUSA["pressed"], "C1169: seta pressionada usa a pele pressed do kit")
+	assert_eq((_tela._seta_dir.get_theme_stylebox("panel") as StyleBoxTexture).texture, uikit.textura_peca("botao", "apertado"), "C1169: seta pressionada usa a pele apertado do kit")
 	_toque(0, false, Vector2(2.0, 2.0))
 	var fonte := FileAccess.get_file_as_string("res://scenes/ModosScreen.gd")
 	for proibido in ["StyleBoxFlat", "_estilo_imagem", "estilo_opcoes", "COR_BOTAO"]:

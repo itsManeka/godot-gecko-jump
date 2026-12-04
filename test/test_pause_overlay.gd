@@ -320,12 +320,12 @@ func test_c1121b_painel_da_pausa_texturizado_envolve_o_bloco_com_as_margens_9_sl
 		var painel: Panel = o._painel
 		var estilo := painel.get_theme_stylebox("panel") as StyleBoxTexture
 		assert_not_null(estilo, "painel com StyleBoxTexture")
-		assert_eq(estilo.texture, UiHelpers.TEX_PAINEL, "textura do painel do kit")
+		assert_eq(estilo.texture, UiHelpers.kit().textura_peca("placa"), "textura do painel do kit (placa)")
 		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "painel nao intercepta input")
 		var ultimo := o.rect_sair() if permite else o.rect_opcoes()
 		var conteudo := Rect2(o.rect_continuar().position.x, o._titulo.position.y, 224.0, ultimo.end.y - o._titulo.position.y)
-		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 34.0))
-		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/18 (topo/base) (sair=%s)" % permite)
+		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 32.0))
+		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/16 (topo/base, simetrico) (sair=%s)" % permite)
 		assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "painel dentro da tela")
 		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
 		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")

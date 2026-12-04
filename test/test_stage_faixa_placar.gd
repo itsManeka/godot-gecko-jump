@@ -56,7 +56,7 @@ func _composta(faixa: Color, plataforma: Color) -> Color:
 
 # Cor do miolo chapado do painel (pixel central do PNG do kit, lido da textura real)
 func _cor_do_painel() -> Color:
-	var img: Image = UiHelpers.TEX_PAINEL.get_image()
+	var img: Image = UiHelpers.kit().textura_peca("placa").get_image()
 	return img.get_pixel(img.get_width() / 2, img.get_height() / 2)
 
 
@@ -67,7 +67,7 @@ func test_c350_faixa_existe_como_painel_do_kit_e_cobre_last_e_best() -> void:
 	var estilo: StyleBox = faixa.get_theme_stylebox("panel") if faixa != null else null
 	assert_true(estilo is StyleBoxTexture, "estilo da faixa e StyleBoxTexture")
 	if estilo is StyleBoxTexture:
-		assert_eq((estilo as StyleBoxTexture).texture, UiHelpers.TEX_PAINEL, "textura da faixa = painel do kit")
+		assert_eq((estilo as StyleBoxTexture).texture, UiHelpers.kit().textura_peca("placa"), "textura da faixa = placa do kit")
 	var r: Rect2 = faixa.get_global_rect() if faixa != null else Rect2()
 	assert_true(r.encloses(_no("Last").get_global_rect()), "faixa cobre Last")
 	assert_true(r.encloses(_no("Best").get_global_rect()), "faixa cobre Best")

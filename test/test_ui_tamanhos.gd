@@ -335,8 +335,25 @@ func test_c1168_alvos_da_modos_screen_tem_tamanho_folga_e_contraste_aa() -> void
 			assert_gte(r.size.y, par[2], "C1168: %s altura >= %s em %s" % [par[0], par[2], str(safe)])
 			assert_true(safe.grow(-2.0).encloses(r), "C1168: %s com folga de 2 px da safe area %s (%s)" % [par[0], str(safe), str(r)])
 			assert_true(Rect2(Vector2.ZERO, tamanho).grow(-2.0).encloses(r), "C1168: %s com folga de 2 px da borda da tela %s" % [par[0], str(tamanho)])
-	assert_gte(_contraste(UiHelpers.COR_TEXTO, _miolo(UiHelpers.TEX_PAINEL)), 4.5, "C1168: texto branco sobre o painel AA")
-	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_BOTAO["normal"])), 4.5, "C1168: rotulo do OK AA")
-	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_BOTAO["pressed"])), 4.5, "C1168: rotulo do OK pressionado AA")
-	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_PAUSA["normal"])), 4.5, "C1168: rotulo da seta AA")
-	assert_gte(_contraste(UiHelpers.COR_ROTULO_BOTAO, _miolo(UiHelpers.TEX_PAUSA["pressed"])), 4.5, "C1168: rotulo da seta pressionada AA")
+	# Cores lidas do estilo do ui.json (nao de constante): texto da placa sobre a placa, rotulo (#fffdf5) sobre o botao
+	# normal e apertado (OK e setas usam a peca `botao`)
+	var kit := UiHelpers.kit()
+	var rotulo := kit.label_settings("rotulo").font_color
+	assert_gte(_contraste(UiHelpers.cor_texto_campo(), _miolo(kit.textura_peca("placa"))), 4.5, "C1168: texto da placa sobre a placa AA")
+	assert_gte(_contraste(rotulo, _miolo(kit.textura_peca("botao", "normal"))), 4.5, "C1168: rotulo do OK AA")
+	assert_gte(_contraste(rotulo, _miolo(kit.textura_peca("botao", "apertado"))), 4.5, "C1168: rotulo do OK pressionado AA")
+	assert_gte(_contraste(rotulo, _miolo(kit.textura_peca("botao", "normal"))), 4.5, "C1168: rotulo da seta AA")
+	assert_gte(_contraste(rotulo, _miolo(kit.textura_peca("botao", "apertado"))), 4.5, "C1168: rotulo da seta pressionada AA")
+
+
+# C1524 [mutacao]: contraste do rotulo (#fffdf5) sobre o miolo do botao e da cor desligada (#e4e8ee) sobre o miolo do
+# botao desligado, ambas lidas do estilo `rotulo` do ui.json (nao de constante removida)
+func test_c1524_contraste_do_rotulo_normal_e_desligado_lido_do_estilo() -> void:
+	var kit := UiHelpers.kit()
+	var rotulo := kit.label_settings("rotulo").font_color
+	assert_eq(rotulo, Color.html("#fffdf5"), "cor do rotulo = #fffdf5 do estilo")
+	var desligado := kit.cor_desligado("rotulo") as Color
+	assert_eq(desligado, Color.html("#e4e8ee"), "cor desligada = #e4e8ee do estilo")
+	assert_gte(_contraste(rotulo, _miolo(kit.textura_peca("botao", "normal"))), 4.5, "C1524: #fffdf5 sobre o miolo do botao normal AA")
+	# Estado desligado + texto de 27 px (>= 24 px = texto grande do WCAG): limite de 3:1 (medido 3,45:1)
+	assert_gte(_contraste(desligado, _miolo(kit.textura_peca("botao", "desligado"))), 3.0, "C1524: #e4e8ee sobre o miolo do botao desligado (texto grande, 3:1)")

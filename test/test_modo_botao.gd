@@ -135,7 +135,7 @@ func test_c1117_foco_play_ui_up_vai_ao_modo_ui_down_vai_a_opcoes_e_cada_um_devol
 	assert_false(botao.tem_foco(), "ui_up do Opcoes nao leva ao Modo")
 
 
-func test_c1119_botoes_do_menu_tem_tamanho_do_layout_pele_de_textura_pressed_e_foco() -> void:
+func test_c1119_botoes_do_menu_tem_tamanho_do_layout_pele_de_textura_apertado_e_foco() -> void:
 	var modo := _novo()
 	var opcoes := OpcoesBotao.new()
 	add_child_autofree(opcoes)
@@ -152,18 +152,18 @@ func test_c1119_botoes_do_menu_tem_tamanho_do_layout_pele_de_textura_pressed_e_f
 		var rotulo: Label = botao._rotulo
 		var normal := painel.get_theme_stylebox("panel") as StyleBoxTexture
 		assert_not_null(normal, "painel com StyleBoxTexture")
-		assert_eq(normal.texture, UiHelpers.TEX_BOTAO["normal"], "estado normal usa a textura normal")
+		assert_eq(normal.texture, UiHelpers.kit().textura_peca("botao", "normal"), "estado normal usa a textura normal")
 		assert_eq(rotulo.position.y, 0.0, "rotulo em repouso em y 0")
 		assert_false(moldura.visible, "sem foco a moldura esta oculta")
 		var centro: Vector2 = botao.rect_botao().get_center()
 		botao.tratar_evento(_toque(true, centro))
-		var pressed := painel.get_theme_stylebox("panel") as StyleBoxTexture
-		assert_eq(pressed.texture, UiHelpers.TEX_BOTAO["pressed"], "pressed usa a textura pressed")
-		assert_eq(rotulo.position.y, 2.0, "pressed move o rotulo +2 px em Y")
+		var apertado := painel.get_theme_stylebox("panel") as StyleBoxTexture
+		assert_eq(apertado.texture, UiHelpers.kit().textura_peca("botao", "apertado"), "apertado usa a textura apertado")
+		assert_eq(rotulo.position.y, float(UiHelpers.kit().rotulo_desce("botao")), "apertado move o rotulo rotulo_desce px em Y")
 		botao.tratar_evento(_toque(false, Vector2(1.0, 1.0)))
 		assert_eq(rotulo.position.y, 0.0, "soltar fora volta o rotulo")
 		botao.focar(true)
 		var foco := moldura.get_theme_stylebox("panel") as StyleBoxTexture
-		assert_eq(foco.texture, UiHelpers.TEX_BOTAO["focus"], "foco usa a textura focus")
+		assert_eq(foco.texture, UiHelpers.kit().textura_peca("botao", "foco"), "foco usa a textura foco")
 		assert_true(moldura.visible, "foco mostra a moldura")
 		assert_true(rotulo.text.begins_with("> "), "foco usa o prefixo '> '")

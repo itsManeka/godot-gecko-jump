@@ -3,7 +3,7 @@ extends GutTest
 # Dialogo de apelido (ApelidoDialogo): retangulos da 6.2, estados da 6.4, foco e entrada da 6.5. O servico e um duplo
 # roteirizado (conta chamadas e textos; resultado adiavel por sinal).
 const Resultado := RankingApelido.ResultadoApelido
-const PAINEL := Rect2(8, 147, 344, 348)
+const PAINEL := Rect2(8, 147, 344, 346)
 const TITULO := Rect2(32, 163, 296, 60)
 const DICA := Rect2(32, 235, 220, 34)
 const CONTADOR := Rect2(264, 235, 64, 34)

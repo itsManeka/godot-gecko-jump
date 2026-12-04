@@ -131,7 +131,7 @@ func _ready() -> void:
 	_mensagem = UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_mensagem)
 	for i in 4:
-		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
+		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		if i == Item.CAMPO:
@@ -724,16 +724,16 @@ func _atualizar_visual() -> void:
 		var habilitado := item_habilitado(i)
 		var estado := "normal"
 		if not habilitado:
-			estado = "disabled"
+			estado = "desligado"
 		elif _pressionado == i:
-			estado = "pressed"
+			estado = "apertado"
 		var focado := habilitado and _foco == i
 		_molduras[i].visible = focado
 		_botao_paineis[i].visible = visivel
 		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		var prefixo := PREFIXO_FOCO if focado and (com_prefixo or i == Item.OK) else ""
 		_botao_rotulos[i].text = prefixo + texto_item(i)
-		_botao_rotulos[i].position = Vector2(0.0, 2.0 if estado == "pressed" else 0.0)
+		_botao_rotulos[i].position = UiHelpers.deslocamento_rotulo(estado)
 	_sincronizar_foco_do_campo()
 
 
@@ -764,11 +764,12 @@ func _novo_campo() -> LineEdit:
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.add_theme_font_override("font", UiHelpers.FONTE)
 	c.add_theme_font_size_override("font_size", TAMANHO_TEXTO)
-	c.add_theme_color_override("font_color", UiHelpers.COR_ROTULO_BOTAO)
-	c.add_theme_color_override("font_uneditable_color", UiHelpers.COR_ROTULO_BOTAO)
-	c.add_theme_color_override("caret_color", UiHelpers.COR_ROTULO_BOTAO)
+	# Texto escuro (estilo `placa` do kit) sobre a peca `campo`, clara
+	c.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
+	c.add_theme_color_override("font_uneditable_color", UiHelpers.cor_texto_campo())
+	c.add_theme_color_override("caret_color", UiHelpers.cor_texto_campo())
 	c.add_theme_stylebox_override("normal", _estilo_campo("normal"))
-	c.add_theme_stylebox_override("read_only", _estilo_campo("disabled"))
+	c.add_theme_stylebox_override("read_only", _estilo_campo("desligado"))
 	c.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	c.text_changed.connect(_on_texto_mudou)
 	c.text_submitted.connect(_on_texto_enviado)
@@ -777,7 +778,7 @@ func _novo_campo() -> LineEdit:
 
 
 func _estilo_campo(estado: String) -> StyleBoxTexture:
-	var s := UiHelpers.estilo_botao(estado)
+	var s := UiHelpers.estilo_campo(estado)
 	s.content_margin_left = MARGEM_CAMPO_H
 	s.content_margin_right = MARGEM_CAMPO_H
 	s.content_margin_top = MARGEM_CAMPO_V

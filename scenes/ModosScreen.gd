@@ -123,8 +123,8 @@ func _ready() -> void:
 	add_child(_painel)
 	_titulo = UiHelpers.novo_label(TEXTO_TITULO, UiHelpers.TAMANHO_TITULO, 4, HORIZONTAL_ALIGNMENT_CENTER)
 	add_child(_titulo)
-	# Slot neutro 128x128 do kit (pele "disabled" do botao) ate as ilustracoes entrarem (T7)
-	_imagem = _novo_panel(UiHelpers.estilo_botao("disabled"))
+	# Slot neutro 128x128 do kit (pele `desligado` do botao) ate as ilustracoes entrarem (T7)
+	_imagem = _novo_panel(UiHelpers.estilo_botao("desligado"))
 	add_child(_imagem)
 	# Ilustracao do modo (T7): Nearest, 1:1 (128x128 = escala 1x); sem arquivo (modo de teste) a textura fica nula e o slot aparece
 	_imagem_tex = TextureRect.new()
@@ -196,7 +196,8 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
 	var altura_painel := altura_conteudo() + UiHelpers.PAINEL_TOPO + UiHelpers.PAINEL_BASE
-	_y0 = roundf(s_top + (util - altura_painel) / 2.0 + UiHelpers.PAINEL_TOPO)
+	# O painel e simetrico (topo = base); o -1 mantem o conteudo onde estava (geometria atual das telas, Q4)
+	_y0 = roundf(s_top + (util - altura_painel) / 2.0 + UiHelpers.PAINEL_TOPO) - 1.0
 	_rect_painel = UiHelpers.rect_painel(Rect2(CONTEUDO_X, _y0, CONTEUDO_LARGURA, altura_conteudo()))
 	_rect_titulo = Rect2(0.0, _y0, LARGURA, TITULO_ALTURA)
 	_rect_imagem = Rect2(IMAGEM_X, _y0 + IMAGEM_Y, IMAGEM_LADO, IMAGEM_LADO)
@@ -473,15 +474,12 @@ func _colocar_botao(painel: Panel, r: Rect2) -> void:
 	(painel.get_child(0) as Label).size = r.size
 
 
-# Setas usam a base circular do botao de pausa (48x48); o OK, a pilula do botao. Pressionado = pele "pressed" e rotulo 2 px abaixo.
-func _estilizar_botao(painel: Panel, pressionado: bool, e_seta: bool) -> void:
-	var estilo: StyleBoxTexture = (
-		UiHelpers.estilo_pausa(pressionado)
-		if e_seta
-		else UiHelpers.estilo_botao("pressed" if pressionado else "normal")
-	)
-	painel.add_theme_stylebox_override("panel", estilo)
-	(painel.get_child(0) as Label).position = Vector2(0.0, 2.0 if pressionado else 0.0)
+# Setas (48x48) e OK usam a peca `botao` do kit (a base circular da pausa tem rotulo claro ilegivel; a T5 poe o icone da
+# seta). Apertado = pele `apertado` e rotulo `rotulo_desce` px abaixo.
+func _estilizar_botao(painel: Panel, pressionado: bool, _e_seta: bool) -> void:
+	var estado := "apertado" if pressionado else "normal"
+	painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
+	(painel.get_child(0) as Label).position = UiHelpers.deslocamento_rotulo(estado)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

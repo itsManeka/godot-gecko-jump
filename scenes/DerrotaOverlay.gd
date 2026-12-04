@@ -91,7 +91,7 @@ func _ready() -> void:
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
-		moldura.add_theme_stylebox_override("panel", _estilo(b, "focus"))
+		moldura.add_theme_stylebox_override("panel", _estilo(b, "foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		var painel := Panel.new()
@@ -100,7 +100,12 @@ func _ready() -> void:
 		painel.add_theme_stylebox_override("panel", _estilo(b, "normal"))
 		add_child(painel)
 		_paineis.append(painel)
-		var rotulo := UiHelpers.novo_rotulo_botao(TEXTOS[b], TAMANHO_TEXTO)
+		var rotulo := UiHelpers.novo_rotulo_botao(
+			TEXTOS[b],
+			TAMANHO_TEXTO,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			"rotulo_cta" if b == Botao.JOGAR_DE_NOVO else "rotulo"
+		)
 		painel.add_child(rotulo)
 		_rotulos.append(rotulo)
 	if _tamanho_layout != Vector2.ZERO:
@@ -176,7 +181,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 		var r: Rect2 = _rects[b]
 		_paineis[b].position = r.position
 		_paineis[b].size = r.size
-		# A moldura de foco desenha FOCO_FOLGA px alem do retangulo (expand margin do estilo)
+		# A moldura de foco desenha a folga do kit alem do retangulo (expand margin do estilo)
 		_molduras[b].position = r.position
 		_molduras[b].size = r.size
 		_rotulos[b].size = r.size
@@ -353,11 +358,11 @@ func _atualizar_visual() -> void:
 		if not visivel:
 			_molduras[b].visible = false
 			continue
-		var pressed: bool = _pressionado == b
-		_paineis[b].add_theme_stylebox_override("panel", _estilo(b, "pressed" if pressed else "normal"))
+		var estado := "apertado" if _pressionado == b else "normal"
+		_paineis[b].add_theme_stylebox_override("panel", _estilo(b, estado))
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
-		_rotulos[b].position = Vector2(0.0, 2.0 if pressed else 0.0)
+		_rotulos[b].position = UiHelpers.deslocamento_rotulo(estado, "cta" if b == Botao.JOGAR_DE_NOVO else "botao")
 
 
 # CTA (Jogar de novo) usa a pele do CTA; os demais, a do botao

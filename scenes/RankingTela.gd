@@ -57,7 +57,7 @@ const PONTOS_MAX: int = 3
 const CONTEUDO_X: float = 24.0
 const CONTEUDO_LARGURA: float = 312.0
 const PAINEL_TOPO: float = 16.0
-const PAINEL_MENOS: float = 34.0
+const PAINEL_MENOS: float = PAINEL_TOPO + UiHelpers.PAINEL_BASE
 const LARGURA: float = 360.0
 const BOTAO_ALTURA: float = 52.0
 const BOTAO_PADRAO_X: float = 32.0
@@ -820,7 +820,7 @@ func _item_em(pos: Vector2) -> int:
 func _criar_botao(item: int, circular: bool) -> void:
 	var moldura: Panel = null
 	if not circular:
-		moldura = _novo_panel(UiHelpers.estilo_botao("focus"))
+		moldura = _novo_panel(UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
 	var painel := _novo_panel(UiHelpers.estilo_pausa() if circular else UiHelpers.estilo_botao("normal"))
 	add_child(painel)
@@ -872,17 +872,17 @@ func _atualizar_visual() -> void:
 			(info["moldura"] as Panel).visible = foco and painel.visible
 		var estado := "normal"
 		if ITENS_ESCOPO.has(item) and ITENS_ESCOPO.find(item) == selecionado:
-			estado = "pressed"
+			estado = "apertado"
 		elif not habilitado:
-			estado = "disabled"
+			estado = "desligado"
 		elif apertado:
-			estado = "pressed"
+			estado = "apertado"
 		if circular:
 			painel.add_theme_stylebox_override("panel", UiHelpers.estilo_pausa(apertado))
 		else:
 			painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		rotulo.text = (PREFIXO_FOCO if foco else "") + texto_item(item)
-		rotulo.position = Vector2(0.0, 2.0 if estado == "pressed" else 0.0)
+		rotulo.position = UiHelpers.deslocamento_rotulo(estado)
 	_titulo.text = TEXTO_TITULO
 	_msg_1.text = texto_mensagem_1()
 	_msg_2.text = texto_mensagem_2()

@@ -519,7 +519,7 @@ func test_c1182_texto_botao_e_painel_dentro_do_fundo_e_da_safe_area_em_todas_as_
 		var painel := c.find_child("Fundo", true, false) as Control
 		assert_true(fundo.encloses(painel.get_global_rect()), "[%s] painel %s dentro do fundo %s" % [nome, painel.get_global_rect(), fundo])
 		var pular := c.find_child("Pular", true, false) as Control
-		var folga := float(UiHelpers.FOCO_FOLGA)
+		var folga := float(UiHelpers.kit().folga("botao"))
 		assert_true(fundo.encloses(pular.get_global_rect().grow(folga)), "[%s] botao %s (com moldura) dentro do fundo %s" % [nome, pular.get_global_rect(), fundo])
 		var textos_vistos := 0
 		for l in _labels(c):
@@ -565,13 +565,14 @@ func test_c1184_botao_e_painel_usam_textura_do_kit_sem_stylebox_flat_verde() -> 
 		assert_false(estilo is StyleBoxFlat, "fundo, botao e moldura sem StyleBoxFlat")
 		assert_true(estilo is StyleBoxTexture, "fundo, botao e moldura em textura do kit")
 	var fundo := c.find_child("Fundo", true, false) as Panel
-	assert_eq((fundo.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_PAINEL, "painel do kit")
+	var kit := UiHelpers.kit()
+	assert_eq((fundo.get_theme_stylebox("panel") as StyleBoxTexture).texture, kit.textura_peca("placa"), "painel do kit (placa)")
 	var botao := c.find_child("Pular", true, false) as Panel
-	assert_eq((botao.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["normal"], "estado normal")
+	assert_eq((botao.get_theme_stylebox("panel") as StyleBoxTexture).texture, kit.textura_peca("botao", "normal"), "estado normal")
 	var moldura := c.find_child("Moldura", true, false) as Panel
-	assert_eq((moldura.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["focus"], "estado focus")
+	assert_eq((moldura.get_theme_stylebox("panel") as StyleBoxTexture).texture, kit.textura_peca("botao", "foco"), "estado foco")
 	c.tratar_evento(_toque(Vector2(260, 112), true))
-	assert_eq((botao.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["pressed"], "estado pressed")
+	assert_eq((botao.get_theme_stylebox("panel") as StyleBoxTexture).texture, kit.textura_peca("botao", "apertado"), "estado apertado")
 	var fonte := FileAccess.get_file_as_string("res://scenes/TutorialCard.gd")
 	for proibido in ["estilo_opcoes", "COR_BOTAO", "StyleBoxFlat"]:
 		assert_false(fonte.contains(proibido), "TutorialCard.gd sem '%s' no botao/painel" % proibido)
@@ -624,7 +625,7 @@ func test_c1187_camadas_1_e_12_preservadas_e_moldura_de_foco_na_reabertura() -> 
 	assert_eq(r.layer, 12, "reabertura na camada 12")
 	var moldura := r.find_child("Moldura", true, false) as Panel
 	assert_true(moldura.visible, "reabertura mostra a moldura de foco do kit")
-	assert_eq((moldura.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.TEX_BOTAO["focus"], "moldura = textura focus do kit")
+	assert_eq((moldura.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.kit().textura_peca("botao", "foco"), "moldura = textura foco do kit")
 
 
 func test_c1188_ui_accept_em_reabertura_fecha_e_evento_tardio_apos_remove_child_nao_erra() -> void:
