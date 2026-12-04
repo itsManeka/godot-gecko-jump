@@ -50,3 +50,23 @@ e nao foi conferido por bioma nesta medicao. Variacao entre rodadas de ~10%; val
 comando e a mesma maquina.
 
 Pendente fora desta medicao: aparelho real (Android de entrada) e export web.
+
+## Medicao "depois" (cenario novo, commit 5af6f82)
+
+Mesmo comando e mesma maquina da medicao "antes" (`--disable-vsync`, nativo debug, janela 360x640, 10 s, `--semderrota=1
+--tutorial=visto`). Cada ponto numa rodada separada, sem paralelo.
+
+| `--progresso` | fps medio | pior quadro (ms) | quadros em 10 s |
+| ------------- | --------- | ---------------- | --------------- |
+| 0             | 1341,81   | 3,18             | 13419           |
+| 0,34          | 1466,76   | 3,65             | 14668           |
+| 0,7           | 1554,42   | 2,99             | 15546           |
+| 1,0           | 1594,50   | 3,59             | 15946           |
+
+Leitura: o custo medio por quadro fica em ~0,63-0,75 ms (antes: ~0,95-1,08 ms), com folga de ~22-27x sobre os 16,6 ms do
+alvo de 60 fps. O pior quadro fica em 3,0-3,7 ms (antes: 1,9-3,3 ms), ainda ~4,5x abaixo do alvo. O ganho de ~30% no fps
+passa da variacao de ~10% declarada acima, mas as duas medicoes sao de sessoes diferentes (a "antes" com CPU ~56% de uso
+normal); esta medicao nao isola a troca de arte, entao o numero serve como prova de que o cenario novo cabe no alvo, nao
+como ganho atribuido a ele.
+
+Export web: nao medido (instrumento so nativo debug); fica com a medicao no aparelho (T7c).
