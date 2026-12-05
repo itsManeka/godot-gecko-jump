@@ -215,3 +215,29 @@ func test_entradas_de_plataformas_publicam_movel_conforme_o_speed_da_plataforma_
 	assert_false(bool(entradas[0]["movel"]), "speed 0 publica movel false (estatica)")
 	assert_true(bool(entradas[1]["movel"]), "speed 30 publica movel true")
 	assert_true(bool(entradas[2]["movel"]), "speed negativo tambem e movel (anda para a direita)")
+
+
+# C1580
+func test_plataforma_desmoronada_em_break_na_linha_acima_nao_e_candidata_nem_alvo() -> void:
+	var atual: Platform = _plataforma(Y_POUSO, 90.0, Enums.COLOR.AZUL)
+	var quebrando: Platform = _plataforma(Y_CIMA, 100.0, Enums.COLOR.VERDE)
+	quebrando.iniciar_desmoronamento(0.05)
+	quebrando._avancar_desmoronamento(0.06)
+	assert_true(quebrando.desmoronada, "a plataforma da linha acima esta desmoronada (em break)")
+	assert_true(is_instance_valid(quebrando) and quebrando.is_inside_tree(), "ainda na arvore durante o break")
+	var entradas: Array = ReachableColors.entradas_de_plataformas([quebrando])
+	assert_true(bool(entradas[0]["desmoronada"]), "a entrada real publica desmoronada")
+	assert_eq(ReachableColors.coletar_cores_linha_acima(entradas, Y_POUSO, LARGURA), [], "sem cor candidata")
+	assert_eq(
+		ReachableColors.alvos_da_linha_acima(entradas, Y_POUSO, Enums.COLOR.VERDE, LARGURA), [], "sem alvo do pouso reto"
+	)
+	var diferentes := 0
+	for semente in range(1, SEMENTES + 1):
+		var cor: int = ReachableColors.cor_no_pouso([atual, quebrando], atual, LARGURA, _rng(semente))
+		var sem_candidata: int = ReachableColors.escolher_cor_gecko([], _rng(semente))
+		assert_eq(cor, sem_candidata, "unica da linha acima desmoronada = fallback sem candidata (seed %s)" % semente)
+		if sem_candidata != Enums.COLOR.VERDE:
+			diferentes += 1
+	assert_gt(diferentes, 0, "o fallback varia: a cor da desmoronada nao e o resultado fixo")
+	var alvo := SegundaChanceAlvo.escolher(entradas, Vector2(100.0, Y_POUSO), Enums.COLOR.VERDE, LARGURA, 640.0, 0.0)
+	assert_eq(alvo["indice"], -1, "a Segunda chance nao escolhe a desmoronada")

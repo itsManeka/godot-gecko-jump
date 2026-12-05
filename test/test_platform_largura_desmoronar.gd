@@ -326,5 +326,7 @@ func test_plataforma_desmoronada_sai_de_global_platforms() -> void:
 	assert_true(Global.platforms.has(p), "registrada no _ready")
 	p.iniciar_desmoronamento(0.1)
 	p._physics_process(0.2)
+	assert_true(Global.platforms.has(p), "durante o break segue em Global.platforms")
+	p._avancar_clipe(1.0)  # bem alem da soma das duracoes do break
 	await wait_process_frames(2)
-	assert_false(Global.platforms.has(p), "removida de Global.platforms apos desmoronar")
+	assert_false(Global.platforms.has(p), "removida de Global.platforms apos o fim do break")

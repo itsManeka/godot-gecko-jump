@@ -104,10 +104,10 @@ func _coletar_carga() -> void:
 # Plataforma estatica e plana de candidatura: cor e posicao do teste, sem piscar/ciclo/desmoronar
 func _plataforma(cor: Enums.COLOR, x: float, y: float) -> Platform:
 	var plat: Platform = _plataforma_solta(cor, x, y)
-	# Teto: a candidata precisa da propria cor na linha de cima (predicado de saida, Q6 c). Marcada desmoronada
+	# Teto: a candidata precisa da propria cor na linha de cima (predicado de saida, Q6 c). Marcada oculta por piscar
 	# para nunca ser candidata nem colidir; so cobre a linha de cima da candidata do teste.
 	var teto: Platform = _plataforma_solta(cor, x, y - InitialRows.ESPACAMENTO)
-	teto.desmoronada = true
+	teto.set("_pisca_oculta", true)
 	return plat
 
 

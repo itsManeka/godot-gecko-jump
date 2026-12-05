@@ -1,6 +1,6 @@
 extends GutTest
 
-# Rachadura em 3 estagios (overlay) e pedacos no colapso do desmoronamento da Platform.
+# Rachadura em 3 estagios (clipe crack da folha da cor) no desmoronamento da Platform (o break vive em test_platform_clipes.gd).
 const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 
 var _cor_original: Enums.COLOR
@@ -14,8 +14,6 @@ func before_each() -> void:
 
 
 func after_each() -> void:
-	for pedaco in _pedacos():
-		pedaco.free()
 	Global.cor_gecko = _cor_original
 	Global.platforms = []
 	Global.iniciado = false
@@ -32,15 +30,6 @@ func _nova(cor: Enums.COLOR = Enums.COLOR.AMARELO, modificadores: Array = []) ->
 	return p
 
 
-# Pedacos do burst que estao no pai (este teste), contados por tipo e nao por get_child_count
-func _pedacos() -> Array:
-	var achados: Array = []
-	for filho in get_children():
-		if filho is PlatformPedacos and not filho.is_queued_for_deletion():
-			achados.append(filho)
-	return achados
-
-
 # Estagio N (1..3) = quadro N-1 do clipe crack da familia da cor (quadros 13..15 da folha), parado: o recorte da ponta
 # esquerda aponta para esse quadro do atlas da familia
 func _afirmar_estagio(p: Platform, estagio: int, cor: Enums.COLOR = Enums.COLOR.AMARELO) -> void:
@@ -50,15 +39,6 @@ func _afirmar_estagio(p: Platform, estagio: int, cor: Enums.COLOR = Enums.COLOR.
 	var recorte := p.get_node("Visual/PontaEsq").texture as AtlasTexture
 	assert_eq(recorte.atlas, esperado.atlas, "estagio %d usa o atlas da familia da cor %d" % [estagio, cor])
 	assert_eq(recorte.region.position, esperado.region.position, "estagio %d recorta o quadro do crack da cor %d" % [estagio, cor])
-
-
-func _tem_colisao(no: Node) -> bool:
-	if no is CollisionObject2D or no is CollisionShape2D or no is CollisionPolygon2D:
-		return true
-	for filho in no.get_children():
-		if _tem_colisao(filho):
-			return true
-	return false
 
 
 # C1572 [mutacao]
@@ -180,103 +160,6 @@ func test_atraso_ate_03_nunca_mostra_o_estagio_1_e_vai_de_2_para_3() -> void:
 	_afirmar_estagio(p, 2)
 	p._physics_process(0.1)  # 0.05
 	_afirmar_estagio(p, 3)
-
-
-# C893
-func test_colapso_desabilita_a_colisao_emite_de_6_a_8_pedacos_e_a_plataforma_sai_da_arvore() -> void:
-	var p := _nova()
-	p.iniciar_desmoronamento(0.05)
-	p._physics_process(0.06)
-	assert_true(p.desmoronada, "desmoronada")
-	assert_true(p.shape.disabled, "colisao desligada")
-	var total := _pedacos().size()
-	assert_between(total, 6, 8, "o pai recebe de 6 a 8 pedacos (veio %d)" % total)
-	await get_tree().process_frame
-	assert_false(is_instance_valid(p) and p.is_inside_tree(), "a plataforma saiu da arvore")
-
-
-# C894
-func test_pedacos_sem_colisao_caem_pela_gravidade_e_somem_em_035_s() -> void:
-	var p := _nova()
-	p.iniciar_desmoronamento(0.05)
-	p._physics_process(0.06)
-	var pedacos := _pedacos()
-	assert_between(pedacos.size(), 6, 8, "burst emitido")
-	var y_inicial: Array = []
-	for pedaco in pedacos:
-		assert_false(_tem_colisao(pedaco), "pedaco sem CollisionObject2D/CollisionShape2D")
-		pedaco.set_process(false)
-		y_inicial.append(pedaco.position.y)
-	for i in 4:
-		for pedaco in pedacos:
-			pedaco.avancar(0.05)
-	for i in pedacos.size():
-		var dy: float = pedacos[i].position.y - y_inicial[i]
-		assert_almost_eq(dy, 0.5 * 440.0 * 0.2 * 0.2, 0.05, "deslocamento vertical em t = 0.2 s")
-	for pedaco in pedacos:
-		pedaco.avancar(0.14)  # t = 0.34
-	assert_eq(_pedacos().size(), pedacos.size(), "ainda presentes em 0.34 s")
-	for pedaco in pedacos:
-		pedaco.avancar(0.02)  # t = 0.36
-	assert_eq(_pedacos().size(), 0, "somem sozinhos em 0.35 s (o pai volta a 0 pedacos)")
-
-
-# C895
-func test_chamar_de_novo_apos_desmoronada_nao_emite_outro_burst() -> void:
-	var p := _nova()
-	p.iniciar_desmoronamento(0.05)
-	p._physics_process(0.06)
-	var total := _pedacos().size()
-	assert_between(total, 6, 8, "burst inicial")
-	p.iniciar_desmoronamento(1.0)
-	p._avancar_desmoronamento(0.5)
-	assert_eq(_pedacos().size(), total, "sem novo burst (contagem no pai igual)")
-	assert_between(_pedacos().size(), 6, 8, "contagem segue entre 6 e 8")
-
-
-# C896
-func test_plataforma_sem_pai_ao_colapsar_nao_da_erro_nem_emite_burst() -> void:
-	var p := _nova()
-	remove_child(p)
-	p.iniciar_desmoronamento(0.05)
-	p._physics_process(0.06)
-	assert_true(p.desmoronada, "colapsou sem pai")
-	assert_eq(_pedacos().size(), 0, "sem pai nao ha burst")
-	p.queue_free()
-
-
-# C897
-func test_mesma_semente_gera_os_mesmos_pedacos_e_sementes_diferentes_divergem() -> void:
-	var rng_a := RandomNumberGenerator.new()
-	rng_a.seed = 5
-	var rng_b := RandomNumberGenerator.new()
-	rng_b.seed = 5
-	var rng_c := RandomNumberGenerator.new()
-	rng_c.seed = 6
-	var a := PlatformPedacos.gerar(rng_a, 120.0, Enums.COLOR.VERDE)
-	var b := PlatformPedacos.gerar(rng_b, 120.0, Enums.COLOR.VERDE)
-	var c := PlatformPedacos.gerar(rng_c, 120.0, Enums.COLOR.VERDE)
-	assert_true(a == b, "mesma semente: mesmas posicoes e formas")
-	assert_true(a != c, "sementes diferentes divergem")
-	var p1 := _nova()
-	p1.rng_pedacos = RandomNumberGenerator.new()
-	p1.rng_pedacos.seed = 9
-	p1.iniciar_desmoronamento(0.05)
-	p1._physics_process(0.06)
-	var posicoes_1: Array = []
-	for pedaco in _pedacos():
-		posicoes_1.append(pedaco.position)
-		pedaco.free()
-	var p2 := _nova()
-	p2.rng_pedacos = RandomNumberGenerator.new()
-	p2.rng_pedacos.seed = 9
-	p2.iniciar_desmoronamento(0.05)
-	p2._physics_process(0.06)
-	var posicoes_2: Array = []
-	for pedaco in _pedacos():
-		posicoes_2.append(pedaco.position)
-	assert_gt(posicoes_1.size(), 0, "o primeiro burst existiu")
-	assert_true(posicoes_1 == posicoes_2, "mesma semente injetada na plataforma: mesmas posicoes")
 
 
 # C898

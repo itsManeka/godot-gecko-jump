@@ -3,11 +3,7 @@ extends RefCounted
 class_name PlatformVisuais
 
 # Fonte unica das texturas das plataformas (familia da esteira por cor; a cor e a textura, nao o modulate).
-# Sem cena: o mapa Enums.COLOR -> familia/SpriteFrames (a rachadura e o clipe crack da folha) e o atlas de pedacos.
-
-# Atlas 64x12 dos pedacos do desmoronamento (celulas 8x6)
-const PEDACOS: Texture2D = preload("res://assets/plataforma-pedacos.png")
-
+# Sem cena: o mapa Enums.COLOR -> familia/SpriteFrames (a rachadura e o clipe crack da folha).
 
 # Familias da esteira de sprites: cor -> pasta/nome em `assets/plataformas/<familia>/<familia>.{png,json}`.
 # A cor e a familia (textura propria), nunca `modulate`. Cor fora do enum cai em `mel` (o amarelo, a cor inicial).

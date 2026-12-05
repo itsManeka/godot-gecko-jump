@@ -227,6 +227,9 @@ static func _cor_que_cobre_a_janela(ciclo: Variant, dt_chegada: float, espera: f
 # dentro dela ou a piscante fica invisivel em parte. Compartilhada por coletar_cores_linha_acima e
 # alvos_da_linha_acima (f530 T2): o alvo herda o mesmo filtro sem duplicar a regra.
 static func _cor_na_janela(e: Dictionary, dt_chegada: float, espera: float) -> int:
+	# Desmoronada em break (ainda na arvore ate o fim do clipe): sem colisao, nao serve de apoio nem de alvo
+	if bool(e.get("desmoronada", false)):
+		return -1
 	var cor: int = e["cor"]
 	var ciclo: Variant = e.get("ciclo")
 	if ciclo != null:

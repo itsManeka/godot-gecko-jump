@@ -98,7 +98,7 @@ func _plataforma(cor: Enums.COLOR, x: float, y: float) -> Platform:
 	var plat: Platform = _plataforma_solta(cor, x, y)
 	# Teto desmoronado: so cobre a linha de cima da candidata (padrao de test_stage_segunda_chance.gd)
 	var teto: Platform = _plataforma_solta(cor, x, y - InitialRows.ESPACAMENTO)
-	teto.desmoronada = true
+	teto.set("_pisca_oculta", true)
 	return plat
 
 

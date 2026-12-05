@@ -29,8 +29,6 @@ const PISCA_AVISO_FASES_POR_S := 20.0
 
 # Rachadura: estagio 1 ao iniciar (atraso > AVISO_TREMOR_S), 2 em _tempo_restante <= AVISO_TREMOR_S, 3 em <= 0.1
 const RACHADURA_ESTAGIO_3_S := 0.1
-# Rng do burst de pedacos (nulo = RandomNumberGenerator novo no colapso; o teste injeta a semente)
-var rng_pedacos: RandomNumberGenerator = null
 var _estagio_rachadura := 0
 # Verdadeiro depois que o desmoronamento termina (colisao desligada de vez)
 var desmoronada := false
@@ -49,10 +47,11 @@ var _miolo: Control = null
 var _quadro: AtlasTexture = null
 var _topo_desenho := 0
 # Clipe corrente da folha da cor (idle em loop; land toca uma vez e volta ao idle, ou ao estagio de rachadura se ha
-# um), indice do quadro nele e tempo ja gasto no quadro (s)
+# um; break toca uma vez no colapso e libera o no), indice do quadro nele e tempo ja gasto no quadro (s)
 const CLIPE_IDLE := &"idle"
 const CLIPE_LAND := &"land"
 const CLIPE_CRACK := &"crack"
+const CLIPE_BREAK := &"break"
 # Tolerancia da soma de duracoes em float (a soma de 5 quadros nao fecha exata)
 const EPS_QUADRO_S := 0.000001
 var _frames_atual: SpriteFrames = null
@@ -198,10 +197,10 @@ func _avancar_desmoronamento(delta: float) -> void:
 		desmoronada = true
 		shape.disabled = true
 		visual.position.x = 0.0
-		_emitir_pedacos()
+		# A plataforma toca o break (colisao ja desligada) e so e liberada ao fim do clipe (_fim_do_clipe)
+		_iniciar_break()
 		if not Global.sem_derrota:
 			colapsou.emit()
-		queue_free()
 		return
 	if _tempo_restante <= RACHADURA_ESTAGIO_3_S:
 		_definir_estagio_rachadura(3)
@@ -243,6 +242,9 @@ func _definir_clipe(clipe: StringName, indice: int) -> void:
 
 # Fim do land: o estagio de rachadura (se ja nasceu) prevalece sobre o idle
 func _fim_do_clipe() -> void:
+	if _clipe == CLIPE_BREAK:
+		queue_free()
+		return
 	if _clipe != CLIPE_LAND:
 		return
 	if _estagio_rachadura >= 1:
@@ -252,7 +254,7 @@ func _fim_do_clipe() -> void:
 
 # Avanca o relogio do clipe (idle em loop, land uma vez); os demais clipes seguem o estagio, nao o tempo
 func _avancar_clipe(delta: float) -> void:
-	if _frames_atual == null or (_clipe != CLIPE_IDLE and _clipe != CLIPE_LAND):
+	if _frames_atual == null or (_clipe != CLIPE_IDLE and _clipe != CLIPE_LAND and _clipe != CLIPE_BREAK):
 		return
 	var velocidade := _frames_atual.get_animation_speed(_clipe)
 	var total := _frames_atual.get_frame_count(_clipe)
@@ -288,14 +290,12 @@ func _atualizar_quadro() -> void:
 	_quadro = _frames_atual.get_frame_texture(_clipe, _idx_quadro) as AtlasTexture
 	_atualizar_fatias()
 
-# Burst one-shot de pedacos no pai (sobrevive a liberacao da plataforma); sem pai = sem burst
-func _emitir_pedacos() -> void:
-	var pai := get_parent()
-	if pai == null:
+# Colapso: toca o break (6 quadros, uma vez). Sem folha carregada ou sem o clipe nao ha o que esperar: libera ja.
+func _iniciar_break() -> void:
+	if _frames_atual == null or not _frames_atual.has_animation(CLIPE_BREAK) or _frames_atual.get_frame_count(CLIPE_BREAK) == 0:
+		queue_free()
 		return
-	if rng_pedacos == null:
-		rng_pedacos = RandomNumberGenerator.new()
-	PlatformPedacos.emitir(pai, global_position, _largura, color, rng_pedacos)
+	_definir_clipe(CLIPE_BREAK, 0)
 
 # Processa o movimento da plataforma
 func _physics_process(delta):
