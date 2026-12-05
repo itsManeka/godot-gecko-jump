@@ -48,6 +48,17 @@ var _fatias: Array[Control] = []
 var _miolo: Control = null
 var _quadro: AtlasTexture = null
 var _topo_desenho := 0
+# Clipe corrente da folha da cor (idle em loop; land toca uma vez e volta ao idle, ou ao estagio de rachadura se ha
+# um), indice do quadro nele e tempo ja gasto no quadro (s)
+const CLIPE_IDLE := &"idle"
+const CLIPE_LAND := &"land"
+const CLIPE_CRACK := &"crack"
+# Tolerancia da soma de duracoes em float (a soma de 5 quadros nao fecha exata)
+const EPS_QUADRO_S := 0.000001
+var _frames_atual: SpriteFrames = null
+var _clipe: StringName = CLIPE_IDLE
+var _idx_quadro := 0
+var _t_quadro := 0.0
 var _snapshot: DifficultySnapshot = null
 # Invisivel por piscar: a colisao fica desligada. _pisca_pendente = reaparecer adiado porque o gecko (mesma cor)
 # ainda sobrepoe o corpo; a colisao liga no frame em que ele sai.
@@ -140,6 +151,7 @@ func _regra_de_cor_no_nascimento() -> void:
 # Pouso confirmado do jogador: despacha o hook aos modificadores e devolve o power-up da plataforma
 # (consumido aqui: o tipo zera e o icone sai da arvore; &"" = nao tinha ou ja foi coletado)
 func notificar_pouso() -> StringName:
+	_iniciar_land()
 	var tipo: StringName = _consumir_power_up()
 	for modificador in _modificadores:
 		modificador.ao_pousar(self, _snapshot)
@@ -207,6 +219,76 @@ func _definir_estagio_rachadura(estagio: int) -> void:
 	_estagio_rachadura = estagio
 	overlay.texture = PlatformVisuais.rachadura(estagio)
 	overlay.visible = estagio > 0
+	# Durante o land o estagio so e guardado: ao fim do land o clipe vira o crack desse estagio
+	if estagio > 0 and _clipe != CLIPE_LAND:
+		_definir_clipe(CLIPE_CRACK, estagio - 1)
+
+# Clipe corrente e quadro nele (leitura publica para teste e para os proximos clipes)
+func clipe_corrente() -> StringName:
+	return _clipe
+
+func quadro_corrente() -> int:
+	return _idx_quadro
+
+# Pouso confirmado: toca o land uma vez. Desmoronada (a quebra ja esta em curso) e invisivel por piscar nao o recebem;
+# pouso repetido durante o land nao empilha nem reinicia o clipe.
+func _iniciar_land() -> void:
+	if desmoronada or _pisca_oculta or _clipe == CLIPE_LAND:
+		return
+	_definir_clipe(CLIPE_LAND, 0)
+
+func _definir_clipe(clipe: StringName, indice: int) -> void:
+	_clipe = clipe
+	_idx_quadro = indice
+	_t_quadro = 0.0
+	_atualizar_quadro()
+
+# Fim do land: o estagio de rachadura (se ja nasceu) prevalece sobre o idle
+func _fim_do_clipe() -> void:
+	if _clipe != CLIPE_LAND:
+		return
+	if _estagio_rachadura >= 1:
+		_definir_clipe(CLIPE_CRACK, _estagio_rachadura - 1)
+	else:
+		_definir_clipe(CLIPE_IDLE, 0)
+
+# Avanca o relogio do clipe (idle em loop, land uma vez); os demais clipes seguem o estagio, nao o tempo
+func _avancar_clipe(delta: float) -> void:
+	if _frames_atual == null or (_clipe != CLIPE_IDLE and _clipe != CLIPE_LAND):
+		return
+	var velocidade := _frames_atual.get_animation_speed(_clipe)
+	var total := _frames_atual.get_frame_count(_clipe)
+	if velocidade <= 0.0 or total == 0:
+		return
+	_t_quadro += delta
+	var mudou := false
+	while true:
+		var duracao := _frames_atual.get_frame_duration(_clipe, _idx_quadro) / velocidade
+		if duracao <= 0.0 or _t_quadro + EPS_QUADRO_S < duracao:
+			break
+		_t_quadro = maxf(_t_quadro - duracao, 0.0)
+		if _idx_quadro + 1 < total:
+			_idx_quadro += 1
+			mudou = true
+		elif _frames_atual.get_animation_loop(_clipe):
+			_idx_quadro = 0
+			mudou = true
+		else:
+			_fim_do_clipe()
+			return
+	if mudou:
+		_atualizar_quadro()
+
+# Recorte do quadro corrente da cor nas fatias
+func _atualizar_quadro() -> void:
+	if _frames_atual == null:
+		return
+	var total := _frames_atual.get_frame_count(_clipe)
+	if total == 0:
+		return
+	_idx_quadro = clampi(_idx_quadro, 0, total - 1)
+	_quadro = _frames_atual.get_frame_texture(_clipe, _idx_quadro) as AtlasTexture
+	_atualizar_fatias()
 
 # Burst one-shot de pedacos no pai (sobrevive a liberacao da plataforma); sem pai = sem burst
 func _emitir_pedacos() -> void:
@@ -230,6 +312,7 @@ func _physics_process(delta):
 		modificador.ao_processar(self, delta)
 	_atualizar_aviso(delta)
 	_atualizar_pisca(delta)
+	_avancar_clipe(delta)
 	if !Global.is_iniciado():
 		return
 
@@ -310,9 +393,9 @@ func _aplicar_textura(cor: int) -> void:
 	var sf := PlatformVisuais.frames(cor)
 	if sf == null:
 		return
-	_quadro = sf.get_frame_texture(&"idle", 0) as AtlasTexture
+	_frames_atual = sf
 	_topo_desenho = PlatformVisuais.topo_desenho(cor)
-	_atualizar_fatias()
+	_atualizar_quadro()
 
 
 # Cria as 3 fatias (Controls inertes: o jogo e de toque, nada captura mouse nem foco) abaixo do overlay
