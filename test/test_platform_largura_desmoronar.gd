@@ -26,6 +26,12 @@ class _FakeEstreita extends PlatformModifier:
 		plataforma.set_largura(44.0)
 
 
+# set_largura menor remove repeticoes do miolo com queue_free (liberadas no fim do frame): sem este frame o GUT conta
+# as repeticoes ainda pendentes como orfaos ao fim do teste
+func after_each() -> void:
+	await get_tree().process_frame
+
+
 func _nova() -> Platform:
 	return add_child_autofree(load(PLATAFORMA_CENA).instantiate())
 

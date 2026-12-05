@@ -233,6 +233,8 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   `estagio.smoke.json` (conferir que a dificuldade sobe), pelos roteiros longos (`gecko` e os `retrato-*` de cada
   tamanho) e pelos de gesto (`toque`, `toque-modo-{a,b}`, `pausa-foco`), para o gecko nao morrer por cor errada entre
   os pulos (#39) nem por scroll quando a CPU esta disputada.
+- `?idleparado=1` congela so o clipe `idle` das plataformas no quadro 0 (pouso, rachadura, quebra e troca de cor seguem
+  animando), para os roteiros com `"still": true` nao verem as pontas dos pingentes animando atras do menu ou do overlay.
 - `toque.smoke.json` joga a partida so por toque (`tap` no Play, `tap` e `hold` na metade direita, cada um conferido
   por `player.y`); `pausa-foco.smoke.json` esconde a aba (`hidden`) e tira o foco da janela (`blur`), confere com
   rajadas `"still": true` que o jogo pausa e continua pausado com o foco de volta, e so retoma com Continuar.
@@ -458,6 +460,8 @@ build (the published one) ignores the parameters below and publishes nothing. On
   edge still ends the match), used by the `retrato-pontua-1080x2772.smoke.json` script (to check that the gecko
   scores), the `estagio.smoke.json` script (to check that the difficulty rises) and the long scripts (`gecko` and the
   `retrato-*` of each size), so the gecko does not die by a wrong color between jumps (#39).
+- `?idleparado=1` freezes only the platforms' `idle` clip on frame 0 (landing, cracking, breaking and color change keep
+  animating), so the scripts with `"still": true` do not see the icicle tips animating behind the menu or the overlay.
 - `?progresso=<0 to 1>` starts the match at that point of the difficulty curve (an invalid value means 0), used by the
   `estagio.smoke.json` and `estagio-alto.smoke.json` scripts (stage 3, narrow platforms that change color; the script
   takes one shot before and one after a change and accepts the match ending by a fall, which the no-defeat mode does

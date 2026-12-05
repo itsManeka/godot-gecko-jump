@@ -128,6 +128,13 @@ var sem_derrota: bool = false
 func aplicar_modo_sem_derrota(raw: Variant, is_debug: bool) -> void:
 	sem_derrota = ModoSemDerrota.decide(raw, is_debug)
 
+# Modo idle parado (so smoke debug via `?idleparado=1`): o clipe `idle` das plataformas fica no quadro 0. Nunca liga em release.
+var idle_parado: bool = false
+
+# Aplica o modo idle parado a partir do valor bruto do parametro e da flag de build.
+func aplicar_modo_idle_parado(raw: Variant, is_debug: bool) -> void:
+	idle_parado = ModoIdleParado.decide(raw, is_debug)
+
 # Progresso inicial da dificuldade (so smoke debug via `?progresso=`): 0.0 em release e sem o parametro.
 var progresso_inicial: float = 0.0
 
@@ -209,6 +216,7 @@ func aplicar_modo_tutorial(raw: Variant, is_debug: bool) -> void:
 func _ready():
 	aplicar_seed(SeedSource.decide(SeedSource.read_raw(), OS.is_debug_build()))
 	aplicar_modo_sem_derrota(ModoSemDerrota.read_raw(), OS.is_debug_build())
+	aplicar_modo_idle_parado(ModoIdleParado.read_raw(), OS.is_debug_build())
 	aplicar_modo_dica(ModoDicaToque.read_raw(), OS.is_debug_build())
 	aplicar_modo_tutorial(ModoTutorialVisto.read_raw(), OS.is_debug_build())
 	aplicar_progresso_inicial(ModoProgressoInicial.read_raw(), OS.is_debug_build())

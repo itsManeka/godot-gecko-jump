@@ -1,5 +1,5 @@
 {
-  "path": "index.html?seed=674&tutorial=visto",
+  "path": "index.html?seed=674&tutorial=visto&idleparado=1",
   "viewport": [360, 640],
   "boot_ms": 6000,
   "notes": "Ver ranking a partir do overlay de derrota, so por teclado: o foco abre em Jogar de novo, ArrowDown (ui_down) vai a Ver ranking e Enter (ui_accept) aciona. Ranking desligado sob automacao: a tela cai em 5.3 (Sem conexao) como em ranking.smoke.json. Voltar = clique no centro [72,46] (retangulo 24,20,96,52), de volta ao menu. A ponte nao expoe a visibilidade da tela: o roteiro prova state e prints.",

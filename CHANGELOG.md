@@ -12,6 +12,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Gecko azul mais escuro (azul-marinho): em tons de cinza ele agora se distingue do gecko vermelho, para quem nao enxerga a diferenca de cor.
 - Cenario novo da esteira de sprites nos 4 estagios (manha, ceu, por do sol e noite): ceu e tres camadas em parallax, com particulas animadas (folhas, fiapos, ciscos, cintilas) caindo em diagonal e acompanhando a subida.
 - A nevoa da base virou uma nuvem opaca em duas faixas que deslizam em velocidades diferentes, na cor de cada cenario e trocando junto com ele.
+- Plataformas com arte nova da esteira de sprites, uma familia por cor (mel, grama, gelo e cogumelo): animacao parada em loop, pouso, 3 estagios de rachadura desenhados na propria plataforma, quebra no lugar dos pedacos voando e troca de cor animada (sai a familia antiga, entra a nova).
+- Azul do jogo mais escuro (`#166bd4`), igual ao gecko azul; a plataforma de gelo segue a mesma rampa.
 
 ### Fixed
 

@@ -1,5 +1,5 @@
 {
-  "path": "index.html?seed=453&semderrota=1&tutorial=visto",
+  "path": "index.html?seed=453&semderrota=1&tutorial=visto&idleparado=1",
   "viewport": [360, 640],
   "boot_ms": 6000,
   "notes": "Tela de ranking. Abrir: clique no slot Ranking do menu = MenuLayout.slot_ranking em 360x640 (32, 420, 296, 52), centro [180,446] (overlay de test_smoke_cliques_menu). Dentro da tela a navegacao e por teclas (ordem de foco 4.4: Voltar -> Pilula (ArrowDown) -> ArrowRight cicla o modo: Classico, Puro, Tempo, Zen); a saida e por clique no centro do Voltar [72,46] (retangulo 24,20,96,52, tambem em overlay de test_smoke_cliques_menu). Esc (pause) tambem = Voltar, coberto por teste GUT. Ranking desligado sob automacao (RankingDesligamento): Classico cai direto em 5.3 (Sem conexao) sem chamar o addon; o Zen abre em 5.6 (Zen nao tem ranking) sem pedido. Partida inicia com Space pelo foco no Ranking (jump nao consumido pela tela).",

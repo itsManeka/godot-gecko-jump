@@ -75,7 +75,8 @@ func _entrada(
 
 
 # Teto de cada entrada: plataforma da mesma cor na linha de cima (predicado de saida, Q6 c), marcada oculta por piscar
-# (desmoronada nao serve: a desmoronada em break nao conta como apoio na linha de cima) para nunca ser candidata. Acrescentada ao FIM da lista: os indices das entradas do teste nao mudam.
+# (desmoronada nao serve: a desmoronada em break nao conta como apoio na linha de cima) para nunca ser candidata.
+# Acrescentada ao FIM da lista: os indices das entradas do teste nao mudam.
 func _com_teto(entradas: Array) -> Array:
 	var lista: Array = entradas.duplicate()
 	for e in entradas:

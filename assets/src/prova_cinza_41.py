@@ -6,7 +6,8 @@ mede os 6 pares na peca natural de 96 (colunas 16..112; criterio do T8) e compoe
 120/112/100/88 como o jogo (scenes/Platform.gd: ponta_L colunas 0..36, miolo colunas 36..92 repetidas 1:1 com a
 ultima recortada, ponta_R colunas 92..128), medindo de novo por par. O topo opaco e so informado. NAO grava em
 refs/ (prancha aprovada intocada): sem --saida so imprime; --saida <caminho> grava a prancha (e recusa refs/).
-Sem argumento, le as folhas novas para as plataformas (6 pares) e gecko-<cor>.png para os geckos.
+Sem argumento, le as folhas novas para as plataformas (6 pares) e, para os geckos, o quadro 0 da animacao idle da
+folha unica assets/gecko/gecko.png recolorida nas 4 cores (mesma regra do --folhas), e regrava a prancha refs/.
 
 Com --folhas le a folha unica assets/gecko/gecko.png (verde, `variante_base`; linhas e quadros pelo
 assets/gecko/gecko.json), gera as 4 cores com a regra do PaletaRecolor.gd (so o RGB exato dos 3 tons de corpo
@@ -14,10 +15,9 @@ troca; rampas lidas de GeckoVariantes.VARIANTES em scripts/GeckoVariantes.gd) e 
 quadro (mesma animacao e indice), com os mesmos limiares; nao grava prancha. Sem nenhum par medido (folha,
 json ou rampas ausentes/invalidos) sai 1: nunca "verde" sem medir. Sem Pillow sai 3 (pre-voo, antes de medir).
 
-Le assets/src/refs/gecko-<cor>.png (64x64) e plataforma-<cor>.png (96x40), converte
-para cinza e grava assets/src/refs/prova-cinza-41.png (deterministico, sem metadado).
-Aceita 3 ou 4 geckos: sem gecko-vermelho.png a celula vira placeholder "PENDENTE"
-e a metrica usa so os pares existentes.
+Converte as pecas de plataforma (96 px) e o quadro 0 do idle dos geckos (lado do quadro lido do gecko.json) para
+cinza e grava assets/src/refs/prova-cinza-41.png (deterministico, sem metadado). Cor sem gecko na folha vira
+placeholder "PENDENTE" e a metrica usa so os pares existentes.
 
 Cinza: Rec.601, L = (299*R + 587*G + 114*B + 500) // 1000 (inteiro, arredondado).
 Alfa: pixel "opaco" se A >= 128.
@@ -282,6 +282,27 @@ def carregar_im(im):
     return [(luma(r, g, b), a) for (r, g, b, a) in im.getdata()], im.size
 
 
+ANIMACAO_PRANCHA = "idle"
+
+
+def geckos_idle0(folha=None, json_gecko=None, rampas_gd=None):
+    """({cor: dados do quadro 0 da animacao idle}, lado do quadro) a partir da folha unica recolorida (a mesma regra
+    do --folhas: folhas_recoloridas + recortar). Levanta EntradaAusente se a folha, o json ou a animacao faltam."""
+    imagens = folhas_recoloridas(folha, rampas_gd)
+    lista, lado = animacoes(json_gecko)
+    linha = next((l for n, l, _ in lista if n == ANIMACAO_PRANCHA), None)
+    if linha is None:
+        raise EntradaAusente("json da folha: animacao %s ausente" % ANIMACAO_PRANCHA)
+    geckos = {}
+    for cor, im in imagens.items():
+        dados = carregar_im(im)
+        size = dados[1]
+        if lado > size[0] or (linha + 1) * lado > size[1]:
+            raise EntradaAusente("folha menor que o json: quadro 0 de %s fora da imagem" % ANIMACAO_PRANCHA)
+        geckos[cor] = recortar(dados, size, linha, 0, lado)
+    return geckos, lado
+
+
 LARGURAS = [120, 112, 100, 88]
 PONTA = 20  # patch_margin_left/right do NinePatchRect
 MIOLO = 56  # largura de cada repeticao do miolo: colunas 36..92 do quadro, 1:1; a ultima e recortada
@@ -446,13 +467,17 @@ def main():
         print("ERRO: %s" % e)
         return 1
     _, f1 = grupo("plataformas (folhas, peca 96)", plats)
-    geckos = {cor: carregar("gecko-%s.png" % cor) for cor in ORDEM}
-    geckos = {cor: d for cor, d in geckos.items() if d is not None}
-    _, f2 = grupo("geckos", geckos)
-    if "vermelho" not in geckos:
-        print("gecko vermelho: PENDENTE")
+    try:
+        geckos, lado = geckos_idle0()
+    except (EntradaAusente, KeyError, OSError) as e:
+        print("ERRO: %s" % e)
+        return 1
+    _, f2 = grupo("geckos (folha, quadro 0 de idle)", geckos)
+    for cor in ORDEM:
+        if cor not in geckos:
+            print("gecko %s: PENDENTE" % cor)
 
-    gw, gh = 64 * ESCALA, 64 * ESCALA
+    gw, gh = lado * ESCALA, lado * ESCALA
     alt = plats[ORDEM[0]][1][1]
     pw, ph = 96 * ESCALA, alt * ESCALA
     largura = MARGEM + 4 * (pw + MARGEM)
@@ -464,7 +489,7 @@ def main():
         x = MARGEM + i * (pw + MARGEM) + (pw - gw) // 2
         y = MARGEM
         if cor in geckos:
-            la = celula(geckos[cor], (64, 64), ESCALA)
+            la = celula(geckos[cor], (lado, lado), ESCALA)
             prancha.paste(la.getchannel("L"), (x, y), la.getchannel("A").point(lambda a: 255 if a >= ALFA_MIN else 0))
         else:
             prancha.paste(CINZA_PLACEHOLDER, (x, y, x + gw, y + gh))

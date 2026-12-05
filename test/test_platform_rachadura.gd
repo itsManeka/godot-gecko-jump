@@ -18,6 +18,8 @@ func after_each() -> void:
 	Global.platforms = []
 	Global.iniciado = false
 	Global.sem_derrota = false
+	# set_largura menor libera repeticoes do miolo com queue_free (fim do frame): sem este frame o GUT as conta como orfaos
+	await get_tree().process_frame
 
 
 func _nova(cor: Enums.COLOR = Enums.COLOR.AMARELO, modificadores: Array = []) -> Platform:

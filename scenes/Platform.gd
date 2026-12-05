@@ -268,6 +268,9 @@ func _avancar_clipe(delta: float) -> void:
 		if _t_quadro + EPS_QUADRO_S >= NEUTRO_S:
 			_iniciar_change_in()
 		return
+	# Modo idle parado (so smoke debug): o idle fica no quadro 0; os demais clipes avancam normalmente
+	if Global.idle_parado and _clipe == CLIPE_IDLE:
+		return
 	if _frames_atual == null or not [CLIPE_IDLE, CLIPE_LAND, CLIPE_BREAK, CLIPE_CHANGE_OUT, CLIPE_CHANGE_IN].has(_clipe):
 		return
 	var velocidade := _frames_atual.get_animation_speed(_clipe)
