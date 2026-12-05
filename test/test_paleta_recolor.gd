@@ -14,7 +14,7 @@ const ESPERADO := {
 const ANCORAS := {
 	Enums.COLOR.AMARELO: "#f6db61",
 	Enums.COLOR.VERDE: "#79cf5a",
-	Enums.COLOR.AZUL: "#5987e9",
+	Enums.COLOR.AZUL: "#166bd4",
 	Enums.COLOR.VERMELHO: "#ec4848",
 }
 const DE_MINIMO := 12.0

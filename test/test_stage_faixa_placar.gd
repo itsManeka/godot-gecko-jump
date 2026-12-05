@@ -4,7 +4,7 @@ extends GutTest
 const STAGE: String = "res://scenes/Stage.tscn"
 const LIMIAR_AA: float = 4.5
 # Paleta de plataformas (Enums.gd / CLAUDE.md do eco); amarelo e o pior caso
-const PLATAFORMAS: Array[String] = ["#f6db61", "#79cf5a", "#5987e9", "#ec4848"]
+const PLATAFORMAS: Array[String] = ["#f6db61", "#79cf5a", "#166bd4", "#ec4848"]
 
 var _stage: Node
 

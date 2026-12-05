@@ -27,7 +27,7 @@ static func get_cor(color) -> Color:
 		COLOR.VERDE:
 			return Color("#79cf5a")  # Verde
 		COLOR.AZUL:
-			return Color("#5987e9")  # Azul
+			return Color("#166bd4")  # Azul
 		COLOR.VERMELHO:
 			return Color("#ec4848")  # Vermelho
 	return Color("#ffffff")  # Branco como fallback

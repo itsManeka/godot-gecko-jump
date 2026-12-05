@@ -9,7 +9,7 @@ extends RefCounted
 
 const DE_LIMIAR: float = 12.0
 const LIMITE_FRACAO: float = 0.05
-const CORES_DE_JOGO: Array[String] = ["#79cf5a", "#f6db61", "#5987e9", "#ec4848"]
+const CORES_DE_JOGO: Array[String] = ["#79cf5a", "#f6db61", "#166bd4", "#ec4848"]
 
 
 # sRGB (canais 0..1) -> Lab (D65), como `lab()` da esteira

@@ -49,7 +49,7 @@ As 4 cores de gameplay seguem como âncoras exatas: são a identidade de cada va
 |---|---|---|
 | `AMARELO` | `#f6db61` | `Enums.gd:26` |
 | `VERDE` | `#79cf5a` | `Enums.gd:28` |
-| `AZUL` | `#5987e9` | `Enums.gd:30` |
+| `AZUL` | `#166bd4` | `Enums.gd:30` |
 | `VERMELHO` | `#ec4848` | `Enums.gd:32` |
 
 A rampa de 4–5 tons de cada variante (cobertura da plataforma e pele do gecko) parte da âncora acima como tom de base e é derivada seguindo a regra de matiz acima; o `palette.gpl` recebe os tons assim que a variante é pintada e aprovada. O verde do gecko (`#7fdb5a`) é a rampa aprovada da tabela anterior e não precisa coincidir com a âncora `#79cf5a` da plataforma verde.
@@ -97,7 +97,7 @@ Os tokens abaixo continuam válidos e são os usados na prova de contraste da se
 | | `verde_base` | `#79cf5a` | `0.4943` | `180` | Âncora `Enums.COLOR.VERDE`, cobertura de grama |
 | | `verde_sombra` | `#3f8f42` | `0.2110` | `120` | Token legado fora da paleta de trabalho. Sombra das vinhas/folhinhas e do gecko verde |
 | **Gameplay Azul (3)** | `azul_luz` | `#a6c8ff` | `0.5664` | `197` | Faceta iluminada dos micro-cristais/gelo e brilho do gecko azul |
-| | `azul_base` | `#5987e9` | `0.2533` | `132` | Âncora `Enums.COLOR.AZUL` |
+| | `azul_base` | `#166bd4` | `0.1544` | `94` | Âncora `Enums.COLOR.AZUL` |
 | | `azul_sombra` | `#3050a8` | `0.0919` | `80` | Token legado fora da paleta de trabalho. Sombra prismática do gelo/cristal e do gecko azul |
 | **Gameplay Vermelho (3)** | `vermelho_luz` | `#ff9b90` | `0.4672` | `175` | Token legado fora da paleta de trabalho. Brilho quente da cobertura vermelha, coração e gecko vermelho |
 | | `vermelho_base` | `#ec4848` | `0.2294` | `107` | Âncora `Enums.COLOR.VERMELHO`, cobertura/cogumelos e coração de `segunda_chance` |
@@ -147,7 +147,7 @@ Para o véu translúcido (`COR_VEU = #052018` a `70%` de opacidade, usado em `Pa
 |---|---|---:|---:|---|
 | Plataforma Amarelo (`#f6db61`, pior caso de plataforma) | `#4d582e` | **7.50:1** | **5.67:1** | PASS |
 | Plataforma Verde (`#79cf5a`) | `#28552c` | **8.50:1** | **6.43:1** | PASS |
-| Plataforma Azul (`#5987e9`) | `#1e3f57` | **10.83:1** | **8.20:1** | PASS |
+| Plataforma Azul (`#166bd4`) | `#0a3750` | **12.31:1** | **9.31:1** | PASS |
 | Plataforma Vermelho (`#ec4848`) | `#4a2c26` | **12.28:1** | **9.29:1** | PASS |
 | Bioma `e0` água/cachoeira (`#53a6a8`) | `#1c4843` | **10.02:1** | **7.58:1** | PASS |
 | Bioma `e1` céu azul (`#6db4e8`) | `#244c56` | **9.19:1** | **6.96:1** | PASS |
@@ -239,7 +239,7 @@ Nenhuma informação essencial de gameplay depende exclusivamente de matiz. Cada
 |---|---|---|---|---|---|
 | **Amarelo** (`#f6db61`) | **Mel Dourado / Florzinhas** | Cobertura de **mel dourado pingando** pela borda da terra + **micro-florzinhas** discretas (`4–6 px`) no topo (sem confundir com obstáculo) | **Manchas solares** circulares sutis (`amarelo_sombra`) no flanco/dorso, preservando a silhueta chibi bípede | **Círculos / brilhos dourados** (`8×8 px` redondos + mini-estrelas) | Mini-ilhota mel `64×24` + mini-gecko manchas `24×32` + rótulo `"amarelo"` |
 | **Verde** (`#79cf5a`) | **Grama / Folhinhas** | Cobertura de **grama verde** derramando na borda + **folhinhas e vinhas** curtas caindo na terra e brotos discretos no topo | **Brotinho de 2 folhas** nascendo no topo da cabeça, preservando a silhueta chibi bípede | **Folhas / gotas suaves** (`10×6 px` inclinadas caindo em leve arco) | Mini-ilhota grama `64×24` + mini-gecko brotinho `24×32` + rótulo `"verde"` |
-| **Azul** (`#5987e9`) | **Gelo / Cristal** | Cobertura de **gelo azul** derramando na borda + **micro-cristais angulares** discretos (`6–8 px`, `azul_luz`) no topo | **Cristais de gelo** angulares sutis no dorso/cabeça sem deformar os olhões nem a cauda espiral | **Losangos / cristais** (`10×10 px` em diamante com núcleo `azul_luz`) | Mini-ilhota gelo `64×24` + mini-gecko cristais `24×32` + rótulo `"azul"` |
+| **Azul** (`#166bd4`) | **Gelo / Cristal** | Cobertura de **gelo azul** derramando na borda + **micro-cristais angulares** discretos (`6–8 px`, `azul_luz`) no topo | **Cristais de gelo** angulares sutis no dorso/cabeça sem deformar os olhões nem a cauda espiral | **Losangos / cristais** (`10×10 px` em diamante com núcleo `azul_luz`) | Mini-ilhota gelo `64×24` + mini-gecko cristais `24×32` + rótulo `"azul"` |
 | **Vermelho** (`#ec4848`) | **Rubro / Cogumelos** | Cobertura **vermelha** derramando na borda + **micro-cogumelos** vermelhos com pintas brancas (`6–8 px`) no topo | **Crista de lóbulos** vermelhos no topo e na nuca da cabeça (não espinhos dorsais), sem poluir a silhueta | **Triângulos / faíscas** (`8×8 px` triangulares subindo rapidamente) | Mini-ilhota cogumelos `64×24` + mini-gecko crista `24×32` + rótulo `"vermelho"` |
 
 ### Regras de preservação do `#41`

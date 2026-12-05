@@ -47,7 +47,7 @@ ressources/ curva_dificuldade.tres (ADR 0007), power_ups.tres e tempo.tres (ADR 
 - Cena e script com o mesmo nome em PascalCase; funcoes/variaveis em `snake_case`; constantes em `UPPER_CASE`.
 - Comunicacao entre cenas por sinais; estado global so no autoload.
 - Recorde e configuracoes em `user://`, nunca em `res://`.
-- Paleta: `#f6db61`, `#79cf5a`, `#5987e9`, `#ec4848` (`scripts/Enums.gd`).
+- Paleta: `#f6db61`, `#79cf5a`, `#166bd4`, `#ec4848` (`scripts/Enums.gd`).
 - Assets: copiar o original para `assets/src/_orig/` antes de substituir.
 
 ## Git
