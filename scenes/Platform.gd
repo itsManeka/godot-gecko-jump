@@ -52,6 +52,12 @@ const CLIPE_IDLE := &"idle"
 const CLIPE_LAND := &"land"
 const CLIPE_CRACK := &"crack"
 const CLIPE_BREAK := &"break"
+# Troca real de cor: change_out (familia da cor antiga) -> neutro -> change_in (familia da cor nova) -> idle. O neutro
+# nao e clipe da folha: segura a silhueta (ultimo quadro do change_out, igual nas 4 cores) por NEUTRO_S entre as familias.
+const CLIPE_CHANGE_OUT := &"change_out"
+const CLIPE_CHANGE_IN := &"change_in"
+const CLIPE_NEUTRO := &"neutro"
+const NEUTRO_S := 0.04
 # Tolerancia da soma de duracoes em float (a soma de 5 quadros nao fecha exata)
 const EPS_QUADRO_S := 0.000001
 var _frames_atual: SpriteFrames = null
@@ -213,7 +219,7 @@ func _avancar_desmoronamento(delta: float) -> void:
 func _definir_estagio_rachadura(estagio: int) -> void:
 	_estagio_rachadura = estagio
 	# Durante o land o estagio so e guardado: ao fim do land o clipe vira o crack desse estagio
-	if _clipe == CLIPE_LAND:
+	if _clipe == CLIPE_LAND or _em_troca():
 		return
 	if estagio > 0:
 		_definir_clipe(CLIPE_CRACK, estagio - 1)
@@ -230,7 +236,7 @@ func quadro_corrente() -> int:
 # Pouso confirmado: toca o land uma vez. Desmoronada (a quebra ja esta em curso) e invisivel por piscar nao o recebem;
 # pouso repetido durante o land nao empilha nem reinicia o clipe.
 func _iniciar_land() -> void:
-	if desmoronada or _pisca_oculta or _clipe == CLIPE_LAND:
+	if desmoronada or _pisca_oculta or _clipe == CLIPE_LAND or _em_troca():
 		return
 	_definir_clipe(CLIPE_LAND, 0)
 
@@ -245,7 +251,10 @@ func _fim_do_clipe() -> void:
 	if _clipe == CLIPE_BREAK:
 		queue_free()
 		return
-	if _clipe != CLIPE_LAND:
+	if _clipe == CLIPE_CHANGE_OUT:
+		_definir_clipe(CLIPE_NEUTRO, 0)
+		return
+	if _clipe != CLIPE_LAND and _clipe != CLIPE_CHANGE_IN:
 		return
 	if _estagio_rachadura >= 1:
 		_definir_clipe(CLIPE_CRACK, _estagio_rachadura - 1)
@@ -254,7 +263,12 @@ func _fim_do_clipe() -> void:
 
 # Avanca o relogio do clipe (idle em loop, land uma vez); os demais clipes seguem o estagio, nao o tempo
 func _avancar_clipe(delta: float) -> void:
-	if _frames_atual == null or (_clipe != CLIPE_IDLE and _clipe != CLIPE_LAND and _clipe != CLIPE_BREAK):
+	if _clipe == CLIPE_NEUTRO:
+		_t_quadro += delta
+		if _t_quadro + EPS_QUADRO_S >= NEUTRO_S:
+			_iniciar_change_in()
+		return
+	if _frames_atual == null or not [CLIPE_IDLE, CLIPE_LAND, CLIPE_BREAK, CLIPE_CHANGE_OUT, CLIPE_CHANGE_IN].has(_clipe):
 		return
 	var velocidade := _frames_atual.get_animation_speed(_clipe)
 	var total := _frames_atual.get_frame_count(_clipe)
@@ -283,15 +297,55 @@ func _avancar_clipe(delta: float) -> void:
 func _atualizar_quadro() -> void:
 	if _frames_atual == null:
 		return
-	var total := _frames_atual.get_frame_count(_clipe)
+	# O neutro mostra o ultimo quadro do change_out (a silhueta)
+	var clipe := CLIPE_CHANGE_OUT if _clipe == CLIPE_NEUTRO else _clipe
+	var total := _frames_atual.get_frame_count(clipe)
 	if total == 0:
 		return
 	_idx_quadro = clampi(_idx_quadro, 0, total - 1)
-	_quadro = _frames_atual.get_frame_texture(_clipe, _idx_quadro) as AtlasTexture
+	var indice := total - 1 if _clipe == CLIPE_NEUTRO else _idx_quadro
+	_quadro = _frames_atual.get_frame_texture(clipe, indice) as AtlasTexture
 	_atualizar_fatias()
+
+# Troca real de cor em curso (change_out, neutro ou change_in)
+func _em_troca() -> bool:
+	return _clipe == CLIPE_CHANGE_OUT or _clipe == CLIPE_NEUTRO or _clipe == CLIPE_CHANGE_IN
+
+# Familia da cor no desenho (folha e topo) sem tocar no quadro: cada fase da troca escolhe a sua
+func _usar_familia(cor: int) -> void:
+	var sf := PlatformVisuais.frames(cor)
+	if sf == null:
+		return
+	_frames_atual = sf
+	_topo_desenho = PlatformVisuais.topo_desenho(cor)
+
+# Sai do neutro: change_in na familia da cor nova (sem o clipe na folha, vai direto ao idle)
+func _iniciar_change_in() -> void:
+	_usar_familia(color)
+	var tem := _frames_atual != null and _frames_atual.has_animation(CLIPE_CHANGE_IN) and _frames_atual.get_frame_count(CLIPE_CHANGE_IN) > 0
+	_definir_clipe(CLIPE_CHANGE_IN if tem else CLIPE_IDLE, 0)
+
+# Inicio da troca visual: change_out na familia da cor antiga (a cor logica e a colisao ja mudaram). Break em curso nao
+# e interrompido; sem folha ou sem o clipe a textura da cor nova entra direto.
+func _iniciar_troca_visual(antiga: int) -> void:
+	if _clipe == CLIPE_BREAK:
+		return
+	# Desmoronada e rachando: o estagio da rachadura (pista de perigo) segue visivel; a familia nova entra direto no crack
+	if desmoronada or _clipe == CLIPE_CRACK:
+		_aplicar_textura(color)
+		return
+	var sf_antiga := PlatformVisuais.frames(antiga)
+	if sf_antiga == null or not sf_antiga.has_animation(CLIPE_CHANGE_OUT) or sf_antiga.get_frame_count(CLIPE_CHANGE_OUT) == 0:
+		_aplicar_textura(color)
+		return
+	_usar_familia(antiga)
+	_definir_clipe(CLIPE_CHANGE_OUT, 0)
 
 # Colapso: toca o break (6 quadros, uma vez). Sem folha carregada ou sem o clipe nao ha o que esperar: libera ja.
 func _iniciar_break() -> void:
+	# Colapso no meio da troca: o break e da familia da cor corrente
+	if _em_troca():
+		_usar_familia(color)
 	if _frames_atual == null or not _frames_atual.has_animation(CLIPE_BREAK) or _frames_atual.get_frame_count(CLIPE_BREAK) == 0:
 		queue_free()
 		return
@@ -378,13 +432,18 @@ func trocar_cor(nova: int) -> void:
 	_aplicar_cor(nova)
 
 func _aplicar_cor(nova: int) -> void:
+	var antiga := int(color)
 	color = nova as Enums.COLOR
 	_cor_pendente = -1
+	_limpar_aviso_visual()
+	player_color_changed(Global.cor_gecko)
+	_iniciar_troca_visual(antiga)
+
+# Fim do aviso (ou troca aplicada): alfa e relogio do aviso voltam ao normal
+func _limpar_aviso_visual() -> void:
 	_tempo_aviso = 0.0
 	_em_aviso_visual = false
-	_aplicar_textura(color)
 	visual.modulate = Color.WHITE
-	player_color_changed(Global.cor_gecko)
 
 # A cor da plataforma e a familia da esteira (quadro 0 do idle nas fatias), nunca o modulate
 func _aplicar_textura(cor: int) -> void:
@@ -489,10 +548,8 @@ func _atualizar_aviso(delta: float) -> void:
 	var avisar := ciclo != null and ciclo.em_aviso() and not _travada and not desmoronada
 	if not avisar:
 		if _em_aviso_visual:
-			_em_aviso_visual = false
-			_tempo_aviso = 0.0
+			_limpar_aviso_visual()
 			_aplicar_textura(color)
-			visual.modulate = Color.WHITE
 		return
 	_em_aviso_visual = true
 	_tempo_aviso += delta

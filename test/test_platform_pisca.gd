@@ -234,6 +234,21 @@ func test_que_caem_piscante_mantem_tremor_colisao_e_cor_da_textura() -> void:
 	assert_eq(atlas_q.atlas.resource_path.get_file().get_basename(), PlatformVisuais.familia(q.color), "textura fica com a cor")
 
 
+# C1589 [mutacao]: o pisca nao usa clipe; o alfa vai no no raiz e o clipe do sprite permanece idle
+func test_pisca_sem_clipe_o_alfa_vai_no_no_raiz_e_o_clipe_permanece_idle() -> void:
+	var p := _nova(0.0)
+	var viu_fantasma := false
+	var viu_aviso := false
+	for i in 80:
+		p._physics_process(0.06)
+		assert_eq(p.clipe_corrente(), &"idle", "passo %d: o pisca nao muda o clipe" % i)
+		assert_eq(p.visual.modulate, Color.WHITE, "passo %d: Visual.modulate nao e tocado pelo pisca" % i)
+		viu_fantasma = viu_fantasma or is_equal_approx(p.modulate.a, Platform.PISCA_ALFA_FANTASMA)
+		viu_aviso = viu_aviso or is_equal_approx(p.modulate.a, Platform.PISCA_AVISO_ALFA_BAIXO)
+	assert_true(viu_fantasma, "o alfa fantasma apareceu no no raiz")
+	assert_true(viu_aviso, "o alfa do aviso do piscar apareceu no no raiz")
+
+
 func test_obter_pisca_devolve_a_instancia_anexada_e_null_sem_ela() -> void:
 	var p := _nova(0.0)
 	assert_true(p.obter_pisca() is PlatformBlink, "instancia anexada")
