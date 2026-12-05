@@ -147,8 +147,9 @@ func test_c762_indicador_5_marcas_e_rotulo_do_botao_diario_cabe_em_224px() -> vo
 		var marcas := tela.rect_marcas()
 		assert_eq(marcas.size(), 6 if incluir_teste else 5, "C762: marcas = modos da lista (teste=%s)" % incluir_teste)
 		for i in marcas.size():
-			var esperado := Vector2(16.0, 8.0) if i == indice_diario else Vector2(8.0, 8.0)
-			assert_eq(marcas[i].size, esperado, "C762: marca %d (teste=%s)" % [i, incluir_teste])
+			assert_eq(marcas[i].size, Vector2(20.0, 20.0), "C762: marca %d 20x20 (teste=%s)" % [i, incluir_teste])
+			var quadro := 1 if i == indice_diario else 0
+			assert_eq(tela._marcas_nos[i].texture, UiHelpers.kit().icone_texturas("marca")[quadro], "C762: marca %d no quadro %d, so a atual (Diario) no 1 (teste=%s)" % [i, quadro, incluir_teste])
 		tela.fechar()
 	var botao := ModoBotao.new()
 	add_child_autofree(botao)

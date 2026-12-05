@@ -1,47 +1,57 @@
 class_name ModosScreen
 extends CanvasLayer
 
-# Tela Modos (carrossel) no kit de UI (f561 T1): fundo escuro, painel 9-slice do kit, titulo, imagem 128x128 do modo (slot
-# neutro ate a f561 T7), setas (base do botao de pausa), nome, descricao inteira (ate LINHAS_DESC_MAX linhas, sem corte),
-# indicador de N marcas e botao OK (pele do botao do kit), centrados na altura util. Montada por codigo; a Stage a
-# instancia e injeta o layout (`aplicar_layout`). O modo exibido ja e o selecionado: OK so fecha (sinal `fechado` com o
-# modo). Troca por seta ou por arrasto horizontal >= LIMIAR_ARRASTO iniciado na faixa do carrossel (sinal `modo_mudou`).
-# Todo toque/clique com a tela aberta e consumido (nao vaza ao Play). So abre com o jogo nao iniciado.
+# Tela Modos (carrossel) no layout de `modos.yaml` da esteira (f751 T3): veu #052018 a 85% sobre a partida, titulo, setas
+# (peca `botao` 48x48 com o icone `seta_esq`/`seta_dir`), placa 136x136 com a imagem 128x128 do modo por id, nome, descricao
+# inteira (ate LINHAS_DESC_MAX linhas, sem corte), N marcas de paginacao (`icone-marca` 20x20, quadro 1 na atual) e o OK
+# (peca `cta` 200x72). O yaml ancora tudo no centro vertical da tela (`ancora: meio`): o bloco e centrado na altura util.
+# Montada por codigo; a Stage a instancia e injeta o layout (`aplicar_layout`). O modo exibido ja e o selecionado: OK so
+# fecha (sinal `fechado` com o modo). Troca por seta ou por arrasto horizontal >= LIMIAR_ARRASTO iniciado na faixa do
+# carrossel (sinal `modo_mudou`). Todo toque/clique com a tela aberta e consumido (nao vaza ao Play). So abre com o jogo
+# nao iniciado.
 
 # Emitido quando o modo exibido muda (nao emite no ciclo de lista de 1).
 signal modo_mudou(modo: GameMode)
 # Emitido por OK e pela acao `pause`, com o modo exibido.
 signal fechado(modo: GameMode)
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
-const COR_MARCA: Color = Color(1.0, 1.0, 1.0, 1.0)
+# Veu do yaml (`veu #052018 opacidade 0.85`); o veu de 70% de UiHelpers e das outras telas.
+const COR_FUNDO: Color = Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.85)
 const CAMADA: int = 11
 
-# Medidas em px logicos, relativas ao topo do conteudo (o titulo); o painel envolve o conteudo com as margens do kit.
+# Medidas em px logicos do yaml. Y e relativo ao centro vertical do bloco (`ancora: meio`), X e absoluto em 360 de largura.
 const LARGURA: float = 360.0
-const CONTEUDO_X: float = 24.0
-const CONTEUDO_LARGURA: float = 312.0
-const TITULO_ALTURA: float = 60.0
-const IMAGEM_Y: float = 64.0
+const TITULO_X: float = 80.0
+const TITULO_Y: float = -248.0
+const TITULO_LARGURA: float = 200.0
+const TITULO_ALTURA: float = 48.0
+const PLACA_X: float = 112.0
+const PLACA_Y: float = -176.0
+const PLACA_LADO: float = 136.0
 const IMAGEM_LADO: float = 128.0
 const IMAGEM_X: float = 116.0
 const SETA_LADO: float = 48.0
-const SETA_Y: float = 104.0
-const NOME_Y: float = 200.0
-const NOME_ALTURA: float = 34.0
-const DESC_Y: float = 238.0
+const SETA_Y: float = -132.0
+const SETA_ESQ_X: float = 8.0
+const SETA_DIR_X: float = 304.0
+const TEXTO_X: float = 8.0
+const TEXTO_LARGURA: float = 344.0
+const NOME_Y: float = -28.0
+const NOME_ALTURA: float = 44.0
+const DESC_Y: float = 24.0
 # Teto de linhas da descricao: a altura reservada e LINHAS_DESC_MAX * altura da linha da fonte real, sem clip_text
 const LINHAS_DESC_MAX: int = 4
-const DESC_FOLGA_MARCA: float = 12.0
-const MARCA_ALTURA: float = 8.0
-const MARCA_LARGURA: float = 8.0
-const MARCA_ATUAL_LARGURA: float = 16.0
-const MARCA_ESPACO: float = 8.0
-const MARCA_FOLGA_OK: float = 16.0
-const OK_X: float = 68.0
-const OK_LARGURA: float = 224.0
-const OK_ALTURA: float = 56.0
-# Faixa do carrossel onde o arrasto vale (entre as setas, da imagem ao fim da descricao) e deslocamento horizontal
+# Marcas (yaml y=128 com 3 linhas de descricao): descem o necessario para ficar abaixo do teto de 4 linhas
+const MARCA_Y_MIN: float = 128.0
+const MARCA_LADO: float = 20.0
+const DESC_FOLGA_MARCA: float = 8.0
+# OK (yaml y=176): desce o necessario para ficar a MARCA_FOLGA_OK das marcas
+const OK_X: float = 80.0
+const OK_Y_MIN: float = 176.0
+const OK_LARGURA: float = 200.0
+const OK_ALTURA: float = 72.0
+const MARCA_FOLGA_OK: float = 8.0
+# Faixa do carrossel onde o arrasto vale (entre as setas, da placa ao fim da descricao) e deslocamento horizontal
 # minimo que troca o modo
 const FAIXA_X: float = 72.0
 const FAIXA_LARGURA: float = 216.0
@@ -53,18 +63,17 @@ const TEXTO_OK: String = "OK"
 enum Alvo { FUNDO, SETA_ESQ, SETA_DIR, OK, FAIXA }
 
 var _fundo: ColorRect
-var _painel: Panel
+var _placa: Panel
 var _titulo: Label
-var _imagem: Panel
 var _imagem_tex: TextureRect
 var _seta_esq: Panel
 var _seta_dir: Panel
 var _ok: Panel
 var _nome_lbl: Label
 var _desc_lbl: Label
-var _marcas_nos: Array[ColorRect] = []
-var _rect_painel: Rect2 = Rect2()
+var _marcas_nos: Array[TextureRect] = []
 var _rect_titulo: Rect2 = Rect2()
+var _rect_placa: Rect2 = Rect2()
 var _rect_imagem: Rect2 = Rect2()
 var _rect_seta_esq: Rect2 = Rect2()
 var _rect_seta_dir: Rect2 = Rect2()
@@ -74,7 +83,8 @@ var _rect_ok: Rect2 = Rect2()
 var _rect_faixa: Rect2 = Rect2()
 var _marcas: Array[Rect2] = []
 var _tamanho: Vector2 = Vector2(LARGURA, 640.0)
-var _y0: float = 0.0
+# Centro vertical do bloco (o `meio` do yaml)
+var _yc: float = 0.0
 var _modos: Array[GameMode] = []
 var _indice: int = 0
 var _aberta: bool = false
@@ -94,16 +104,16 @@ static func altura_descricao() -> float:
 
 
 static func _marca_y() -> float:
-	return DESC_Y + altura_descricao() + DESC_FOLGA_MARCA
+	return maxf(MARCA_Y_MIN, DESC_Y + altura_descricao() + DESC_FOLGA_MARCA)
 
 
 static func _ok_y() -> float:
-	return _marca_y() + MARCA_ALTURA + MARCA_FOLGA_OK
+	return maxf(OK_Y_MIN, _marca_y() + MARCA_LADO + MARCA_FOLGA_OK)
 
 
-# Altura do conteudo (do topo do titulo ao fim do OK); o painel soma as margens do kit.
+# Altura do conteudo (do topo do titulo ao fim do OK).
 static func altura_conteudo() -> float:
-	return _ok_y() + OK_ALTURA
+	return _ok_y() + OK_ALTURA - TITULO_Y
 
 
 func _init() -> void:
@@ -119,31 +129,30 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
-	_painel = _novo_panel(UiHelpers.estilo_painel())
-	add_child(_painel)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, UiHelpers.TAMANHO_TITULO, 4, HORIZONTAL_ALIGNMENT_CENTER)
+	_titulo = _novo_texto(TEXTO_TITULO, "titulo")
 	add_child(_titulo)
-	# Slot neutro 128x128 do kit (pele `desligado` do botao) ate as ilustracoes entrarem (T7)
-	_imagem = _novo_panel(UiHelpers.estilo_botao("desligado"))
-	add_child(_imagem)
-	# Ilustracao do modo (T7): Nearest, 1:1 (128x128 = escala 1x); sem arquivo (modo de teste) a textura fica nula e o slot aparece
+	_seta_esq = _novo_botao_icone("seta_esq")
+	_seta_dir = _novo_botao_icone("seta_dir")
+	# Placa 136x136 atras da imagem do modo (peca `placa`, 9-slice do kit)
+	_placa = _novo_panel(UiHelpers.estilo_painel())
+	add_child(_placa)
+	# Ilustracao do modo por id (`GameModes.imagem`): Nearest, 1:1 (128x128 = escala 1x); sem arquivo (modo de teste) a
+	# textura fica nula e a placa aparece vazia
 	_imagem_tex = TextureRect.new()
 	_imagem_tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_imagem_tex.focus_mode = Control.FOCUS_NONE
 	_imagem_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_imagem_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_imagem_tex.stretch_mode = TextureRect.STRETCH_SCALE
-	_imagem.add_child(_imagem_tex)
-	_seta_esq = _novo_botao("<")
-	_seta_dir = _novo_botao(">")
-	_nome_lbl = UiHelpers.novo_label("", UiHelpers.TAMANHO_TEXTO, 2, HORIZONTAL_ALIGNMENT_CENTER)
+	add_child(_imagem_tex)
+	_nome_lbl = _novo_texto("", "titulo")
 	add_child(_nome_lbl)
-	_desc_lbl = UiHelpers.novo_label("", UiHelpers.TAMANHO_TEXTO, 2, HORIZONTAL_ALIGNMENT_CENTER)
+	_desc_lbl = _novo_texto("", "texto")
 	_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc_lbl.clip_text = false
 	# Teto de linhas: texto que passaria dele nunca invade as marcas e o OK (nenhum modo real chega la)
 	_desc_lbl.max_lines_visible = LINHAS_DESC_MAX
-	_desc_lbl.add_theme_constant_override("line_spacing", 0)
+	(_desc_lbl.label_settings as LabelSettings).line_spacing = 0.0
 	add_child(_desc_lbl)
 	_ok = _novo_botao(TEXTO_OK)
 	_posicionar()
@@ -189,35 +198,33 @@ func tratar_evento(event: InputEvent) -> bool:
 	return false
 
 
-# Posiciona o painel a partir do tamanho visivel e da safe area (coordenadas logicas); y0 arredondado ao pixel.
+# Posiciona o bloco centrado na altura util da safe area (coordenadas logicas); o centro do bloco arredondado ao pixel.
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var altura_painel := altura_conteudo() + UiHelpers.PAINEL_TOPO + UiHelpers.PAINEL_BASE
-	# O painel e simetrico (topo = base); o -1 mantem o conteudo onde estava (geometria atual das telas, Q4)
-	_y0 = roundf(s_top + (util - altura_painel) / 2.0 + UiHelpers.PAINEL_TOPO) - 1.0
-	_rect_painel = UiHelpers.rect_painel(Rect2(CONTEUDO_X, _y0, CONTEUDO_LARGURA, altura_conteudo()))
-	_rect_titulo = Rect2(0.0, _y0, LARGURA, TITULO_ALTURA)
-	_rect_imagem = Rect2(IMAGEM_X, _y0 + IMAGEM_Y, IMAGEM_LADO, IMAGEM_LADO)
-	_rect_seta_esq = Rect2(CONTEUDO_X, _y0 + SETA_Y, SETA_LADO, SETA_LADO)
-	_rect_seta_dir = Rect2(CONTEUDO_X + CONTEUDO_LARGURA - SETA_LADO, _y0 + SETA_Y, SETA_LADO, SETA_LADO)
-	_rect_nome = Rect2(0.0, _y0 + NOME_Y, LARGURA, NOME_ALTURA)
-	_rect_descricao = Rect2(CONTEUDO_X, _y0 + DESC_Y, CONTEUDO_LARGURA, altura_descricao())
-	_rect_ok = Rect2(OK_X, _y0 + _ok_y(), OK_LARGURA, OK_ALTURA)
-	_rect_faixa = Rect2(FAIXA_X, _y0 + IMAGEM_Y, FAIXA_LARGURA, DESC_Y + altura_descricao() - IMAGEM_Y)
+	_yc = roundf(s_top + (util - altura_conteudo()) / 2.0) - TITULO_Y
+	_rect_titulo = Rect2(TITULO_X, _yc + TITULO_Y, TITULO_LARGURA, TITULO_ALTURA)
+	_rect_placa = Rect2(PLACA_X, _yc + PLACA_Y, PLACA_LADO, PLACA_LADO)
+	_rect_imagem = Rect2(IMAGEM_X, _yc + PLACA_Y + (PLACA_LADO - IMAGEM_LADO) / 2.0, IMAGEM_LADO, IMAGEM_LADO)
+	_rect_seta_esq = Rect2(SETA_ESQ_X, _yc + SETA_Y, SETA_LADO, SETA_LADO)
+	_rect_seta_dir = Rect2(SETA_DIR_X, _yc + SETA_Y, SETA_LADO, SETA_LADO)
+	_rect_nome = Rect2(TEXTO_X, _yc + NOME_Y, TEXTO_LARGURA, NOME_ALTURA)
+	_rect_descricao = Rect2(TEXTO_X, _yc + DESC_Y, TEXTO_LARGURA, altura_descricao())
+	_rect_ok = Rect2(OK_X, _yc + _ok_y(), OK_LARGURA, OK_ALTURA)
+	_rect_faixa = Rect2(FAIXA_X, _yc + PLACA_Y, FAIXA_LARGURA, DESC_Y + altura_descricao() - PLACA_Y)
 	_calcular_marcas()
 	_posicionar()
 
 
-# Painel 9-slice do kit que envolve o conteudo (fonte unica: UiHelpers.rect_painel).
-func rect_painel() -> Rect2:
-	return _rect_painel
-
-
 func rect_titulo() -> Rect2:
 	return _rect_titulo
+
+
+# Placa (peca `placa`) 136x136 atras da imagem do modo.
+func rect_placa() -> Rect2:
+	return _rect_placa
 
 
 func rect_imagem() -> Rect2:
@@ -249,7 +256,7 @@ func rect_faixa_arrasto() -> Rect2:
 	return _rect_faixa
 
 
-# Retangulos das N marcas do indicador (a do modo exibido tem 16x8, as demais 8x8).
+# Retangulos das N marcas do indicador (20x20 cada; a do modo exibido usa o quadro 1 do icone `marca`).
 func rect_marcas() -> Array[Rect2]:
 	return _marcas
 
@@ -399,18 +406,16 @@ func _verificar_arrasto(toque: Dictionary, pos: Vector2) -> void:
 	_trocar(1 if dx < 0.0 else -1)
 
 
-# Marcas centradas na largura: N = tamanho da lista, a atual 16x8 e as demais 8x8.
+# Marcas centradas na largura: N = tamanho da lista, todas 20x20 (a atual so troca de quadro no icone).
 func _calcular_marcas() -> void:
 	_marcas.clear()
 	var n := _modos.size()
 	if n == 0:
 		return
-	var total := MARCA_ATUAL_LARGURA + float(n - 1) * (MARCA_LARGURA + MARCA_ESPACO)
-	var x := floorf((LARGURA - total) / 2.0)
+	var x := floorf((LARGURA - float(n) * MARCA_LADO) / 2.0)
 	for i in n:
-		var largura := MARCA_ATUAL_LARGURA if i == _indice else MARCA_LARGURA
-		_marcas.append(Rect2(x, _y0 + _marca_y(), largura, MARCA_ALTURA))
-		x += largura + MARCA_ESPACO
+		_marcas.append(Rect2(x, _yc + _marca_y(), MARCA_LADO, MARCA_LADO))
+		x += MARCA_LADO
 
 
 func _posicionar() -> void:
@@ -418,13 +423,11 @@ func _posicionar() -> void:
 		return
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, _tamanho.y)
-	_painel.position = _rect_painel.position
-	_painel.size = _rect_painel.size
 	_titulo.position = _rect_titulo.position
 	_titulo.size = _rect_titulo.size
-	_imagem.position = _rect_imagem.position
-	_imagem.size = _rect_imagem.size
-	_imagem_tex.position = Vector2.ZERO
+	_placa.position = _rect_placa.position
+	_placa.size = _rect_placa.size
+	_imagem_tex.position = _rect_imagem.position
 	_imagem_tex.size = _rect_imagem.size
 	_colocar_botao(_seta_esq, _rect_seta_esq)
 	_colocar_botao(_seta_dir, _rect_seta_dir)
@@ -434,15 +437,23 @@ func _posicionar() -> void:
 	_desc_lbl.position = _rect_descricao.position
 	_desc_lbl.size = _rect_descricao.size
 	for no in _marcas_nos:
+		remove_child(no)
 		no.queue_free()
 	_marcas_nos.clear()
-	for r in _marcas:
-		var marca := ColorRect.new()
-		marca.color = COR_MARCA
+	var quadros := UiHelpers.kit().icone_texturas("marca")
+	for i in _marcas.size():
+		var marca := TextureRect.new()
 		marca.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		marca.focus_mode = Control.FOCUS_NONE
-		marca.position = r.position
-		marca.size = r.size
+		marca.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		marca.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		marca.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		# Quadro 1 = marca atual; quadro 0 = as demais (icone `marca`, 2 quadros)
+		var quadro := 1 if i == _indice else 0
+		if quadro < quadros.size():
+			marca.texture = quadros[quadro]
+		marca.position = _marcas[i].position
+		marca.size = _marcas[i].size
 		add_child(marca)
 		_marcas_nos.append(marca)
 
@@ -454,31 +465,57 @@ func _atualizar_visual() -> void:
 	_nome_lbl.text = modo.nome
 	_desc_lbl.text = modo.descricao
 	_imagem_tex.texture = GameModes.imagem(modo)
-	_estilizar_botao(_seta_esq, _pressionado == Alvo.SETA_ESQ, true)
-	_estilizar_botao(_seta_dir, _pressionado == Alvo.SETA_DIR, true)
-	_estilizar_botao(_ok, _pressionado == Alvo.OK, false)
+	_estilizar_botao(_seta_esq, _pressionado == Alvo.SETA_ESQ, "botao")
+	_estilizar_botao(_seta_dir, _pressionado == Alvo.SETA_DIR, "botao")
+	_estilizar_botao(_ok, _pressionado == Alvo.OK, "cta")
 
 
-# Botao do kit: base + rotulo escuro do kit (`novo_rotulo_botao`); a pele troca em `_estilizar_botao`.
+# Texto do kit (estilo do `ui.json`: `titulo` ou `texto`): fonte, cor, contorno e sombra do LabelSettings.
+func _novo_texto(texto: String, estilo: String) -> Label:
+	var l := UiHelpers.novo_label(texto, UiHelpers.kit().tamanho_fonte(estilo), 0, HORIZONTAL_ALIGNMENT_CENTER)
+	l.label_settings = UiHelpers.kit().label_settings(estilo)
+	return l
+
+
+# OK: peca `cta` do kit com o rotulo `rotulo_cta`; a pele troca em `_estilizar_botao`.
 func _novo_botao(texto: String) -> Panel:
+	var painel := _novo_panel(UiHelpers.estilo_cta())
+	add_child(painel)
+	var rotulo := UiHelpers.novo_rotulo_botao(texto, UiHelpers.kit().tamanho_fonte("rotulo_cta"), HORIZONTAL_ALIGNMENT_CENTER)
+	painel.add_child(rotulo)
+	return painel
+
+
+# Seta: peca `botao` do kit com o icone do kit centrado (sem texto); o icone faz o papel do rotulo no `animar_pressao`.
+func _novo_botao_icone(icone: String) -> Panel:
 	var painel := _novo_panel(UiHelpers.estilo_botao())
 	add_child(painel)
-	var rotulo := UiHelpers.novo_rotulo_botao(texto, UiHelpers.TAMANHO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
-	painel.add_child(rotulo)
+	var tex := TextureRect.new()
+	tex.name = "Icone"
+	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tex.focus_mode = Control.FOCUS_NONE
+	tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tex.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	var texturas := UiHelpers.kit().icone_texturas(icone)
+	if not texturas.is_empty():
+		tex.texture = texturas[0]
+	painel.add_child(tex)
 	return painel
 
 
 func _colocar_botao(painel: Panel, r: Rect2) -> void:
 	painel.position = r.position
 	painel.size = r.size
-	(painel.get_child(0) as Label).size = r.size
+	(painel.get_child(0) as Control).size = r.size
 
 
-# Setas (48x48) e OK usam a peca `botao` do kit (a base circular da pausa saiu na f750 T5). Apertado = pele `apertado` e rotulo `rotulo_desce` px abaixo.
-func _estilizar_botao(painel: Panel, pressionado: bool, _e_seta: bool) -> void:
+# Setas (48x48, peca `botao`) e OK (200x72, peca `cta`). Apertado = pele `apertado` e conteudo `rotulo_desce` px abaixo.
+func _estilizar_botao(painel: Panel, pressionado: bool, peca: String) -> void:
 	var estado := "apertado" if pressionado else "normal"
-	painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
-	UiHelpers.animar_pressao(painel.get_child(0) as Label, estado)
+	var estilo := UiHelpers.estilo_cta(estado) if peca == "cta" else UiHelpers.estilo_botao(estado)
+	painel.add_theme_stylebox_override("panel", estilo)
+	UiHelpers.animar_pressao(painel.get_child(0) as Control, estado, peca)
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:
