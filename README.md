@@ -304,8 +304,9 @@ Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - u
 - **Música:** Juhani Junkala, pack [Chiptune Adventures](https://opengameart.org/content/4-chiptunes-adventure), licença
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domínio público, sem atribuição obrigatória). Uma faixa
   por bioma; detalhes em [`sounds/LICENSES.md`](sounds/LICENSES.md).
-- **Fonte pixel:** m5x7, de Daniel Linssen (managore), disponível em [managore.itch.io/m5x7](https://managore.itch.io/m5x7),
-  licença CC0 1.0. Detalhes em [`fonts/LICENSES.md`](fonts/LICENSES.md).
+- **Fonte pixel:** Jersey 15, do The Soft Type Project, disponível em
+  [github.com/scfried/soft-type-jersey](https://github.com/scfried/soft-type-jersey), licença SIL OFL 1.1 (texto em
+  [`fonts/Jersey15-OFL.txt`](fonts/Jersey15-OFL.txt)). Detalhes em [`fonts/LICENSES.md`](fonts/LICENSES.md).
 - **Efeitos sonoros:** autorais, feitos para o jogo; licença em [`sounds/LICENSES.md`](sounds/LICENSES.md).
 
 ### 👨‍💻 Autor

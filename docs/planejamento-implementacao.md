@@ -250,8 +250,8 @@ aparelho) ainda depende do dono; #18 e #13 seguem abertas ate esse aval.
 1. Musica: uma faixa em loop por bioma (4 faixas, CC0), tocada no bus `Music` pelo autoload `MusicManager`; origem e
    licenca em `sounds/LICENSES.md`.
 2. Efeitos sonoros: 12 SFX autorais no bus `SFX`, reproduziveis a partir de `sounds/*.sfx.json`.
-3. Fonte pixel: `m5x7` (CC0); licenca em `fonts/LICENSES.md`.
-4. Kit de UI em `assets/ui/`: os slots reservados para o E5 (ranking online) e o E8 (monetizacao) ficam vazios; a arte
+3. Fonte pixel: Jersey 15 (SIL OFL 1.1); licenca em `fonts/LICENSES.md`.
+4. Kit de UI em `assets/ui/kit/` (lido do `ui.json`): os slots reservados para o E5 (ranking online) e o E8 (monetizacao) ficam vazios; a arte
    dessas telas entra com cada epic, nao aqui.
 5. Gecko: a arte atual (4 cores) e rascunho aceito pelo dono (decisao de 2026-11-30, #54). O acabamento manual no
    Aseprite, das plataformas inclusive, fica para um epic de arte manual que o dono abre; #54 segue aberta ate la.
@@ -292,8 +292,8 @@ JSON (ADR 0018); a troca de cor e por codigo, a partir das rampas da esteira. Pe
 
 **E9 kit de UI e fonte: codigo feito (2026-12-04).** O kit novo (9 pecas em 4 estados, icones e movimento) vive em
 `assets/ui/kit/` e e lido do `ui.json` pelo `UiKit`; a fonte e a Jersey 15, com tamanho nativo 27 px e escalas 27/54/81.
-O kit antigo e a m5x7 saíram do jogo (copias em `assets/src/_orig/`). Pendente: o portao visual do dono (captura do Godot
-contra a montagem aprovada) e a decisao do contorno de texto.
+O kit antigo e a m5x7 saíram do jogo (copias em `assets/src/_orig/`). Portao visual do dono aprovado em 2026-12-04 (pecas e
+icones batem com a montagem; contorno e sombra dos rotulos ficam como estao).
 
 **E9 cenario: codigo feito (2026-12-04).** Os fundos dos 4 biomas leem o `cena.json` de cada bioma, e a nuvem da base le as faixas de `assets/cenarios/base/cena.json`
 (com as PNG de cada pasta). A nuvem tem 2 faixas por bioma, opacas, com a tinta do bioma e acopladas ao crossfade do fundo; a
