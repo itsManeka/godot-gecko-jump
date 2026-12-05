@@ -89,7 +89,7 @@ func test_todo_control_da_platform_ignora_mouse_e_nao_pega_foco() -> void:
 	var p := _nova(Enums.COLOR.AMARELO)
 	var controles: Array = []
 	_controles(p.get_node("Visual"), controles)
-	assert_gte(controles.size(), 6, "o Visual tem as 3 fatias, as 2 repeticoes do miolo (prefab 120) e o overlay de rachadura")
+	assert_gte(controles.size(), 5, "o Visual tem as 3 fatias e as 2 repeticoes do miolo (prefab 120)")
 	for c in controles:
 		assert_eq(c.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s ignora o mouse" % c.name)
 		assert_eq(c.focus_mode, Control.FOCUS_NONE, "%s sem foco" % c.name)

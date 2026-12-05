@@ -90,7 +90,6 @@ const LARGURA_PREFAB := 120.0
 # Referencias aos nós filhos. Canais visuais, um dono cada: textura das fatias = cor (_aplicar_cor/aviso),
 # Visual.modulate.a = pulso do aviso da cicladora, Platform.modulate.a = piscante, Visual.position.x = tremor.
 @onready var visual: Node2D = $Visual
-@onready var overlay: NinePatchRect = $Visual/OverlayRachadura
 @onready var shape = $CollisionShape2D
 # f562 T5: cue da rachadura (sem tipo: o teste troca por um espiao)
 @onready var crackaudio = $CrackAudio
@@ -176,9 +175,6 @@ func set_largura(largura: float) -> void:
 	# As 3 fatias cobrem a largura pedida em px logicos, sem scale; ficam centradas em x
 	_largura = largura
 	_atualizar_fatias()
-	# O overlay de rachadura acompanha a largura do corpo
-	overlay.size.x = largura
-	overlay.position.x = -largura / 2.0
 
 # Inicia a contagem do desmoronamento (uma vez); ao fim a colisao some de vez e a plataforma sai da arvore
 func iniciar_desmoronamento(atraso: float) -> void:
@@ -214,14 +210,16 @@ func _avancar_desmoronamento(delta: float) -> void:
 	if _tempo_restante <= minf(AVISO_TREMOR_S, _atraso_total):
 		visual.position.x = TREMOR_AMPLITUDE if int(_tempo_restante * 40.0) % 2 == 0 else -TREMOR_AMPLITUDE
 
-# Estagio da rachadura no overlay (0 = invisivel); o overlay e o unico dono desse canal visual
+# Estagio da rachadura = quadro do clipe crack do corpo (1..3 -> quadros 0..2, parado); 0 = sem rachadura (idle)
 func _definir_estagio_rachadura(estagio: int) -> void:
 	_estagio_rachadura = estagio
-	overlay.texture = PlatformVisuais.rachadura(estagio)
-	overlay.visible = estagio > 0
 	# Durante o land o estagio so e guardado: ao fim do land o clipe vira o crack desse estagio
-	if estagio > 0 and _clipe != CLIPE_LAND:
+	if _clipe == CLIPE_LAND:
+		return
+	if estagio > 0:
 		_definir_clipe(CLIPE_CRACK, estagio - 1)
+	elif _clipe == CLIPE_CRACK:
+		_definir_clipe(CLIPE_IDLE, 0)
 
 # Clipe corrente e quadro nele (leitura publica para teste e para os proximos clipes)
 func clipe_corrente() -> StringName:
@@ -398,7 +396,7 @@ func _aplicar_textura(cor: int) -> void:
 	_atualizar_quadro()
 
 
-# Cria as 3 fatias (Controls inertes: o jogo e de toque, nada captura mouse nem foco) abaixo do overlay
+# Cria as 3 fatias (Controls inertes: o jogo e de toque, nada captura mouse nem foco)
 func _criar_fatias() -> void:
 	var ponta_esq := _nova_textura_rect("PontaEsq")
 	_miolo = Control.new()

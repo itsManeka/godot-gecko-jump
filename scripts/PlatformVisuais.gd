@@ -3,13 +3,7 @@ extends RefCounted
 class_name PlatformVisuais
 
 # Fonte unica das texturas das plataformas (familia da esteira por cor; a cor e a textura, nao o modulate).
-# Sem cena: o mapa Enums.COLOR -> familia/SpriteFrames, as rachaduras (overlay 96x40 por estagio) e o atlas de pedacos.
-# Estagio de rachadura (1..3) -> overlay transparente; estagio 0 = sem textura
-const RACHADURAS := {
-	1: preload("res://assets/plataforma-rachadura-1.png"),
-	2: preload("res://assets/plataforma-rachadura-2.png"),
-	3: preload("res://assets/plataforma-rachadura-3.png"),
-}
+# Sem cena: o mapa Enums.COLOR -> familia/SpriteFrames (a rachadura e o clipe crack da folha) e o atlas de pedacos.
 
 # Atlas 64x12 dos pedacos do desmoronamento (celulas 8x6)
 const PEDACOS: Texture2D = preload("res://assets/plataforma-pedacos.png")
@@ -76,8 +70,3 @@ const TOPO_DESENHO := {
 
 static func topo_desenho(cor: int) -> int:
 	return TOPO_DESENHO.get(cor, TOPO_DESENHO[Enums.COLOR.AMARELO])
-
-
-# Overlay do estagio de rachadura (fora de 1..3 = null: sem rachadura)
-static func rachadura(estagio: int) -> Texture2D:
-	return RACHADURAS.get(estagio, null)

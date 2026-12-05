@@ -41,11 +41,15 @@ func _pedacos() -> Array:
 	return achados
 
 
-func _afirmar_estagio(p: Platform, estagio: int) -> void:
-	assert_true(p.overlay.visible, "overlay visivel no estagio %d" % estagio)
-	assert_not_null(p.overlay.texture, "overlay com textura no estagio %d" % estagio)
-	if p.overlay.texture != null:
-		assert_true(p.overlay.texture.resource_path.ends_with("plataforma-rachadura-%d.png" % estagio), "textura do estagio %d (veio %s)" % [estagio, p.overlay.texture.resource_path])
+# Estagio N (1..3) = quadro N-1 do clipe crack da familia da cor (quadros 13..15 da folha), parado: o recorte da ponta
+# esquerda aponta para esse quadro do atlas da familia
+func _afirmar_estagio(p: Platform, estagio: int, cor: Enums.COLOR = Enums.COLOR.AMARELO) -> void:
+	assert_eq(p.clipe_corrente(), &"crack", "estagio %d no clipe crack" % estagio)
+	assert_eq(p.quadro_corrente(), estagio - 1, "estagio %d = quadro %d do crack (quadro %d da folha)" % [estagio, estagio - 1, 12 + estagio])
+	var esperado := PlatformVisuais.frames(cor).get_frame_texture(&"crack", estagio - 1) as AtlasTexture
+	var recorte := p.get_node("Visual/PontaEsq").texture as AtlasTexture
+	assert_eq(recorte.atlas, esperado.atlas, "estagio %d usa o atlas da familia da cor %d" % [estagio, cor])
+	assert_eq(recorte.region.position, esperado.region.position, "estagio %d recorta o quadro do crack da cor %d" % [estagio, cor])
 
 
 func _tem_colisao(no: Node) -> bool:
@@ -57,21 +61,92 @@ func _tem_colisao(no: Node) -> bool:
 	return false
 
 
-# C888 [it]
-func test_estagio_0_antes_de_iniciar_o_overlay_e_invisivel_filho_de_visual_com_margens_20() -> void:
+# C1572 [mutacao]
+func test_nao_ha_overlay_de_rachadura_no_visual_nem_propriedade_overlay() -> void:
 	var p := _nova()
-	var overlay: NinePatchRect = p.get_node("Visual/OverlayRachadura")
-	assert_eq(overlay.get_parent(), p.get_node("Visual"), "OverlayRachadura e filho de Visual")
-	assert_true(not overlay.visible or overlay.texture == null, "estagio 0: overlay invisivel ou sem textura")
-	assert_eq(overlay.patch_margin_left, 20, "margem esquerda 20")
-	assert_eq(overlay.patch_margin_right, 20, "margem direita 20")
+	assert_null(p.get_node_or_null("Visual/OverlayRachadura"), "nenhum no OverlayRachadura sob Visual")
+	var tem_overlay := false
+	for propriedade in p.get_property_list():
+		if propriedade["name"] == "overlay":
+			tem_overlay = true
+	assert_false(tem_overlay, "a Platform nao tem propriedade overlay")
 
 
-# C889 [it]
-func test_iniciar_desmoronamento_com_atraso_maior_que_03_mostra_o_estagio_1_no_mesmo_frame() -> void:
+# C1567 [mutacao]
+func test_estagio_0_volta_ao_idle_e_nao_fica_preso_no_ultimo_quadro_do_crack() -> void:
+	var p := _nova()
+	assert_eq(p.clipe_corrente(), &"idle", "antes de iniciar: idle")
+	p._definir_estagio_rachadura(3)
+	assert_eq(p.clipe_corrente(), &"crack", "estagio 3: crack")
+	p._definir_estagio_rachadura(0)
+	assert_eq(p.clipe_corrente(), &"idle", "estagio 0 volta ao idle")
+	assert_eq(p.quadro_corrente(), 0, "idle recomeca no quadro 0")
+
+
+# C1563 [mutacao] [it]
+func test_estagio_1_mostra_o_quadro_13_da_folha_primeiro_do_crack_nao_animado() -> void:
 	var p := _nova()
 	p.iniciar_desmoronamento(1.0)
 	_afirmar_estagio(p, 1)
+
+
+# C1564 [mutacao] [it]
+func test_estagio_2_mostra_o_quadro_14() -> void:
+	var p := _nova()
+	p.iniciar_desmoronamento(0.5)
+	p._physics_process(0.2)
+	_afirmar_estagio(p, 2)
+
+
+# C1565 [mutacao] [it]
+func test_estagio_3_mostra_o_quadro_15() -> void:
+	var p := _nova()
+	p.iniciar_desmoronamento(0.5)
+	p._physics_process(0.42)
+	_afirmar_estagio(p, 3)
+
+
+# C1566 [mutacao]
+func test_estagio_de_crack_segurado_apos_o_estagio_3_e_meio_segundo_segue_no_quadro_15() -> void:
+	var p := _nova()
+	p.iniciar_desmoronamento(5.0)
+	p._definir_estagio_rachadura(3)
+	for i in 30:
+		p._avancar_clipe(1.0 / 60.0)
+	assert_eq(p.clipe_corrente(), &"crack", "segue no crack (nao volta ao idle)")
+	assert_eq(p.quadro_corrente(), 2, "segue no quadro 15 da folha (indice 2 do crack)")
+	assert_eq(p._t_quadro, 0.0, "o relogio do quadro nao corre no crack (nao esta animando)")
+	assert_false(p.desmoronada, "ainda nao desmoronou")
+
+
+func _afirmar_estagio_2_na_cor(cor: Enums.COLOR, familia: String) -> void:
+	var p := _nova(cor)
+	p.iniciar_desmoronamento(0.5)
+	p._physics_process(0.2)
+	assert_eq(PlatformVisuais.familia(cor), familia, "familia da cor %d" % cor)
+	_afirmar_estagio(p, 2, cor)
+	var recorte := p.get_node("Visual/PontaEsq").texture as AtlasTexture
+	assert_true(recorte.atlas.resource_path.ends_with("/%s.png" % familia), "estagio 2 usa a folha %s (veio %s)" % [familia, recorte.atlas.resource_path])
+
+
+# C1568 [mutacao] [it]
+func test_estagio_2_na_cor_verde_usa_o_crack_da_familia_grama_quadro_14() -> void:
+	_afirmar_estagio_2_na_cor(Enums.COLOR.VERDE, "grama")
+
+
+# C1569 [mutacao] [it]
+func test_estagio_2_na_cor_amarelo_usa_o_crack_da_familia_mel_quadro_14() -> void:
+	_afirmar_estagio_2_na_cor(Enums.COLOR.AMARELO, "mel")
+
+
+# C1570 [mutacao] [it]
+func test_estagio_2_na_cor_azul_usa_o_crack_da_familia_gelo_quadro_14() -> void:
+	_afirmar_estagio_2_na_cor(Enums.COLOR.AZUL, "gelo")
+
+
+# C1571 [mutacao] [it]
+func test_estagio_2_na_cor_vermelho_usa_o_crack_da_familia_cogumelo_quadro_14() -> void:
+	_afirmar_estagio_2_na_cor(Enums.COLOR.VERMELHO, "cogumelo")
 
 
 # C890 [it]
@@ -100,7 +175,7 @@ func test_tempo_restante_ate_01_mostra_o_estagio_3_ainda_na_arvore_e_sem_desmoro
 func test_atraso_ate_03_nunca_mostra_o_estagio_1_e_vai_de_2_para_3() -> void:
 	var p := _nova()
 	p.iniciar_desmoronamento(0.2)
-	assert_true(not p.overlay.visible or p.overlay.texture == null, "sem estagio 1 logo apos iniciar")
+	assert_eq(p.clipe_corrente(), &"idle", "sem estagio 1 logo apos iniciar (segue no idle)")
 	p._physics_process(0.05)  # 0.15
 	_afirmar_estagio(p, 2)
 	p._physics_process(0.1)  # 0.05
@@ -234,7 +309,8 @@ func test_piscante_desmoronando_e_cicladora_no_mesmo_no_cada_canal_no_seu_dono()
 		elif restante <= 0.3:
 			esperado = 2
 		estagios[esperado] = true
-		assert_true(p.overlay.texture != null and p.overlay.texture.resource_path.ends_with("plataforma-rachadura-%d.png" % esperado), "overlay no estagio %d" % esperado)
+		assert_eq(p.clipe_corrente(), &"crack", "clipe crack no estagio %d" % esperado)
+		assert_eq(p.quadro_corrente(), esperado - 1, "quadro do crack no estagio %d" % esperado)
 		var alfa_no: float = p.modulate.a
 		var alfa_visual: float = p.visual.modulate.a
 		var x: float = p.visual.position.x
@@ -256,15 +332,32 @@ func test_piscante_desmoronando_e_cicladora_no_mesmo_no_cada_canal_no_seu_dono()
 	assert_true(viu_pisca, "o piscante apareceu em Platform.modulate.a")
 	assert_true(viu_aviso, "o pulso da cicladora apareceu em Visual.modulate.a")
 	assert_true(viu_tremor, "o tremor apareceu em Visual.position.x")
-	assert_eq(estagios.size(), 3, "os 3 estagios de rachadura passaram pelo overlay")
+	assert_eq(estagios.size(), 3, "os 3 estagios de rachadura passaram pelo clipe crack")
+
+
+# C1573 [mutacao]
+func test_tremor_so_na_janela_do_aviso_e_nao_altera_o_quadro_de_crack() -> void:
+	var p := _nova()
+	p.iniciar_desmoronamento(0.5)
+	p._physics_process(0.1)  # 0.4: fora da janela
+	assert_eq(p.visual.position.x, 0.0, "fora da janela de tremor o x e 0")
+	assert_eq(p.quadro_corrente(), 0, "estagio 1 fora da janela")
+	p._physics_process(0.15)  # 0.25: dentro da janela
+	assert_eq(absf(p.visual.position.x), Platform.TREMOR_AMPLITUDE, "dentro da janela o x e +-TREMOR_AMPLITUDE")
+	assert_eq(p.quadro_corrente(), 1, "o quadro de crack e o do estagio 2, sem interferencia do tremor")
+	var q := _nova()
+	q.iniciar_desmoronamento(0.2)  # atraso menor que a janela: tremor desde o inicio
+	q._physics_process(0.01)
+	assert_eq(absf(q.visual.position.x), Platform.TREMOR_AMPLITUDE, "janela = min(AVISO_TREMOR_S, atraso)")
 
 
 # C899
-func test_visual_volta_a_x_zero_ao_fim_e_o_overlay_acompanha_a_largura() -> void:
+func test_visual_volta_a_x_zero_ao_fim_e_as_fatias_acompanham_a_largura() -> void:
 	var p := _nova()
 	p.set_largura(88.0)
-	assert_eq(p.overlay.size, Vector2(88.0, 40.0), "overlay herda o tamanho do desenho apos set_largura(88)")
-	assert_eq(p.overlay.position.x, -44.0, "overlay alinhado ao desenho (centrado em x)")
+	var fatias := [p.get_node("Visual/PontaEsq"), p.get_node("Visual/Miolo"), p.get_node("Visual/PontaDir")]
+	var corpo: float = (fatias[0].size.x - Platform.FOLGA_PX) + fatias[1].size.x + (fatias[2].size.x - Platform.FOLGA_PX)
+	assert_eq(corpo, 88.0, "as fatias somam a largura apos set_largura(88)")
 	p.iniciar_desmoronamento(0.2)
 	p._physics_process(0.1)
 	assert_eq(absf(p.visual.position.x), Platform.TREMOR_AMPLITUDE, "tremendo antes do colapso")
