@@ -11,7 +11,7 @@ nunca aqui.
 
 ### `scenes/`
 
-- Stage (fluxo, pontuacao), Player, Platform, RunningPlatforms (gerador).
+- Stage (fluxo, pontuacao), Player, Platform (corpo em 3 fatias montadas por codigo e clipes da folha da cor; ADR 0016), RunningPlatforms (gerador).
 - ScrollLevel: scroll vindo da curva de dificuldade, com avanco suavizado quando o gecko sobe acima do limite de topo.
 - PowerUpHud: icone colorido e barra de duracao do power-up ativo, parados; desenho pela fonte unica `PowerUpDesenho`.
 - TouchControls: toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B
@@ -70,6 +70,8 @@ nunca aqui.
   pontos e tempo, snapshot, sinal `estagio_mudou`).
 - PlatformModifier(s).gd + PlatformNarrower/PlatformCrumble/PlatformColorCycle.gd (mecanicas de plataforma; ADR
   0009/0010). Todos sem cena.
+- PlatformVisuais.gd: cor -> familia da esteira (`assets/plataformas/<familia>/`), carregada pelo `SheetLoader.gd` com
+  cache por familia, e o topo do desenho de cada familia (`TOPO_DESENHO`). Sem cena (ADR 0016).
 
 ### `scripts/` — power-ups
 
@@ -141,7 +143,9 @@ nunca aqui.
   base) e as PNG do bioma; `assets/cenarios/base/` tem a nuvem da base. Fonte de verdade do fundo e da nuvem: o JSON.
 - `assets/particulas/<elemento>/`: folha animada das particulas do fundo (`loop`), lida pelo carregador de folha.
 - Antigo fundo e nevoa so em `assets/src/_orig/` (historico).
-- Plataformas `plataforma-<cor>.png` 96x40 (cor por textura, `NinePatchRect`; ADR 0016); `fonts/`, `sounds/`.
+- `assets/plataformas/<familia>/<familia>.{png,json}`: folha animada de cada familia (`grama` = verde, `mel` = amarelo,
+  `gelo` = azul, `cogumelo` = vermelho; ADR 0016). `assets/plataforma-<cor>.png` 96x40 ficam so para o cartao de tutorial;
+  `fonts/`, `sounds/`.
 
 ## Integracao
 
