@@ -25,9 +25,9 @@ enum Item { APELIDO, VER_POLITICA, APAGAR, VOLTAR }
 const CAMADA: int = 12
 const COR_FUNDO: Color = UiHelpers.COR_VEU
 
-const NOMES: Array[String] = ["Definir apelido", "Ver politica", "Apagar meus dados", "Voltar"]
+const NOMES: Array[String] = ["Definir apelido", "Ver política", "Apagar meus dados", "Voltar"]
 const TEXTO_TITULO: String = "Privacidade"
-const TEXTO_AVISO: String = "So dados do ranking.\nSeu recorde fica aqui."
+const TEXTO_AVISO: String = "Só dados do ranking.\nSeu recorde fica aqui."
 const TEXTO_APELIDO_VAZIO: String = "Definir apelido"
 const PREFIXO_APELIDO: String = "Apelido: "
 # Regra 4.1: acima de 10 caracteres vira os 7 primeiros + "..."

@@ -209,9 +209,12 @@ static func estilo_preenchimento() -> StyleBoxTexture:
 
 
 ## Cursor do slider: icone `puxador` 24x32, sem 9-slice. Arrastando usa o mesmo icone; o `aperta` do movimento vem de `animar_pressao` (feito pela tela).
-static func estilo_cursor(_arrastando: bool = false) -> StyleBoxTexture:
+## `kit_usado` (default = `kit()`) deixa o teste injetar um kit sem o icone: sem PNG o estilo sai sem textura, sem crash.
+static func estilo_cursor(_arrastando: bool = false, kit_usado: UiKit = null) -> StyleBoxTexture:
 	var s := StyleBoxTexture.new()
-	s.texture = kit().icone_texturas("puxador")[0]
+	var k := kit_usado if kit_usado != null else kit()
+	var texturas := k.icone_texturas("puxador")
+	s.texture = texturas[0] if not texturas.is_empty() else null
 	return s
 
 

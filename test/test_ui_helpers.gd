@@ -249,3 +249,36 @@ func test_novo_label_alinhamento_explicito_das_opcoes() -> void:
 	assert_eq(dir.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT)
 	assert_eq(esq.get_theme_font_size("font_size"), 27)
 	assert_eq(esq.get_theme_constant("outline_size"), 1)
+
+
+const USER_KIT_SEM_PUXADOR := "user://ui_helpers_kit_sem_puxador.json"
+
+
+func after_each() -> void:
+	if FileAccess.file_exists(USER_KIT_SEM_PUXADOR):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(USER_KIT_SEM_PUXADOR))
+
+
+## Kit igual ao embarcado, sem o icone `puxador` (o PNG faltando = lista de texturas vazia).
+func _kit_sem_puxador() -> UiKit:
+	var dados: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(UiKit.CAMINHO_PADRAO))
+	(dados["icones"] as Dictionary).erase("puxador")
+	var arq := FileAccess.open(USER_KIT_SEM_PUXADOR, FileAccess.WRITE)
+	arq.store_string(JSON.stringify(dados))
+	arq.close()
+	return UiKit.carregar(USER_KIT_SEM_PUXADOR, "res://assets/ui/kit/")
+
+
+func test_estilo_cursor_com_o_kit_real_tem_a_textura_do_puxador() -> void:
+	var s := UiHelpers.estilo_cursor()
+	assert_not_null(s.texture, "estilo_cursor com o kit real traz a textura do puxador")
+	assert_eq(s.texture.resource_path, "res://assets/ui/kit/icone-puxador.png", "textura = icone-puxador.png do kit")
+
+
+func test_estilo_cursor_sem_o_icone_puxador_devolve_estilo_sem_textura_e_sem_erro() -> void:
+	var kit := _kit_sem_puxador()
+	assert_true(kit.ok, "kit sem puxador carrega: %s" % kit.erro)
+	assert_eq(kit.icone_texturas("puxador").size(), 0, "fixture: kit sem texturas do puxador")
+	var s := UiHelpers.estilo_cursor(false, kit)
+	assert_not_null(s, "estilo devolvido mesmo sem o icone")
+	assert_null(s.texture, "sem o icone `puxador` o estilo fica sem textura (sem crash)")

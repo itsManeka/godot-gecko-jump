@@ -146,6 +146,37 @@ func test_c1509_chave_obrigatoria_faltando_falha_alto() -> void:
 	assert_true(sem_movimento.erro.contains("movimento"), "erro cita a chave: %s" % sem_movimento.erro)
 
 
+func test_movimento_pop_px_vazio_falha_alto() -> void:
+	var kit := _kit_adulterado(func(d: Dictionary) -> void: d["movimento"]["pop"]["px"] = [])
+	assert_false(kit.ok, "pop.px vazio nao fica ok (dividiria por zero no UiMovimento.pop)")
+	assert_true(kit.erro.contains("pop.px"), "erro cita a chave: %s" % kit.erro)
+
+
+func test_movimento_pop_px_que_nao_e_lista_falha_alto() -> void:
+	var kit := _kit_adulterado(func(d: Dictionary) -> void: d["movimento"]["pop"]["px"] = 3)
+	assert_false(kit.ok, "pop.px nao-Array nao fica ok")
+	assert_true(kit.erro.contains("pop.px"), "erro cita a chave: %s" % kit.erro)
+
+
+func test_movimento_aperta_segura_ms_ausente_falha_alto() -> void:
+	var kit := _kit_adulterado(func(d: Dictionary) -> void: (d["movimento"]["aperta"] as Dictionary).erase("segura_ms"))
+	assert_false(kit.ok, "sem aperta.segura_ms nao fica ok")
+	assert_true(kit.erro.contains("segura_ms"), "erro cita a chave: %s" % kit.erro)
+
+
+func test_movimento_solta_ausente_falha_alto() -> void:
+	var kit := _kit_adulterado(func(d: Dictionary) -> void: (d["movimento"] as Dictionary).erase("solta"))
+	assert_false(kit.ok, "sem solta nao fica ok")
+	assert_true(kit.erro.contains("solta"), "erro cita o bloco: %s" % kit.erro)
+
+
+func test_movimento_do_kit_real_valida_e_o_movimento_fica_pronto() -> void:
+	assert_true(UiKit.padrao().ok, "o ui.json real passa na validacao de movimento: %s" % UiKit.padrao().erro)
+	assert_true(_kit.ok, "kit carregado do ui.json real: %s" % _kit.erro)
+	assert_true(UiMovimento.new().pronto(), "UiMovimento sobre o kit padrao fica pronto")
+	assert_gt(UiMovimento.new().passos_pop().size(), 0, "pop.px real tem passos")
+
+
 func test_c1509_json_invalido_falha_alto() -> void:
 	var arq := FileAccess.open(USER_JSON, FileAccess.WRITE)
 	arq.store_string("{ nao e json")

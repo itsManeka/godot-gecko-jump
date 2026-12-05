@@ -3,9 +3,9 @@ extends RefCounted
 ## Kit de interface como dado (f750 T2): le `assets/ui/kit/ui.json` (export da esteira, sem edicao) e expoe
 ## `StyleBoxTexture` por peca/estado, estilos de texto, icones e o bloco `movimento`. Nenhum numero do JSON e copiado
 ## para constante: margens, folga, escala e nativo da fonte vem sempre do arquivo.
-## Falha alto: `carregar` nao faz `push_error` (o teste de falha nao imprime `ERROR:`), mas `padrao()` faz; `carregar` devolve um kit com `ok == false` e `erro` explicito (arquivo ausente, JSON
-## invalido ou chave obrigatoria faltando); nunca um kit com default silencioso. Kit com `ok == false` devolve null
-## nos acessores.
+## Falha alto: `carregar` devolve um kit com `ok == false` e `erro` explicito (arquivo ausente, JSON invalido ou chave
+## obrigatoria faltando), sem imprimir nada (o teste de falha nao gera `ERROR:`); `padrao()` imprime `push_error` com
+## esse `erro`. Nunca um kit com default silencioso. Kit com `ok == false` devolve null nos acessores.
 
 const CAMINHO_PADRAO: String = "res://assets/ui/kit/ui.json"
 const PASTA_FONTES: String = "res://fonts/"
@@ -95,6 +95,39 @@ static func _validar(dados: Dictionary) -> String:
 		faltou = _faltando(icones[nome], CHAVES_ICONE, "icones.%s" % nome)
 		if faltou != "":
 			return faltou
+	return _validar_movimento(dados["movimento"])
+
+
+## Chaves do bloco `movimento` que o `UiMovimento` le (bloco -> chaves).
+const CHAVES_MOVIMENTO: Dictionary = {
+	"aperta": ["segura_ms"],
+	"solta": ["ms", "passa"],
+	"entra_tela": ["ms", "px"],
+	"sai_tela": ["ms"],
+	"pop": ["ms", "px"],
+	"recorde": ["pisca_ms", "vezes"],
+}
+
+
+## Mensagem do primeiro problema do bloco `movimento`, ou "". `pop.px` e a lista de passos do pop: Array nao vazio
+## de numeros (o `UiMovimento.pop` divide `pop.ms` pelo numero de passos).
+static func _validar_movimento(mov: Variant) -> String:
+	if not (mov is Dictionary):
+		return "movimento ausente ou nao e um objeto"
+	for bloco: String in CHAVES_MOVIMENTO:
+		var chaves: Array[String] = []
+		chaves.assign(CHAVES_MOVIMENTO[bloco])
+		var faltou := _faltando((mov as Dictionary).get(bloco), chaves, "movimento.%s" % bloco)
+		if faltou != "":
+			return faltou
+	var pop_px: Variant = ((mov as Dictionary)["pop"] as Dictionary)["px"]
+	if not (pop_px is Array):
+		return "movimento.pop.px nao e uma lista"
+	if (pop_px as Array).is_empty():
+		return "movimento.pop.px vazio (precisa de ao menos 1 passo)"
+	for passo: Variant in (pop_px as Array):
+		if not (passo is float or passo is int):
+			return "movimento.pop.px com passo que nao e numero"
 	return ""
 
 

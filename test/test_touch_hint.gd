@@ -347,7 +347,7 @@ func test_c527_troca_a_b_a_reescreve_os_textos_e_rearma_a_dica() -> void:
 
 func test_c528_modo_fora_da_faixa_nao_tem_bloco_e_o_nome_cai_no_padrao() -> void:
 	assert_true(TouchHint.textos_bloco(2, TouchHint.Lado.CENTRO).is_empty(), "textos_bloco(2, CENTRO) vazio")
-	assert_eq(TouchMode.rotulo(2), "Toque: Joy invisivel", "rotulo fora da faixa cai no padrao")
+	assert_eq(TouchMode.rotulo(2), "Toque: Joy invisível", "rotulo fora da faixa cai no padrao")
 
 
 func test_c481_b_mostra_dois_blocos_laterais_e_linha_sem_central() -> void:

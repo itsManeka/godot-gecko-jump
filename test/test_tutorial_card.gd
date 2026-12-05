@@ -193,7 +193,7 @@ func test_c477_cada_linha_de_controle_cabe_em_296_px_nos_dois_modos() -> void:
 
 func test_c520_primeira_linha_do_card_e_o_rotulo_do_modo() -> void:
 	assert_eq(TutorialCard.linhas_controle_toque(TouchMode.Modo.A)[0], "Toque: Flick", "A: 1a linha = rotulo")
-	assert_eq(TutorialCard.linhas_controle_toque(TouchMode.Modo.B)[0], "Toque: Joy invisivel", "B: 1a linha = rotulo")
+	assert_eq(TutorialCard.linhas_controle_toque(TouchMode.Modo.B)[0], "Toque: Joy invisível", "B: 1a linha = rotulo")
 	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
 		assert_eq(TutorialCard.linhas_controle_toque(modo)[0], TouchMode.rotulo(modo), "fonte unica TouchMode.rotulo")
 		Global.set_touch_mode(modo, false)
@@ -228,13 +228,13 @@ func test_c523_b_nao_mostra_zonas_invisiveis_e_a_mantem_sensibilidade() -> void:
 	var a := TutorialCard.linhas_controle_toque(TouchMode.Modo.A)
 	var b := TutorialCard.linhas_controle_toque(TouchMode.Modo.B)
 	assert_eq(a, ["Toque: Flick", "Arraste anda, flick pula", "Sensibilidade: Opções"] as Array[String], "linhas do A")
-	assert_eq(b, ["Toque: Joy invisivel", "Esquerda segura: anda", "Direita toca: pula"] as Array[String], "linhas do B")
+	assert_eq(b, ["Toque: Joy invisível", "Esquerda segura: anda", "Direita toca: pula"] as Array[String], "linhas do B")
 	assert_false(b.has("Zonas invisiveis"), "B sem 'Zonas invisiveis'")
 	assert_true(a.has("Sensibilidade: Opções"), "A mantem a Sensibilidade")
 
 
 func test_c528_modo_fora_da_faixa_cai_no_rotulo_do_padrao_no_card() -> void:
-	assert_eq(TutorialCard.linhas_controle_toque(2)[0], "Toque: Joy invisivel", "valor 2 cai em B")
+	assert_eq(TutorialCard.linhas_controle_toque(2)[0], "Toque: Joy invisível", "valor 2 cai em B")
 	assert_eq(TutorialCard.linhas_controle_toque(99)[0], TouchMode.rotulo(TouchMode.padrao()), "valor 99 cai no padrao")
 
 

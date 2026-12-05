@@ -595,7 +595,9 @@ func _atualizar_visual() -> void:
 			var tam := CURSOR_NORMAL
 			_cursores[s].add_theme_stylebox_override("panel", UiHelpers.estilo_cursor(arrastando))
 			_cursores[s].size = tam
-			# Q2: arrastando, o puxador usa o `aperta` do movimento (desce `rotulo_desce` px); soltar passa e assenta
+			# Q2: arrastando, o puxador usa o `aperta` do movimento. O puxador e um icone, nao uma peca do kit: nao tem
+			# `rotulo_desce` proprio, entao os 3 px de descida vem do `rotulo_desce` da peca `botao` (decisao Q2 do plano);
+			# soltar passa e assenta
 			UiHelpers.animar_pressao(_cursores[s], "apertado" if arrastando else "normal", "botao", Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0))
 			_preenchimentos[s].position = Vector2(SliderMath.X_MIN, cy - TRILHA_ALTURA / 2.0)
 			_preenchimentos[s].size = Vector2(cx - SliderMath.X_MIN, TRILHA_ALTURA)

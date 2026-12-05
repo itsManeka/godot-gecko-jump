@@ -93,7 +93,7 @@ func test_c595_botao_oculto_ignora_todo_toque_e_nao_consome() -> void:
 
 func test_c596_texto_muda_com_o_modo_exibido_e_nao_fala_em_toque() -> void:
 	var botao := _novo()
-	assert_eq(botao.texto(), "Modo: Classico", "modo padrao")
+	assert_eq(botao.texto(), "Modo: Clássico", "modo padrao")
 	botao.definir_modo(_modo("Tempo"))
 	assert_eq(botao.texto(), "Modo: Tempo", "texto acompanha o modo exibido")
 	botao.definir_modo(_modo("Diario"))

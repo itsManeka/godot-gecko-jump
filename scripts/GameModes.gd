@@ -26,8 +26,8 @@ static func classico() -> GameMode:
 	if _classico == null:
 		_classico = GameMode.new(
 			ID_CLASSICO,
-			"Classico",
-			"Classico",
+			"Clássico",
+			"Clássico",
 			"Pule, suba o maximo que puder e nao caia; o recorde e o seu melhor pouso.",
 			ClassicoRule.new()
 		)

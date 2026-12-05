@@ -33,7 +33,8 @@ Legibilidade no aparelho e julgada no QA final do epic, nao aqui.
 | Contorno de texto | `#000000` | `scripts/UiHelpers.gd:11` |
 | Rotulo de botao | `#052018` | `scripts/UiHelpers.gd:13` |
 | Rotulo de botao sem contorno | contorno 0 | `scripts/UiHelpers.gd:16` |
-| Overlay (fundo translucido) | `#000000` a 60% | `scripts/UiHelpers.gd:19` |
+| Faixa translucida (nao e veu) | `#000000` a 60% | `UiHelpers.COR_FAIXA` |
+| Veu dos overlays modais | `#052018` a 70% | `UiHelpers.COR_VEU` |
 | Fundo de tela (pausa e opcoes; a tela de ranking herda como alvo) | `#052018` a 70% | `scripts/UiHelpers.gd:22` |
 | Folga entre blocos do menu | 12 px | `scripts/MenuLayout.gd:29` (`FOLGA`) |
 | Margem inferior do bloco de base | 8 px | `scripts/MenuLayout.gd:32` (margem de 8 px do bloco de baixo) |
@@ -151,7 +152,7 @@ estados (carregando, offline, vazio, Zen, Diario ja enviado) ficam na secao 5; o
 - **Apelido longo:** mais de 11 caracteres vira os 8 primeiros e `...` (11 no total). A conta e 140 px / 12 px por caractere
   = 11 (pior caso da estimativa de glifo, secao 1).
 - **Destaque do jogador dentro do top (Decisao 5):** tres pistas que nao dependem de cor: o rotulo `Voce` no lugar do apelido,
-  o marcador `+` na coluna 0 e a faixa de fundo 312x34 com `COR_FUNDO_OVERLAY` (`scripts/UiHelpers.gd:19`) atras da linha.
+  o marcador `+` na coluna 0 e a faixa de fundo 312x34 com `COR_FAIXA` atras da linha.
   Cor nunca e a unica pista (`direcao-de-arte.md:228-245`). O apelido proprio continua visivel no botao de apelido (4.3).
 - **Rodape fixo (Decisao 5):** quando o jogador esta fora do top 20, uma linha extra de 312x34, mesmas colunas e mesmas tres
   pistas, ex. `+ #137 Voce 1.240`, fora da area rolavel (nao rola com a lista). Dentro do top a linha do jogador e a da
@@ -503,7 +504,7 @@ kit, todo toque consumido, toque no fundo nao fecha, botao aciona ao soltar com 
 
 ### 6.2 Retangulos em 360x640
 
-Fundo `COR_FUNDO_OVERLAY` (`scripts/UiHelpers.gd:19`), cobrindo (0, 0, 360, altura visivel) por cima da tela de ranking, cujo
+Fundo `COR_VEU`, cobrindo (0, 0, 360, altura visivel) por cima da tela de ranking, cujo
 fundo e `COR_FUNDO_TELA` (`scripts/UiHelpers.gd:22`). Painel 9-slice do kit (`scripts/UiHelpers.gd:125-126`) por
 `rect_painel` (`scripts/UiHelpers.gd:130-132`) sobre o conteudo `Rect2(32, y0, 296, 314)`, com `x = origem_x(296) = 32`
 (`scripts/MenuLayout.gd:45-49`): painel de 344x348, x de 8 a 352, margens 24/16/18 (`scripts/UiHelpers.gd:39-41`). Sem
@@ -512,7 +513,7 @@ blocos de 12 px (`scripts/MenuLayout.gd:29`).
 
 | Elemento | Retangulo (x, y, w, h) | Classe e conta | Origem |
 | --- | --- | --- | --- |
-| Fundo | (0, 0, 360, altura visivel) | tela inteira | `scripts/UiHelpers.gd:19`; `scenes/PauseOverlay.gd:157-158` |
+| Fundo | (0, 0, 360, altura visivel) | tela inteira | `UiHelpers.COR_VEU`; `scenes/PauseOverlay.gd:157-158` |
 | Painel | (8, 147, 344, 348) | `rect_painel` de (32, 163, 296, 314): 163 - 16 = 147; 163 + 314 + 18 = 495 | `scripts/UiHelpers.gd:130-132` |
 | Titulo `Seu apelido` | (32, 163, 296, 60) | offset 0; fonte 64, 11 caracteres = 220 a 264 px | `scripts/UiHelpers.gd:74`; `scenes/PauseOverlay.gd:29` |
 | Dica `3 a 24 caracteres` | (32, 235, 220, 34) | offset 72; fonte 32, 17 caracteres = 204 px | `scripts/UiHelpers.gd:76`; `scripts/MenuLayout.gd:14` |
@@ -688,8 +689,8 @@ Last/Best (`scenes/Stage.gd:984-985`). Nenhum botao, texto de ranking nem espera
 - **A rede nunca bloqueia (Decisao 7):** `Jogar de novo`, `Ver ranking` e `Menu` ficam habilitados em todos os estados de
   rede (enviando, fila, descartado, sem conexao, erro de servidor). Nenhum botao espera o envio e nao existe timeout
   escondido: o overlay fica aberto ate o toque do jogador, sem fechar sozinho.
-- **Padrao de overlay do kit** (como o `PauseOverlay`, `scenes/PauseOverlay.gd:9-10`): fundo `COR_FUNDO_OVERLAY`
-  (`scripts/UiHelpers.gd:19`), painel 9-slice do kit por `rect_painel` (`scripts/UiHelpers.gd:125-132`), todo toque
+- **Padrao de overlay do kit** (como o `PauseOverlay`, `scenes/PauseOverlay.gd:9-10`): fundo `COR_VEU`
+  (`UiHelpers`), painel 9-slice do kit por `rect_painel` (`scripts/UiHelpers.gd:125-132`), todo toque
   consumido, toque no fundo nao fecha, botao aciona ao soltar com o dedo dentro do retangulo. A acao `pause` (Esc) aciona
   `Menu`.
 - **Saidas:** `Jogar de novo` recarrega a Stage no mesmo modo e inicia a partida (proposta: o mesmo caminho do `Reiniciar` da
@@ -890,7 +891,7 @@ regra de corte da secao 4.1 (nome acima de 10 caracteres vira os 7 primeiros e `
 
 ### 8.4 Dialogo de apagar, em 2 passos
 
-Segue o padrao de overlay modal da secao 6: fundo `COR_FUNDO_OVERLAY` (`scripts/UiHelpers.gd:19`) por cima da subtela, painel
+Segue o padrao de overlay modal da secao 6: fundo `COR_VEU` por cima da subtela, painel
 do kit, toque no fundo nao fecha, botao aciona ao soltar dentro do retangulo. Sem teclado e sem campo. Conteudo de 196 px
 (texto 68, botao 52, botao 52, 12 de folga), `y0 = floor((640 - 196) / 2) = 222`, painel (8, 206, 344, 230):
 

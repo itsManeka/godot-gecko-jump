@@ -189,6 +189,6 @@ func test_c1269_toque_no_fundo_nao_fecha_pause_emite_voltar_e_voltar_nunca_fica_
 
 func test_aviso_tem_as_duas_linhas_e_camada_12() -> void:
 	var p := _nova()
-	assert_eq(p.texto_aviso(), "So dados do ranking.\nSeu recorde fica aqui.", "aviso de 2 linhas")
+	assert_eq(p.texto_aviso(), "Só dados do ranking.\nSeu recorde fica aqui.", "aviso de 2 linhas")
 	assert_eq(p.layer, 12, "camada 12")
 	assert_eq(p.process_mode, Node.PROCESS_MODE_ALWAYS, "roda com a arvore pausada")

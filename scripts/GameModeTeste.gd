@@ -13,6 +13,6 @@ static func criar() -> GameMode:
 		ID,
 		"Teste",
 		"Modo de teste",
-		"Entrada de debug do seletor; mesma regra do Classico com recorde proprio.",
+		"Entrada de debug do seletor; mesma regra do Clássico com recorde proprio.",
 		ClassicoRule.new()
 	)

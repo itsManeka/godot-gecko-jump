@@ -79,7 +79,7 @@ func test_c1100_todo_caractere_dos_literais_de_ui_existe_na_jersey() -> void:
 
 # C1533 [mutacao]: nenhuma palavra da lista fechada aparece sem acento em literal visivel de scenes/, scripts/ e Stage.tscn.
 func test_c1533_palavras_da_lista_fechada_nao_aparecem_sem_acento_em_literal_visivel() -> void:
-	var re_palavra := RegEx.create_from_string("\\b(Opcoes|Voce|Musica|Ultima|pontuacao|Proximo|conexao|Ninguem|Ja)\\b")
+	var re_palavra := RegEx.create_from_string("\\b(Opcoes|Voce|Musica|Ultima|pontuacao|Proximo|conexao|Ninguem|Ja|Classico|invisivel|politica|So dados)\\b")
 	var arquivos: Array[String] = []
 	for pasta in PASTAS_FONTE:
 		arquivos.append_array(_arquivos(pasta))
