@@ -60,34 +60,34 @@ func _arraste(pos: Vector2, idx: int = 0) -> InputEventScreenDrag:
 	return e
 
 
-# C832: PauseBotao 48x48 em (4, 4 + s_top)
-func test_c832_retangulo_sem_safe_area_e_48x48_em_4_4() -> void:
+# C832: PauseBotao 48x48 em (8, 8 + s_top): margem de 8 px da safe area (C1614)
+func test_c832_retangulo_sem_safe_area_e_48x48_em_8_8() -> void:
 	var b := _novo_botao()
 	var r := b.rect_botao()
-	assert_eq(r.position, Vector2(4.0, 4.0), "origem do retangulo com s_* = 0 deve ser (4, 4)")
+	assert_eq(r.position, Vector2(8.0, 8.0), "origem do retangulo com s_* = 0 deve ser (8, 8)")
 	assert_eq(r.size, Vector2(48.0, 48.0), "tamanho do retangulo deve ser 48x48")
-	assert_eq(r.end, Vector2(52.0, 52.0), "fim do retangulo com s_* = 0 deve ser (52, 52)")
+	assert_eq(r.end, Vector2(56.0, 56.0), "fim do retangulo com s_* = 0 deve ser (56, 56)")
 
 
-func test_c832_retangulo_com_s_top_40_e_y44_92() -> void:
+func test_c832_retangulo_com_s_top_40_e_y48_96() -> void:
 	var b := _novo_botao(Rect2(0.0, 40.0, 360.0, 600.0))
 	var r := b.rect_botao()
-	assert_eq(r.position, Vector2(4.0, 44.0), "origem com s_top = 40 deve ser (4, 44)")
-	assert_eq(r.end, Vector2(52.0, 92.0), "fim com s_top = 40 deve ser (52, 92)")
+	assert_eq(r.position, Vector2(8.0, 48.0), "origem com s_top = 40 deve ser (8, 48)")
+	assert_eq(r.end, Vector2(56.0, 96.0), "fim com s_top = 40 deve ser (56, 96)")
 
 
 func test_retangulo_com_s_left_soma_no_x() -> void:
 	var b := _novo_botao(Rect2(20.0, 0.0, 340.0, 640.0))
 	var r := b.rect_botao()
-	assert_eq(r.position.x, 24.0, "x inicial com s_left = 20 deve ser 24")
-	assert_eq(r.end.x, 72.0, "x final com s_left = 20 deve ser 72")
+	assert_eq(r.position.x, 28.0, "x inicial com s_left = 20 deve ser 28")
+	assert_eq(r.end.x, 76.0, "x final com s_left = 20 deve ser 76")
 
 
-func test_folga_de_30_px_ate_o_placar() -> void:
+func test_folga_de_136_px_ate_o_placar() -> void:
 	var b := _novo_botao()
 	var stage = load(STAGE_SCRIPT)
 	var placar_x: float = 360.0 - stage.HUD_RIGHT_MARGIN - stage.POINTS_WIDTH
-	assert_eq(placar_x - b.rect_botao().end.x, 30.0, "folga ate o placar com s_* = 0 deve ser 30 px")
+	assert_eq(placar_x - b.rect_botao().end.x, 136.0, "folga ate o placar com s_* = 0 deve ser 136 px (placar em x=192)")
 
 
 func test_oculto_no_menu() -> void:
@@ -249,8 +249,8 @@ func test_c1121_base_48x48_glifo_20x22_desce_3_px_no_pressed_e_pausa_nao_altera_
 	assert_true(Global.iniciado, "C1121: pausar nao altera Global.iniciado (ADR 0008)")
 
 
-# C1526: PauseBotao usa botao_hud 48x48 e icone-pausa 20x22; o clique [28,28] do roteiro cai dentro do retangulo do botao
-func test_c1526_usa_botao_hud_48x48_e_icone_pausa_20x22_com_ponto_28_28_dentro() -> void:
+# C1526: PauseBotao usa botao_hud 48x48 e icone-pausa 20x22; o clique [32,32] (centro do botao, roteiro pausa-retomada) cai dentro do retangulo
+func test_c1526_usa_botao_hud_48x48_e_icone_pausa_20x22_com_ponto_32_32_dentro() -> void:
 	var b := _novo_botao()
 	_ativo(b)
 	var kit := UiHelpers.kit()
@@ -260,10 +260,10 @@ func test_c1526_usa_botao_hud_48x48_e_icone_pausa_20x22_com_ponto_28_28_dentro()
 	assert_eq(base.texture, kit.textura_peca("botao_hud", "normal"), "C1526: base e a peca botao_hud")
 	assert_eq(b._glifo.texture.get_size(), Vector2(20.0, 22.0), "C1526: icone-pausa 20x22")
 	assert_eq(b._glifo.texture, kit.icone_texturas("pausa")[0], "C1526: glifo e o icone-pausa")
-	assert_true(b.rect_botao().has_point(Vector2(28.0, 28.0)), "C1526: [28,28] dentro do retangulo do botao")
-	assert_true(b.tratar_evento(_toque(Vector2(28.0, 28.0), true)), "C1526: toque em [28,28] pertence ao botao")
-	b.tratar_evento(_toque(Vector2(28.0, 28.0), false))
-	assert_eq(_pedidos, 1, "C1526: soltar em [28,28] pausa")
+	assert_true(b.rect_botao().has_point(Vector2(32.0, 32.0)), "C1526: [32,32] dentro do retangulo do botao")
+	assert_true(b.tratar_evento(_toque(Vector2(32.0, 32.0), true)), "C1526: toque em [32,32] pertence ao botao")
+	b.tratar_evento(_toque(Vector2(32.0, 32.0), false))
+	assert_eq(_pedidos, 1, "C1526: soltar em [32,32] pausa")
 
 
 # C1124: PauseBotao sem StyleBoxFlat (nos nem fonte)
@@ -288,3 +288,51 @@ func test_toque_e_mouse_misturados_dentro_nao_pausam() -> void:
 	assert_true(b.tratar_evento(_clique(Vector2(10.0, 10.0), true)), "mouse esquerdo pressionado dentro pertence ao botao")
 	assert_false(b.tratar_evento(_toque(Vector2(12.0, 12.0), false)), "soltar toque de outro ponteiro nao e consumido")
 	assert_eq(_pedidos, 0, "mouse pressionado + toque solto dentro nao deve pausar")
+
+
+# C1614: o retangulo do botao e safe.position + 8 em x e y, com a safe area deslocada (nao o OFFSET antigo de 4)
+func test_c1614_rect_botao_e_safe_mais_8_com_safe_deslocada() -> void:
+	var b := _novo_botao(Rect2(20.0, 40.0, 340.0, 600.0))
+	var r := b.rect_botao()
+	assert_eq(r.position, Vector2(28.0, 48.0), "C1614: origem = safe.position + 8 com safe (20, 40)")
+	assert_eq(r.size, Vector2(48.0, 48.0), "C1614: tamanho 48x48 com safe deslocada")
+	assert_eq(r.end, Vector2(76.0, 96.0), "C1614: fim = origem + 48 com safe deslocada")
+
+
+# C1615: Pontos em (192, 8) 160x48, alinhado a borda direita de 360x640; nao invade o botao de pausa nem a coluna
+# do meio; a zona morta do toque de jogo e o retangulo novo do botao (o de Stage.tscn segue como cena).
+func test_c1615_pontos_em_192_8_160x48_a_direita_fora_do_botao_e_na_zona_morta() -> void:
+	var vp := Vector2(360.0, 640.0)
+	var stage: Node = add_child_autofree(load("res://scenes/Stage.tscn").instantiate())
+	var scroll: Node = stage.get_node("ScrollLevel")
+	stage.remove_child(scroll)
+	scroll.free()
+	stage.apply_layout(vp, Rect2(Vector2.ZERO, vp))
+	var pontos := stage.get_node("CanvasLayer/Pontos") as Control
+	assert_eq(pontos.offset_left, 192.0, "C1615: Pontos comeca em x = 192")
+	assert_eq(pontos.offset_top, 8.0, "C1615: Pontos comeca em y = 8")
+	assert_eq(pontos.offset_right, 352.0, "C1615: Pontos termina em x = 352 (8 px da borda direita)")
+	assert_eq(pontos.offset_bottom, 56.0, "C1615: Pontos tem 48 px de altura")
+	var rect_pontos := Rect2(Vector2(pontos.offset_left, pontos.offset_top), Vector2(160.0, 48.0))
+	var botao: Rect2 = stage.pause_botao.rect_botao()
+	assert_false(rect_pontos.intersects(botao), "C1615: Pontos nao invade o rect do botao de pausa")
+	assert_true(botao.end.x < rect_pontos.position.x, "C1615: ha coluna livre entre o botao e o placar")
+	assert_true(stage.touch_controls.zonas_mortas.has(botao), "C1615: zona morta do toque acompanha o rect novo do botao")
+
+
+# Pontos usa o estilo `titulo` do kit (escala 2x = 54 px, contorno e sombra do ui.json) e o numero cabe na caixa de 48 px
+func test_pontos_com_estilo_titulo_do_kit_cabe_na_caixa_de_48_px() -> void:
+	var vp := Vector2(360.0, 640.0)
+	var stage: Node = add_child_autofree(load("res://scenes/Stage.tscn").instantiate())
+	var scroll: Node = stage.get_node("ScrollLevel")
+	stage.remove_child(scroll)
+	scroll.free()
+	stage.apply_layout(vp, Rect2(Vector2.ZERO, vp))
+	var pontos := stage.get_node("CanvasLayer/Pontos") as Label
+	assert_not_null(pontos.label_settings, "Pontos tem LabelSettings do kit")
+	assert_eq(pontos.label_settings.font_size, UiHelpers.TAMANHO_TITULO, "Pontos usa a escala 2x do titulo (54 px)")
+	assert_eq(pontos.label_settings.outline_size, UiKit.padrao().label_settings("titulo").outline_size, "contorno do estilo titulo")
+	# get_minimum_size().y e a linha da fonte (54 px), nao a altura visivel dos digitos: sem medida confiavel do glifo no
+	# Jersey 15, o teste cobre o que se pode afirmar (sem clip e centrado na caixa); o corte visual vai ao portao (T11).
+	assert_false(pontos.clip_text, "Pontos nao recorta o texto (o numero sai da caixa sem ser cortado)")
+	assert_eq(pontos.vertical_alignment, VERTICAL_ALIGNMENT_CENTER, "Pontos centrado verticalmente na caixa de 48 px")

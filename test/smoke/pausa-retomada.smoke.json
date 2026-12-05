@@ -22,7 +22,7 @@
     { "wait": 150 },
     { "shots": 4, "every": 150, "name": "retomado", "moving": true },
     { "expect": { "state": "playing", "score": { "gte": 1 } }, "timeout_ms": 2000 },
-    { "click": [28, 28] },
+    { "click": [32, 32] },
     { "wait": 300 },
     { "shots": 2, "every": 300, "name": "pausa-botao", "still": true },
     { "click": [180, 246] },

@@ -19,7 +19,7 @@ const COR_FAIXA: Color = Color(0.0, 0.0, 0.0, 0.6)
 const COR_FUNDO_TELA: Color = Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.7)
 
 ## Kit de UI em pixel art (assets/ui): tamanho dos slots de cada peca, em px logicos.
-const LOGO_TAMANHO: Vector2i = Vector2i(312, 96)
+const LOGO_TAMANHO: Vector2i = Vector2i(312, 128)
 const BOTAO_TAMANHO: Vector2i = Vector2i(296, 52)
 const CTA_TAMANHO: Vector2i = Vector2i(296, 72)
 const TRILHO_TAMANHO: Vector2i = Vector2i(296, 12)

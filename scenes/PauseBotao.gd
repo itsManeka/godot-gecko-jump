@@ -12,7 +12,7 @@ signal pausar_pedido
 # Acima da dica de toque (layer 0) e do HUD (layer 1); abaixo do overlay de pausa (7.4).
 const CAMADA: int = 2
 const TAMANHO: float = 48.0
-const OFFSET: float = 4.0
+const MARGEM: float = 8.0
 # Peca do kit e icone da pausa (`icone-pausa`, 20x22), centrado na base de 48x48 (14, 13); desce `rotulo_desce` no apertado.
 const PECA: String = "botao_hud"
 const ICONE: String = "pausa"
@@ -21,7 +21,7 @@ const GLIFO_Y: float = 13.0
 
 var player: Node = null
 
-var _rect: Rect2 = Rect2(OFFSET, OFFSET, TAMANHO, TAMANHO)
+var _rect: Rect2 = Rect2(MARGEM, MARGEM, TAMANHO, TAMANHO)
 var _desenho: Panel
 var _glifo: TextureRect
 var _dedo: int = -1
@@ -58,7 +58,7 @@ func _input(event: InputEvent) -> void:
 
 # Posiciona o botao pela safe area (coordenadas logicas); chamavel de novo.
 func aplicar_layout(_visible_size: Vector2, safe: Rect2) -> void:
-	_rect = Rect2(safe.position.x + OFFSET, safe.position.y + OFFSET, TAMANHO, TAMANHO)
+	_rect = Rect2(safe.position.x + MARGEM, safe.position.y + MARGEM, TAMANHO, TAMANHO)
 	if _desenho != null:
 		_aplicar_rect()
 

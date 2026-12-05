@@ -9,9 +9,10 @@ var started = false
 # Espessura da faixa de derrota (abaixo da borda inferior visivel)
 const CHECK_THICKNESS: float = 40.0
 # Medidas do HUD (as de 360x640 do Stage.tscn); y do menu relativo ao topo da safe area
-const HUD_RIGHT_MARGIN: float = 4.0
-const POINTS_WIDTH: float = 274.0
-const POINTS_HEIGHT: float = 60.0
+const HUD_RIGHT_MARGIN: float = 8.0
+const HUD_TOP_MARGIN: float = 8.0
+const POINTS_WIDTH: float = 160.0
+const POINTS_HEIGHT: float = 48.0
 # f528 T6 (D3): Play desabilitado com o texto do dia ("Ja jogado hoje", sem contagem regressiva), no estilo
 # existente de Play desabilitado. O texto do dia usa a fonte 27 (TAMANHO_TEXTO de UiHelpers) e o botao alarga
 # (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
@@ -267,6 +268,7 @@ func _ready():
 	# Configura estado inicial
 	Global.set_iniciado(false)
 	_aplicar_pele_do_menu()
+	_aplicar_estilo_pontos()
 	_aplicar_visibilidade_pontos()
 	if regra == null:
 		regra = GameModes.de_id(Global.get_modo_jogo()).regra
@@ -535,7 +537,7 @@ func _atualizar_zonas_mortas() -> void:
 # HUD no topo da safe area: Pontos junto a borda direita visivel, menu com o y de 360x640 deslocado por safe.position.y
 # e centrado na largura visivel. Posicao calculada do tamanho injetado (o pai Control so reflete o viewport real).
 func _layout_hud(visible_size: Vector2, safe: Rect2) -> void:
-	var top := safe.position.y
+	var top := safe.position.y + HUD_TOP_MARGIN
 	var right := minf(visible_size.x, safe.end.x) - HUD_RIGHT_MARGIN
 	_place(pointslabel, right - POINTS_WIDTH, top, right, top + POINTS_HEIGHT)
 	# Menu: bloco unico centrado da spec 5.3 (MenuLayout). f528 T6: o Play alarga no estado do dia
@@ -583,6 +585,15 @@ func _aplicar_pele_do_menu() -> void:
 # `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
 func _aplicar_visibilidade_pontos() -> void:
 	pointslabel.visible = started
+
+
+# Pontos com o estilo `titulo` do kit (escala 2x, contorno e sombra do `ui.json`): o LabelSettings tem prioridade sobre os
+# overrides de fonte/contorno da cena, que ficam so como fallback.
+func _aplicar_estilo_pontos() -> void:
+	pointslabel.label_settings = UiHelpers.kit().label_settings("titulo")
+	# Caixa de 48 px: texto centrado na vertical e sem recorte (a linha de 54 px sobra igual por cima e por baixo)
+	pointslabel.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pointslabel.clip_text = false
 
 # Processa input para iniciar o jogo
 func _process(delta):

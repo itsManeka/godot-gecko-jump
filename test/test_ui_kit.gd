@@ -3,10 +3,13 @@ extends GutTest
 
 const PASTA: String = "res://assets/ui/"
 const CAMINHO_PALETA: String = "res://assets/src/palette.gpl"
+## logo.png e o export da esteira (esteira-sprites/jogos/gecko-jump/export/ilustracoes/logo.png), arte aprovada pelo dono no
+## portao T10 da f751: usa a paleta da esteira, nao a paleta de trabalho antiga (palette.gpl). Isenta so ele da checagem de paleta.
+const ISENTOS_DA_PALETA: Array[String] = ["logo"]
 
 ## Arquivo -> tamanho exato (px logicos) dos PNG que ficam em assets/ui/ (logo e icone-ad; o kit novo vive em assets/ui/kit/).
 const DIMENSOES: Dictionary = {
-	"logo": Vector2i(312, 96),
+	"logo": Vector2i(312, 128),
 	"icone-ad": Vector2i(24, 24),
 }
 
@@ -71,6 +74,8 @@ func test_c1107_paleta_de_trabalho_tem_24_cores_ou_mais() -> void:
 func test_c1107_png_de_assets_ui_so_usa_cores_da_paleta() -> void:
 	var paleta: Dictionary = _paleta()
 	for nome in _todos():
+		if nome in ISENTOS_DA_PALETA:
+			continue
 		assert_eq(_fora_da_paleta(_imagem(nome), paleta), 0, "%s: pixels fora da paleta" % nome)
 
 

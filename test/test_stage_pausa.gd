@@ -164,7 +164,7 @@ func test_toque_no_botao_de_pausa_nunca_vira_gesto_de_jogo() -> void:
 	var safe := Rect2(0.0, 40.0, 360.0, 588.0)
 	stage.apply_layout(Vector2(360.0, 640.0), safe)
 	var alvo: Vector2 = stage.pause_botao.rect_botao().get_center()
-	assert_eq(stage.pause_botao.rect_botao().position.y, 44.0, "botao deslocado por s_top")
+	assert_eq(stage.pause_botao.rect_botao().position.y, 48.0, "botao deslocado por s_top + margem de 8 px")
 	_toque(stage, true, alvo)
 	assert_false(stage.touch_controls.gesto_ativo(), "toque no botao nao vira press de jogo")
 	assert_false(_alguma_acao_pressionada(), "toque no botao nao aciona nenhuma acao de jogo")
