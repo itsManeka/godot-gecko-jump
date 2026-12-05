@@ -27,7 +27,7 @@
     { "press": "KeyP" },
     { "wait": 300 },
     { "shots": 2, "every": 300, "name": "pausado", "still": true },
-    { "click": [180, 406] },
+    { "click": [180, 320] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "opcoes-pausa", "still": true },
     { "click": [180, 420] },
@@ -39,7 +39,7 @@
     { "click": [180, 548] },
     { "wait": 300 },
     { "shots": 2, "every": 300, "name": "pausa-volta", "still": true },
-    { "click": [180, 246] },
+    { "click": [180, 242] },
     { "wait": 300 },
     { "expect": { "state": "playing", "tutorial": "fechado" }, "timeout_ms": 2000 },
     { "shots": 2, "every": 150, "name": "retomado", "moving": false }

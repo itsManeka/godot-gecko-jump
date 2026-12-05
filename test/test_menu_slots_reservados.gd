@@ -233,12 +233,16 @@ func test_c1136_rotulo_do_botao_usa_o_estilo_do_kit_e_texto_claro_mantem_o_conto
 	var claros: Dictionary = {
 		"Last": _no("Last"),
 		"Best": _no("Best"),
-		"titulo da pausa": _stage.pause_overlay._titulo,
 		"titulo das opcoes": _stage.options_screen._titulo,
 	}
 	for nome in claros:
 		var c: Control = claros[nome]
 		assert_gt(c.get_theme_constant("outline_size"), 0, "C1136: %s (texto claro sobre fundo escuro) mantem o contorno" % nome)
+	# f751 T4: o titulo da pausa fica sobre a placa clara no estilo `titulo_placa` do kit (texto escuro, sem contorno)
+	var titulo_placa: LabelSettings = kit.label_settings("titulo_placa")
+	var titulo: Label = _stage.pause_overlay._titulo
+	assert_eq(titulo.label_settings.font_color, titulo_placa.font_color, "C1136: titulo da pausa usa a cor do titulo_placa (escuro sobre a placa)")
+	assert_eq(titulo.label_settings.outline_size, titulo_placa.outline_size, "C1136: titulo da pausa sem contorno (estilo titulo_placa do kit)")
 
 
 # C1598 [mutacao]: Modo/Opcoes/Ranking em repouso com `rotulo_sobe` do ui.json (-2 no botao) e o Play no estilo `rotulo_cta`;

@@ -92,19 +92,19 @@ func _toque(pos: Vector2, pressed: bool, index: int = 0) -> InputEventScreenTouc
 	return e
 
 
-func test_c181_retangulos_batem_com_a_tabela_do_handoff_9_2() -> void:
+func test_c181_retangulos_batem_com_o_layout_do_pausa_yaml() -> void:
 	var o := _novo(PEQUENA)
-	assert_true(o.rect_continuar() == Rect2(68, 294, 224, 64), "360x640: Continuar x[68,292] y[294,358]")
-	assert_true(o.rect_opcoes() == Rect2(68, 374, 224, 64), "360x640: Opcoes x[68,292] y[374,438]")
+	assert_true(o.rect_continuar() == Rect2(56, 286, 248, 72), "360x640 (placa 236, y0 202): Continuar x[56,304] y[286,358]")
+	assert_true(o.rect_opcoes() == Rect2(56, 374, 248, 52), "360x640: Opcoes x[56,304] y[374,426]")
 	var alta := _novo(ALTA)
-	assert_true(alta.rect_continuar() == Rect2(68, 374, 224, 64), "360x800: Continuar x[68,292] y[374,438]")
-	assert_true(alta.rect_opcoes() == Rect2(68, 454, 224, 64), "360x800: Opcoes x[68,292] y[454,518]")
+	assert_true(alta.rect_continuar() == Rect2(56, 366, 248, 72), "360x800 (y0 282): Continuar y[366,438]")
+	assert_true(alta.rect_opcoes() == Rect2(56, 454, 248, 52), "360x800: Opcoes y[454,506]")
 	var entalhe := _novo(PEQUENA, Rect2(0, 40, 360, 588))
-	assert_true(entalhe.rect_continuar() == Rect2(68, 308, 224, 64), "s_top 40 / s_bottom 12 (y0 = 216): Continuar y[308,372]")
-	assert_true(entalhe.rect_opcoes() == Rect2(68, 388, 224, 64), "s_top 40 / s_bottom 12 (y0 = 216): Opcoes y[388,452]")
+	assert_true(entalhe.rect_continuar() == Rect2(56, 300, 248, 72), "s_top 40 / s_bottom 12 (y0 = 216): Continuar y[300,372]")
+	assert_true(entalhe.rect_opcoes() == Rect2(56, 388, 248, 52), "s_top 40 / s_bottom 12 (y0 = 216): Opcoes y[388,440]")
 
 
-# C832: PauseOverlay (bloco de 236 px sem Sair) cabe em 640 e na safe area
+# C832: PauseOverlay (placa de 236 px com 2 botoes) cabe em 640 e na safe area
 func test_c832_bloco_de_236_cabe_em_640_e_na_safe_area() -> void:
 	var tela := Rect2(0.0, 0.0, 360.0, 640.0)
 	var o := _novo(PEQUENA)
@@ -114,7 +114,8 @@ func test_c832_bloco_de_236_cabe_em_640_e_na_safe_area() -> void:
 	var entalhe := _novo(PEQUENA, safe)
 	assert_true(safe.encloses(entalhe.rect_continuar()), "Continuar dentro da safe area")
 	assert_true(safe.encloses(entalhe.rect_opcoes()), "Opcoes dentro da safe area")
-	assert_eq(entalhe.rect_opcoes().end.y - (entalhe.rect_continuar().position.y - 92.0), 236.0, "altura do bloco sem Sair = 236")
+	assert_eq(entalhe.rect_conteudo().size.y, 236.0, "altura da placa com 2 botoes = 236")
+	assert_eq(entalhe.rect_conteudo().end.y - entalhe.rect_opcoes().end.y, 12.0, "12 de margem abaixo do ultimo botao (placa encolhida)")
 
 
 func test_c182_alvos_de_48_px_e_16_px_entre_botoes() -> void:
@@ -174,19 +175,19 @@ func test_c185_acao_pause_com_overlay_aberto_emite_retomar() -> void:
 	assert_eq(_retomou, 1, "pause com overlay fechado nao emite retomar")
 
 
-# f527 T6 (D5): com Sair o bloco cresce de 236 para 316 px; o terceiro botao segue o estilo 224x64 com 16 px de
-# espaco, centrado igual nas telas 2x do handoff 9.2 (valores literais, nao da formula do codigo).
-func test_f527_t6_layout_do_zen_tem_sair_112x32_no_bloco_de_158() -> void:
+# f527 T6 (D5): com Sair a placa cresce de 236 para 316 px; Sair e destrutivo: vao de 28 px depois de Opcoes, no mesmo
+# estilo 248x52 dos outros botoes, centrado igual (valores literais do pausa.yaml, nao da formula do codigo).
+func test_f527_t6_layout_do_zen_tem_sair_248x52_na_placa_de_316() -> void:
 	var o := _novo_zen(PEQUENA)
-	assert_eq(o.rect_sair(), Rect2(68, 414, 224, 64), "360x640: Sair x[68,292] y[414,478]")
-	assert_eq(o.rect_sair().position.y - o.rect_opcoes().end.y, 16.0, "16 px entre Opcoes e Sair")
-	assert_eq(o.rect_sair().size, o.rect_opcoes().size, "Sair no mesmo tamanho 224x64 dos outros botoes")
+	assert_eq(o.rect_sair(), Rect2(56, 414, 248, 52), "360x640 (y0 162): Sair x[56,304] y[414,466]")
+	assert_eq(o.rect_sair().position.y - o.rect_opcoes().end.y, 28.0, "28 px entre Opcoes e Sair (primeiro destrutivo)")
+	assert_eq(o.rect_sair().size, o.rect_opcoes().size, "Sair no mesmo tamanho 248x52 de Opcoes")
 	var alta := _novo_zen(ALTA)
-	assert_eq(alta.rect_sair(), Rect2(68, 494, 224, 64), "360x800: Sair x[68,292] y[494,558]")
+	assert_eq(alta.rect_sair(), Rect2(56, 494, 248, 52), "360x800 (y0 242): Sair y[494,546]")
 	var entalhe := _novo_zen(PEQUENA, Rect2(0, 40, 360, 588))
-	assert_eq(entalhe.rect_sair(), Rect2(68, 428, 224, 64), "s_top 40 / s_bottom 12 (y0 = 176): Sair y[428,492]")
+	assert_eq(entalhe.rect_sair(), Rect2(56, 428, 248, 52), "s_top 40 / s_bottom 12 (y0 = 176): Sair y[428,480]")
 	assert_lt(entalhe.rect_sair().end.y, 628.0, "Sair dentro da safe area")
-	assert_eq(entalhe.rect_sair().end.y - 176.0, 316.0, "bloco com Sair = 316")
+	assert_eq(entalhe.rect_conteudo().size.y, 316.0, "placa com Sair = 316")
 
 
 # C736 [f527 T6]: teclado/gamepad percorre os 3 botoes na ordem Continuar, Opcoes, Sair (depois wrap de volta ao
@@ -301,16 +302,17 @@ func _achados_flat(raiz: Node) -> Array[String]:
 	return achados
 
 
-# C1123: conteudo <= 224 com a Jersey medida por get_string_size; fundo = COR_FUNDO_TELA
-func test_c1123_conteudo_da_pausa_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
+# C1123: conteudo <= 248 (botao) e 296 (titulo) com a Jersey medida por get_string_size; fundo = veu do yaml
+func test_c1123_conteudo_da_pausa_cabe_em_248_e_fundo_usa_o_veu() -> void:
 	var o := _novo_zen(PEQUENA)
 	assert_eq(o._fundo.color, UiHelpers.COR_VEU, "C1123: fundo usa COR_VEU (veu 0.7 do yaml)")
 	var titulo := UiHelpers.FONTE.get_string_size(PauseOverlay.TEXTO_TITULO, HORIZONTAL_ALIGNMENT_LEFT, -1, PauseOverlay.TAMANHO_TITULO).x
-	assert_lte(titulo, 224.0, "C1123: titulo cabe em 224")
+	assert_lte(titulo, 296.0, "C1123: titulo cabe em 296")
 	for b in [PauseOverlay.Botao.CONTINUAR, PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.SAIR]:
-		var largura := UiHelpers.FONTE.get_string_size("> " + PauseOverlay.TEXTOS[b], HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
-		assert_lte(largura, 224.0, "C1123: '> %s' cabe em 224" % PauseOverlay.TEXTOS[b])
-		assert_lte((o._rects[b] as Rect2).size.x, 224.0, "C1123: botao %d com no maximo 224 de largura" % b)
+		var tamanho := PauseOverlay.TAMANHO_CONTINUAR if b == PauseOverlay.Botao.CONTINUAR else UiHelpers.TAMANHO_TEXTO
+		var largura := UiHelpers.FONTE.get_string_size("> " + PauseOverlay.TEXTOS[b], HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+		assert_lte(largura, 248.0, "C1123: '> %s' cabe em 248" % PauseOverlay.TEXTOS[b])
+		assert_lte((o._rects[b] as Rect2).size.x, 248.0, "C1123: botao %d com no maximo 248 de largura" % b)
 
 
 func test_c1121b_painel_da_pausa_texturizado_envolve_o_bloco_com_as_margens_9_slice() -> void:
@@ -323,9 +325,11 @@ func test_c1121b_painel_da_pausa_texturizado_envolve_o_bloco_com_as_margens_9_sl
 		assert_eq(estilo.texture, UiHelpers.kit().textura_peca("placa"), "textura do painel do kit (placa)")
 		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "painel nao intercepta input")
 		var ultimo := o.rect_sair() if permite else o.rect_opcoes()
-		var conteudo := Rect2(o.rect_continuar().position.x, o._titulo.position.y, 224.0, ultimo.end.y - o._titulo.position.y)
-		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 32.0))
-		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/16 (topo/base, simetrico) (sair=%s)" % permite)
+		var altura := 316.0 if permite else 236.0
+		assert_eq(o.rect_painel(), Rect2(32.0, (640.0 - altura) / 2.0, 296.0, altura), "painel = placa de 296 x %s centrada (sair=%s)" % [altura, permite])
+		assert_eq(o.rect_painel().position.y + 16.0, o._titulo.position.y, "titulo a 16 do topo da placa (sair=%s)" % permite)
+		assert_eq(o.rect_painel().end.y - ultimo.end.y, 12.0, "12 de margem abaixo do ultimo botao (sair=%s)" % permite)
+		assert_eq(o.rect_continuar().position.x - o.rect_painel().position.x, 24.0, "24 de margem lateral dos botoes (sair=%s)" % permite)
 		assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "painel dentro da tela")
 		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
 		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")
@@ -385,35 +389,36 @@ func _sem_sobreposicao(rects: Array[Rect2]) -> bool:
 	return true
 
 
-# C1143 [f665 T2]: 4 botoes em 360x640 com insets: bloco de 396 (92 + 4x64 + 3x16) centrado na safe area
+# C1143 [f665 T2, f751 T4]: 4 botoes em 360x640 com insets: placa de 396 (16 + 56 + 12 + 72 + 16 + 52 + 28 + 52 + 16 + 52 + 24)
+# centrada na safe area; ordem na tela do yaml: Continuar, Opcoes, Reiniciar, Sair
 func test_c1143_quatro_botoes_bloco_de_396_dentro_da_safe_area_alvos_48_sem_sobreposicao() -> void:
 	var safe := Rect2(0, 40, 360, 588)
 	var o := _novo_com(true, true, PEQUENA, safe)
 	assert_eq(o.rect_conteudo().size.y, 396.0, "C1143: bloco com 4 botoes = 396")
 	assert_eq(o.rect_conteudo().position.y, 136.0, "C1143: bloco centrado na safe area (y0 = 40 + (588 - 396) / 2)")
-	assert_eq(o.rect_continuar(), Rect2(68, 228, 224, 64), "C1143: Continuar")
-	assert_eq(o.rect_reiniciar(), Rect2(68, 308, 224, 64), "C1143: Reiniciar entre Continuar e Opcoes")
-	assert_eq(o.rect_opcoes(), Rect2(68, 388, 224, 64), "C1143: Opcoes")
-	assert_eq(o.rect_sair(), Rect2(68, 468, 224, 64), "C1143: Sair")
+	assert_eq(o.rect_continuar(), Rect2(56, 220, 248, 72), "C1143: Continuar (cta 248x72)")
+	assert_eq(o.rect_opcoes(), Rect2(56, 308, 248, 52), "C1143: Opcoes logo abaixo de Continuar")
+	assert_eq(o.rect_reiniciar(), Rect2(56, 388, 248, 52), "C1143: Reiniciar depois do vao de 28")
+	assert_eq(o.rect_sair(), Rect2(56, 456, 248, 52), "C1143: Sair a 16 de Reiniciar")
 	var rects: Array[Rect2] = [o.rect_continuar(), o.rect_reiniciar(), o.rect_opcoes(), o.rect_sair()]
 	for r in rects:
 		assert_true(safe.encloses(r), "C1143: botao dentro da safe area: %s" % r)
 		assert_gte(r.size.x, 48.0, "C1143: alvo >= 48 de largura")
 		assert_gte(r.size.y, 48.0, "C1143: alvo >= 48 de altura")
-		assert_eq(r.size, Vector2(224.0, 64.0), "C1143: alvo 224x64")
+		assert_eq(r.size.x, 248.0, "C1143: alvo com 248 de largura")
 	assert_true(_sem_sobreposicao(rects), "C1143: nenhum par de botoes se sobrepoe")
 	assert_true(safe.encloses(o.rect_conteudo()), "C1143: bloco dentro da safe area")
 	var sem_insets := _novo_com(true, true, PEQUENA)
-	assert_eq(sem_insets.rect_conteudo(), Rect2(68, 122, 224, 396), "C1143: 360x640 sem insets: bloco de 396 centrado")
+	assert_eq(sem_insets.rect_conteudo(), Rect2(32, 122, 296, 396), "C1143: 360x640 sem insets: placa de 296x396 centrada")
 
 
-# C1144 [f665 T2]: Diario (Reiniciar oculto, Sair visivel): bloco de 316 e o foco nunca para em Reiniciar
+# C1144 [f665 T2]: Diario (Reiniciar oculto, Sair visivel): placa de 316 e o foco nunca para em Reiniciar
 func test_c1144_diario_bloco_de_316_e_foco_nunca_para_em_reiniciar() -> void:
 	var o := _novo_com(true, false, PEQUENA)
 	assert_eq(o.rect_conteudo().size.y, 316.0, "C1144: bloco com 3 botoes = 316")
 	assert_eq(o.rect_reiniciar(), Rect2(), "C1144: Reiniciar sem retangulo")
-	assert_eq(o.rect_opcoes(), Rect2(68, 334, 224, 64), "C1144: Opcoes sobe para o 2o slot")
-	assert_eq(o.rect_sair(), Rect2(68, 414, 224, 64), "C1144: Sair no 3o slot")
+	assert_eq(o.rect_opcoes(), Rect2(56, 334, 248, 52), "C1144: Opcoes sobe para o 2o slot")
+	assert_eq(o.rect_sair(), Rect2(56, 414, 248, 52), "C1144: Sair no 3o slot (primeiro destrutivo: vao de 28)")
 	var sequencia: Array[int] = [o.foco_atual()]
 	for i in 3:
 		o.tratar_evento(_acao("ui_down"))
@@ -536,3 +541,93 @@ func test_clique_de_botao_direito_nao_aciona() -> void:
 	assert_false(o.tratar_evento(_clique(dentro, true, 0, MOUSE_BUTTON_RIGHT)), "botao direito nao e do overlay")
 	assert_false(o.tratar_evento(_clique(dentro, false, 0, MOUSE_BUTTON_RIGHT)), "soltar botao direito nao e do overlay")
 	assert_eq(_retomou, 0, "botao direito nao emite retomar")
+
+
+# C1610 [f751 T4]: veu #052018 a 0.7; placa 296 de largura que encolhe com os botoes ocultos (396 / 316 / 236)
+func test_c1610_veu_070_052018_e_placa_296_com_396_316_236_conforme_os_botoes() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	var veu := Color.html("#052018")
+	assert_true(is_equal_approx(o._fundo.color.r, veu.r) and is_equal_approx(o._fundo.color.g, veu.g) and is_equal_approx(o._fundo.color.b, veu.b), "C1610: veu na cor #052018")
+	assert_almost_eq(o._fundo.color.a, 0.7, 0.001, "C1610: veu com opacidade 0.7")
+	assert_eq(o.rect_painel().size, Vector2(296.0, 396.0), "C1610: placa 296x396 com 4 botoes")
+	o.definir_permite_reiniciar(false)
+	assert_eq(o.rect_painel().size, Vector2(296.0, 316.0), "C1610: placa 296x316 com 3 botoes (Reiniciar oculto)")
+	o.definir_permite_reiniciar(true)
+	o.definir_permite_sair(false)
+	assert_eq(o.rect_painel().size, Vector2(296.0, 316.0), "C1610: placa 296x316 com 3 botoes (Sair oculto)")
+	o.definir_permite_reiniciar(false)
+	assert_eq(o.rect_painel().size, Vector2(296.0, 236.0), "C1610: placa 296x236 com 2 botoes")
+	assert_eq(o._titulo.text, "Pausado", "C1610: titulo Pausado")
+
+
+# C1611 [f751 T4]: Continuar 248x72 (cta) no topo; Opcoes/Reiniciar/Sair 248x52; vao 28 antes do primeiro destrutivo, 16 entre os demais
+func test_c1611_continuar_cta_248x72_demais_248x52_vao_28_antes_do_destrutivo_e_16_entre_os_demais() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	assert_eq(o.rect_continuar().size, Vector2(248.0, 72.0), "C1611: Continuar 248x72")
+	for r in [o.rect_opcoes(), o.rect_reiniciar(), o.rect_sair()]:
+		assert_eq((r as Rect2).size, Vector2(248.0, 52.0), "C1611: botao 248x52")
+	assert_lt(o.rect_continuar().position.y, o.rect_opcoes().position.y, "C1611: Continuar no topo")
+	assert_eq(o.rect_opcoes().position.y - o.rect_continuar().end.y, 16.0, "C1611: 16 entre Continuar e Opcoes")
+	assert_eq(o.rect_reiniciar().position.y - o.rect_opcoes().end.y, 28.0, "C1611: vao de 28 antes do primeiro destrutivo")
+	assert_eq(o.rect_sair().position.y - o.rect_reiniciar().end.y, 16.0, "C1611: 16 entre os destrutivos")
+	var cta := o._paineis[PauseOverlay.Botao.CONTINUAR].get_theme_stylebox("panel") as StyleBoxTexture
+	assert_eq(cta.texture, UiHelpers.kit().textura_peca("cta", "normal"), "C1611: Continuar usa a peca cta")
+	var botao := o._paineis[PauseOverlay.Botao.OPCOES].get_theme_stylebox("panel") as StyleBoxTexture
+	assert_eq(botao.texture, UiHelpers.kit().textura_peca("botao", "normal"), "C1611: Opcoes usa a peca botao")
+	for b in [PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.REINICIAR, PauseOverlay.Botao.SAIR]:
+		var icone: TextureRect = o._icones[b]
+		assert_not_null(icone.texture, "C1611: botao %d com icone do kit" % b)
+	assert_eq(o._icones[PauseOverlay.Botao.OPCOES].texture, UiHelpers.kit().icone_texturas("engrenagem")[0], "C1611: Opcoes com a engrenagem")
+	assert_eq(o._icones[PauseOverlay.Botao.REINICIAR].texture, UiHelpers.kit().icone_texturas("reiniciar")[0], "C1611: Reiniciar com o icone reiniciar")
+	assert_eq(o._icones[PauseOverlay.Botao.SAIR].texture, UiHelpers.kit().icone_texturas("casa")[0], "C1611: Sair com a casa")
+	o.definir_permite_reiniciar(false)
+	assert_eq(o.rect_sair().position.y - o.rect_opcoes().end.y, 28.0, "C1611: com Reiniciar oculto, Sair e o primeiro destrutivo (28)")
+
+
+# C1612 [f751 T4]: 4/3/2 botoes cabem na safe area em 360x640 e 360x800; alvos >= 48, margem lateral >= 8, espaco >= 8
+func test_c1612_4_3_2_botoes_cabem_na_safe_area_em_360x640_e_360x800() -> void:
+	var telas: Array[Vector2] = [PEQUENA, ALTA]
+	var combos: Array = [[true, true], [true, false], [false, false]]
+	for tela in telas:
+		var safe := Rect2(0.0, 40.0, tela.x, tela.y - 52.0)
+		for combo in combos:
+			var o := _novo_com(combo[0], combo[1], tela, safe)
+			var rects: Array[Rect2] = [o.rect_continuar(), o.rect_opcoes()]
+			if combo[1]:
+				rects.append(o.rect_reiniciar())
+			if combo[0]:
+				rects.append(o.rect_sair())
+			assert_true(safe.encloses(o.rect_painel()), "C1612: placa dentro da safe area %s %s" % [tela, combo])
+			for i in rects.size():
+				var r := rects[i]
+				assert_true(safe.encloses(r), "C1612: botao dentro da safe area %s %s" % [tela, r])
+				assert_gte(r.size.y, 48.0, "C1612: altura >= 48")
+				assert_gte(r.position.x, 8.0, "C1612: margem esquerda >= 8")
+				assert_gte(tela.x - r.end.x, 8.0, "C1612: margem direita >= 8")
+				if i > 0:
+					assert_gte(r.position.y - rects[i - 1].end.y, 8.0, "C1612: espaco >= 8 entre botoes")
+
+
+# C1613 [f751 T4]: rotulo em repouso com `rotulo_sobe`, apertado com `rotulo_desce` (UiHelpers.animar_pressao); a visibilidade
+# e a acao seguem as do baseline (Reiniciar/Sair ocultos nao ganham rotulo visivel)
+func test_c1613_rotulo_sobe_em_repouso_e_desce_apertado() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	var kit := UiHelpers.kit()
+	assert_gt(kit.rotulo_sobe("botao"), 0, "C1613: o kit tem rotulo_sobe no botao")
+	assert_gt(kit.rotulo_desce("botao"), 0, "C1613: o kit tem rotulo_desce no botao")
+	assert_eq(o._rotulos[PauseOverlay.Botao.OPCOES].position.y, -float(kit.rotulo_sobe("botao")), "C1613: Opcoes em repouso sobe `rotulo_sobe`")
+	assert_eq(o._rotulos[PauseOverlay.Botao.CONTINUAR].position.y, -float(kit.rotulo_sobe("cta")), "C1613: Continuar (cta) em repouso sobe `rotulo_sobe`")
+	var centro := o.rect_opcoes().get_center()
+	o.tratar_evento(_toque(centro, true))
+	assert_eq(o._rotulos[PauseOverlay.Botao.OPCOES].position.y, float(kit.rotulo_desce("botao")), "C1613: apertado desce `rotulo_desce`")
+	o.tratar_evento(_toque(centro, false))
+	assert_eq(_abriu_opcoes, 1, "C1613: soltar dentro aciona Opcoes")
+	await wait_process_frames(80)
+	assert_eq(o._rotulos[PauseOverlay.Botao.OPCOES].position.y, -float(kit.rotulo_sobe("botao")), "C1613: soltar devolve o rotulo ao repouso")
+	var cta := o.rect_continuar().get_center()
+	o.tratar_evento(_toque(cta, true))
+	assert_eq(o._rotulos[PauseOverlay.Botao.CONTINUAR].position.y, float(kit.rotulo_desce("cta")), "C1613: Continuar apertado desce `rotulo_desce` do cta")
+	o.tratar_evento(_toque(Vector2(5.0, 5.0), false))
+	var oculto := _novo_com(false, false, PEQUENA)
+	assert_false(oculto._rotulos[PauseOverlay.Botao.SAIR].visible, "C1613: Sair oculto sem rotulo")
+	assert_false(oculto._rotulos[PauseOverlay.Botao.REINICIAR].visible, "C1613: Reiniciar oculto sem rotulo")

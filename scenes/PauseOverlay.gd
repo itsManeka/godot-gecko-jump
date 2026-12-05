@@ -1,13 +1,15 @@
 class_name PauseOverlay
 extends CanvasLayer
 
-# Overlay de pausa (handoff 9): fundo COR_VEU, botoes do kit, titulo "Pausado" e botoes Continuar/Opcoes num bloco
-# de 236 px centrado na safe area; f527 T6 (D5): com a regra do modo permitindo saida o bloco cresce para 316 px e
-# ganha o botao `Sair`; f665 T2: `Reiniciar` (entre Continuar e Opcoes) leva o bloco a 396 px com os 4 (mesmo estilo
-# 224x64 e espaco de 16 px; botao oculto nao ocupa lugar, foco, toque nem aciona). O painel (UiHelpers.rect_painel) envolve o
-# bloco com margens iguais dos dois lados. Montado por codigo; a Stage o instancia e injeta o layout (`aplicar_layout`).
-# `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque e consumido; toque no fundo nao retoma;
-# cada botao aciona ao soltar com o dedo dentro do retangulo (9.3, 7.3). Esc/P (acao `pause`) = Continuar.
+# Overlay de pausa no layout de `pausa.yaml` (f751 T4): veu COR_VEU (#052018 a 0.7), placa 296 px de largura que se
+# fecha no conteudo (396 com os 4 botoes), titulo "Pausado" (estilo `titulo_placa`), Continuar na peca `cta` 248x72 e
+# Opcoes/Reiniciar/Sair na peca `botao` 248x52 com os icones engrenagem/reiniciar/casa. O que destroi (Reiniciar, Sair)
+# vem depois de um vao maior (28 px) e os demais espacos sao de 16 px. Botao oculto (`permite_sair`,
+# `permite_reiniciar`) nao ocupa lugar, foco, toque nem aciona, e a placa encolhe. Rotulo com `rotulo_sobe` em repouso e
+# `rotulo_desce` no apertado (`UiHelpers.animar_pressao`). Montado por codigo; a Stage o instancia e injeta o layout
+# (`aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque e consumido; toque no
+# fundo nao retoma; cada botao aciona ao soltar com o dedo dentro do retangulo (9.3, 7.3). Esc/P (acao `pause`) =
+# Continuar. O foco por teclado percorre os botoes visiveis na ordem do enum (igual ao baseline).
 
 # Emitido por Continuar e pela acao `pause` com o overlay aberto.
 signal retomar
@@ -24,32 +26,44 @@ enum Botao { CONTINUAR, REINICIAR, OPCOES, SAIR }
 
 const COR_FUNDO: Color = UiHelpers.COR_VEU
 
-# Medidas em px logicos (handoff 9.2); f665 T2: a altura do bloco deriva da quantidade de botoes visiveis
-# (titulo + n x botao + (n - 1) x espaco: 236 com 2, 316 com 3, 396 com 4)
-const TITULO_ALTURA: float = 60.0
-const TITULO_ESPACO: float = 32.0
-const BOTAO_ALTURA: float = 64.0
-const BOTAO_LARGURA: float = 224.0
+# Medidas em px logicos (`pausa.yaml`): a altura da placa deriva dos botoes visiveis
+# (topo + titulo + espaco + botoes e vaos + base: 396 com 4, 316 com 3, 236 com 2)
+const PLACA_LARGURA: float = 296.0
+const PLACA_TOPO: float = 16.0
+const PLACA_BASE: float = 24.0
+const PLACA_BASE_ENCOLHIDA: float = 12.0
+const TITULO_ALTURA: float = 56.0
+const TITULO_ESPACO: float = 12.0
+const CONTINUAR_ALTURA: float = 72.0
+const BOTAO_ALTURA: float = 52.0
+const BOTAO_LARGURA: float = 248.0
 const BOTAO_ESPACO: float = 16.0
+const VAO_DESTRUTIVO: float = 28.0
+const ICONE_MARGEM: float = 16.0
 const LARGURA: float = 360.0
-const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
-const TAMANHO_CONTINUAR: int = UiHelpers.TAMANHO_TEXTO
+const TAMANHO_TITULO: int = 54
+const TAMANHO_CONTINUAR: int = UiHelpers.TAMANHO_BOTAO
 const TAMANHO_OPCOES: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TITULO: int = 4
 # Acima do botao de pausa (7.4)
 const CAMADA: int = 10
 
 const TEXTO_TITULO: String = "Pausado"
 const TEXTOS: Array[String] = ["Continuar", "Reiniciar", "Opções", "Sair"]
 const TODOS: Array[int] = [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]
+# Ordem na tela (de cima para baixo) e do foco por teclado; o enum fica como indice dos arrays
+const ORDEM: Array[int] = [Botao.CONTINUAR, Botao.OPCOES, Botao.REINICIAR, Botao.SAIR]
+# Peca do kit de cada botao (indexado pelo enum) e icone (vazio = sem icone)
+const PECAS: Array[String] = ["cta", "botao", "botao", "botao"]
+const ICONES: Array[String] = ["", "reiniciar", "engrenagem", "casa"]
 
 var _fundo: ColorRect
 var _painel: Panel
-# Bloco de conteudo (titulo + botoes) do ultimo layout; o painel o envolve pelas margens 9-slice
+# Placa do ultimo layout (envolve titulo e botoes)
 var _conteudo: Rect2 = Rect2()
 var _titulo: Label
 var _paineis: Array[Panel] = []
 var _rotulos: Array[Label] = []
+var _icones: Array[TextureRect] = []
 var _molduras: Array[Panel] = []
 var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2(), Rect2()]
 # f527 T6: Sair visivel so quando a regra do modo permite (a Stage injeta ao abrir o overlay); o mesmo flag
@@ -57,7 +71,7 @@ var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2(), Rect2()]
 var permite_sair: bool = false
 # f665 T2: idem para Reiniciar (nasce oculto; a Stage injeta `regra.permite_reiniciar_pela_pausa()`)
 var permite_reiniciar: bool = false
-# Ultimo layout recebido: refeito quando `permite_sair` muda sem resize (o bloco muda de altura)
+# Ultimo layout recebido: refeito quando `permite_sair` muda sem resize (a placa muda de altura)
 var _tamanho_layout: Vector2 = Vector2.ZERO
 var _safe_layout: Rect2 = Rect2()
 var _foco: int = Botao.CONTINUAR
@@ -84,26 +98,54 @@ func _ready() -> void:
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
 	add_child(_painel)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
+	_titulo = _novo_titulo()
 	add_child(_titulo)
-	for b in [Botao.CONTINUAR, Botao.REINICIAR, Botao.OPCOES, Botao.SAIR]:
+	for b in TODOS:
+		var peca: String = PECAS[b]
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
-		moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("foco"))
+		moldura.add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(peca, "foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
 		var painel := Panel.new()
 		painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		painel.focus_mode = Control.FOCUS_NONE
-		painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("normal"))
+		painel.add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(peca, "normal"))
 		add_child(painel)
 		_paineis.append(painel)
 		var tamanho := TAMANHO_CONTINUAR if b == Botao.CONTINUAR else TAMANHO_OPCOES
 		var rotulo := UiHelpers.novo_rotulo_botao(TEXTOS[b], tamanho)
 		painel.add_child(rotulo)
+		UiHelpers.repouso_com_sobe(rotulo, peca)
 		_rotulos.append(rotulo)
+		_icones.append(_novo_icone(painel, ICONES[b]))
 	_atualizar_visual()
+
+
+# Titulo no estilo `titulo_placa` do kit (cor escura sobre a placa), sem contorno.
+func _novo_titulo() -> Label:
+	var l := UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, 0)
+	var ls := UiHelpers.kit().label_settings("titulo_placa")
+	l.label_settings = ls
+	l.add_theme_color_override("font_color", ls.font_color)
+	return l
+
+
+# Icone do kit dentro do painel do botao (nulo para botao sem icone); acompanha o rotulo ao apertar.
+func _novo_icone(painel: Panel, nome: String) -> TextureRect:
+	if nome == "":
+		return null
+	var icone := TextureRect.new()
+	var texturas := UiHelpers.kit().icone_texturas(nome)
+	icone.texture = texturas[0] if not texturas.is_empty() else null
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icone.focus_mode = Control.FOCUS_NONE
+	icone.stretch_mode = TextureRect.STRETCH_KEEP
+	var dados := UiHelpers.kit().icone(nome)
+	icone.size = Vector2(float(dados.get("largura", 0)), float(dados.get("altura", 0)))
+	painel.add_child(icone)
+	return icone
 
 
 func _input(event: InputEvent) -> void:
@@ -129,7 +171,7 @@ func tratar_evento(event: InputEvent) -> bool:
 	return false
 
 
-# Posiciona fundo, titulo e botoes a partir do tamanho visivel e da safe area (coordenadas logicas).
+# Posiciona fundo, placa, titulo e botoes a partir do tamanho visivel e da safe area (coordenadas logicas).
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho_layout = visible_size
 	_safe_layout = safe
@@ -140,25 +182,30 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s_right := visible_size.x - safe.end.x
 	var util := visible_size.y - s_top - s_bottom
 	var y0 := s_top + (util - altura) / 2.0
-	var x0 := s_left + (LARGURA - s_left - s_right - BOTAO_LARGURA) / 2.0
-	var y := y0 + TITULO_ALTURA + TITULO_ESPACO
-	for b in _todos():
-		if _visivel(b):
-			_rects[b] = Rect2(x0, y, BOTAO_LARGURA, BOTAO_ALTURA)
-			y += BOTAO_ALTURA + BOTAO_ESPACO
-		else:
+	var x0 := s_left + (LARGURA - s_left - s_right - PLACA_LARGURA) / 2.0
+	var xb := x0 + (PLACA_LARGURA - BOTAO_LARGURA) / 2.0
+	var y := y0 + PLACA_TOPO + TITULO_ALTURA + TITULO_ESPACO
+	var anterior := -1
+	for b in ORDEM:
+		if not _visivel(b):
 			_rects[b] = Rect2()
-	_conteudo = Rect2(x0, y0, BOTAO_LARGURA, altura)
+			continue
+		if anterior != -1:
+			y += _vao_antes(b)
+		var h := _altura_botao(b)
+		_rects[b] = Rect2(xb, y, BOTAO_LARGURA, h)
+		y += h
+		anterior = b
+	_conteudo = Rect2(x0, y0, PLACA_LARGURA, altura)
 	if _fundo == null:
 		return
-	var caixa := UiHelpers.rect_painel(_conteudo)
-	_painel.position = caixa.position
-	_painel.size = caixa.size
+	_painel.position = _conteudo.position
+	_painel.size = _conteudo.size
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, visible_size.y)
-	_titulo.position = Vector2(0.0, y0)
-	_titulo.size = Vector2(LARGURA, TITULO_ALTURA)
-	for b in _todos():
+	_titulo.position = Vector2(x0, y0 + PLACA_TOPO)
+	_titulo.size = Vector2(PLACA_LARGURA, TITULO_ALTURA)
+	for b in TODOS:
 		var r: Rect2 = _rects[b]
 		_paineis[b].position = r.position
 		_paineis[b].size = r.size
@@ -169,12 +216,12 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_atualizar_visual()
 
 
-# Retangulo do painel atras do bloco (conteudo + margens de `UiHelpers.rect_painel`).
+# Retangulo da placa atras do bloco (titulo + botoes).
 func rect_painel() -> Rect2:
 	return Rect2(_painel.position, _painel.size)
 
 
-# Retangulo do bloco de conteudo (titulo + botoes) do ultimo layout.
+# Retangulo da placa do ultimo layout (= `rect_painel`: a placa fecha no conteudo).
 func rect_conteudo() -> Rect2:
 	return _conteudo
 
@@ -223,7 +270,7 @@ func fechar() -> void:
 
 
 # f527 T6 (D5): Sair visivel so quando a regra do modo permite (a Stage injeta `regra.permite_sair_pela_pausa()`).
-# Reaplica o ultimo layout: com Sair o bloco cresce de 118 para 158 px e o conjunto fica centrado igual.
+# Reaplica o ultimo layout: com Sair a placa cresce e o conjunto fica centrado igual.
 func definir_permite_sair(valor: bool) -> void:
 	permite_sair = valor
 	# Sair oculto nao pode ficar com o foco (alcancavel com o overlay aberto)
@@ -236,7 +283,7 @@ func definir_permite_reiniciar(valor: bool) -> void:
 	_refazer_apos_visibilidade()
 
 
-# Foco que cairia num botao oculto volta a Continuar; o bloco refaz o layout (muda de altura) e o visual.
+# Foco que cairia num botao oculto volta a Continuar; a placa refaz o layout (muda de altura) e o visual.
 func _refazer_apos_visibilidade() -> void:
 	if not _visivel(_foco):
 		_foco = Botao.CONTINUAR
@@ -296,7 +343,7 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
 
 
 func _botao_em(pos: Vector2) -> int:
-	for b in _todos():
+	for b in TODOS:
 		if not _visivel(b):
 			continue
 		if (_rects[b] as Rect2).has_point(pos):
@@ -323,37 +370,78 @@ func _acionar(botao: int) -> void:
 func _atualizar_visual() -> void:
 	if _paineis.is_empty():
 		return
-	for b in _todos():
+	for b in TODOS:
 		var visivel: bool = _visivel(b)
 		_paineis[b].visible = visivel
 		_rotulos[b].visible = visivel
 		if not visivel:
 			_molduras[b].visible = false
 			continue
+		var peca: String = PECAS[b]
 		var estado := "apertado" if _pressionado == b else "normal"
-		_paineis[b].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
+		_paineis[b].add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(peca, estado))
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
-		UiHelpers.animar_pressao(_rotulos[b], estado)
+		UiHelpers.animar_pressao(_rotulos[b], estado, peca)
+		var icone: TextureRect = _icones[b]
+		if icone != null:
+			icone.visible = true
+			UiHelpers.animar_pressao(icone, estado, peca, _repouso_icone(b))
 
 
-# Altura do bloco (handoff 9.2, 2x), derivada dos botoes visiveis: 236 com 2, 316 com 3, 396 com 4
+# Posicao do icone em repouso dentro do painel do botao: margem a esquerda, centrado na vertical e com o mesmo
+# `rotulo_sobe` do rotulo.
+func _repouso_icone(b: int) -> Vector2:
+	var icone: TextureRect = _icones[b]
+	var r: Rect2 = _rects[b]
+	var sobe := float(UiHelpers.kit().rotulo_sobe(PECAS[b]))
+	return Vector2(ICONE_MARGEM, (r.size.y - icone.size.y) / 2.0 - sobe)
+
+
+# Altura da placa, derivada dos botoes visiveis: 396 com 4, 316 com 3, 236 com 2
 func _altura_bloco() -> float:
-	var n := float(_total_botoes())
-	return TITULO_ALTURA + TITULO_ESPACO + n * BOTAO_ALTURA + (n - 1.0) * BOTAO_ESPACO
+	var h := PLACA_TOPO + TITULO_ALTURA + TITULO_ESPACO + _base_placa()
+	var anterior := -1
+	for b in ORDEM:
+		if not _visivel(b):
+			continue
+		if anterior != -1:
+			h += _vao_antes(b)
+		h += _altura_botao(b)
+		anterior = b
+	return h
 
 
-# Botoes que recebem foco, toque e clique (Continuar e Opcoes sempre; Reiniciar e Sair conforme a regra do modo)
-func _total_botoes() -> int:
-	var n := 0
-	for b in _todos():
-		if _visivel(b):
-			n += 1
-	return n
+# Vao entre o botao anterior (visivel) e `b`: 28 antes do primeiro destrutivo, 16 entre os demais. Continuar e Opcoes
+# vem antes de qualquer destrutivo; o vao vale para o primeiro destrutivo visivel e se repete so em 16.
+func _vao_antes(b: int) -> float:
+	if _e_destrutivo(b) and not _destrutivo_antes(b):
+		return VAO_DESTRUTIVO
+	return BOTAO_ESPACO
 
 
-func _todos() -> Array[int]:
-	return TODOS
+func _e_destrutivo(b: int) -> bool:
+	return b == Botao.REINICIAR or b == Botao.SAIR
+
+
+# Ha botao destrutivo visivel acima de `b` na tela.
+func _destrutivo_antes(b: int) -> bool:
+	for outro in ORDEM:
+		if outro == b:
+			return false
+		if _e_destrutivo(outro) and _visivel(outro):
+			return true
+	return false
+
+
+# Margem abaixo do ultimo botao: 24 com os dois destrutivos; com algum oculto a placa encolhe 80 por botao oculto
+# (396, 316, 236), o que deixa 12 de margem.
+func _base_placa() -> float:
+	return PLACA_BASE if (permite_sair and permite_reiniciar) else PLACA_BASE_ENCOLHIDA
+
+
+func _altura_botao(b: int) -> float:
+	return CONTINUAR_ALTURA if b == Botao.CONTINUAR else BOTAO_ALTURA
 
 
 func _visivel(b: int) -> bool:
@@ -364,7 +452,8 @@ func _visivel(b: int) -> bool:
 	return b == Botao.CONTINUAR or b == Botao.OPCOES
 
 
-# Proximo botao visivel a partir do foco, em ciclo (`passo` 1 = ui_down, -1 = ui_up); nunca para num oculto
+# Proximo botao visivel a partir do foco, na ordem da tela e em ciclo (`passo` 1 = ui_down, -1 = ui_up); nunca para
+# num oculto
 func _foco_vizinho(passo: int) -> int:
 	var n := Botao.size()
 	var f := _foco

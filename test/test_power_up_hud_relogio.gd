@@ -148,7 +148,8 @@ func test_c699_rect_relogio_nas_medidas_do_handoff_nas_duas_alturas() -> void:
 	for altura in [640.0, 800.0]:
 		hud.aplicar_layout(Vector2(360.0, altura), Rect2(0.0, 0.0, 360.0, altura))
 		var r: Rect2 = hud.rect_relogio()
-		assert_eq(r.position, Vector2(276.0, 60.0), "C699: origem x 276, y 60 em 360x%d" % int(altura))
-		assert_eq(r.end, Vector2(356.0, 92.0), "C699: fim x 356, y 92 em 360x%d" % int(altura))
-		assert_false(r.intersects(hud.rect_segundos()), "C699: relogio nao cobre os segundos (x 132-164)")
-		assert_false(r.intersects(hud.rect_carga()), "C699: relogio nao cobre a carga (x 180-212)")
+		assert_eq(r.position, Vector2(8.0, 64.0), "C699: origem x 8, y 64 em 360x%d" % int(altura))
+		assert_eq(r.end, Vector2(88.0, 96.0), "C699: fim x 88, y 96 em 360x%d" % int(altura))
+		assert_false(r.intersects(hud.rect_pastilha()), "C699: relogio nao cobre a pastilha ativa (x 252-348)")
+		assert_false(r.intersects(hud.rect_pastilha_carga()), "C699: relogio nao cobre a pastilha da carga")
+		assert_false(r.intersects(hud.rect_segundos()), "C699: relogio nao cobre os segundos")

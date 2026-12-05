@@ -25,6 +25,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"modo-puro": ["modo"],
 	"modo-tempo": ["modo"],
 	"opcoes": ["opcoes"],
+	"ranking": ["ranking"],
 	"opcoes-persistencia": ["opcoes"],
 	"privacidade": ["opcoes"],
 	"tutorial-reabertura": ["opcoes"],
@@ -105,6 +106,7 @@ func _rects(vp: Vector2i) -> Dictionary:
 		"modo": stage.modo_botao.rect_botao(),
 		"opcoes": stage.opcoes_botao.rect_botao(),
 		"play": (stage.get_node("CanvasLayer/Play") as Control).get_global_rect(),
+		"ranking": stage.ranking_botao.rect_botao(),
 	}
 	_rects_por_viewport[vp] = rects
 	return rects
@@ -199,7 +201,7 @@ func _cliques_do_seletor() -> Array[Vector2i]:
 
 
 # Retangulos reais dos overlays no Stage 360x640 (720x1280 cai no mesmo espaco logico), no estado em que os roteiros os tocam:
-# Opcoes em modo B (sem slider de Sensibilidade), pausa do Classico (bloco de 4) e do Diario (sem Reiniciar, bloco de 3).
+# Opcoes em modo B (sem slider de Sensibilidade), pausa do Classico (placa de 4) e do Diario (sem Reiniciar, placa de 3).
 func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 	var modo_antes: int = Global.get_touch_mode()
 	Global.set_touch_mode(TouchMode.Modo.B, false)

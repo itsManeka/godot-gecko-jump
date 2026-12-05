@@ -77,19 +77,19 @@ func test_segundos_teto_do_restante_e_barra_proporcional_encolhe_pela_direita() 
 	_estado().coletar(FakeA.new())
 	_estado()._restante = 4.2
 	hud.atualizar()
-	assert_eq(hud.texto_segundos(), "5", "4,2 s mostra 5 (teto do restante)")
+	assert_eq(hud.texto_segundos(), "5s", "4,2 s mostra 5s (teto do restante)")
 	_estado()._restante = 4.0
 	hud.atualizar()
-	assert_eq(hud.texto_segundos(), "4", "4,0 s mostra 4 (inteiro exato nao sobe)")
+	assert_eq(hud.texto_segundos(), "4s", "4,0 s mostra 4s (inteiro exato nao sobe)")
 	_estado()._restante = DURACAO / 2.0
 	hud.atualizar()
 	assert_almost_eq(hud.rect_barra_cheia().size.x, 40.0, 0.001, "metade do tempo = 40 px de 80")
-	assert_eq(hud.rect_barra_cheia().position.x, 44.0, "barra comeca em x 44")
+	assert_eq(hud.rect_barra_cheia().position.x, 260.0, "barra comeca em x 260")
 	var direita_metade: float = hud.rect_barra_cheia().end.x
 	_estado()._restante = DURACAO / 4.0
 	hud.atualizar()
 	assert_almost_eq(hud.rect_barra_cheia().size.x, 20.0, 0.001, "um quarto do tempo = 20 px de 80")
-	assert_eq(hud.rect_barra_cheia().position.x, 44.0, "x esquerdo fixo: encolhe pela direita")
+	assert_eq(hud.rect_barra_cheia().position.x, 260.0, "x esquerdo fixo: encolhe pela direita")
 	assert_lt(hud.rect_barra_cheia().end.x, direita_metade, "a borda direita recua com o tempo")
 	assert_eq(hud.rect_barra().size, Vector2(80.0, 8.0), "area da barra segue 80x8")
 
@@ -117,7 +117,9 @@ func test_expirar_oculta_a_faixa_e_carga_so_aparece_com_carga() -> void:
 	_estado().coletar(FakeCarga.new())
 	hud.atualizar()
 	assert_true(hud.carga_visivel(), "com carga o '+' aparece")
-	assert_eq(hud.rect_carga(), Rect2(180.0, 60.0, 32.0, 32.0), "slot da carga em x 180-212")
+	assert_true(hud.pastilha_carga_visivel(), "com carga a pastilha da carga aparece")
+	assert_false(hud.pastilha_visivel(), "a carga nao acende a pastilha do temporizado")
+	assert_eq(hud.rect_carga(), Rect2(284.0, 140.0, 32.0, 32.0), "icone da carga centrado na pastilha da carga")
 	assert_false(hud.icone_visivel(), "a carga nao acende o icone do temporizado")
 	_estado().consumir_carga()
 	hud.atualizar()
@@ -137,26 +139,26 @@ func test_retangulos_iguais_em_640_e_800_e_seguem_o_topo_da_safe_area() -> void:
 		hud.rect_faixa(), hud.rect_icone(), hud.rect_barra(), hud.rect_segundos(), hud.rect_carga()
 	]
 	assert_eq(em_800, em_640, "mesma medida em 360x640 e 360x800")
-	assert_eq(em_640[0], Rect2(0.0, 60.0, 360.0, 32.0), "faixa x 0-360, y 60-92")
-	assert_eq(em_640[1], Rect2(4.0, 60.0, 32.0, 32.0), "icone x 4-36")
-	assert_eq(em_640[2], Rect2(44.0, 72.0, 80.0, 8.0), "barra x 44-124, y 72-80")
-	assert_eq(em_640[3], Rect2(132.0, 60.0, 32.0, 32.0), "segundos x 132-164")
-	assert_eq(em_640[4], Rect2(180.0, 60.0, 32.0, 32.0), "carga x 180-212")
-	# safe area com topo em 48: a faixa desce junto (y0 = s_top + 60)
+	assert_eq(em_640[0], Rect2(252.0, 64.0, 96.0, 60.0), "pastilha do yaml")
+	assert_eq(em_640[1], Rect2(258.0, 66.0, 32.0, 32.0), "icone do yaml")
+	assert_eq(em_640[2], Rect2(260.0, 104.0, 80.0, 8.0), "barra do yaml")
+	assert_eq(em_640[3], Rect2(292.0, 68.0, 48.0, 28.0), "segundos do yaml")
+	assert_eq(em_640[4], Rect2(284.0, 140.0, 32.0, 32.0), "carga centrada na segunda pastilha")
+	# safe area com topo em 48: tudo desce junto (y = yaml + s_top)
 	_stage.call("apply_layout", Vector2(360.0, 800.0), Rect2(0.0, 48.0, 360.0, 752.0))
-	assert_eq(hud.rect_faixa().position.y, 108.0, "y0 = s_top + 60")
-	assert_eq(hud.rect_icone().position.y, 108.0, "icone acompanha a safe area")
-	assert_eq(hud.rect_barra().position.y, 120.0, "barra acompanha a safe area")
+	assert_eq(hud.rect_faixa().position.y, 112.0, "pastilha y = 64 + s_top")
+	assert_eq(hud.rect_icone().position.y, 114.0, "icone acompanha a safe area")
+	assert_eq(hud.rect_barra().position.y, 152.0, "barra acompanha a safe area")
 
 
-# C828: moldura da barra de 2 px por fora dos 80x8; segundos e relogio nao passam de x=360 na fonte 32; desenhos em 32x32
-func test_c828_moldura_relogio_e_desenhos_contidos_em_2x() -> void:
+# C828: trilho 80x8 nas coordenadas do yaml; segundos e relogio nao passam de x=360 na fonte 32; desenhos em 32x32
+func test_c828_trilho_relogio_e_desenhos_contidos_em_2x() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_stage.call("apply_layout", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	var barra: Control = hud._barra
-	assert_eq(barra.size, Vector2(84.0, 12.0), "moldura de 2 px por fora de 80x8")
-	assert_eq(barra.position, Vector2(42.0, 70.0), "moldura comeca 2 px antes da barra")
+	var trilho: Control = hud._trilho
+	assert_eq(trilho.size, Vector2(80.0, 8.0), "trilho 80x8")
+	assert_eq(trilho.position, Vector2(260.0, 104.0), "trilho em (260, 104)")
 	assert_lte(hud.rect_segundos().end.x, 360.0, "segundos dentro de x=360")
 	assert_lte(hud.rect_relogio().end.x, 360.0, "relogio dentro de x=360")
 	var fonte: Font = UiHelpers.FONTE
@@ -204,18 +206,19 @@ func test_card_do_tutorial_aberto_oculta_a_faixa_e_ao_fechar_volta() -> void:
 	assert_true(hud.carga_visivel(), "card fechado: carga volta")
 
 
-# C562/C927: forma do icone distinta por tipo; nenhum comando do HUD usa cor de plataforma (barra so branco/preto)
+# C562/C927: forma por tipo distinta na fonte unica (plataforma e carga); o icone da pastilha ativa e o `relogio` do
+# kit (8 quadros) e nenhum comando de desenho do HUD usa cor de plataforma (a barra vem das pecas do kit)
 func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_estado().coletar(FakeA.new())
 	hud.atualizar()
-	var forma_a: Array = hud.comandos_icone().duplicate(true)
-	_estado().coletar(FakeB.new())
-	hud.atualizar()
-	var forma_b: Array = hud.comandos_icone().duplicate(true)
-	assert_gt(forma_a.size(), 1, "o icone tem desenho alem do fundo")
-	assert_ne(forma_a, forma_b, "dois tipos dao desenhos diferentes")
+	assert_eq(hud.total_quadros_icone(), 8, "o icone da pastilha ativa e o relogio do kit (8 quadros)")
+	assert_ne(
+		PowerUpHud.comandos_do_tipo(&"camaleao"),
+		PowerUpHud.comandos_do_tipo(&"segunda_chance"),
+		"tipos reais tem formas proprias"
+	)
 	assert_ne(
 		PowerUpHud.comandos_do_tipo(&"camaleao"),
 		PowerUpHud.comandos_do_tipo(&"desacelera"),
@@ -224,71 +227,65 @@ func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma
 	_estado().coletar(FakeCarga.new())
 	hud.atualizar()
 	var todos: Array = []
-	todos.append_array(hud.comandos_icone())
-	todos.append_array(hud.comandos_barra())
 	todos.append_array(hud.comandos_carga())
 	for nome in [&"camaleao", &"desacelera", &"segunda_chance"]:
 		todos.append_array(PowerUpHud.comandos_do_tipo(nome))
-	assert_gt(todos.size(), 6, "fixture: ha comandos de desenho para conferir")
+	assert_eq(todos.size(), 4, "fixture: carga + 3 tipos reais, 1 comando de textura cada")
 	var cores_plataforma: Array[Color] = []
 	for c in Enums.COLOR.values():
 		cores_plataforma.append(Enums.get_cor(c))
 	for comando in todos:
 		var cor: Color = comando["cor"]
 		assert_false(cores_plataforma.has(cor), "nunca a cor de uma plataforma: %s" % cor)
-	assert_eq(hud.comandos_barra().size(), 4, "barra: moldura, trilho, cheia e sombra")
 	assert_eq(hud.comandos_carga(), PowerUpHud.comandos_do_tipo(&"segunda_chance"), "a carga usa o comando de textura de segunda_chance")
 	assert_eq(hud.comandos_carga()[0]["forma"], &"textura", "a carga e um comando de textura")
 
 
-# C617 [mutacao]: comandos_barra() so muda quando a largura inteira (ceil, 0..80 px) muda; restantes com a mesma
-# largura inteira reusam o mesmo array (sem reconstruir a cada frame)
-func test_comandos_barra_so_reconstroi_quando_a_largura_inteira_muda() -> void:
+# C617 [mutacao]: o cheio so e redimensionado quando a largura inteira (ceil, 0..80 px) muda; restantes com a mesma
+# largura inteira nao refazem a barra a cada frame
+func test_barra_so_atualiza_quando_a_largura_inteira_muda() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_estado().coletar(FakeA.new())
 	_estado()._restante = 5.1
 	hud.atualizar()
-	var primeiro: Array = hud.comandos_barra()
+	var antes: int = hud.barra_atualizacoes
 	assert_almost_eq(hud.rect_barra_cheia().size.x, 40.8, 0.001, "fixture: 5,1 s = 40,8 px (ceil 41)")
+	assert_eq(hud.largura_cheio(), 41.0, "o cheio usa a largura inteira (41 px)")
 	_estado()._restante = 5.12
 	hud.atualizar()
-	assert_true(is_same(primeiro, hud.comandos_barra()), "mesma largura inteira (41 px): nao reconstroi")
+	assert_eq(hud.barra_atualizacoes, antes, "mesma largura inteira (41 px): nao refaz a barra")
 	_estado()._restante = 5.2
 	hud.atualizar()
-	assert_false(is_same(primeiro, hud.comandos_barra()), "largura inteira mudou (42 px): reconstroi")
-	assert_eq(hud.comandos_barra()[2]["rect"].size.x, 42.0, "a parte branca usa a largura inteira nova")
+	assert_eq(hud.barra_atualizacoes, antes + 1, "largura inteira mudou (42 px): refaz a barra")
+	assert_eq(hud.largura_cheio(), 42.0, "o cheio usa a largura inteira nova")
 
 
-# D1=a (direcao de arte 3.3): moldura, trilho vazio, parte cheia e sombra inferior, cada um com cor e rect proprios
-func test_barra_colorida_tem_moldura_trilho_cheia_e_sombra_com_metade_do_tempo() -> void:
+# A barra vem das pecas do kit (trilho e cheio), nao de cor inventada
+func test_barra_usa_as_pecas_trilho_e_cheio_do_kit() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
+	var kit: UiKit = UiKit.padrao()
 	_estado().coletar(FakeA.new())
 	_estado()._restante = DURACAO / 2.0
 	hud.atualizar()
-	var c: Array = hud.comandos_barra()
-	assert_eq(c.size(), 4, "4 comandos: moldura, trilho, cheia, sombra")
-	assert_eq(c[0]["rect"], Rect2(0.0, 0.0, 84.0, 12.0), "moldura 84x12")
-	assert_eq(c[0]["cor"], Color("#052018"), "moldura ink_contorno")
-	assert_eq(c[1]["rect"], Rect2(2.0, 2.0, 80.0, 8.0), "trilho 80x8")
-	assert_eq(c[1]["cor"], Color("#1f2738"), "trilho painel_escuro")
-	assert_eq(c[2]["rect"], Rect2(2.0, 2.0, 40.0, 8.0), "cheia 40x8 a partir de x=2")
-	assert_eq(c[2]["cor"], Color("#fffdf5"), "cheia branco_texto")
-	assert_eq(c[3]["rect"], Rect2(2.0, 8.0, 40.0, 2.0), "sombra 40x2 na base da cheia")
-	assert_eq(c[3]["cor"], Color("#d4e0e6"), "sombra ui_texto_sec")
+	var trilho: StyleBoxTexture = hud._trilho.get_theme_stylebox("panel") as StyleBoxTexture
+	var cheio: StyleBoxTexture = hud._cheio.get_theme_stylebox("panel") as StyleBoxTexture
+	assert_not_null(trilho, "o trilho desenha um StyleBoxTexture")
+	assert_not_null(cheio, "o cheio desenha um StyleBoxTexture")
+	assert_eq(trilho.texture, kit.textura_peca("trilho"), "o trilho e a peca `trilho` do kit")
+	assert_eq(cheio.texture, kit.textura_peca("cheio"), "o cheio e a peca `cheio` do kit")
+	assert_true(hud.barra_visivel(), "com power-up ativo o trilho aparece")
 
 
-func test_barra_colorida_com_restante_zero_mostra_so_moldura_e_trilho() -> void:
+func test_barra_com_restante_zero_mostra_so_o_trilho() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_estado().coletar(FakeA.new())
 	_estado()._restante = 0.0
 	hud.atualizar()
-	var c: Array = hud.comandos_barra()
-	assert_eq(c[1]["rect"], Rect2(2.0, 2.0, 80.0, 8.0), "trilho inteiro visivel")
-	assert_eq(c[2]["rect"].size.x, 0.0, "sem parte cheia visivel")
-	assert_eq(c[3]["rect"].size.x, 0.0, "sem sombra visivel")
+	assert_true(hud.barra_visivel(), "trilho inteiro visivel")
+	assert_eq(hud.largura_cheio(), 0.0, "sem cheio visivel")
 
 
 # C618: rect_barra_cheia() esvazia pela direita; extremos: restante cheio -> 80 px, restante 0 -> 0 px
@@ -299,8 +296,101 @@ func test_rect_barra_cheia_esvazia_pela_direita_nos_extremos() -> void:
 	_estado()._restante = DURACAO
 	hud.atualizar()
 	assert_eq(hud.rect_barra_cheia().size.x, 80.0, "restante cheio: 80 px")
-	assert_eq(hud.rect_barra_cheia().position.x, 44.0, "restante cheio: x esquerdo em 44")
+	assert_eq(hud.rect_barra_cheia().position.x, 260.0, "restante cheio: x esquerdo em 260")
 	_estado()._restante = 0.0
 	hud.atualizar()
 	assert_eq(hud.rect_barra_cheia().size.x, 0.0, "restante 0: 0 px")
-	assert_eq(hud.rect_barra_cheia().position.x, 44.0, "restante 0: x esquerdo fixo em 44 (esvazia pela direita)")
+	assert_eq(hud.rect_barra_cheia().position.x, 260.0, "restante 0: x esquerdo fixo em 260 (esvazia pela direita)")
+
+
+# C1616 [mutacao]: pastilha 96x60 em (252, 64+safe.y), icone 32x32 em (258, 66+safe.y), barra 80x8 em (260, 104+safe.y),
+# tudo dentro da safe area e fora da coluna do meio (x >= 240 em 360 de largura; a coluna do meio fica livre)
+func test_c1616_pastilha_icone_e_barra_nas_coordenadas_do_yaml_dentro_da_safe_area() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	var casos: Array = [
+		[Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0)],
+		[Vector2(360.0, 800.0), Rect2(0.0, 0.0, 360.0, 800.0)],
+		[Vector2(360.0, 800.0), Rect2(0.0, 48.0, 360.0, 752.0)],
+	]
+	for caso: Array in casos:
+		var safe: Rect2 = caso[1]
+		_stage.call("apply_layout", caso[0], safe)
+		var sy: float = safe.position.y
+		assert_eq(hud.rect_pastilha(), Rect2(252.0, 64.0 + sy, 96.0, 60.0), "pastilha 96x60 em (252, 64+%s)" % sy)
+		assert_eq(hud.rect_icone(), Rect2(258.0, 66.0 + sy, 32.0, 32.0), "icone 32x32 em (258, 66+%s)" % sy)
+		assert_eq(hud.rect_barra(), Rect2(260.0, 104.0 + sy, 80.0, 8.0), "barra 80x8 em (260, 104+%s)" % sy)
+		for r: Rect2 in [hud.rect_pastilha(), hud.rect_icone(), hud.rect_barra(), hud.rect_segundos()]:
+			assert_true(safe.encloses(r), "%s dentro da safe area %s" % [r, safe])
+			assert_gte(r.position.x, 240.0, "%s fora da coluna do meio" % r)
+		assert_true(hud.rect_pastilha().encloses(hud.rect_icone()), "icone dentro da pastilha")
+		assert_true(hud.rect_pastilha().encloses(hud.rect_barra()), "barra dentro da pastilha")
+		assert_true(hud.rect_pastilha().encloses(hud.rect_segundos()), "segundos dentro da pastilha")
+		assert_false(hud.rect_icone().intersects(hud.rect_segundos()), "icone e segundos nao se cobrem")
+	var trilho: Control = hud._trilho
+	assert_eq(trilho.position, hud.rect_barra().position, "o no do trilho esta na posicao da barra")
+
+
+# C1617 [mutacao]: barra `cheio` = fracao restante; 50% = 40 px, ancorada a esquerda (esvazia pela direita), 0% = 0 px
+func test_c1617_barra_cheio_e_a_fracao_restante_ancorada_a_esquerda() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	_stage.call("apply_layout", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_estado().coletar(FakeA.new())
+	for par: Array in [[1.0, 80.0], [0.5, 40.0], [0.25, 20.0], [0.0, 0.0]]:
+		_estado()._restante = DURACAO * float(par[0])
+		hud.atualizar()
+		assert_almost_eq(hud.rect_barra_cheia().size.x, float(par[1]), 0.001, "fracao %s = %s px" % [par[0], par[1]])
+		assert_eq(hud.largura_cheio(), float(par[1]), "o no do cheio tem %s px" % par[1])
+		assert_eq(hud.rect_barra_cheia().position.x, hud.rect_barra().position.x, "ancorada a esquerda")
+	_estado()._restante = DURACAO / 2.0
+	hud.atualizar()
+	assert_eq(hud.rect_barra_cheia().end.x, 300.0, "50%: o cheio termina no meio do trilho (260 + 40)")
+	assert_eq(hud.rect_barra_cheia().position.y, hud.rect_barra().position.y, "o cheio na altura do trilho")
+
+
+# C1618: o icone `relogio` anima trocando de quadro (8 quadros), sem alterar escala nem tamanho do no
+func test_c1618_icone_relogio_troca_de_quadro_sem_alterar_escala_nem_tamanho() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	_estado().coletar(FakeA.new())
+	hud.atualizar()
+	assert_eq(hud.total_quadros_icone(), 8, "o relogio tem 8 quadros")
+	var tamanho: Vector2 = hud.tamanho_icone()
+	var vistos: Array[int] = []
+	for i in 8:
+		hud.avancar_icone(PowerUpHud.QUADRO_S)
+		if not vistos.has(hud.quadro_icone()):
+			vistos.append(hud.quadro_icone())
+		assert_eq(hud.escala_icone(), Vector2.ONE, "escala do no inalterada no passo %d" % i)
+		assert_eq(hud.tamanho_icone(), tamanho, "tamanho do no inalterado no passo %d" % i)
+	assert_eq(vistos.size(), 8, "os 8 quadros aparecem em 1 ciclo: %s" % [vistos])
+	assert_eq(tamanho, Vector2(32.0, 32.0), "no do icone 32x32")
+
+
+# C1619: carga guardada (2a pastilha empilhada) e relogio m:ss nao colidem com a pastilha ativa; card aberto esconde tudo
+func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_card_aberto_esconde_a_faixa() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	_stage.call("apply_layout", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	var ativa: Rect2 = hud.rect_pastilha()
+	var carga: Rect2 = hud.rect_pastilha_carga()
+	var relogio: Rect2 = hud.rect_relogio()
+	assert_false(ativa.intersects(carga), "pastilha da carga nao cobre a ativa")
+	assert_false(ativa.intersects(relogio), "relogio m:ss nao cobre a pastilha ativa")
+	assert_false(carga.intersects(relogio), "relogio m:ss nao cobre a pastilha da carga")
+	assert_gte(carga.position.y, ativa.end.y, "a carga fica abaixo da pastilha ativa")
+	assert_eq(carga.position.x, ativa.position.x, "mesma coluna da direita")
+	assert_true(hud.rect_pastilha_carga().encloses(hud.rect_carga()), "icone da carga dentro da sua pastilha")
+	_stage.call("_on_Play_button_down")
+	_estado().coletar(FakeA.new())
+	_estado().coletar(FakeCarga.new())
+	hud.atualizar()
+	assert_true(hud.pastilha_visivel(), "fixture: pastilha ativa visivel")
+	assert_true(hud.pastilha_carga_visivel(), "fixture: pastilha da carga visivel")
+	var card: TutorialCard = _stage.get("tutorial_card") as TutorialCard
+	card.abrir(TutorialCard.Variante.TECLADO)
+	hud.atualizar()
+	assert_false(hud.pastilha_visivel(), "card aberto: pastilha ativa oculta")
+	assert_false(hud.pastilha_carga_visivel(), "card aberto: pastilha da carga oculta")
+	assert_false(hud.barra_visivel(), "card aberto: barra oculta")

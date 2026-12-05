@@ -197,18 +197,18 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 
 	var pausa: PauseOverlay = add_child_autofree(PauseOverlay.new())
 	pausa.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
-	for par in [["> Continuar", pausa.rect_continuar()], ["> Opcoes", pausa.rect_opcoes()]]:
-		var l := UiHelpers.FONTE.get_string_size(par[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+	for par in [["> Continuar", pausa.rect_continuar(), PauseOverlay.TAMANHO_CONTINUAR], ["> Opcoes", pausa.rect_opcoes(), UiHelpers.TAMANHO_TEXTO]]:
+		var l := UiHelpers.FONTE.get_string_size(par[0], HORIZONTAL_ALIGNMENT_LEFT, -1, par[2]).x
 		assert_lte(l, (par[1] as Rect2).size.x, "'%s' cabe no botao da pausa" % par[0])
 	# f527 T6 (D5): o terceiro botao do Zen no mesmo estilo dos atuais e o rotulo cabe nele
 	pausa.definir_permite_sair(true)
-	assert_eq(pausa.rect_sair().size, Vector2(224.0, 64.0), "Sair no estilo 224x64 dos botoes atuais")
+	assert_eq(pausa.rect_sair().size, Vector2(248.0, 52.0), "Sair no estilo 248x52 dos botoes atuais")
 	assert_eq(pausa.rect_sair().size, pausa.rect_opcoes().size, "Sair do mesmo tamanho que Opcoes")
 	var l_sair := UiHelpers.FONTE.get_string_size("> Sair", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
 	assert_lte(l_sair, pausa.rect_sair().size.x, "'> Sair' cabe no botao da pausa")
-	# f665 T2: o quarto botao (Reiniciar) no mesmo estilo 224x64 e o rotulo cabe nele
+	# f665 T2: o quarto botao (Reiniciar) no mesmo estilo 248x52 e o rotulo cabe nele
 	pausa.definir_permite_reiniciar(true)
-	assert_eq(pausa.rect_reiniciar().size, Vector2(224.0, 64.0), "Reiniciar no estilo 224x64 dos botoes atuais")
+	assert_eq(pausa.rect_reiniciar().size, Vector2(248.0, 52.0), "Reiniciar no estilo 248x52 dos botoes atuais")
 	var l_reiniciar := UiHelpers.FONTE.get_string_size("> Reiniciar", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
 	assert_lte(l_reiniciar, pausa.rect_reiniciar().size.x, "'> Reiniciar' cabe no botao da pausa")
 
@@ -239,7 +239,8 @@ func test_c516_rotulo_do_toque_de_cada_nome_cabe_no_botao_e_na_tela() -> void:
 		assert_lte(largura, LARGURA_TELA, "'> Toque: %s' cabe nos 360 px da tela" % nome)
 
 
-# C1517 [mutacao]: rotulos medidos na Jersey (27 px) cabem nos 224 px dos botoes da pausa e das Opcoes.
+# C1517 [mutacao]: rotulos medidos na Jersey (27 px; Continuar no cta a 54 px) cabem nos 248 px dos botoes da pausa e nos
+# 224 px dos das Opcoes.
 func test_c1517_rotulos_medidos_de_botao_cabem_em_224_px() -> void:
 	var pausa: PauseOverlay = add_child_autofree(PauseOverlay.new())
 	pausa.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
@@ -247,13 +248,18 @@ func test_c1517_rotulos_medidos_de_botao_cabem_em_224_px() -> void:
 	pausa.definir_permite_reiniciar(true)
 	var opcoes: OptionsScreen = add_child_autofree(OptionsScreen.new())
 	opcoes.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
-	var casos: Array = [["> Reiniciar", pausa.rect_reiniciar()], ["> Continuar", pausa.rect_continuar()], ["> Sair", pausa.rect_sair()], ["> Ver tutorial", opcoes.rect_ver_tutorial()]]
+	var casos: Array = [
+		["> Reiniciar", pausa.rect_reiniciar(), UiHelpers.TAMANHO_TEXTO, 248.0],
+		["> Continuar", pausa.rect_continuar(), PauseOverlay.TAMANHO_CONTINUAR, 248.0],
+		["> Sair", pausa.rect_sair(), UiHelpers.TAMANHO_TEXTO, 248.0],
+		["> Ver tutorial", opcoes.rect_ver_tutorial(), UiHelpers.TAMANHO_TEXTO, 224.0]
+	]
 	for nome in TouchMode.NOMES:
-		casos.append(["> Toque: %s" % nome, opcoes.rect_toque()])
+		casos.append(["> Toque: %s" % nome, opcoes.rect_toque(), UiHelpers.TAMANHO_TEXTO, 224.0])
 	for caso in casos:
-		var largura := UiHelpers.FONTE.get_string_size(caso[0], HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
-		assert_eq((caso[1] as Rect2).size.x, 224.0, "'%s': o botao tem 224 px" % caso[0])
-		assert_lte(largura, 224.0, "'%s' mede %s px na Jersey e cabe em 224 px" % [caso[0], str(largura)])
+		var largura := UiHelpers.FONTE.get_string_size(caso[0], HORIZONTAL_ALIGNMENT_LEFT, -1, caso[2]).x
+		assert_eq((caso[1] as Rect2).size.x, caso[3], "'%s': o botao tem %s px" % [caso[0], str(caso[3])])
+		assert_lte(largura, caso[3], "'%s' mede %s px na Jersey e cabe em %s px" % [caso[0], str(largura), str(caso[3])])
 
 
 # T2 corr1: o Play da Stage usa o papel TAMANHO_BOTAO da escala.

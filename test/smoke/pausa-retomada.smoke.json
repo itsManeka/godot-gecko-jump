@@ -25,7 +25,7 @@
     { "click": [32, 32] },
     { "wait": 300 },
     { "shots": 2, "every": 300, "name": "pausa-botao", "still": true },
-    { "click": [180, 246] },
+    { "click": [180, 242] },
     { "wait": 300 },
     { "expect": { "state": "playing", "score": { "gte": 1 } }, "timeout_ms": 2000 },
     { "shots": 2, "every": 150, "name": "continuar-botao" },

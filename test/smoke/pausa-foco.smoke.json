@@ -17,7 +17,7 @@
     { "hidden": false },
     { "wait": 300 },
     { "shots": 3, "every": 300, "name": "foco-volta-segue-pausado", "still": true },
-    { "click": [180, 246] },
+    { "click": [180, 242] },
     { "wait": 150 },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 4, "every": 150, "name": "continuar-apos-hidden", "moving": true },
@@ -28,7 +28,7 @@
     { "blur": false },
     { "wait": 300 },
     { "shots": 3, "every": 300, "name": "blur-volta-segue-pausado", "still": true },
-    { "click": [180, 246] },
+    { "click": [180, 242] },
     { "wait": 150 },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 4, "every": 150, "name": "continuar-apos-blur", "moving": true }
