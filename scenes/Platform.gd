@@ -42,6 +42,12 @@ var _desmoronando := false
 var _atraso_total := 0.0
 var _tempo_restante := 0.0
 var _modificadores: Array = []
+# Largura exibida (px logicos), fatias [ponta_L, miolo, ponta_R], quadro 0 do idle da cor atual e topo do desenho nele
+var _largura := LARGURA_PREFAB
+var _fatias: Array[Control] = []
+var _miolo: Control = null
+var _quadro: AtlasTexture = null
+var _topo_desenho := 0
 var _snapshot: DifficultySnapshot = null
 # Invisivel por piscar: a colisao fica desligada. _pisca_pendente = reaparecer adiado porque o gecko (mesma cor)
 # ainda sobrepoe o corpo; a colisao liga no frame em que ele sai.
@@ -56,10 +62,23 @@ const ICONE_FOLGA := 4.0
 # Desvio horizontal (px/s, negativo = esquerda) somado a `speed` pelo modificador de movimento; 0 = sem efeito
 var desvio_vx: float = 0.0
 
-# Referencias aos nós filhos. Canais visuais, um dono cada: textura de `corpo` = cor (_aplicar_cor/aviso),
+# Desenho em 3 fatias por codigo (ponta_L, miolo, ponta_R) do quadro 128 da familia da cor. O quadro tem folga de 16 px
+# de cada lado da peca de 96: as pontas vem das colunas 0..36 e 92..128 (20 px do corpo + a folga, que passa para fora
+# da borda), o miolo repete 1:1 as colunas 36..92.
+const QUADRO_PX := 128.0
+const PONTA_PX := 20.0
+const FOLGA_PX := 16.0
+const COL_MIOLO := 36.0
+const COL_MIOLO_FIM := 92.0
+const COL_PONTA_DIR := 92.0
+# Topo do desenho (espaco da Platform): alinha a superficie da peca ao topo da colisao
+const TOPO_ALVO_Y := -16.0
+# Largura nominal do prefab (colisao e visual)
+const LARGURA_PREFAB := 120.0
+
+# Referencias aos nós filhos. Canais visuais, um dono cada: textura das fatias = cor (_aplicar_cor/aviso),
 # Visual.modulate.a = pulso do aviso da cicladora, Platform.modulate.a = piscante, Visual.position.x = tremor.
 @onready var visual: Node2D = $Visual
-@onready var corpo: NinePatchRect = $Visual/Corpo
 @onready var overlay: NinePatchRect = $Visual/OverlayRachadura
 @onready var shape = $CollisionShape2D
 # f562 T5: cue da rachadura (sem tipo: o teste troca por um espiao)
@@ -70,6 +89,7 @@ func _ready():
 	# Movimento livre (MOTION_MODE_FLOATING), sem logica de chao: a plataforma so desliza no eixo X
 	motion_mode = MOTION_MODE_FLOATING
 	Global.add_platform(self)
+	_criar_fatias()
 	_aplicar_textura(color)
 	# Os nos filhos so existem aqui: o ao_criar dos modificadores (ex.: set_largura) roda neste ponto
 	for modificador in _modificadores:
@@ -98,10 +118,10 @@ func definir_power_up(tipo: StringName) -> void:
 	icone_power_up = icone
 	add_child(icone)
 
-# Topo real do NinePatchRect no espaco da Platform (inclui o offset vertical que alinha a superficie da peca ao topo da
-# colisao: hoje -16). O Visual nao tem scale.
+# Topo real do desenho (1a linha de pixels do quadro) no espaco da Platform (a superficie da peca alinha ao topo da
+# colisao: -16). O Visual nao tem scale.
 func topo_visual() -> float:
-	return visual.position.y + corpo.position.y
+	return visual.position.y + _fatias[0].position.y + _topo_desenho
 
 # Icone centrado no x da plataforma, com a base ICONE_FOLGA px acima do topo do visual
 func _posicionar_icone() -> void:
@@ -141,9 +161,9 @@ func set_largura(largura: float) -> void:
 	var forma: RectangleShape2D = (shape.shape as RectangleShape2D).duplicate()
 	forma.size.x = largura
 	shape.shape = forma
-	# O NinePatchRect (pontas 20/20, miolo TILE) cobre a largura pedida em px logicos, sem scale; fica centrado em x
-	corpo.size.x = largura
-	corpo.position.x = -largura / 2.0
+	# As 3 fatias cobrem a largura pedida em px logicos, sem scale; ficam centradas em x
+	_largura = largura
+	_atualizar_fatias()
 	# O overlay de rachadura acompanha a largura do corpo
 	overlay.size.x = largura
 	overlay.position.x = -largura / 2.0
@@ -195,7 +215,7 @@ func _emitir_pedacos() -> void:
 		return
 	if rng_pedacos == null:
 		rng_pedacos = RandomNumberGenerator.new()
-	PlatformPedacos.emitir(pai, global_position, corpo.size.x, color, rng_pedacos)
+	PlatformPedacos.emitir(pai, global_position, _largura, color, rng_pedacos)
 
 # Processa o movimento da plataforma
 func _physics_process(delta):
@@ -285,9 +305,85 @@ func _aplicar_cor(nova: int) -> void:
 	visual.modulate = Color.WHITE
 	player_color_changed(Global.cor_gecko)
 
-# A cor da plataforma e a textura do corpo (peca propria por cor), nunca o modulate
+# A cor da plataforma e a familia da esteira (quadro 0 do idle nas fatias), nunca o modulate
 func _aplicar_textura(cor: int) -> void:
-	corpo.texture = PlatformVisuais.textura(cor)
+	var sf := PlatformVisuais.frames(cor)
+	if sf == null:
+		return
+	_quadro = sf.get_frame_texture(&"idle", 0) as AtlasTexture
+	_topo_desenho = PlatformVisuais.topo_desenho(cor)
+	_atualizar_fatias()
+
+
+# Cria as 3 fatias (Controls inertes: o jogo e de toque, nada captura mouse nem foco) abaixo do overlay
+func _criar_fatias() -> void:
+	var ponta_esq := _nova_textura_rect("PontaEsq")
+	_miolo = Control.new()
+	_miolo.name = "Miolo"
+	_miolo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_miolo.focus_mode = Control.FOCUS_NONE
+	# O miolo repete a regiao de origem em escala 1:1; a ultima repeticao e recortada pelo proprio Control
+	_miolo.clip_contents = true
+	var ponta_dir := _nova_textura_rect("PontaDir")
+	_fatias = [ponta_esq, _miolo, ponta_dir]
+	for i in _fatias.size():
+		visual.add_child(_fatias[i])
+		visual.move_child(_fatias[i], i)
+	_atualizar_fatias()
+
+
+# TextureRect inerte com um AtlasTexture proprio (o recorte muda por quadro e por largura)
+func _nova_textura_rect(nome: String) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.name = nome
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.focus_mode = Control.FOCUS_NONE
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	var recorte := AtlasTexture.new()
+	recorte.filter_clip = true
+	rect.texture = recorte
+	return rect
+
+
+# Geometria (largura) e recorte (quadro da cor) das fatias. O corpo (ponta 20 + miolo + ponta 20) soma _largura; as
+# pontas passam FOLGA_PX para fora da borda do corpo (a folga do quadro e usada pelo break)
+func _atualizar_fatias() -> void:
+	if _fatias.is_empty():
+		return
+	var miolo_w := maxf(_largura - 2.0 * PONTA_PX, 0.0)
+	var esq := -_largura / 2.0
+	var y := TOPO_ALVO_Y - float(_topo_desenho)
+	_posicionar_textura(_fatias[0] as TextureRect, Vector2(esq - FOLGA_PX, y), COL_MIOLO, 0.0)
+	_miolo.position = Vector2(esq + PONTA_PX, y)
+	_miolo.size = Vector2(miolo_w, QUADRO_PX)
+	_ajustar_repeticoes(miolo_w)
+	_posicionar_textura(_fatias[2] as TextureRect, Vector2(-esq - PONTA_PX, y), QUADRO_PX - COL_PONTA_DIR, COL_PONTA_DIR)
+
+
+# Repeticoes 1:1 do miolo (56 px de origem cada) ate cobrir miolo_w; sobra e recortada pelo Control
+func _ajustar_repeticoes(miolo_w: float) -> void:
+	var largura_rep := COL_MIOLO_FIM - COL_MIOLO
+	var quantas := int(ceilf(miolo_w / largura_rep))
+	while _miolo.get_child_count() > quantas:
+		var sobra := _miolo.get_child(_miolo.get_child_count() - 1)
+		_miolo.remove_child(sobra)
+		sobra.queue_free()
+	while _miolo.get_child_count() < quantas:
+		_miolo.add_child(_nova_textura_rect("Repeticao%d" % _miolo.get_child_count()))
+	for i in quantas:
+		_posicionar_textura(_miolo.get_child(i) as TextureRect, Vector2(i * largura_rep, 0.0), largura_rep, COL_MIOLO)
+
+
+# Posiciona o TextureRect e recorta o quadro da cor: `largura_origem` colunas a partir de `coluna`, exibidas 1:1
+func _posicionar_textura(rect: TextureRect, posicao: Vector2, largura_origem: float, coluna: float) -> void:
+	rect.position = posicao
+	rect.size = Vector2(largura_origem, QUADRO_PX)
+	if _quadro == null:
+		return
+	var recorte := rect.texture as AtlasTexture
+	recorte.atlas = _quadro.atlas
+	recorte.region = Rect2(_quadro.region.position + Vector2(coluna, 0.0), Vector2(largura_origem, QUADRO_PX))
 
 # Verdadeiro se a cor `nova` tornaria a plataforma solida para o gecko que ainda sobrepoe o corpo dela
 func _gecko_prenderia(nova: int) -> bool:

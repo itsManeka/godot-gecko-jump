@@ -2,15 +2,8 @@ extends RefCounted
 
 class_name PlatformVisuais
 
-# Fonte unica das texturas das plataformas (peca 96x40 9-sliceavel por cor; a cor e a textura, nao o modulate).
-# Sem cena: so o mapa Enums.COLOR -> Texture2D, as rachaduras (overlay 96x40 por estagio) e o atlas de pedacos.
-const TEXTURAS := {
-	Enums.COLOR.AMARELO: preload("res://assets/plataforma-amarelo.png"),
-	Enums.COLOR.VERDE: preload("res://assets/plataforma-verde.png"),
-	Enums.COLOR.AZUL: preload("res://assets/plataforma-azul.png"),
-	Enums.COLOR.VERMELHO: preload("res://assets/plataforma-vermelho.png"),
-}
-
+# Fonte unica das texturas das plataformas (familia da esteira por cor; a cor e a textura, nao o modulate).
+# Sem cena: o mapa Enums.COLOR -> familia/SpriteFrames, as rachaduras (overlay 96x40 por estagio) e o atlas de pedacos.
 # Estagio de rachadura (1..3) -> overlay transparente; estagio 0 = sem textura
 const RACHADURAS := {
 	1: preload("res://assets/plataforma-rachadura-1.png"),
@@ -71,9 +64,18 @@ static func limpar_cache() -> void:
 	cargas_por_familia = {}
 
 
-# Textura da cor pedida (cor fora do enum cai no amarelo, a cor inicial)
-static func textura(cor: int) -> Texture2D:
-	return TEXTURAS.get(cor, TEXTURAS[Enums.COLOR.AMARELO])
+# Linha do 1o pixel do desenho no quadro 128 do idle (medida no PNG de cada familia; o teste confere). A Platform
+# posiciona as fatias para esse topo cair em y = -16. Cor fora do enum = a do amarelo (mel).
+const TOPO_DESENHO := {
+	Enums.COLOR.VERDE: 33,
+	Enums.COLOR.AMARELO: 32,
+	Enums.COLOR.AZUL: 34,
+	Enums.COLOR.VERMELHO: 29,
+}
+
+
+static func topo_desenho(cor: int) -> int:
+	return TOPO_DESENHO.get(cor, TOPO_DESENHO[Enums.COLOR.AMARELO])
 
 
 # Overlay do estagio de rachadura (fora de 1..3 = null: sem rachadura)

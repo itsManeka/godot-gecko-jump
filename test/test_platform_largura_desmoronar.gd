@@ -4,14 +4,21 @@ const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 const LARGURA_PREFAB := 118.948
 const LARGURA_AREA := 120.594
 const GERADOR_CENA := "res://scenes/RunningPlatforms.tscn"
-# Retangulo visual nominal da plataforma: peca 96x40 (NinePatchRect, prefab com 120 de largura), sem scale
-const VISUAL_W := 120.0
-const VISUAL_H := 40.0
-# Folga vertical maxima do notifier alem do visual: cobre o offset de alinhamento sem atrasar a saida da tela
-const NOTIFIER_FOLGA_MAX_Y := 16.0
-# Pontas 20/20 e altura da peca; a superficie (linha y=6 da peca) fica a 4 px abaixo do centro nominal: corpo.position.y = -20 + 4
-const MARGEM := 20
-const CORPO_Y := -16.0
+# Desenho em 3 fatias do quadro 128 (ponta_L 20, miolo, ponta_R 20), sem scale; o topo do desenho fica em -16 (a colisao nao mudou)
+const QUADRO := 128.0
+const PONTA := 20.0
+# Folga do quadro 128 que as pontas desenham para fora da borda do corpo
+const FOLGA := 16.0
+const TOPO_HEAD := -16.0
+# Folga maxima do notifier alem do quadro 128: nao atrasa o screen_exited (e o queue_free) da plataforma
+const NOTIFIER_FOLGA_MAX := 16.0
+# Colunas do quadro 128: miolo 36..92 (valores da ilhota + folga de 16 px); pontas fora dele
+const COL_MIOLO_INI := 36.0
+const COL_MIOLO_FIM := 92.0
+# Colisao do HEAD (Platform.tscn): altura e centro do shape
+const ALTURA_COLISAO := 21.72524
+const CENTRO_COLISAO := Vector2(0.21022, 0.8409)
+const NOMES_FATIAS: Array[String] = ["PontaEsq", "Miolo", "PontaDir"]
 
 
 class _FakeEstreita extends PlatformModifier:
@@ -21,6 +28,28 @@ class _FakeEstreita extends PlatformModifier:
 
 func _nova() -> Platform:
 	return add_child_autofree(load(PLATAFORMA_CENA).instantiate())
+
+
+func _nova_cor(cor: Enums.COLOR) -> Platform:
+	var p: Platform = load(PLATAFORMA_CENA).instantiate()
+	p.set_color(cor)
+	add_child_autofree(p)
+	return p
+
+
+# [ponta_L, miolo, ponta_R] da esquerda para a direita
+func _fatias(p: Platform) -> Array[Control]:
+	var fatias: Array[Control] = []
+	for nome in NOMES_FATIAS:
+		fatias.append(p.get_node("Visual/%s" % nome))
+	return fatias
+
+
+# Regiao de origem da fatia no quadro 0 do idle da cor (colunas relativas ao quadro)
+func _colunas(fatia: TextureRect, cor: Enums.COLOR) -> Vector2:
+	var quadro := PlatformVisuais.frames(cor).get_frame_texture(&"idle", 0) as AtlasTexture
+	var regiao := (fatia.texture as AtlasTexture).region
+	return Vector2(regiao.position.x - quadro.region.position.x, regiao.end.x - quadro.region.position.x)
 
 
 func test_instancias_tem_largura_propria_e_o_prefab_nao_muda() -> void:
@@ -50,20 +79,56 @@ func test_set_largura_mantem_centro_area_e_sem_scale() -> void:
 	assert_eq(p.shape.shape.size.x, 44.0, "colisao com 44")
 
 
-# Colisao, AreaCheck e NinePatchRect (largura, altura, margens, TILE, sem scale) para uma largura pedida
+# Retangulo realmente desenhado (da ponta_L, com a folga, ate a ponta_R, com a folga), no espaco da Platform
+func _desenhado(p: Platform) -> Rect2:
+	var f := _fatias(p)
+	return Rect2(f[0].position.x, f[0].position.y, f[2].position.x + f[2].size.x - f[0].position.x, QUADRO)
+
+
+# Soma do corpo = parte da ponta_L dentro da borda (20) + miolo + parte da ponta_R dentro da borda (20); a folga passa para fora
+func _soma_corpo(f: Array[Control]) -> float:
+	return (f[0].size.x - FOLGA) + f[1].size.x + (f[2].size.x - FOLGA)
+
+
+# Composicao do corpo: 20 + miolo + 20 sem lacuna, pontas com a folga (colunas 0..36 e 92..128, 16 px para fora), miolo
+# repetido 1:1 a partir das colunas 36..92 e recortado na ultima repeticao
+func _afirmar_corpo(p: Platform, largura: float) -> void:
+	var f := _fatias(p)
+	var ponta_e := f[0] as TextureRect
+	var ponta_d := f[2] as TextureRect
+	var miolo := f[1]
+	assert_eq(ponta_e.size.x - FOLGA, PONTA, "ponta esquerda mostra 20 px no corpo com %s" % largura)
+	assert_eq(ponta_d.size.x - FOLGA, PONTA, "ponta direita mostra 20 px no corpo com %s" % largura)
+	assert_eq(miolo.size.x, largura - 2.0 * PONTA, "miolo cobre os px restantes com %s" % largura)
+	assert_eq(_soma_corpo(f), largura, "soma do corpo = %s" % largura)
+	assert_eq(ponta_e.position.x + FOLGA, -largura / 2.0, "corpo comeca em -largura/2 com %s" % largura)
+	assert_eq(miolo.position.x, ponta_e.position.x + ponta_e.size.x, "miolo cola na ponta_L (sem lacuna nem sobreposicao) com %s" % largura)
+	assert_eq(ponta_d.position.x, miolo.position.x + miolo.size.x, "ponta_R cola no miolo (sem lacuna nem sobreposicao) com %s" % largura)
+	assert_eq(ponta_d.position.x + PONTA, largura / 2.0, "corpo termina em +largura/2 com %s" % largura)
+	assert_eq(_colunas(ponta_e, Enums.COLOR.AMARELO), Vector2(0.0, COL_MIOLO_INI), "ponta_L = colunas 0..36 (folga incluida) com %s" % largura)
+	assert_eq(_colunas(ponta_d, Enums.COLOR.AMARELO), Vector2(COL_MIOLO_FIM, QUADRO), "ponta_R = colunas 92..128 (folga incluida) com %s" % largura)
+	assert_true(miolo.clip_contents, "miolo recorta a ultima repeticao com %s" % largura)
+	var repeticoes := miolo.get_child_count()
+	var largura_rep := COL_MIOLO_FIM - COL_MIOLO_INI
+	assert_eq(repeticoes, int(ceilf(miolo.size.x / largura_rep)), "repeticoes do miolo cobrem %s sem sobra" % miolo.size.x)
+	for i in repeticoes:
+		var rep := miolo.get_child(i) as TextureRect
+		var colunas := _colunas(rep, Enums.COLOR.AMARELO)
+		assert_eq(colunas, Vector2(COL_MIOLO_INI, COL_MIOLO_FIM), "repeticao %d com a origem nas colunas 36..92 (%s)" % [i, largura])
+		assert_eq(rep.size.x, colunas.y - colunas.x, "repeticao %d em escala 1:1 (px exibidos = px da origem) com %s" % [i, largura])
+		assert_eq(rep.position.x, i * largura_rep, "repeticao %d sem lacuna nem sobreposicao com %s" % [i, largura])
+		assert_eq(rep.scale, Vector2.ONE, "repeticao %d sem scale com %s" % [i, largura])
+
+
+# Colisao, AreaCheck e as 3 fatias (larguras, contiguidade, origem do recorte, sem scale) para uma largura pedida
 func _afirmar_largura(largura: float) -> void:
 	var p := _nova()
 	p.set_largura(largura)
 	assert_eq(p.shape.shape.size.x, largura, "colisao com %s" % largura)
 	var area: RectangleShape2D = p.get_node("AreaCheck/CollisionPolygon2D").shape
 	assert_almost_eq(area.size.x, LARGURA_AREA, 0.001, "AreaCheck segue 120,594 com %s" % largura)
-	var corpo: NinePatchRect = p.get_node("Visual/Corpo")
-	assert_eq(corpo.size, Vector2(largura, 40.0), "NinePatchRect %sx40" % largura)
-	assert_eq(corpo.position.x, -largura / 2.0, "NinePatchRect centrado em x com %s" % largura)
-	assert_eq(corpo.patch_margin_left, MARGEM, "margem esquerda 20 com %s" % largura)
-	assert_eq(corpo.patch_margin_right, MARGEM, "margem direita 20 com %s" % largura)
-	assert_eq(corpo.axis_stretch_horizontal, NinePatchRect.AXIS_STRETCH_MODE_TILE, "miolo TILE com %s" % largura)
-	assert_eq(p.scale, Vector2.ONE, "corpo sem scale apos set_largura(%s) (ADR 0009)" % largura)
+	_afirmar_corpo(p, largura)
+	assert_eq(p.scale, Vector2.ONE, "plataforma sem scale apos set_largura(%s) (ADR 0009)" % largura)
 	assert_eq(p.get_node("Visual").scale, Vector2.ONE, "Visual sem scale com %s" % largura)
 
 
@@ -93,37 +158,129 @@ func test_set_largura_44_piso_e_instancias_nao_compartilham_o_shape() -> void:
 	var b := _nova()
 	a.set_largura(44.0)
 	b.set_largura(60.0)
-	assert_eq(a.get_node("Visual/Corpo").size.x, 44.0, "NinePatchRect da A com 44")
+	var fa := _fatias(a)
+	var fb := _fatias(b)
+	assert_eq(_soma_corpo(fa), 44.0, "corpo da A soma 44")
 	assert_eq(a.shape.shape.size.x, 44.0, "colisao da A com 44")
-	assert_eq(b.get_node("Visual/Corpo").size.x, 60.0, "NinePatchRect da B com 60")
+	assert_eq(_soma_corpo(fb), 60.0, "corpo da B soma 60")
 	assert_eq(b.shape.shape.size.x, 60.0, "colisao da B com 60")
 	assert_ne(a.shape.shape, b.shape.shape, "RectangleShape2D duplicado por instancia")
 
 
-# C874 [mutacao]: prefab sem set_largura tem visual 120x40, centrado, com a superficie alinhada ao topo da colisao
-func test_prefab_sem_set_largura_tem_visual_120x40_centrado() -> void:
+# C874 [mutacao]: prefab sem set_largura tem visual de 120 de largura (3 fatias), centrado, com o topo do desenho em -16
+func test_prefab_sem_set_largura_tem_visual_120_centrado() -> void:
 	var p := _nova()
-	var corpo: NinePatchRect = p.get_node("Visual/Corpo")
-	assert_eq(corpo.size, Vector2(120.0, 40.0), "visual do prefab 120x40")
-	assert_eq(corpo.position, Vector2(-60.0, CORPO_Y), "centrado em x; y = -altura/2 + 4 (superficie da peca no topo da colisao)")
+	var f := _fatias(p)
+	assert_eq(_soma_corpo(f), 120.0, "visual do prefab com 120 de largura")
+	assert_eq(f[0].position.x + FOLGA, -60.0, "centrado em x")
+	assert_eq(p.topo_visual(), TOPO_HEAD, "topo do desenho em -16 (superficie da peca no topo da colisao)")
 	assert_eq(p.get_node("Visual").position, Vector2.ZERO, "Visual na origem")
 
 
-# C881 [mutacao]: topo_visual() deriva da altura da textura; o icone fica ICONE_FOLGA acima dele, em x == 0
+# C1548 [mutacao]: topo do desenho lido do PNG (quadro 0 do idle) = topo_visual() das 4 familias, igual ao do HEAD (-16)
+func test_topo_visual_e_a_linha_do_primeiro_pixel_do_desenho_no_png_nas_4_familias() -> void:
+	for cor in Enums.COLOR.values():
+		var p := _nova_cor(cor)
+		var quadro := PlatformVisuais.frames(cor).get_frame_texture(&"idle", 0) as AtlasTexture
+		var imagem := quadro.atlas.get_image().get_region(Rect2i(quadro.region))
+		var topo_png: int = imagem.get_used_rect().position.y
+		var y_fatia: float = p.get_node("Visual").position.y + _fatias(p)[0].position.y
+		assert_eq(p.topo_visual(), y_fatia + float(topo_png), "topo_visual = linha do 1o pixel do PNG (%d) no espaco da Platform, cor %d" % [topo_png, cor])
+		assert_eq(p.topo_visual(), TOPO_HEAD, "topo_visual igual ao do HEAD (-16), cor %d" % cor)
+
+
+func _afirmar_composicao(largura: float) -> void:
+	var p := _nova()
+	p.set_largura(largura)
+	var f := _fatias(p)
+	assert_lt(f[0].position.x, f[1].position.x, "ordem: ponta_L antes do miolo")
+	assert_lt(f[1].position.x, f[2].position.x, "ordem: miolo antes da ponta_R")
+	_afirmar_corpo(p, largura)
+
+
+# C1549 [mutacao] [it]
+func test_largura_88_ponta_20_miolo_48_sem_lacuna_e_origem_do_miolo_nas_colunas_36_a_92() -> void:
+	_afirmar_composicao(88.0)
+
+
+# C1550 [mutacao] [it]
+func test_largura_104_ponta_20_miolo_64_sem_lacuna_e_origem_do_miolo_nas_colunas_36_a_92() -> void:
+	_afirmar_composicao(104.0)
+
+
+# C1551 [mutacao] [it]
+func test_largura_120_ponta_20_miolo_80_sem_lacuna_e_ordem_ponta_miolo_ponta() -> void:
+	_afirmar_composicao(120.0)
+
+
+# C1552 [mutacao]: set_largura redimensiona as fatias na mesma chamada, sem sobra da composicao anterior
+func test_set_largura_em_sequencia_104_88_120_redimensiona_as_fatias_sem_sobras() -> void:
+	var p := _nova()
+	var filhos := p.get_node("Visual").get_child_count()
+	for largura in [104.0, 88.0, 120.0]:
+		p.set_largura(largura)
+		var f := _fatias(p)
+		assert_eq(_soma_corpo(f), largura, "soma exibida acompanha a largura %s" % largura)
+		assert_eq(f[2].position.x + PONTA, largura / 2.0, "borda direita acompanha a largura %s" % largura)
+		assert_eq(f[1].get_child_count(), int(ceilf((largura - 2.0 * PONTA) / (COL_MIOLO_FIM - COL_MIOLO_INI))), "nenhuma repeticao sobra da largura anterior (%s)" % largura)
+		assert_eq(p.get_node("Visual").get_child_count(), filhos, "contagem de filhos do Visual estavel com %s" % largura)
+
+
+# C1553 [mutacao]: o notifier cobre o quadro 128 (largura e altura) com a largura 120, nas 4 familias
+func test_notifier_cobre_o_quadro_128_na_largura_120() -> void:
+	for cor in Enums.COLOR.values():
+		var p := _nova_cor(cor)
+		p.set_largura(120.0)
+		var notifier: VisibleOnScreenNotifier2D = p.get_node("VisibleOnScreenNotifier2D")
+		var ret := Rect2(notifier.position + notifier.rect.position * notifier.scale, notifier.rect.size * notifier.scale)
+		var quadro := Rect2(-QUADRO / 2.0, _fatias(p)[0].position.y, QUADRO, QUADRO)
+		assert_true(ret.encloses(quadro), "notifier %s contem o quadro %s, cor %d" % [ret, quadro, cor])
+		var desenhado := _desenhado(p)
+		assert_true(ret.encloses(desenhado), "notifier %s contem o desenho com as pontas %s, cor %d" % [ret, desenhado, cor])
+
+
+# C1554 [mutacao]: base do icone ICONE_FOLGA acima do topo_visual() nas larguras 88 e 120
+func test_icone_de_power_up_fica_acima_do_topo_visual_nas_larguras_88_e_120() -> void:
+	for largura in [88.0, 120.0]:
+		var p: Platform = load(PLATAFORMA_CENA).instantiate()
+		p.definir_power_up(&"camaleao")
+		add_child_autofree(p)
+		p.set_largura(largura)
+		var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
+		assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x com %s" % largura)
+		assert_almost_eq(base_icone, p.topo_visual() - Platform.ICONE_FOLGA, 0.001, "base do icone ICONE_FOLGA acima do topo com %s" % largura)
+		assert_eq(p.topo_visual(), TOPO_HEAD, "topo do desenho em -16 com %s" % largura)
+
+
+# C1557: colisao inalterada apos a troca do visual (altura e centro do HEAD; largura = a pedida)
+func test_colisao_inalterada_nas_larguras_88_104_120() -> void:
+	var prefab := _nova()
+	assert_almost_eq(prefab.shape.shape.size.x, LARGURA_PREFAB, 0.001, "prefab segue 118,948")
+	for largura in [88.0, 104.0, 120.0]:
+		var p := _nova()
+		p.set_largura(largura)
+		assert_eq(p.shape.shape.size.x, largura, "colisao com a largura %s" % largura)
+		assert_almost_eq(p.shape.shape.size.y, ALTURA_COLISAO, 0.0001, "altura da colisao do HEAD com %s" % largura)
+		assert_almost_eq(p.shape.position.x, CENTRO_COLISAO.x, 0.0001, "centro x da colisao do HEAD com %s" % largura)
+		assert_almost_eq(p.shape.position.y, CENTRO_COLISAO.y, 0.0001, "centro y da colisao do HEAD com %s" % largura)
+
+
+# C881 [mutacao]: topo_visual() deriva do PNG; o icone fica ICONE_FOLGA acima dele, em x == 0
 func test_icone_de_power_up_fica_acima_do_topo_visual_da_plataforma() -> void:
 	var p: Platform = load(PLATAFORMA_CENA).instantiate()
 	p.definir_power_up(&"camaleao")
 	add_child_autofree(p)
-	assert_eq(p.topo_visual(), CORPO_Y, "topo do visual = topo do NinePatchRect na cena (-16, conta de mesa)")
+	assert_eq(p.topo_visual(), TOPO_HEAD, "topo do visual = topo do desenho (-16)")
 	var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
 	assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x")
-	assert_almost_eq(base_icone, CORPO_Y - 4.0, 0.001, "base do icone ICONE_FOLGA acima do topo (-16 - 4)")
-	assert_lt(base_icone, CORPO_Y, "icone nao afunda no corpo visual da plataforma")
-	p.corpo.position.y = -30.0
-	assert_eq(p.topo_visual(), -30.0, "topo acompanha a posicao do NinePatchRect (-30)")
+	assert_almost_eq(base_icone, TOPO_HEAD - 4.0, 0.001, "base do icone ICONE_FOLGA acima do topo (-16 - 4)")
+	assert_lt(base_icone, TOPO_HEAD, "icone nao afunda no desenho da plataforma")
+	var fatia := _fatias(p)[0]
+	fatia.position.y = -30.0
+	assert_eq(p.topo_visual(), -30.0 + float(PlatformVisuais.topo_desenho(p.color)), "topo acompanha a posicao da fatia (y -30 + topo do desenho)")
 
 
-# C822 / C882 [mutacao]: AreaCheck + CheckGenerate somam DISTANCIA_SAIDA; o notifier cobre o retangulo visual 120x40 (sem despawn prematuro)
+# C822 / C882: AreaCheck + CheckGenerate somam DISTANCIA_SAIDA; o notifier cobre o quadro do prefab (sem despawn prematuro)
 func test_area_check_e_check_generate_somam_a_distancia_de_saida_e_notifier_cobre_o_visual() -> void:
 	var gerador: Node = autofree(load(GERADOR_CENA).instantiate())
 	var check_generate: RectangleShape2D = gerador.get_node("CheckGenerate").get_child(0).shape
@@ -133,18 +290,13 @@ func test_area_check_e_check_generate_somam_a_distancia_de_saida_e_notifier_cobr
 		(check_generate.size.x + area.size.x) / 2.0, MovingRowFill.DISTANCIA_SAIDA, 0.01, "meias larguras somam DISTANCIA_SAIDA"
 	)
 	var notifier: VisibleOnScreenNotifier2D = p.get_node("VisibleOnScreenNotifier2D")
-	var ret: Rect2 = Rect2(notifier.position + notifier.rect.position * notifier.scale, notifier.rect.size * notifier.scale)
-	assert_lte(ret.position.x, -VISUAL_W / 2.0 + 1.0, "notifier cobre a borda esquerda visual")
-	assert_gte(ret.end.x, VISUAL_W / 2.0 - 1.0, "notifier cobre a borda direita visual")
-	assert_lte(ret.position.y, -VISUAL_H / 2.0 + 1.0, "notifier cobre o topo visual")
-	assert_gte(ret.end.y, VISUAL_H / 2.0 - 1.0, "notifier cobre a base visual")
-	assert_lte(ret.size.y, VISUAL_H + NOTIFIER_FOLGA_MAX_Y, "notifier nao passa muito da altura do visual")
-	# O NinePatchRect real (deslocado 4 px para a superficie bater com a colisao) tambem fica dentro do notifier
-	var corpo: NinePatchRect = p.get_node("Visual/Corpo")
-	assert_lte(ret.position.y, corpo.position.y, "notifier cobre o topo do NinePatchRect")
-	assert_gte(ret.end.y, corpo.position.y + corpo.size.y, "notifier cobre a base do NinePatchRect")
-	assert_lte(ret.position.x, corpo.position.x, "notifier cobre a esquerda do NinePatchRect")
-	assert_gte(ret.end.x, corpo.position.x + corpo.size.x, "notifier cobre a direita do NinePatchRect")
+	var ret := Rect2(notifier.position + notifier.rect.position * notifier.scale, notifier.rect.size * notifier.scale)
+	var quadro := Rect2(-QUADRO / 2.0, _fatias(p)[0].position.y, QUADRO, QUADRO)
+	assert_true(ret.encloses(quadro), "notifier %s cobre o quadro do prefab %s" % [ret, quadro])
+	assert_lte(ret.size.y, QUADRO + NOTIFIER_FOLGA_MAX, "notifier nao passa muito da altura do quadro (saida de tela sem atraso)")
+	var desenhado := _desenhado(p)
+	assert_true(ret.encloses(desenhado), "notifier %s cobre o desenho com as pontas %s" % [ret, desenhado])
+	assert_lte(ret.size.x, desenhado.size.x + NOTIFIER_FOLGA_MAX, "notifier nao passa muito da largura do desenho")
 	assert_almost_eq(area.size.x, LARGURA_AREA, 0.001, "AreaCheck intacta")
 	assert_almost_eq(p.shape.shape.size.x, LARGURA_PREFAB, 0.001, "shape intacto")
 

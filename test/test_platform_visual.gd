@@ -32,34 +32,48 @@ func _nova(cor: Enums.COLOR, modificadores: Array = []) -> Platform:
 # Textura da cor pelo arquivo e Visual.modulate rgb branco (cor deixou de ser modulate)
 func _afirmar_cor(cor: Enums.COLOR, arquivo: String) -> void:
 	var p := _nova(cor)
-	var corpo: NinePatchRect = p.get_node("Visual/Corpo")
-	assert_true(corpo.texture.resource_path.ends_with(arquivo), "textura termina em %s (veio %s)" % [arquivo, corpo.texture.resource_path])
+	for nome in ["PontaEsq", "Miolo/Repeticao0", "PontaDir"]:
+		var atlas := (p.get_node("Visual/%s" % nome) as TextureRect).texture as AtlasTexture
+		assert_true(
+			atlas.atlas.resource_path.ends_with("/" + arquivo),
+			"%s: textura termina em %s (veio %s)" % [nome, arquivo, atlas.atlas.resource_path]
+		)
 	var m: Color = p.get_node("Visual").modulate
 	assert_eq(Color(m.r, m.g, m.b), Color.WHITE, "Visual.modulate rgb branco para %s" % arquivo)
 
 
 # C875 [it]
 func test_cor_verde_exibe_a_textura_verde_com_modulate_branco() -> void:
-	_afirmar_cor(Enums.COLOR.VERDE, "plataforma-verde.png")
+	_afirmar_cor(Enums.COLOR.VERDE, "grama.png")
 
 
 # C876 [it]
 func test_cor_amarelo_exibe_a_textura_amarela_com_modulate_branco() -> void:
-	_afirmar_cor(Enums.COLOR.AMARELO, "plataforma-amarelo.png")
+	_afirmar_cor(Enums.COLOR.AMARELO, "mel.png")
 
 
 # C877 [it]
 func test_cor_azul_exibe_a_textura_azul_com_modulate_branco() -> void:
-	_afirmar_cor(Enums.COLOR.AZUL, "plataforma-azul.png")
+	_afirmar_cor(Enums.COLOR.AZUL, "gelo.png")
 
 
 # C878 [it]
 func test_cor_vermelho_exibe_a_textura_vermelha_e_as_4_texturas_sao_distintas() -> void:
-	_afirmar_cor(Enums.COLOR.VERMELHO, "plataforma-vermelho.png")
+	_afirmar_cor(Enums.COLOR.VERMELHO, "cogumelo.png")
 	var caminhos := {}
 	for cor in Enums.COLOR.values():
-		caminhos[_nova(cor).get_node("Visual/Corpo").texture.resource_path] = true
+		var atlas := (_nova(cor).get_node("Visual/PontaEsq") as TextureRect).texture as AtlasTexture
+		caminhos[atlas.atlas.resource_path] = true
 	assert_eq(caminhos.size(), 4, "4 resource_path distintos")
+
+
+# C1556 [mutacao]: a cor vem da familia, nunca do tint (Visual e cada fatia ficam em Color.WHITE nas 4 cores)
+func test_nenhum_modulate_para_cor_visual_e_fatias_ficam_brancos_nas_4_cores() -> void:
+	for cor in Enums.COLOR.values():
+		var p := _nova(cor)
+		assert_eq(p.get_node("Visual").modulate, Color.WHITE, "Visual.modulate branco na cor %d" % cor)
+		for nome in ["PontaEsq", "Miolo", "Miolo/Repeticao0", "PontaDir"]:
+			assert_eq((p.get_node("Visual/%s" % nome) as CanvasItem).modulate, Color.WHITE, "%s branca na cor %d" % [nome, cor])
 
 
 func _controles(no: Node, acumulado: Array) -> void:
@@ -69,12 +83,13 @@ func _controles(no: Node, acumulado: Array) -> void:
 		_controles(filho, acumulado)
 
 
-# C880 [mutacao]: nenhum Control da Platform captura mouse nem foco (jogo de toque: o overlay nao pode roubar o toque)
+# C880 / C1555 [mutacao]: nenhum Control da Platform (inclusive as fatias criadas por codigo) captura mouse nem foco
+# (jogo de toque: o desenho nao pode roubar o toque)
 func test_todo_control_da_platform_ignora_mouse_e_nao_pega_foco() -> void:
 	var p := _nova(Enums.COLOR.AMARELO)
 	var controles: Array = []
-	_controles(p, controles)
-	assert_gt(controles.size(), 0, "a Platform tem ao menos um Control (o NinePatchRect)")
+	_controles(p.get_node("Visual"), controles)
+	assert_gte(controles.size(), 6, "o Visual tem as 3 fatias, as 2 repeticoes do miolo (prefab 120) e o overlay de rachadura")
 	for c in controles:
 		assert_eq(c.mouse_filter, Control.MOUSE_FILTER_IGNORE, "%s ignora o mouse" % c.name)
 		assert_eq(c.focus_mode, Control.FOCUS_NONE, "%s sem foco" % c.name)
