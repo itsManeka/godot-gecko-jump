@@ -109,6 +109,7 @@ static func deslocamento_rotulo(estado: String, peca: String = "botao") -> Vecto
 static var _movimento: UiMovimento = null
 const META_ESTADO: StringName = &"ui_estado_mov"
 const META_SOLTA: StringName = &"ui_solta_mov"
+const META_REPOUSO: StringName = &"ui_repouso_mov"
 
 
 static func movimento() -> UiMovimento:
@@ -129,6 +130,11 @@ static func animar_pressao(no: Control, estado: String, peca: String = "botao", 
 	no.set_meta(META_ESTADO, estado)
 	var mov := movimento()
 	var desloc := deslocamento_rotulo(estado, peca)
+	# `repouso` = origem do apertado (neutra); `parado` = onde o rotulo assenta fora do apertado (com `rotulo_sobe`, se o no
+	# foi marcado por `repouso_com_sobe` e o chamador nao passou repouso proprio)
+	var parado: Vector2 = repouso
+	if repouso == Vector2.ZERO and no.has_meta(META_REPOUSO):
+		parado = no.get_meta(META_REPOUSO)
 	if estado == "apertado":
 		_encerrar_solta(no)
 		if anterior == "apertado":
@@ -140,18 +146,31 @@ static func animar_pressao(no: Control, estado: String, peca: String = "botao", 
 		return
 	if anterior == "apertado" and estado == "normal":
 		_encerrar_solta(no)
-		no.position = Vector2(repouso.x, no.position.y)
-		var t: Tween = mov.solta(no, repouso.y) if mov.pronto() else null
+		no.position = Vector2(parado.x, no.position.y)
+		var t: Tween = mov.solta(no, parado.y) if mov.pronto() else null
 		if t == null:
-			no.position = repouso
+			no.position = parado
 		else:
 			no.set_meta(META_SOLTA, t)
 		return
 	var em_curso := _tween_solta(no)
 	if em_curso != null and em_curso.is_running():
-		no.position = Vector2(repouso.x, no.position.y)
+		no.position = Vector2(parado.x, no.position.y)
 		return
-	no.position = repouso
+	no.position = parado
+
+
+## Repouso com `rotulo_sobe` (f751 T2): marca o rotulo de um botao do kit para assentar `rotulo_sobe(peca)` px acima da
+## posicao neutra fora do `apertado` (o `apertado` desce `rotulo_desce` a partir da neutra). So vale para quem chama
+## `animar_pressao` sem `repouso` proprio; aplica ja a posicao de repouso.
+static func repouso_com_sobe(no: Control, peca: String = "botao") -> void:
+	if no == null:
+		return
+	var parado := Vector2(0.0, -float(kit().rotulo_sobe(peca)))
+	no.set_meta(META_REPOUSO, parado)
+	var estado: String = no.get_meta(META_ESTADO) if no.has_meta(META_ESTADO) else "normal"
+	if estado != "apertado":
+		no.position = parado
 
 
 ## Tween de `solta` ainda valido neste no, ou null.

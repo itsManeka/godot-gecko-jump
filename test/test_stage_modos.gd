@@ -116,7 +116,7 @@ func test_c603_botao_modo_abre_a_tela_oculta_o_menu_e_suspende_o_inicio() -> voi
 
 func test_c604_ok_com_outro_modo_aplica_e_mostra_best_e_last_do_modo() -> void:
 	var stage := await _novo_stage()
-	assert_eq(stage.bestscore.text, "Best Score: 4", "Best do Classico no menu")
+	assert_eq(stage.bestscore.text, "Melhor pontuação: 4", "Best do Classico no menu")
 	_abrir_pelo_botao(stage)
 	var passos := 0
 	while stage.modos_screen.modo_exibido().id != GameModeTeste.ID and passos < 10:
@@ -126,8 +126,8 @@ func test_c604_ok_com_outro_modo_aplica_e_mostra_best_e_last_do_modo() -> void:
 	_apertar_ok(stage)
 	assert_eq(Global.modo_jogo, GameModeTeste.ID, "Global.modo_jogo novo")
 	assert_false(stage.modos_screen.esta_aberta(), "OK fecha a tela")
-	assert_eq(stage.bestscore.text, "Best Score: 9", "Best do menu = recorde do modo escolhido")
-	assert_eq(stage.lastscore.text, "Last Score: 7", "Last do modo escolhido")
+	assert_eq(stage.bestscore.text, "Melhor pontuação: 9", "Best do menu = recorde do modo escolhido")
+	assert_eq(stage.lastscore.text, "Última pontuação: 7", "Last do modo escolhido")
 	assert_true(stage.bestscore.visible, "Best volta ao menu")
 	assert_eq(stage.ultimo_estado.get("modo"), "teste", "ponte republicada com o modo novo")
 

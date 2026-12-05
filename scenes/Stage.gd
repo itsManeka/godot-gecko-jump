@@ -262,9 +262,9 @@ func _ready():
 		_conectar_plataforma(plataforma)
 
 	# Atualiza displays de pontuação
-	lastscore.text = "Last Score: " + str(Global.get_last_score())
-	bestscore.text = "Best Score: " + str(Global.get_best_score())
-	
+	lastscore.text = "Última pontuação: " + str(Global.get_last_score())
+	bestscore.text = "Melhor pontuação: " + str(Global.get_best_score())
+
 	# Configura estado inicial
 	Global.set_iniciado(false)
 	_aplicar_pele_do_menu()
@@ -409,6 +409,9 @@ func _ready():
 	opcoes_botao.foco_por_tecla.connect(_aguardar_soltar_seta)
 	add_child(modo_botao)
 	modo_botao.definir_modo(GameModes.de_id(Global.get_modo_jogo()))
+	# Rotulo de Modo/Opcoes/Ranking assenta `rotulo_sobe` px acima em repouso (f751 T2); o apertado desce `rotulo_desce`
+	for botao_do_menu in [modo_botao._rotulo, opcoes_botao._rotulo, ranking_botao._rotulo]:
+		UiHelpers.repouso_com_sobe(botao_do_menu as Control, "botao")
 	modos_screen = ModosScreen.new()
 	modos_screen.fechado.connect(_fechar_modos)
 	add_child(modos_screen)
@@ -568,6 +571,8 @@ func _aplicar_pele_do_menu() -> void:
 		estilo.set_content_margin_all(0.0)
 		if estados[estilo_button] == "apertado":
 			estilo.content_margin_top = float(2 * kit.rotulo_desce("cta"))
+		else:
+			estilo.content_margin_bottom = float(2 * kit.rotulo_sobe("cta"))
 		playbutton.add_theme_stylebox_override(estilo_button, estilo)
 	# Rotulo do Play = estilo `rotulo_cta` do kit (cor e contorno do `ui.json`; `cor_desligado` no desligado). O `Button`
 	# nao tem sombra de texto no tema (so o `Label` tem): a sombra do `rotulo_cta` fica fora do Play.
@@ -1625,11 +1630,11 @@ func _aplicar_ui_dia() -> void:
 	var store_dia: DesafioDiarioStore = _store_do_dia()
 	if store_dia != null:
 		var resultado: int = store_dia.resultado_do(_dia_utc_atual())
-		bestscore.text = "Best Score: " + str(resultado)
-		lastscore.text = "Last Score: " + str(resultado)
+		bestscore.text = "Melhor pontuação: " + str(resultado)
+		lastscore.text = "Última pontuação: " + str(resultado)
 	else:
-		bestscore.text = "Best Score: " + str(Global.get_best_score())
-		lastscore.text = "Last Score: " + str(Global.get_last_score())
+		bestscore.text = "Melhor pontuação: " + str(Global.get_best_score())
+		lastscore.text = "Última pontuação: " + str(Global.get_last_score())
 	_layout_hud(_tamanho_visivel, safe_area)
 
 # Monta e publica o estado na ponte do smoke (no-op fora de web debug); score nunca negativo (points inicia em -1)

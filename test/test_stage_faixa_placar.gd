@@ -139,17 +139,24 @@ func test_c1114_play_do_menu_sem_stylebox_flat() -> void:
 		assert_true(estilo is StyleBoxTexture, "Play %s e StyleBoxTexture" % estado)
 
 
-# C1115: Zen sem Best: o card nao se move e Last/Best seguem 312x34 dentro do card 328x84, com os rotulos do codigo.
-func test_c1115_zen_nao_move_o_card_e_mantem_last_best_312x34() -> void:
+# C1115 / C1596 [mutacao]: Zen sem Best: o card nao se move e Last/Best seguem 280x34 dentro do card 296x84.
+func test_c1115_zen_nao_move_o_card_e_mantem_last_best_280x34() -> void:
 	var antes: Rect2 = _no("FaixaPlacar").get_global_rect()
 	_stage._fechar_modos(GameModes.de_id(GameModes.ID_ZEN))
-	assert_false(_stage.bestscore.visible, "Zen oculta Best")
-	assert_eq(_no("FaixaPlacar").get_global_rect(), antes, "o card nao se move no Zen")
-	assert_eq(antes.size, Vector2(328.0, 84.0), "card 328x84")
+	assert_false(_stage.bestscore.visible, "C1596: Zen oculta Melhor")
+	assert_eq(_no("FaixaPlacar").get_global_rect(), antes, "C1596: o card nao se move no Zen (identico ao dos outros modos)")
+	assert_eq(antes.size, Vector2(296.0, 84.0), "card 296x84")
 	for nome in ["Last", "Best"]:
 		var r: Rect2 = _no(nome).get_global_rect()
-		assert_eq(r.size, Vector2(312.0, 34.0), "%s 312x34" % nome)
+		assert_eq(r.size, Vector2(280.0, 34.0), "%s 280x34" % nome)
 		assert_true(antes.encloses(r), "%s dentro do card" % nome)
+
+
+# C1595 [mutacao]: textos do placar em portugues com acento, nunca "Last"/"Best"
+func test_c1595_texto_do_placar_em_portugues_sem_last_nem_best() -> void:
 	_stage._fechar_modos(GameModes.de_id(GameModes.ID_CLASSICO))
-	assert_true(_stage.lastscore.text.begins_with("Last Score: "), "rotulo Last Score: ")
-	assert_true(_stage.bestscore.text.begins_with("Best Score: "), "rotulo Best Score: ")
+	assert_true(_stage.lastscore.text.begins_with("Última pontuação: "), "C1595: rotulo 'Última pontuação: N'")
+	assert_true(_stage.bestscore.text.begins_with("Melhor pontuação: "), "C1595: rotulo 'Melhor pontuação: N'")
+	for texto in [_stage.lastscore.text, _stage.bestscore.text]:
+		assert_false(String(texto).contains("Last"), "C1595: sem 'Last' em '%s'" % texto)
+		assert_false(String(texto).contains("Best"), "C1595: sem 'Best' em '%s'" % texto)

@@ -242,7 +242,7 @@ func test_C780_dia_seguinte_inicia_de_novo_e_best_do_menu_zera() -> void:
 	assert_eq(_store().resultado_do(DIA_BASE), 7, "fixture: o resultado do dia gravado")
 	# menu da Stage do dia novo: Best zerado pela virada (resultado_do(dia + 1) == 0)
 	var nova := _stage_diario(DIA_BASE + 1)
-	assert_eq(nova.bestscore.text, "Best Score: 0", "C780: Best do menu = 0 no dia novo (virada zera)")
+	assert_eq(nova.bestscore.text, "Melhor pontuação: 0", "C780: Best do menu = 0 no dia novo (virada zera)")
 	nova._on_Play_button_down()
 	assert_true(nova.started, "C780: inicia de novo no dia seguinte")
 	assert_false(_store().tentativa_disponivel(DIA_BASE + 1), "C780: gastou a tentativa do dia novo")
@@ -404,20 +404,20 @@ func test_C787_best_do_menu_mostra_resultado_do_dia_reavaliado_na_troca_de_modo_
 	store.gastar_tentativa(DIA_BASE)
 	store.gravar_resultado(DIA_BASE, 12)
 	var stage := _stage_diario(DIA_BASE)
-	assert_eq(stage.bestscore.text, "Best Score: 12", "C787: Best mostra resultado_do(dia) com a string do menu")
-	assert_eq(stage.lastscore.text, "Last Score: 12", "C787: Last = a partida do dia (D4)")
+	assert_eq(stage.bestscore.text, "Melhor pontuação: 12", "C787: Best mostra resultado_do(dia) com a string do menu")
+	assert_eq(stage.lastscore.text, "Última pontuação: 12", "C787: Last = a partida do dia (D4)")
 	# troca de modo: o placar reavalia pelo modo vigente
 	stage._abrir_modos_do_menu()
 	stage._fechar_modos(GameModes.classico())
 	assert_eq(
 		stage.bestscore.text,
-		"Best Score: " + str(Global.get_best_score()),
+		"Melhor pontuação: " + str(Global.get_best_score()),
 		"C787: no Classico o Best volta ao recorde do modo"
 	)
 	# voltar ao Diario: o placar reavalia o resultado do dia (mesma Stage — a recarga virou pedido na seam)
 	stage._abrir_modos_do_menu()
 	stage._fechar_modos(GameModes.diario())
-	assert_eq(stage.bestscore.text, "Best Score: 12", "C787: voltar ao Diario reavalia o resultado do dia")
+	assert_eq(stage.bestscore.text, "Melhor pontuação: 12", "C787: voltar ao Diario reavalia o resultado do dia")
 	_liberar(stage)
 
 

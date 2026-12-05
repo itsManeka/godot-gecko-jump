@@ -6,6 +6,7 @@ extends GutTest
 const STAGE: String = "res://scenes/Stage.tscn"
 const LIMIAR_AA: float = 4.5
 const FOLGA_VERTICAL: float = 12.0
+const FOLGA_CARD: float = 0.0
 const ALVO_MINIMO: Vector2 = Vector2(48.0, 48.0)
 const FOLGA_ALVOS: float = 2.0
 
@@ -147,7 +148,9 @@ func test_c1126_folga_vertical_de_12px_entre_blocos_disjuncao_e_safe_area() -> v
 			if i > 0:
 				var anterior: Rect2 = blocos[nomes[i - 1]]
 				var folga: float = r.position.y - anterior.end.y
-				assert_gte(folga, FOLGA_VERTICAL, "%s: folga %s -> %s = %s" % [v[0], nomes[i - 1], nomes[i], folga])
+				# O card do placar (yaml, f751) encosta no slot Ranking e fica a 8 px do slot Remover: so ele ganha folga menor
+				var minima: float = FOLGA_CARD if "FaixaPlacar" in [nomes[i - 1], nomes[i]] else FOLGA_VERTICAL
+				assert_gte(folga, minima, "%s: folga %s -> %s = %s" % [v[0], nomes[i - 1], nomes[i], folga])
 			for j in range(i + 1, nomes.size()):
 				assert_false(r.intersects(blocos[nomes[j]]), "%s: %s x %s disjuntos" % [v[0], nomes[i], nomes[j]])
 		var estendido: Rect2 = MenuLayout.play(vis, safe, true)
@@ -236,6 +239,31 @@ func test_c1136_rotulo_do_botao_usa_o_estilo_do_kit_e_texto_claro_mantem_o_conto
 	for nome in claros:
 		var c: Control = claros[nome]
 		assert_gt(c.get_theme_constant("outline_size"), 0, "C1136: %s (texto claro sobre fundo escuro) mantem o contorno" % nome)
+
+
+# C1598 [mutacao]: Modo/Opcoes/Ranking em repouso com `rotulo_sobe` do ui.json (-2 no botao) e o Play no estilo `rotulo_cta`;
+# apertado troca para o estado de `rotulo_desce` (+3); o Play em repouso tem a margem de baixo = 2x `rotulo_sobe` do cta.
+func test_c1598_botoes_do_menu_em_repouso_com_rotulo_sobe_e_apertado_com_rotulo_desce() -> void:
+	var kit: UiKit = UiHelpers.kit()
+	var sobe: int = kit.rotulo_sobe("botao")
+	var desce: int = kit.rotulo_desce("botao")
+	assert_gt(sobe, 0, "C1598: pre-condicao, o ui.json tem rotulo_sobe no botao")
+	var botoes: Dictionary = {
+		"Modo": _stage.modo_botao,
+		"Opcoes": _stage.opcoes_botao,
+		"Ranking": _stage.ranking_botao,
+	}
+	for nome in botoes:
+		var rotulo: Label = botoes[nome]._rotulo
+		assert_eq(rotulo.position, Vector2(0.0, -float(sobe)), "C1598: %s em repouso sobe %d" % [nome, sobe])
+		UiHelpers.animar_pressao(rotulo, "apertado")
+		assert_eq(rotulo.position.y, float(desce), "C1598: %s apertado desce %d" % [nome, desce])
+		UiHelpers.animar_pressao(rotulo, "normal")
+	var play: Button = _no("Play") as Button
+	var cta: LabelSettings = kit.label_settings("rotulo_cta")
+	assert_eq(play.get_theme_color("font_color"), cta.font_color, "C1598: Play com o estilo rotulo_cta")
+	assert_eq(play.get_theme_stylebox("normal").content_margin_bottom, float(2 * kit.rotulo_sobe("cta")), "C1598: Play sobe rotulo_sobe do cta em repouso")
+	assert_eq(play.get_theme_stylebox("pressed").content_margin_top, float(2 * kit.rotulo_desce("cta")), "C1598: Play apertado desce rotulo_desce do cta")
 
 
 func _stylebox_flat_em(no: Node, achados: Array[String]) -> void:
