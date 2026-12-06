@@ -173,6 +173,49 @@ static func repouso_com_sobe(no: Control, peca: String = "botao") -> void:
 		no.position = parado
 
 
+## Entrada/saida de tela (f751 T7): `raiz` = Control com todo o conteudo da tela (posicao de repouso (0,0)), `veu` = fundo que
+## nao se desloca. Os tweens rodam em modo `ALWAYS` (a Pausa abre com a arvore pausada) e movem so posicao inteira/alfa.
+## Devolve os tweens criados (vazio = sem movimento: a tela aparece/some direto). `raiz` ou `veu` nulos = vazio.
+static func tela_entra(raiz: Control, veu: Control) -> Array[Tween]:
+	var saida: Array[Tween] = []
+	if raiz == null or veu == null:
+		return saida
+	tela_repouso(raiz, veu)
+	var mov := movimento()
+	if not mov.pronto():
+		return saida
+	var t := mov.entra_tela(raiz)
+	if t != null:
+		t.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		saida.append(t)
+	return saida
+
+
+## Saida: o conteudo e o veu apagam em `sai_tela.ms` sem deslocar nada; o 1o tween devolvido e o que termina a saida.
+static func tela_sai(raiz: Control, veu: Control) -> Array[Tween]:
+	var saida: Array[Tween] = []
+	if raiz == null or veu == null:
+		return saida
+	var mov := movimento()
+	if not mov.pronto():
+		return saida
+	for no: Control in [raiz, veu]:
+		var t := mov.sai_tela(no)
+		if t != null:
+			t.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+			saida.append(t)
+	return saida
+
+
+## Posicao de repouso da tela: conteudo em (0,0) e tudo opaco. Chamado antes de entrar e ao terminar/abortar a saida.
+static func tela_repouso(raiz: Control, veu: Control) -> void:
+	if raiz != null:
+		raiz.position = Vector2.ZERO
+		raiz.modulate.a = 1.0
+	if veu != null:
+		veu.modulate.a = 1.0
+
+
 ## Tween de `solta` ainda valido neste no, ou null.
 static func _tween_solta(no: Control) -> Tween:
 	if not no.has_meta(META_SOLTA):

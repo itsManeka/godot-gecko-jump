@@ -63,6 +63,10 @@ const TEXTO_OK: String = "OK"
 enum Alvo { FUNDO, SETA_ESQ, SETA_DIR, OK, FAIXA }
 
 var _fundo: ColorRect
+# Raiz do conteudo (tudo menos o veu): `entra_tela` desloca e `sai_tela` apaga so ela (f751 T7)
+var _raiz: Control
+# Tweens da entrada/saida em curso; abrir/fechar os mata e devolve a raiz ao repouso antes de iniciar o seguinte
+var _tweens: Array[Tween] = []
 var _placa: Panel
 var _titulo: Label
 var _imagem_tex: TextureRect
@@ -129,13 +133,18 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado (f751 T7)
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_titulo = _novo_texto(TEXTO_TITULO, "titulo")
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	_seta_esq = _novo_botao_icone("seta_esq")
 	_seta_dir = _novo_botao_icone("seta_dir")
 	# Placa 136x136 atras da imagem do modo (peca `placa`, 9-slice do kit)
 	_placa = _novo_panel(UiHelpers.estilo_painel())
-	add_child(_placa)
+	_raiz.add_child(_placa)
 	# Ilustracao do modo por id (`GameModes.imagem`): Nearest, 1:1 (128x128 = escala 1x); sem arquivo (modo de teste) a
 	# textura fica nula e a placa aparece vazia
 	_imagem_tex = TextureRect.new()
@@ -144,16 +153,16 @@ func _ready() -> void:
 	_imagem_tex.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_imagem_tex.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_imagem_tex.stretch_mode = TextureRect.STRETCH_SCALE
-	add_child(_imagem_tex)
+	_raiz.add_child(_imagem_tex)
 	_nome_lbl = _novo_texto("", "titulo")
-	add_child(_nome_lbl)
+	_raiz.add_child(_nome_lbl)
 	_desc_lbl = _novo_texto("", "texto")
 	_desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_desc_lbl.clip_text = false
 	# Teto de linhas: texto que passaria dele nunca invade as marcas e o OK (nenhum modo real chega la)
 	_desc_lbl.max_lines_visible = LINHAS_DESC_MAX
 	(_desc_lbl.label_settings as LabelSettings).line_spacing = 0.0
-	add_child(_desc_lbl)
+	_raiz.add_child(_desc_lbl)
 	_ok = _novo_botao(TEXTO_OK)
 	_posicionar()
 	_atualizar_visual()
@@ -292,17 +301,44 @@ func abrir(atual: GameMode, modos: Array[GameMode] = []) -> bool:
 	_toques.clear()
 	_pressionado = Alvo.FUNDO
 	_calcular_marcas()
+	_parar_tweens()
 	visible = true
 	_posicionar()
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f751 T7); o consumo de toque vale desde o 1o frame (`_aberta`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 	return true
 
 
+# Fecha na hora (toque e teclado param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
 func fechar() -> void:
+	var estava_visivel := visible
 	_aberta = false
 	_toques.clear()
 	_pressionado = Alvo.FUNDO
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberta:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 func _indice_de(modo: GameMode) -> int:
@@ -437,7 +473,7 @@ func _posicionar() -> void:
 	_desc_lbl.position = _rect_descricao.position
 	_desc_lbl.size = _rect_descricao.size
 	for no in _marcas_nos:
-		remove_child(no)
+		_raiz.remove_child(no)
 		no.queue_free()
 	_marcas_nos.clear()
 	var quadros := UiHelpers.kit().icone_texturas("marca")
@@ -454,7 +490,7 @@ func _posicionar() -> void:
 			marca.texture = quadros[quadro]
 		marca.position = _marcas[i].position
 		marca.size = _marcas[i].size
-		add_child(marca)
+		_raiz.add_child(marca)
 		_marcas_nos.append(marca)
 
 
@@ -480,7 +516,7 @@ func _novo_texto(texto: String, estilo: String) -> Label:
 # OK: peca `cta` do kit com o rotulo `rotulo_cta`; a pele troca em `_estilizar_botao`.
 func _novo_botao(texto: String) -> Panel:
 	var painel := _novo_panel(UiHelpers.estilo_cta())
-	add_child(painel)
+	_raiz.add_child(painel)
 	var rotulo := UiHelpers.novo_rotulo_botao(texto, UiHelpers.kit().tamanho_fonte("rotulo_cta"), HORIZONTAL_ALIGNMENT_CENTER)
 	painel.add_child(rotulo)
 	return painel
@@ -489,7 +525,7 @@ func _novo_botao(texto: String) -> Panel:
 # Seta: peca `botao` do kit com o icone do kit centrado (sem texto); o icone faz o papel do rotulo no `animar_pressao`.
 func _novo_botao_icone(icone: String) -> Panel:
 	var painel := _novo_panel(UiHelpers.estilo_botao())
-	add_child(painel)
+	_raiz.add_child(painel)
 	var tex := TextureRect.new()
 	tex.name = "Icone"
 	tex.mouse_filter = Control.MOUSE_FILTER_IGNORE

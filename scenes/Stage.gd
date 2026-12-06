@@ -176,6 +176,10 @@ var _resumo_espera_s: float = 0.0
 var _resumo_posicao: int = 0
 var _posicao_espera: bool = false
 
+# f751 T7: y de repouso do `Pontos` (o do ultimo layout) e o pop em curso (null = nenhum)
+var _pontos_y_repouso: float = 0.0
+var _pop_pontos_tween: Tween = null
+
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
 @onready var logo: TextureRect = $CanvasLayer/Logo
@@ -542,7 +546,11 @@ func _atualizar_zonas_mortas() -> void:
 func _layout_hud(visible_size: Vector2, safe: Rect2) -> void:
 	var top := safe.position.y + HUD_TOP_MARGIN
 	var right := minf(visible_size.x, safe.end.x) - HUD_RIGHT_MARGIN
+	if _pop_pontos_tween != null and _pop_pontos_tween.is_valid():
+		_pop_pontos_tween.kill()
+	_pop_pontos_tween = null
 	_place(pointslabel, right - POINTS_WIDTH, top, right, top + POINTS_HEIGHT)
+	_pontos_y_repouso = pointslabel.position.y
 	# Menu: bloco unico centrado da spec 5.3 (MenuLayout). f528 T6: o Play alarga no estado do dia
 	_place_rect(logo, MenuLayout.logo(visible_size, safe))
 	_place_rect(playbutton, MenuLayout.play(visible_size, safe, _ui_dia_bloqueada))
@@ -805,7 +813,8 @@ func _atualizar_card_partida() -> void:
 
 # Opcoes pela pausa: o overlay sai de cena (fechar o deixa invisivel e sem entrada) e a arvore segue pausada
 func _abrir_opcoes_da_pausa() -> void:
-	pause_overlay.fechar()
+	# Opcoes toma o lugar do overlay: sai na hora, sem a saida de `sai_tela` (f751 T7)
+	pause_overlay.fechar(true)
 	options_screen.abrir()
 
 
@@ -1517,6 +1526,25 @@ func _relogio_para_hud() -> Dictionary:
 	return {"ativo": tem and not perdida, "restante": float(publicado.get("restante", 0))}
 
 
+# f751 T7: `pop` do numero quando os pontos mudam. O pop parte da posicao de repouso do layout (`_pontos_y_repouso`), nunca
+# da corrente: um pop em curso e morto e o rotulo volta ao repouso antes do seguinte, entao rajadas de pontos nao acumulam
+# deslocamento. Posicao sempre em pixel inteiro (UiMovimento); sem escala.
+func _pop_pontos() -> void:
+	_cancelar_pop_pontos()
+	var mov := UiHelpers.movimento()
+	if not mov.pronto():
+		return
+	_pop_pontos_tween = mov.pop(pointslabel)
+	if _pop_pontos_tween != null:
+		_pop_pontos_tween.finished.connect(_cancelar_pop_pontos)
+
+# Mata o pop em curso e devolve o rotulo ao repouso do layout (tambem apos o fim natural do pop e a cada apply_layout)
+func _cancelar_pop_pontos() -> void:
+	if _pop_pontos_tween != null and _pop_pontos_tween.is_valid():
+		_pop_pontos_tween.kill()
+	_pop_pontos_tween = null
+	pointslabel.position = Vector2(pointslabel.position.x, _pontos_y_repouso)
+
 # Adiciona um ponto à pontuação e atualiza a interface
 func add_point():
 	# points inicia em -1: o pouso inicial na plataforma de partida leva a 0 e nao conta; o 1o ponto real leva 0 -> 1
@@ -1533,7 +1561,11 @@ func add_point():
 	if primeiro_ponto and ultimo_estado.get("state", "") != GameState.STATE_LOST:
 		_concluir_tutorial()
 	dificuldade.set_pontos(points)
-	pointslabel.text = str(points)
+	var texto_pontos := str(points)
+	var pontos_mudou: bool = pointslabel.text != texto_pontos
+	pointslabel.text = texto_pontos
+	if pontos_mudou:
+		_pop_pontos()
 	# f562 T3: som do pouso que pontua (0 -> 1...; nao no pouso inicial nem depois da derrota); com coleta no mesmo pouso atenua (D4)
 	if SfxRegras.pontua_som(points_antes, str(ultimo_estado.get("state", ""))):
 		var agora_ms: int = int(relogio_ms.call()) if relogio_ms.is_valid() else Time.get_ticks_msec()

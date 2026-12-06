@@ -57,6 +57,10 @@ const PECAS: Array[String] = ["cta", "botao", "botao", "botao"]
 const ICONES: Array[String] = ["", "reiniciar", "engrenagem", "casa"]
 
 var _fundo: ColorRect
+# Raiz do conteudo (tudo menos o veu): `entra_tela` desloca e `sai_tela` apaga so ela (f751 T7)
+var _raiz: Control
+# Tweens da entrada/saida em curso; abrir/fechar os mata e devolve a raiz ao repouso antes de iniciar o seguinte
+var _tweens: Array[Tween] = []
 var _painel: Panel
 # Placa do ultimo layout (envolve titulo e botoes)
 var _conteudo: Rect2 = Rect2()
@@ -93,26 +97,31 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo (placa, titulo, botoes) numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
-	add_child(_painel)
+	_raiz.add_child(_painel)
 	_titulo = _novo_titulo()
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	for b in TODOS:
 		var peca: String = PECAS[b]
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
 		moldura.add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(peca, "foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		var painel := Panel.new()
 		painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		painel.focus_mode = Control.FOCUS_NONE
 		painel.add_theme_stylebox_override("panel", UiHelpers.kit().estilo_peca(peca, "normal"))
-		add_child(painel)
+		_raiz.add_child(painel)
 		_paineis.append(painel)
 		var tamanho := TAMANHO_CONTINUAR if b == Botao.CONTINUAR else TAMANHO_OPCOES
 		var rotulo := UiHelpers.novo_rotulo_botao(TEXTOS[b], tamanho)
@@ -258,15 +267,46 @@ func abrir(foco: int = Botao.CONTINUAR) -> void:
 	_foco = foco
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f751 T7); o consumo de toque vale desde o 1o frame (`_aberto`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-func fechar() -> void:
+# Fecha na hora (entrada, foco e toque param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
+# `imediato` = some na hora, sem a saida (a Stage o usa quando outra tela toma o lugar: Opcoes pela pausa).
+func fechar(imediato: bool = false) -> void:
+	var estava_visivel := visible
 	_aberto = false
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberto:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 # f527 T6 (D5): Sair visivel so quando a regra do modo permite (a Stage injeta `regra.permite_sair_pela_pausa()`).

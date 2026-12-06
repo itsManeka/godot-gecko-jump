@@ -331,7 +331,8 @@ func test_c1121b_painel_da_pausa_texturizado_envolve_o_bloco_com_as_margens_9_sl
 		assert_eq(o.rect_painel().end.y - ultimo.end.y, 12.0, "12 de margem abaixo do ultimo botao (sair=%s)" % permite)
 		assert_eq(o.rect_continuar().position.x - o.rect_painel().position.x, 24.0, "24 de margem lateral dos botoes (sair=%s)" % permite)
 		assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "painel dentro da tela")
-		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
+		assert_eq(painel.get_parent(), o._raiz, "painel dentro da raiz do conteudo")
+		assert_lt(o._fundo.get_index(), o._raiz.get_index(), "painel acima do fundo (a raiz do painel vem depois do veu)")
 		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")
 
 
