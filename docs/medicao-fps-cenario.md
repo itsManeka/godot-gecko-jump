@@ -75,3 +75,32 @@ Export web: nao medido (instrumento so nativo debug); fica com a medicao no apar
 
 Nao medido: o navegador do celular nao mostrou contador de FPS. Avaliacao so perceptiva do dono: o jogo roda
 normalmente, transicao de cenario fluida. Numero no aparelho segue pendente para o QA final do epic.
+
+## Itens e efeitos (f748): referencia 2f4a19f x atual (HEAD ab4cef3), 2026-12-06
+
+Mesma maquina, nativo debug, `--disable-vsync`, janela 360x640, `--fps=10 --semderrota=1 --tutorial=visto --seed=11`.
+Diferente das medicoes acima, o gecko joga: um autoload do `game-bot` (injetado numa copia, nunca no repo; `boot_ms` 300) faz 11 ciclos de seta para o lado + pulo (0,9 s cada) e espera 2,5 s no fim para a janela de 10 s fechar. Conferido
+por captura (rodada a parte): o gecko segue vivo e pontuando em ~2,7, 5,4 e 8,1 s (pontos 2, 5, 8). Pouso, pulo e
+corrida (`walk`) disparam os efeitos novos na atual; a referencia roda o mesmo roteiro sem eles. Copias por `git archive`
+(ref = 2f4a19f, atual = HEAD), `--import` antes, ordem alternada ref/atual, 3 rodadas por ponto. A copia atual tem
+`print` de diagnostico so na derrota e na coleta (sem custo por quadro). O roteiro nao coleta item nem perde a
+partida: quebra, respingo, recorde e brilho ficam fora do numero. `--progresso=1` nao mede: a partida acaba antes dos
+10 s e o coletor nao imprime a linha (ambas as versoes); por isso 0 e 0,34.
+
+| `--progresso` | versao | fps medio (rod. 1 / 2 / 3) | pior quadro ms (rod. 1 / 2 / 3) |
+| ------------- | ------ | -------------------------- | ------------------------------- |
+| 0             | ref    | 1087,65 / 1009,59 / 854,85 | 3,80 / 3,59 / 2,34              |
+| 0             | atual  | 926,89 / 747,46 / 835,97   | 5,82 / 4,56 / 4,04              |
+| 0,34          | ref    | 675,25 / 735,26 / 507,67   | 5,07 / 4,89 / 6,90              |
+| 0,34          | atual  | 669,08 / 625,07 / 650,85   | 4,00 / 14,36 / 15,00            |
+
+Medias: `--progresso=0` ref 984,0 x atual 836,8 (-15%); `--progresso=0,34` ref 639,4 x atual 648,3 (+1%). Uma serie
+anterior (roteiro com 4,5 s ociosos antes dos ciclos, `--progresso` 0 e 1, 2 rodadas) deu -5% e -8% nas medias. A
+variacao entre rodadas da mesma versao (ate 35%) e maior que a diferenca entre as versoes na maioria dos pontos, mas
+em `--progresso=0` a atual fica abaixo nas 3 rodadas, e o pior quadro da atual chegou a 14-15 ms em 2 das 3 rodadas de
+0,34 (ref: no maximo 6,9 ms nessa serie; 20,85 ms numa rodada da serie anterior). Leitura: o custo medio por quadro
+fica em 1,0-1,6 ms nas duas versoes (folga de ~10x sobre os 16,6 ms do alvo de 60 fps), sem queda abaixo de 60 fps em
+nenhum quadro medido; a atual tende a ser um pouco mais cara em `--progresso=0` (-15% no fps medio) e tem picos de
+quadro mais frequentes em 0,34. Criterio de aceite "nao pior que a referencia": nao provado no sentido estrito (ruido
+alto, 3 rodadas); julgamento fica com a revisao do orchestrator. Limites do efeito: 12 one-shots vivos e 4 poeiras.
+Aparelho real e export web seguem sem medicao.
