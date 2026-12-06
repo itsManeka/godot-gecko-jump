@@ -11,6 +11,9 @@ const GRAVITY = 20                  # Força da gravidade aplicada por frame
 const JUMP_POWER = -500             # Força do pulo (negativa para ir para cima)
 const GHOST_HALF_WIDTH = 32.0       # Meia largura visual do gecko (frame 64x64 a escala 1 = 64): o fantasma aparece quando ela cruza a borda
 const ESPERA_MAXIMA_S = 0.6         # Quanto o gecko pode esperar apos o pouso na linha de cima e ainda ter a cor valida
+# f748 T11 (D4): quadros do clipe `walk` onde o pe apoia (eventos step_l/step_r do gecko.json: quadros 0 e 4); 1 poeira por passo
+const QUADROS_DE_APOIO_WALK: Array[int] = [0, 4]
+const LIMITE_POEIRA_CORRIDA := 4    # poeiras de corrida vivas ao mesmo tempo (o teto total de 12 e do EfeitoOneShot)
 
 # Cor atual do jogador (definida no editor)
 @export var color: Enums.COLOR = Enums.COR_INICIAL
@@ -34,6 +37,8 @@ var rng: RandomNumberGenerator = null  # Sorteio da cor no pouso; null usa o glo
 var dificuldade: DifficultyState = null  # Injetada pela Stage (scroll vigente para a previsao); null = cena isolada
 var power_up_estado: PowerUpState = null  # Injetado pela Stage (fator do scroll efetivo na previsao, f522 T4); null = neutro
 var efeitos: Node = null  # f748 T5: container `Efeitos` do mundo da Stage (injetado por ela); null = cena isolada, sem efeitos
+var _quadro_walk_anterior: int = -1  # f748 T11: ultimo quadro do walk ja visto (-1 = fora do walk); evita 1 poeira por frame fisico
+var _poeiras_corrida: Array = []     # f748 T11: poeiras de corrida disparadas (as liberadas saem da lista ao contar)
 # Fator forcado pela regra do modo (f527: Zen = 0.0), o mesmo que a Stage entrega ao ScrollLevel; 1.0 = neutro
 var fator_scroll_forcado: float = 1.0
 
@@ -141,6 +146,8 @@ func _physics_process(_delta):
 			jumping = false
 			_tocar(&"fall")
 	
+	_poeira_de_corrida()
+
 	# Aplica o movimento
 	move_and_slide()
 
@@ -224,6 +231,14 @@ func tocar_powerup() -> void:
 	_land_ativa = true
 	sprite.play(&"powerup")
 
+# f748 T8: clipe hurt do resgate da Segunda chance (chamado apos reaparecer_sobre). Mesmo mecanismo do powerup: a flag
+# segura o idle ate o fim; walk/jump/fall/lose interrompem. So animacao: nao mexe em fisica nem em pontuacao.
+func tocar_hurt() -> void:
+	if end or not sprite.sprite_frames.has_animation(&"hurt"):
+		return
+	_land_ativa = true
+	sprite.play(&"hurt")
+
 # f748 T5: poeira e brilho da troca de cor, 1 de cada por pouso, na base do quadro do gecko (o sprite e centrado, o quadro
 # tem a altura inteira da folha). So o pouso chega aqui (reaparecimento e set_color avulso nao); sem sorteio e sem tocar RNG.
 func _disparar_efeitos_do_pouso() -> void:
@@ -239,6 +254,31 @@ func _disparar_efeito_do_salto() -> void:
 		return
 	EfeitoOneShot.disparar(efeitos, "salto", _pes_global())
 
+# f748 T11 (D4): poeira de corrida, 1 por passo do walk (quadro de apoio que acaba de entrar, nunca 1 por frame fisico),
+# so no chao e com a partida viva; no maximo LIMITE_POEIRA_CORRIDA vivas. Sem RNG.
+func _poeira_de_corrida() -> void:
+	if end or not on_ground or sprite.animation != &"walk":
+		_quadro_walk_anterior = -1
+		return
+	var quadro: int = sprite.frame
+	if quadro == _quadro_walk_anterior:
+		return
+	_quadro_walk_anterior = quadro
+	if not QUADROS_DE_APOIO_WALK.has(quadro):
+		return
+	if efeitos == null or not is_instance_valid(efeitos):
+		return
+	var vivas: Array = []
+	for poeira in _poeiras_corrida:
+		if is_instance_valid(poeira) and not (poeira as Node).is_queued_for_deletion():
+			vivas.append(poeira)
+	_poeiras_corrida = vivas
+	if _poeiras_corrida.size() >= LIMITE_POEIRA_CORRIDA:
+		return
+	var nova: EfeitoOneShot = EfeitoOneShot.disparar(efeitos, "poeira", _pes_global())
+	if nova != null:
+		_poeiras_corrida.append(nova)
+
 # Base do quadro do gecko (o sprite e centrado; o quadro tem a altura inteira da folha), em coordenada global.
 func _pes_global() -> Vector2:
 	var altura: float = 64.0
@@ -250,7 +290,7 @@ func _pes_global() -> Vector2:
 # Fim de land volta ao idle; fim de jump com o gecko ainda subindo passa a rise. Sinal tardio de clipe ja
 # interrompido (animation diferente) nao mexe em nada
 func _on_sprite_animation_finished() -> void:
-	if sprite.animation == &"land" or sprite.animation == &"powerup":
+	if sprite.animation == &"land" or sprite.animation == &"powerup" or sprite.animation == &"hurt":
 		_land_ativa = false
 		sprite.play(&"idle")
 	elif sprite.animation == &"jump" and velocity.y < 0:

@@ -752,12 +752,19 @@ func _physics_process(delta: float) -> void:
 # f562 T5 (D5): liga o sinal `colapsou` da plataforma no momento em que ela entra em Global.platforms (o gerador as
 # cria fora do Stage.gd); idempotente.
 func _conectar_plataforma(plataforma: Platform) -> void:
-	var ouvinte := Callable(self, "_on_plataforma_colapsou")
-	if is_instance_valid(plataforma) and not plataforma.colapsou.is_connected(ouvinte):
+	if not is_instance_valid(plataforma):
+		return
+	# f748 T8: a plataforma vai amarrada ao ouvinte (o sinal `colapsou` nao leva argumento): o ponto da poeira e o dela
+	var ouvinte := Callable(self, "_on_plataforma_colapsou").bind(plataforma)
+	if not plataforma.colapsou.is_connected(ouvinte):
 		plataforma.colapsou.connect(ouvinte)
 
-func _on_plataforma_colapsou() -> void:
+# `colapsou` so e emitido fora de Global.sem_derrota (Platform), entao a poeira herda a mesma guarda. A plataforma ainda
+# esta na arvore (so se libera ao fim do clipe break).
+func _on_plataforma_colapsou(plataforma: Platform) -> void:
 	platformbreakaudio.play()
+	if efeitos != null and is_instance_valid(efeitos) and is_instance_valid(plataforma):
+		EfeitoOneShot.disparar(efeitos, "poeira", plataforma.global_position)
 
 # Aplica o avanco da camera do topo (issue #46) no ScrollLevel, que sobe o mundo quando o gecko passa do limite.
 # A guarda de partida iniciada e a do proprio ScrollLevel (a mesma do scroll da curva); sem ScrollLevel (Stage
@@ -1259,6 +1266,8 @@ func _tentar_reaparecimento(body) -> bool:
 	body.reaparecer_sobre(escolha["entrada"]["plataforma"], int(escolha["cor"]))
 	power_up_estado.consumir_carga()
 	secondchancesaveaudio.play()
+	# f748 T8: clipe hurt do gecko ja sobre a plataforma alvo; so animacao (posicao/velocity do reaparecimento intactas)
+	body.tocar_hurt()
 	_publicar_estado(GameState.STATE_PLAYING, true) # f526 T5: carga 0 na ponte no mesmo frame do consumo
 	return true
 
