@@ -43,6 +43,8 @@ const PRAZO_RESUMO_S: float = 10.0
 var fundo: Fundo = null
 # Nevoa reativa na base (f619 T2, filha da Stage, criada em _ready)
 var nevoa: Nevoa = null
+# Container dos efeitos one-shot (f748 T1, `EfeitoOneShot.disparar(efeitos, ...)`), criado em _ready
+var efeitos: Node2D = null
 # Fonte do sorteio de bioma do Zen (f559 T6): seam de teste, setada ANTES do add_child; null = o Fundo cria a propria
 var fundo_rng: RandomNumberGenerator = null
 # Camada de toque (filha da Stage, criada em _ready)
@@ -340,6 +342,10 @@ func _ready():
 	nevoa.jogador = player
 	nevoa.fundo = fundo
 	add_child(nevoa)
+	# Container dos efeitos one-shot (f748 T1): no mundo da Stage, abaixo da UI; nunca filho do Player/Platform
+	efeitos = Node2D.new()
+	efeitos.name = "Efeitos"
+	add_child(efeitos)
 	# Camada de toque de um polegar (criada por codigo; inerte fora de partida em curso)
 	touch_controls = TouchControls.new()
 	touch_controls.player = player
