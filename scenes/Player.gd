@@ -211,8 +211,18 @@ func _tocar_subida() -> void:
 # Pouso com troca de cor: land toca uma vez e a flag segura o idle ate o fim. Reaparecimento (resgate) nao chama
 func _iniciar_land() -> void:
 	_land_ativa = true
-	sprite.play(&"land")
+	# f748 T7: a pega do item no mesmo pouso toca o powerup antes do land (o sinal sai antes da troca de cor): ele vence
+	if not (sprite.animation == &"powerup" and sprite.is_playing()):
+		sprite.play(&"land")
 	_disparar_efeitos_do_pouso()
+
+# f748 T7: clipe powerup da pega do item. Mesmo mecanismo do land: a flag segura o idle ate o fim; walk/jump/fall/lose
+# interrompem e a limpam. So a animacao: nao mexe em fisica nem em pontuacao.
+func tocar_powerup() -> void:
+	if end or not sprite.sprite_frames.has_animation(&"powerup"):
+		return
+	_land_ativa = true
+	sprite.play(&"powerup")
 
 # f748 T5: poeira e brilho da troca de cor, 1 de cada por pouso, na base do quadro do gecko (o sprite e centrado, o quadro
 # tem a altura inteira da folha). So o pouso chega aqui (reaparecimento e set_color avulso nao); sem sorteio e sem tocar RNG.
@@ -240,7 +250,7 @@ func _pes_global() -> Vector2:
 # Fim de land volta ao idle; fim de jump com o gecko ainda subindo passa a rise. Sinal tardio de clipe ja
 # interrompido (animation diferente) nao mexe em nada
 func _on_sprite_animation_finished() -> void:
-	if sprite.animation == &"land":
+	if sprite.animation == &"land" or sprite.animation == &"powerup":
 		_land_ativa = false
 		sprite.play(&"idle")
 	elif sprite.animation == &"jump" and velocity.y < 0:

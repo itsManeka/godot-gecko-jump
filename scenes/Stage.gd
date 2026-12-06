@@ -1525,6 +1525,19 @@ func _coletar_power_up(tipo: StringName) -> void:
 	power_up_estado.coletar(power_up)
 	_coleta_no_pouso = true
 	powerupcollectaudio.play()
+	# f748 T7: clipe powerup do gecko + brilho na posicao do item (o icone ja esta em `collect`; sem ele, a plataforma)
+	player.tocar_powerup()
+	EfeitoOneShot.disparar(efeitos, "brilho", _posicao_do_item_coletado())
+
+
+# Posicao global do item recem-coletado: o icone em `collect` da plataforma do pouso; sem ele, a propria plataforma
+func _posicao_do_item_coletado() -> Vector2:
+	var plataforma: Platform = player.actual_platform if is_instance_valid(player.actual_platform) else null
+	if plataforma == null:
+		return player.global_position
+	if is_instance_valid(plataforma.icone_em_coleta):
+		return plataforma.icone_em_coleta.global_position
+	return plataforma.global_position
 
 
 # f562 T6 (D2): expiracao do temporizado (Camaleao/Desacelera) so toca em partida em curso

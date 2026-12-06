@@ -237,7 +237,11 @@ func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma
 	for comando in todos:
 		var cor: Color = comando["cor"]
 		assert_false(cores_plataforma.has(cor), "nunca a cor de uma plataforma: %s" % cor)
-	assert_eq(hud.comandos_carga(), PowerUpHud.comandos_do_tipo(&"segunda_chance"), "a carga usa o comando de textura de segunda_chance")
+	assert_eq(
+		hud.comandos_carga(),
+		PowerUpDesenho.comandos(&"segunda_chance", hud.quadro_carga()),
+		"a carga usa o comando de textura de segunda_chance no quadro corrente"
+	)
 	assert_eq(hud.comandos_carga()[0]["forma"], &"textura", "a carga e um comando de textura")
 
 
@@ -394,3 +398,78 @@ func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_card_aberto_esconde
 	assert_false(hud.pastilha_visivel(), "card aberto: pastilha ativa oculta")
 	assert_false(hud.pastilha_carga_visivel(), "card aberto: pastilha da carga oculta")
 	assert_false(hud.barra_visivel(), "card aberto: barra oculta")
+
+
+# C1655 [mutacao]: a carga anima o idle do `coracao` pelo tempo injetado (130 ms por quadro); tempo parado = mesmo quadro
+func test_c1655_carga_entrega_o_quadro_corrente_do_coracao_e_muda_com_o_tempo_injetado() -> void:
+	var hud := PowerUpHud.new()
+	add_child_autofree(hud)
+	hud.set_process(false)
+	var duracoes: Array[int] = PowerUpDesenho.duracoes_ms(&"segunda_chance")
+	assert_gt(duracoes.size(), 1, "fixture: o idle do coracao tem varios quadros")
+	assert_eq(duracoes[0], 130, "fixture: o quadro 0 do idle dura 130 ms")
+	assert_eq(hud.quadro_carga(), 0, "comeca no quadro 0")
+	assert_eq(hud.comandos_carga(), PowerUpDesenho.comandos(&"segunda_chance", 0), "quadro 0 do coracao")
+	hud.avancar_carga(0.0)
+	assert_eq(hud.quadro_carga(), 0, "tempo parado: o quadro nao muda")
+	assert_eq(hud.comandos_carga(), PowerUpDesenho.comandos(&"segunda_chance", 0), "tempo parado: mesmo desenho")
+	hud.avancar_carga(0.129)
+	assert_eq(hud.quadro_carga(), 0, "129 ms: ainda no quadro 0")
+	hud.avancar_carga(0.0015)
+	assert_eq(hud.quadro_carga(), 1, "130,5 ms acumulados: passou ao quadro 1")
+	assert_eq(hud.comandos_carga(), PowerUpDesenho.comandos(&"segunda_chance", 1), "o desenho e o quadro 1 do coracao")
+	assert_ne(hud.comandos_carga(), PowerUpDesenho.comandos(&"segunda_chance", 0), "o quadro 1 difere do 0")
+	var total_s: float = 0.0
+	for d in duracoes:
+		total_s += float(d) / 1000.0
+	hud.avancar_carga(total_s)
+	assert_eq(hud.quadro_carga(), 1, "um ciclo inteiro volta ao mesmo quadro")
+
+
+# C1656 [mutacao]: todos os rect_* do layout hud_powerup.yaml (f751) inalterados, com a carga animada
+func test_c1656_todos_os_rect_do_layout_do_yaml_inalterados() -> void:
+	var hud := PowerUpHud.new()
+	add_child_autofree(hud)
+	hud.set_process(false)
+	hud.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	hud.avancar_carga(0.2)
+	assert_eq(hud.rect_pastilha(), Rect2(252.0, 64.0, 96.0, 60.0), "pastilha ativa")
+	assert_eq(hud.rect_faixa(), Rect2(252.0, 64.0, 96.0, 60.0), "alias da pastilha ativa")
+	assert_eq(hud.rect_pastilha_carga(), Rect2(252.0, 132.0, 96.0, 48.0), "pastilha da carga")
+	assert_eq(hud.rect_icone(), Rect2(258.0, 66.0, 32.0, 32.0), "icone")
+	assert_eq(hud.rect_barra(), Rect2(260.0, 104.0, 80.0, 8.0), "barra")
+	assert_eq(hud.rect_segundos(), Rect2(292.0, 68.0, 48.0, 28.0), "segundos")
+	assert_eq(hud.rect_carga(), Rect2(284.0, 140.0, 32.0, 32.0), "carga")
+	assert_eq(hud.rect_relogio(), Rect2(8.0, 64.0, 80.0, 32.0), "relogio m:ss")
+
+
+# C1657 (D7=A): a pastilha ativa segue com o `relogio` do kit para qualquer tipo; a carga nunca mostra o ativo
+func test_c1657_pastilha_ativa_segue_com_o_relogio_do_kit_e_a_carga_nunca_mostra_o_ativo() -> void:
+	var estado := PowerUpState.new()
+	var hud := PowerUpHud.new()
+	add_child_autofree(hud)
+	hud.set_process(false)
+	hud.estado = estado
+	for tipo in [&"camaleao", &"desacelera"]:
+		var ativo := PowerUp.new()
+		ativo.nome = tipo
+		ativo.duracao = DURACAO
+		estado.coletar(ativo)
+		var antes: int = hud.quadro_icone()
+		hud.avancar_icone(PowerUpHud.QUADRO_S)
+		hud.atualizar()
+		assert_true(hud.icone_visivel(), "%s ativo: icone visivel" % tipo)
+		assert_eq(hud.total_quadros_icone(), 8, "%s ativo: icone segue o relogio do kit (8 quadros)" % tipo)
+		assert_ne(hud.quadro_icone(), antes, "%s ativo: o relogio avanca pelo relogio do kit" % tipo)
+		assert_false(hud.carga_visivel(), "%s ativo: a carga nao mostra o ativo" % tipo)
+		assert_eq(
+			hud.comandos_carga(), PowerUpDesenho.comandos(&"segunda_chance", hud.quadro_carga()), "a carga e so o coracao"
+		)
+		estado.tick(DURACAO + 1.0)
+	var carga := PowerUp.new()
+	carga.nome = &"segunda_chance"
+	carga.duracao = 0.0
+	estado.coletar(carga)
+	hud.atualizar()
+	assert_true(hud.carga_visivel(), "com carga o coracao aparece")
+	assert_false(hud.icone_visivel(), "a carga nao acende o icone do ativo")

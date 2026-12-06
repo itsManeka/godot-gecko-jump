@@ -42,6 +42,8 @@ const PECA_PASTILHA: StringName = &"botao_hud"
 const PECA_TRILHO: StringName = &"trilho"
 const PECA_CHEIO: StringName = &"cheio"
 const ICONE_RELOGIO: String = "relogio"
+# Tipo cuja carga a segunda pastilha mostra (idle do item `coracao`)
+const TIPO_CARGA: StringName = &"segunda_chance"
 const ESTILO_SEGUNDOS: String = "texto"
 # Tempo (s) de cada quadro do icone `relogio`
 const QUADRO_S: float = 0.1
@@ -66,6 +68,9 @@ var _cheio: Panel = null
 var _carga: _Desenho = null
 var _segundos: Label = null
 var _tempo_icone: float = 0.0
+# Idle do item da carga (`coracao`): tempo acumulado (ms) no ciclo e quadro corrente
+var _tempo_carga_ms: float = 0.0
+var _quadro_carga: int = 0
 # Largura inteira (px, ceil) com que a barra foi montada; -1 = ainda nao montada
 var _barra_px: int = -1
 
@@ -140,12 +145,13 @@ func _init() -> void:
 	for no in [_pastilha, _pastilha_carga, _trilho, _cheio, _icone, _carga, _segundos, _relogio]:
 		(no as Control).visible = false
 		add_child(no)
-	_carga.definir(comandos_do_tipo(&"segunda_chance"))
+	_carga.definir(comandos_do_tipo(TIPO_CARGA))
 	aplicar_layout(Vector2(_largura, 640.0), Rect2(0.0, 0.0, _largura, 640.0))
 
 
 func _process(delta: float) -> void:
 	avancar_icone(delta)
+	avancar_carga(delta)
 	atualizar()
 
 
@@ -306,6 +312,34 @@ func avancar_icone(delta: float) -> void:
 		return
 	_tempo_icone = fposmod(_tempo_icone + delta, QUADRO_S * float(total))
 	_icone.definir_indice(mini(int(_tempo_icone / QUADRO_S), total - 1))
+
+
+# Quadro corrente do idle do `coracao` na carga
+func quadro_carga() -> int:
+	return _quadro_carga
+
+
+# Avanca o idle do item da carga pelo tempo injetado (s): o quadro e funcao do tempo acumulado e das duracoes (ms) de
+# cada quadro do clipe; tempo parado (delta 0) mantem o quadro
+func avancar_carga(delta: float) -> void:
+	var duracoes: Array[int] = PowerUpDesenho.duracoes_ms(TIPO_CARGA)
+	var total_ms: float = 0.0
+	for d in duracoes:
+		total_ms += float(d)
+	if total_ms <= 0.0:
+		return
+	_tempo_carga_ms = fposmod(_tempo_carga_ms + delta * 1000.0, total_ms)
+	var quadro: int = duracoes.size() - 1
+	var acumulado: float = 0.0
+	for i in duracoes.size():
+		acumulado += float(duracoes[i])
+		if _tempo_carga_ms < acumulado:
+			quadro = i
+			break
+	if quadro == _quadro_carga:
+		return
+	_quadro_carga = quadro
+	_carga.definir(PowerUpDesenho.comandos(TIPO_CARGA, quadro))
 
 
 # Sincroniza visibilidade e desenho com o estado atual (a cada frame; a pausa congela o estado sozinha)
