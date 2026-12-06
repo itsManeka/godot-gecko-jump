@@ -19,12 +19,13 @@ const COR_FAIXA: Color = Color(0.0, 0.0, 0.0, 0.6)
 const COR_FUNDO_TELA: Color = Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.7)
 
 ## Kit de UI em pixel art (assets/ui): tamanho dos slots de cada peca, em px logicos.
-const LOGO_TAMANHO: Vector2i = Vector2i(312, 128)
 const BOTAO_TAMANHO: Vector2i = Vector2i(296, 52)
 const CTA_TAMANHO: Vector2i = Vector2i(296, 72)
 const TRILHO_TAMANHO: Vector2i = Vector2i(296, 12)
 const CURSOR_TAMANHO: Vector2i = Vector2i(24, 32)
 const ICONE_TAMANHO: Vector2i = Vector2i(24, 24)
+## Vao entre o icone e o texto no grupo icone + rotulo do botao.
+const ICONE_VAO: float = 8.0
 
 ## Painel (`placa`, margens 14 no `ui.json`): distancia do conteudo a borda do painel. O conteudo fica a pelo menos as
 ## margens 14 da placa (2 px no eixo vertical e 10 px no horizontal alem delas), igual em cima e embaixo (sem assimetria).
@@ -258,6 +259,47 @@ static func novo_rotulo_botao(
 	l.label_settings = ls
 	l.add_theme_color_override("font_color", ls.font_color)
 	return l
+
+
+## Icone do kit (nulo se `nome` vazio) como filho de `painel`: o icone de botao com rotulo (Opcoes, Ranking, Pausa).
+## Tamanho = o do `ui.json`; sem PNG fica sem textura, sem crash.
+static func novo_icone_botao(painel: Control, nome: String) -> TextureRect:
+	if nome == "":
+		return null
+	var icone := TextureRect.new()
+	var texturas := kit().icone_texturas(nome)
+	icone.texture = texturas[0] if not texturas.is_empty() else null
+	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icone.focus_mode = Control.FOCUS_NONE
+	icone.stretch_mode = TextureRect.STRETCH_KEEP
+	var dados := kit().icone(nome)
+	icone.size = Vector2(float(dados.get("largura", 0)), float(dados.get("altura", 0)))
+	painel.add_child(icone)
+	return icone
+
+
+## Grupo icone + vao + texto centrado no botao (`botao` = tamanho dele). O rotulo fica alinhado ao centro numa caixa
+## `icone + vao` mais larga que o botao (o centro do texto cai onde o grupo o pede, qualquer que seja o texto, com ou
+## sem o marcador `> `); o icone vai a esquerda do texto. Devolve a posicao de repouso do icone (centrado na vertical e
+## com o mesmo `rotulo_sobe` do rotulo). Sem icone so o rotulo ocupa o botao inteiro.
+static func repouso_grupo_icone(rotulo: Label, icone: TextureRect, botao: Vector2, peca: String = "botao") -> Vector2:
+	if icone == null:
+		rotulo.size = botao
+		return Vector2.ZERO
+	var largura_grupo := icone.size.x + ICONE_VAO
+	rotulo.size = Vector2(botao.x + largura_grupo, botao.y)
+	var texto := rotulo.get_minimum_size().x
+	var sobe := float(kit().rotulo_sobe(peca))
+	return Vector2((botao.x - largura_grupo - texto) / 2.0, (botao.y - icone.size.y) / 2.0 - sobe)
+
+
+## Leva o grupo icone + rotulo ao estado do botao: reposiciona (o texto pode ter mudado) e anima o icone junto do rotulo
+## (`animar_pressao` do mesmo estado/peca). O rotulo e animado pelo chamador.
+static func atualizar_grupo_icone(rotulo: Label, icone: TextureRect, botao: Vector2, estado: String, peca: String = "botao") -> void:
+	var repouso := repouso_grupo_icone(rotulo, icone, botao, peca)
+	if icone != null:
+		icone.visible = true
+		animar_pressao(icone, estado, peca, repouso)
 
 
 ## Trilho do slider (peca `trilho` 16x8, margens 6/6/3/3, esticada a 296x12).

@@ -154,7 +154,7 @@ func test_c762_indicador_5_marcas_e_rotulo_do_botao_diario_cabe_em_224px() -> vo
 	var botao := ModoBotao.new()
 	add_child_autofree(botao)
 	botao.definir_modo(GameModes.diario())
-	assert_eq(botao.texto(), "Modo: Diario", "C762: rotulo do botao com o Diario")
+	assert_eq(botao.texto(), "Modo: Diário", "C762: rotulo do botao com o Diario")
 	var largura_diario: float = ModoBotao.FONTE.get_string_size(
 		botao.texto(), HORIZONTAL_ALIGNMENT_LEFT, -1, ModoBotao.TAMANHO_TEXTO
 	).x

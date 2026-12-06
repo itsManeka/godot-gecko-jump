@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "steps": [
     { "expect": { "state": "menu", "volume.sfx": 100, "volume.music": 100 }, "timeout_ms": 3000 },
-    { "click": [180, 382] },
+    { "click": [180, 370] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "opcoes-menu", "moving": false },
     { "expect": { "state": "menu" }, "timeout_ms": 2000 },

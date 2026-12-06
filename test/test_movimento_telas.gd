@@ -272,14 +272,14 @@ func test_c1625_aperta_e_solta_ligados_em_setas_ok_e_botao_de_pausa() -> void:
 	assert_false(botao.esta_pressionado(), "botao de pausa: soltar desfaz o apertado")
 	await wait_process_frames(80)
 	assert_eq(glifo.position, Vector2(PauseBotao.GLIFO_X, PauseBotao.GLIFO_Y), "botao de pausa: soltar volta ao repouso")
-	# Play: um `Button` desenha o proprio texto, entao o estado apertado e a pele `cta` apertada com a margem que desce o
-	# texto `rotulo_desce` e o repouso e a pele normal com o texto `rotulo_sobe` acima (tween de posicao nao se aplica)
+	# Play: o texto visivel e o Label `_play_mov` (o Button fica sem texto): a pele troca de textura e o Label se move
 	_spawn_stage()
 	var play: Button = _stage.playbutton
 	var pele_normal := play.get_theme_stylebox("normal") as StyleBoxTexture
 	var pele_apertada := play.get_theme_stylebox("pressed") as StyleBoxTexture
 	assert_eq(pele_apertada.texture, kit.textura_peca("cta", "apertado"), "Play: pele apertada do cta")
-	assert_eq(pele_apertada.content_margin_top, float(2 * kit.rotulo_desce("cta")), "Play: apertado desce o texto rotulo_desce")
 	assert_eq(pele_normal.texture, kit.textura_peca("cta", "normal"), "Play: pele normal do cta em repouso")
-	assert_eq(pele_normal.content_margin_bottom, float(2 * kit.rotulo_sobe("cta")), "Play: repouso com o texto rotulo_sobe acima")
-	assert_eq(pele_normal.content_margin_top, 0.0, "Play: em repouso o texto nao desce")
+	var mov_play: Control = _stage._play_mov
+	assert_eq(mov_play.position.y, -float(kit.rotulo_sobe("cta")), "Play: repouso com o texto rotulo_sobe acima")
+	UiHelpers.animar_pressao(mov_play, "apertado", "cta")
+	assert_eq(mov_play.position.y, float(kit.rotulo_desce("cta")), "Play: apertado desce o texto rotulo_desce")

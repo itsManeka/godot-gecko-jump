@@ -485,7 +485,8 @@ func test_c1146_reiniciar_visivel_emite_por_toque_clique_e_accept() -> void:
 	o.tratar_evento(_clique(centro, false))
 	assert_eq(_reiniciou, 2, "C1146: clique solto dentro de Reiniciar emite 1x")
 	o.tratar_evento(_acao("ui_down"))
-	assert_eq(o.foco_atual(), PauseOverlay.Botao.REINICIAR, "C1146: ui_down de Continuar vai a Reiniciar")
+	o.tratar_evento(_acao("ui_down"))
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.REINICIAR, "C1146: 2o ui_down de Continuar (Continuar, Opcoes, Reiniciar) vai a Reiniciar")
 	o.tratar_evento(_acao("ui_accept"))
 	assert_eq(_reiniciou, 3, "C1146: ui_accept com foco em Reiniciar emite 1x")
 	assert_eq(_retomou, 0, "C1146: Reiniciar nao emite retomar")
@@ -496,6 +497,7 @@ func test_c1146_reiniciar_visivel_emite_por_toque_clique_e_accept() -> void:
 # C1147 [f665 T2]: foco que cairia em botao oculto volta a Continuar
 func test_c1147_foco_em_botao_que_fica_oculto_volta_a_continuar() -> void:
 	var o := _novo_com(true, true, PEQUENA)
+	o.tratar_evento(_acao("ui_down"))
 	o.tratar_evento(_acao("ui_down"))
 	assert_eq(o.foco_atual(), PauseOverlay.Botao.REINICIAR, "pre-condicao: foco em Reiniciar")
 	o.definir_permite_reiniciar(false)
@@ -632,3 +634,55 @@ func test_c1613_rotulo_sobe_em_repouso_e_desce_apertado() -> void:
 	var oculto := _novo_com(false, false, PEQUENA)
 	assert_false(oculto._rotulos[PauseOverlay.Botao.SAIR].visible, "C1613: Sair oculto sem rotulo")
 	assert_false(oculto._rotulos[PauseOverlay.Botao.REINICIAR].visible, "C1613: Reiniciar oculto sem rotulo")
+
+
+func _foco_apos(o: PauseOverlay, acao: String) -> int:
+	o.tratar_evento(_acao(acao))
+	return o.foco_atual()
+
+
+# f751 T4 corr1 (06 Sugestao 2): o foco por teclado segue a ordem da tela (ORDEM: Continuar, Opcoes, Reiniciar, Sair)
+func test_foco_por_teclado_segue_a_ordem_da_tela_e_pula_os_ocultos() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	assert_eq(o.foco_atual(), PauseOverlay.Botao.CONTINUAR, "abre com o foco visivel no Continuar")
+	assert_true(o._molduras[PauseOverlay.Botao.CONTINUAR].visible, "moldura de foco visivel no Continuar ao abrir")
+	var descendo: Array[int] = []
+	for i in 4:
+		descendo.append(_foco_apos(o, "ui_down"))
+	var esperado_descendo: Array[int] = [PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.REINICIAR, PauseOverlay.Botao.SAIR, PauseOverlay.Botao.CONTINUAR]
+	assert_eq(str(descendo), str(esperado_descendo), "ui_down com 4 botoes: Opcoes, Reiniciar, Sair, Continuar (wrap)")
+	var subindo: Array[int] = []
+	for i in 4:
+		subindo.append(_foco_apos(o, "ui_up"))
+	var esperado_subindo: Array[int] = [PauseOverlay.Botao.SAIR, PauseOverlay.Botao.REINICIAR, PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.CONTINUAR]
+	assert_eq(str(subindo), str(esperado_subindo), "ui_up com 4 botoes: Sair, Reiniciar, Opcoes, Continuar (wrap)")
+	o.definir_permite_reiniciar(false)
+	assert_eq(_foco_apos(o, "ui_down"), PauseOverlay.Botao.OPCOES, "Reiniciar oculto: Continuar -> Opcoes")
+	assert_eq(_foco_apos(o, "ui_down"), PauseOverlay.Botao.SAIR, "Reiniciar oculto: ui_down pula Reiniciar (Opcoes -> Sair)")
+	assert_eq(_foco_apos(o, "ui_up"), PauseOverlay.Botao.OPCOES, "Reiniciar oculto: ui_up pula Reiniciar (Sair -> Opcoes)")
+
+
+# Posicao x do grupo icone + espaco + texto dentro do botao: [esquerda, direita]
+func _extremos_do_grupo(o: PauseOverlay, b: int) -> Vector2:
+	var icone: TextureRect = o._icones[b]
+	var rotulo: Label = o._rotulos[b]
+	var tamanho := PauseOverlay.TAMANHO_OPCOES
+	var largura_texto := UiHelpers.FONTE.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+	var esquerda_texto := rotulo.position.x + (rotulo.size.x - largura_texto) / 2.0
+	assert_gt(esquerda_texto, icone.position.x + icone.size.x, "o texto fica a direita do icone (b=%d)" % b)
+	return Vector2(icone.position.x, esquerda_texto + largura_texto)
+
+
+# f751 T4 corr1 (06 Aviso 5, D6): icone e texto agrupados e centrados no botao (centro do grupo = centro do botao, +-1 px),
+# com e sem o marcador de foco
+func test_icone_e_texto_da_pausa_agrupados_e_centrados_no_botao() -> void:
+	var o := _novo_com(true, true, PEQUENA)
+	for b in [PauseOverlay.Botao.OPCOES, PauseOverlay.Botao.REINICIAR, PauseOverlay.Botao.SAIR]:
+		var extremos := _extremos_do_grupo(o, b)
+		var centro_botao: float = (o._rects[b] as Rect2).size.x / 2.0
+		assert_almost_eq((extremos.x + extremos.y) / 2.0, centro_botao, 1.0, "centro do grupo = centro do botao (b=%d, sem foco)" % b)
+		assert_gt(extremos.x, 16.0, "icone fora da margem da borda: agrupado no centro, nao a esquerda (b=%d)" % b)
+	o.tratar_evento(_acao("ui_down"))
+	var com_foco := _extremos_do_grupo(o, PauseOverlay.Botao.OPCOES)
+	assert_eq(o._rotulos[PauseOverlay.Botao.OPCOES].text, "> Opções", "pre-condicao: marcador de foco no rotulo")
+	assert_almost_eq((com_foco.x + com_foco.y) / 2.0, (o._rects[PauseOverlay.Botao.OPCOES] as Rect2).size.x / 2.0, 1.0, "centro do grupo = centro do botao com o marcador de foco")

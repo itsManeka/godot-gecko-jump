@@ -18,7 +18,7 @@ const MOTIVO_DIARIO_JA_ENVIADO: String = "diario_ja_enviado_hoje"
 const PREFIXO_POSICAO: String = "#"
 const SUFIXO_POSICAO: String = " hoje"
 const TEXTO_ENVIADO: String = "Enviado!"
-const TEXTO_ENVIADO_DIARIO: String = "Diario enviado!"
+const TEXTO_ENVIADO_DIARIO: String = "Diário enviado!"
 const TEXTO_RECORDE_ENVIADO: String = "Recorde enviado!"
 
 const TEXTOS: Dictionary = {
@@ -64,7 +64,7 @@ static func estado_do_envio(estado_envio: int, codigo_erro: String) -> int:
 	return Estado.ENVIANDO
 
 
-# As 2 linhas do estado. `posicao` > 0 so afeta ENVIADO (linha 1 `#12 hoje`); Diario usa `Diario enviado!` na linha 2.
+# As 2 linhas do estado. `posicao` > 0 so afeta ENVIADO (linha 1 `#12 hoje`); Diario usa `Diário enviado!` na linha 2.
 static func linhas(estado_resumo: int, modo_id: String = "", posicao: int = 0) -> Array[String]:
 	var base: Array = TEXTOS.get(estado_resumo, TEXTOS[Estado.OCULTO])
 	var linha1: String = base[0]

@@ -118,7 +118,7 @@ nunca aqui.
 - UiMovimento.gd: tweens do kit (`aperta`/`solta`, `entra_tela`/`sai_tela`, `pop`, `recorde`) em deslocamento de pixel
   inteiro, com as duracoes do `ui.json`. Sem cena.
 - UiHelpers.gd: fabricas de estilo sobre o `UiKit` (`estilo_*`), fonte e tamanhos do jogo, veus (`COR_VEU`, `COR_FAIXA`),
-  estilo de caixa, label e chave do mouse das telas;
+  estilo de caixa, label e chave do mouse das telas, e a peca de icone + rotulo agrupados no centro do botao (menu e pausa);
   MenuLayout.gd: retangulos do menu e slots reservados pela safe area. Ambos sem cena.
 - GameMode.gd / GameModes.gd / GameModeRule.gd / ClassicoRule.gd / PuroRule.gd / TempoRule.gd / GameModeTeste.gd: modos de
   jogo, sem cena. Id estavel e chave do recorde, registro com instancias reusadas e ciclo do seletor, hook de regra da

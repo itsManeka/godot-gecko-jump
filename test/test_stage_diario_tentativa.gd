@@ -143,7 +143,7 @@ func test_C776_segunda_tentativa_play_nao_inicia_sem_tutorial_e_sem_partida_inic
 	assert_eq(_inicios, 0, "C776: nenhum evento partida_iniciada")
 	assert_false(stage.tutorial_card.esta_aberto(), "C776: sem tutorial")
 	assert_true(stage.playbutton.disabled, "C776: o Play aparece desabilitado")
-	assert_eq(stage.playbutton.text, "Já jogado hoje", "C776: com o texto do dia")
+	assert_eq(stage.texto_play(), "Já jogado hoje", "C776: com o texto do dia")
 	_liberar(stage)
 
 
@@ -205,7 +205,18 @@ func test_C779_play_desabilitado_com_texto_do_dia_seguindo_o_predicado_nos_dois_
 	var stage := _stage_diario(DIA_BASE)
 	assert_false(stage._pode_iniciar(), "fixture: o dia gasto nega o inicio")
 	assert_true(stage.playbutton.disabled, "C779: Play desabilitado quando _pode_iniciar() e falso")
-	assert_eq(stage.playbutton.text, "Já jogado hoje", "C779: com o texto do dia (D3)")
+	assert_eq(stage.texto_play(), "Já jogado hoje", "C779: com o texto do dia (D3)")
+	assert_eq(stage.playbutton.text, "", "C779: o Button nao desenha texto proprio (o Label do kit mostra o dia)")
+	assert_eq(
+		(stage._play_mov as Label).label_settings.font_color,
+		UiHelpers.kit().cor_desligado("rotulo_cta") as Color,
+		"C779: o texto do dia usa a cor do estado desligado do kit"
+	)
+	assert_eq(
+		(stage._play_mov as Label).label_settings.shadow_offset,
+		UiHelpers.kit().label_settings("rotulo_cta").shadow_offset,
+		"C779: o texto do dia mantem a sombra do rotulo_cta"
+	)
 	assert_eq(stage.playbutton.disabled, not stage._pode_iniciar(), "C779: o estado do botao e o mesmo predicado da acao")
 	var largura_texto: float = stage.playbutton.get_theme_font("font").get_string_size(
 		"Já jogado hoje", HORIZONTAL_ALIGNMENT_LEFT, -1, 32
@@ -224,7 +235,7 @@ func test_C779_play_desabilitado_com_texto_do_dia_seguindo_o_predicado_nos_dois_
 	var nova := _stage_diario(DIA_BASE + 1)
 	assert_true(nova._pode_iniciar(), "fixture: o dia novo libera o inicio")
 	assert_false(nova.playbutton.disabled, "C779: habilitado quando _pode_iniciar() e verdadeiro")
-	assert_eq(nova.playbutton.text, "Play", "C779: o rotulo original volta com o dia liberado")
+	assert_eq(nova.texto_play(), "Jogar", "C779: o rotulo original volta com o dia liberado")
 	assert_eq(nova.playbutton.disabled, not nova._pode_iniciar(), "C779: mesmo predicado no lado habilitado")
 	_liberar(nova)
 
@@ -338,7 +349,7 @@ func test_C785_relogio_invalido_nada_inicia_e_play_desabilitado_com_texto_do_dia
 	assert_eq(stage._dia_da_stage, DiaUtc.DIA_INVALIDO, "fixture: relogio invalido guarda a sentinela")
 	assert_false(stage._pode_iniciar(), "C785: relogio invalido nega o inicio")
 	assert_true(stage.playbutton.disabled, "C785: Play desabilitado")
-	assert_eq(stage.playbutton.text, "Já jogado hoje", "C785: com o texto do dia (mesmo texto de D3)")
+	assert_eq(stage.texto_play(), "Já jogado hoje", "C785: com o texto do dia (mesmo texto de D3)")
 	stage.partida_iniciada.connect(_contar_inicio)
 	stage._on_Play_button_down()
 	assert_false(stage.started, "C785: o Play nao inicia")
@@ -380,7 +391,7 @@ func _modo_inicia_como_hoje(id: StringName) -> void:
 	var por_play := _stage_de_modo(id)
 	assert_true(por_play._pode_iniciar(), "C786: %s pode iniciar como hoje" % nome)
 	assert_false(por_play.playbutton.disabled, "C786: %s: Play habilitado como hoje" % nome)
-	assert_eq(por_play.playbutton.text, "Play", "C786: %s: rotulo original do Play" % nome)
+	assert_eq(por_play.texto_play(), "Jogar","C786: %s: rotulo original do Play" % nome)
 	por_play._on_Play_button_down()
 	assert_true(por_play.started, "C786: %s: o Play inicia como hoje" % nome)
 	_liberar(por_play)

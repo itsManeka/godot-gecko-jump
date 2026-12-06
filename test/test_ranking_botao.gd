@@ -1,7 +1,7 @@
 extends GutTest
 
 # Botao Ranking do menu isolado (sem Stage). Retangulos esperados escritos a mao (direcao de arte 5.3), nunca
-# recalculados da implementacao: 360x640 safe cheia = (32, 420, 296, 52).
+# recalculados da implementacao: 360x640 safe cheia = (32, 408, 296, 52) (menu.yaml).
 const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
 const VISIVEL := Vector2(360.0, 640.0)
 
@@ -38,12 +38,12 @@ func _tecla(codigo: Key) -> InputEventKey:
 
 func test_c1365_retangulo_bate_com_o_slot_ranking_em_360x640_e_com_safe_recortada() -> void:
 	var r: Rect2 = _novo().rect_botao()
-	assert_eq(r, Rect2(32.0, 420.0, 296.0, 52.0), "360x640 safe cheia = (32, 420, 296, 52)")
+	assert_eq(r, Rect2(32.0, 408.0, 296.0, 52.0), "360x640 safe cheia = (32, 408, 296, 52) (menu.yaml)")
 	assert_eq(r, MenuLayout.slot_ranking(VISIVEL, SAFE_TOTAL), "mesmo retangulo do MenuLayout.slot_ranking")
 	var safe := Rect2(0.0, 40.0, 360.0, 588.0)
 	var recorte: Rect2 = _novo(VISIVEL, safe).rect_botao()
 	assert_eq(recorte, MenuLayout.slot_ranking(VISIVEL, safe), "com recorte segue o slot_ranking")
-	assert_eq(recorte.position.y, 408.0, "recorte desloca o Y (Play em 260 -> Ranking em 408)")
+	assert_eq(recorte.position.y, 396.0, "recorte desloca o Y (Play em 248 -> Ranking em 396)")
 	assert_eq(recorte.size, Vector2(296.0, 52.0), "tamanho 296x52 com recorte")
 
 
@@ -112,6 +112,36 @@ func test_c1369_oculto_ignora_toque_ui_accept_e_foco() -> void:
 	assert_signal_emit_count(botao, "acionado", 0, "oculto nunca aciona")
 	botao.mostrar()
 	assert_false(botao.tratar_evento(_acao("ui_accept")), "ao reexibir segue sem foco: ui_accept ignorado")
+
+
+# Centro do grupo icone + espaco + texto no painel do botao (primeiro Panel filho da CanvasLayer que tem o icone)
+func _grupo_centrado(icone: TextureRect, rotulo: Label, rect: Rect2, nome: String) -> void:
+	var largura_texto := UiHelpers.FONTE.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+	var esquerda_texto := rotulo.position.x + (rotulo.size.x - largura_texto) / 2.0
+	assert_almost_eq(esquerda_texto - (icone.position.x + icone.size.x), UiHelpers.ICONE_VAO, 1.0, "%s: vao entre o icone e o texto" % nome)
+	var centro_grupo := (icone.position.x + esquerda_texto + largura_texto) / 2.0
+	assert_almost_eq(centro_grupo, rect.size.x / 2.0, 1.0, "%s: centro do grupo icone+texto = centro do botao" % nome)
+	assert_gt(icone.position.x, 16.0, "%s: icone no centro, nao colado a borda" % nome)
+
+
+func test_opcoes_do_menu_tem_o_icone_engrenagem_agrupado_com_o_rotulo_no_centro() -> void:
+	var botao := OpcoesBotao.new()
+	add_child_autofree(botao)
+	botao.aplicar_layout(VISIVEL, SAFE_TOTAL)
+	assert_not_null(botao._icone, "Opcoes tem icone")
+	assert_eq(botao._icone.texture, UiHelpers.kit().icone_texturas("engrenagem")[0], "icone = engrenagem do kit")
+	_grupo_centrado(botao._icone, botao._rotulo, botao.rect_botao(), "Opcoes sem foco")
+	botao.focar(true)
+	_grupo_centrado(botao._icone, botao._rotulo, botao.rect_botao(), "Opcoes com foco")
+
+
+func test_ranking_do_menu_tem_o_icone_trofeu_agrupado_com_o_rotulo_no_centro() -> void:
+	var botao := _novo()
+	assert_not_null(botao._icone, "Ranking tem icone")
+	assert_eq(botao._icone.texture, UiHelpers.kit().icone_texturas("trofeu")[0], "icone = trofeu do kit")
+	_grupo_centrado(botao._icone, botao._rotulo, botao.rect_botao(), "Ranking sem foco")
+	botao.focar(true)
+	_grupo_centrado(botao._icone, botao._rotulo, botao.rect_botao(), "Ranking com foco")
 
 
 func test_c1370_nao_sobrepoe_play_opcoes_remover_nem_card() -> void:

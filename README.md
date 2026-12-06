@@ -54,11 +54,11 @@ voltar, use **Continuar**, `Esc` ou `P`. No desktop, o botão de pausa e o menu 
 Na pausa há **Continuar**, **Reiniciar**, **Opções** e **Sair**. **Reiniciar** começa uma partida nova no mesmo modo, sem
 passar pelo menu. **Sair** volta ao menu. Nos modos Clássico, Puro e Contra o tempo, sair ou reiniciar grava o recorde
 com os pontos da partida, sem som de derrota; no Zen não grava nada. No Desafio diário não há **Reiniciar** (a tentativa
-já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
+já foi gasta no **Jogar**), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
 
 Ao perder, aparece o **Fim de jogo**, com a pontuação, duas linhas sobre o envio ao ranking e três botões: **Jogar de novo** (não aparece no Desafio diário), **Ver ranking** (abre o ranking do dia) e **Menu**. A rede nunca segura os botões: se o envio demorar ou não houver conexão, o jogo segue normalmente. No Zen não há essa tela, porque a queda só devolve o gecko a uma plataforma.
 
-**Opções** (botão no menu inicial, entre Play e Last, ou no menu de pausa): volume da música e dos efeitos sonoros, de
+**Opções** (botão no menu inicial, entre **Jogar** e **Ranking**, ou no menu de pausa): volume da música e dos efeitos sonoros, de
 0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
 ficam salvos e continuam valendo quando você abre o jogo de novo.
@@ -68,7 +68,7 @@ Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou
 plataformas do jogo, cada cor com a sua marca e o nome escrito, então dá para ler sem depender da cor. Para vê-lo de novo,
 use **Opções > Ver tutorial**.
 
-No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Cada modo tem uma ilustração
+No menu inicial, o botão **Modo: <nome>** (logo acima do **Jogar**) abre a tela de modos. Cada modo tem uma ilustração
 própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
 
 O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as pílulas
@@ -87,7 +87,7 @@ na tela troca o nome que aparece no ranking. Com o teclado, `↓` a partir de **
 | **Clássico** | A partida de sempre: pule, suba o máximo que puder e não caia. |
 | **Puro** | O Clássico sem power-ups: só você, o pulo e a cor. |
 | **Contra o tempo** | Pontue o máximo antes do relógio zerar (60 s). |
-| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem Best. |
+| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem **Melhor pontuação**. |
 | **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups e sem **Reiniciar** na pausa. |
 
 Cada modo guarda o seu próprio recorde (o melhor pouso), menos o Zen, que não grava recorde, e o Desafio diário, que
@@ -366,11 +366,11 @@ use **Continuar**, `Esc` or `P`. On desktop, the pause button and the pause menu
 The pause screen has **Continuar**, **Reiniciar**, **Opcoes** and **Sair**. **Reiniciar** starts a new match in the same mode,
 without going through the menu. **Sair** goes back to the menu. In Classico, Puro and Contra o tempo, leaving or restarting
 records the score of the match, with no defeat sound; in Zen it records nothing. In the Desafio diario there is no
-**Reiniciar** (the attempt is already spent on Play), and **Sair** goes back to the menu without recording: the day's result stays at 0.
+**Reiniciar** (the attempt is already spent on **Jogar**), and **Sair** goes back to the menu without recording: the day's result stays at 0.
 
 When you lose, the **Fim de jogo** screen appears, with the score, two lines about the submission to the ranking and three buttons: **Jogar de novo** (not shown in the Desafio diario), **Ver ranking** (opens the day's ranking) and **Menu**. The network never holds the buttons: if the submission is slow or there is no connection, the game goes on. In Zen there is no such screen, because a fall only brings the gecko back to a platform.
 
-**Options** (button on the start menu, between Play and Last, or in the pause menu): music and sound effects volume,
+**Options** (button on the start menu, between **Jogar** and **Ranking**, or in the pause menu): music and sound effects volume,
 from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
 **Sensibilidade** (sensitivity) setting also shows up (0.5x to 2x; higher = a smaller gesture is enough). Volumes,
 mode and sensitivity are saved and still apply the next time you open the game.
@@ -380,7 +380,7 @@ In the first match, a card shows the controls and fades out on the first landing
 and the game's platforms, each color with its own mark and written name, so it reads without relying on color. To see
 it again, use **Opcoes > Ver tutorial**.
 
-On the start menu, the **Modo: <name>** button (just above **Play**) opens the modes screen. Each mode has its own
+On the start menu, the **Modo: <name>** button (just above **Jogar**) opens the modes screen. Each mode has its own
 illustration and its full description. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
 
 ### ⚡ Modes and Power-ups
@@ -392,7 +392,7 @@ illustration and its full description. Drag sideways or use the arrows to change
 | **Classico** | The usual run: jump, climb as high as you can and do not fall. |
 | **Puro** | Classico without power-ups: just you, the jump and the color. |
 | **Contra o tempo** | Score as much as you can before the clock runs out (60 s). |
-| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no Best. |
+| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no **Melhor pontuação**. |
 | **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups and no **Reiniciar** in the pause. |
 
 Each mode keeps its own best score (your best landing), except Zen, which does not keep one, and Desafio diario,

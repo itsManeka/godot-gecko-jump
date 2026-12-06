@@ -5,50 +5,50 @@ extends GutTest
 # ficam relativos ao FIM da safe area (card em base-168, Remover em base-76); o resto, relativo ao Play.
 
 const VARIANTES: Array = [
-	# 360x640 sem entalhe (play_top 272)
+	# 360x640 sem entalhe (play_top 260, o y do menu.yaml)
 	{
 		"nome": "360x640",
 		"visivel": Vector2(360.0, 640.0),
 		"safe": Rect2(0.0, 0.0, 360.0, 640.0),
 		"logo": Rect2(24.0, 44.0, 312.0, 128.0),
-		"modo": Rect2(32.0, 208.0, 296.0, 52.0),
-		"play": Rect2(32.0, 272.0, 296.0, 72.0),
-		"opcoes": Rect2(32.0, 356.0, 296.0, 52.0),
-		"ranking": Rect2(32.0, 420.0, 296.0, 52.0),
-		"remover": Rect2(32.0, 564.0, 296.0, 52.0),
-		"faixa": Rect2(32.0, 472.0, 296.0, 84.0),
-		"last": Rect2(40.0, 478.0, 280.0, 34.0),
-		"best": Rect2(40.0, 516.0, 280.0, 34.0),
-	},
-	# 360x640 com entalhe padrao (s_top 40, s_bottom 12; play_top 260)
-	{
-		"nome": "360x640 entalhe",
-		"visivel": Vector2(360.0, 640.0),
-		"safe": Rect2(0.0, 40.0, 360.0, 588.0),
-		"logo": Rect2(24.0, 56.0, 312.0, 128.0),
 		"modo": Rect2(32.0, 196.0, 296.0, 52.0),
 		"play": Rect2(32.0, 260.0, 296.0, 72.0),
 		"opcoes": Rect2(32.0, 344.0, 296.0, 52.0),
 		"ranking": Rect2(32.0, 408.0, 296.0, 52.0),
+		"remover": Rect2(32.0, 564.0, 296.0, 52.0),
+		"faixa": Rect2(32.0, 472.0, 296.0, 84.0),
+		"last": Rect2(40.0, 487.0, 280.0, 27.0),
+		"best": Rect2(40.0, 514.0, 280.0, 27.0),
+	},
+	# 360x640 com entalhe padrao (s_top 40, s_bottom 12; play_top 248)
+	{
+		"nome": "360x640 entalhe",
+		"visivel": Vector2(360.0, 640.0),
+		"safe": Rect2(0.0, 40.0, 360.0, 588.0),
+		"logo": Rect2(24.0, 44.0, 312.0, 128.0),
+		"modo": Rect2(32.0, 184.0, 296.0, 52.0),
+		"play": Rect2(32.0, 248.0, 296.0, 72.0),
+		"opcoes": Rect2(32.0, 332.0, 296.0, 52.0),
+		"ranking": Rect2(32.0, 396.0, 296.0, 52.0),
 		"remover": Rect2(32.0, 552.0, 296.0, 52.0),
 		"faixa": Rect2(32.0, 460.0, 296.0, 84.0),
-		"last": Rect2(40.0, 466.0, 280.0, 34.0),
-		"best": Rect2(40.0, 504.0, 280.0, 34.0),
+		"last": Rect2(40.0, 475.0, 280.0, 27.0),
+		"best": Rect2(40.0, 502.0, 280.0, 27.0),
 	},
-	# 360x640 com entalhe extremo (s_top 60, s_bottom 0; play_top 272)
+	# 360x640 com entalhe extremo (s_top 60, s_bottom 0; play_top 260; o Logo encosta no topo e o vao ate o Modo e 8)
 	{
 		"nome": "360x640 entalhe extremo",
 		"visivel": Vector2(360.0, 640.0),
 		"safe": Rect2(0.0, 60.0, 360.0, 580.0),
-		"logo": Rect2(24.0, 68.0, 312.0, 128.0),
-		"modo": Rect2(32.0, 208.0, 296.0, 52.0),
-		"play": Rect2(32.0, 272.0, 296.0, 72.0),
-		"opcoes": Rect2(32.0, 356.0, 296.0, 52.0),
-		"ranking": Rect2(32.0, 420.0, 296.0, 52.0),
+		"logo": Rect2(24.0, 60.0, 312.0, 128.0),
+		"modo": Rect2(32.0, 196.0, 296.0, 52.0),
+		"play": Rect2(32.0, 260.0, 296.0, 72.0),
+		"opcoes": Rect2(32.0, 344.0, 296.0, 52.0),
+		"ranking": Rect2(32.0, 408.0, 296.0, 52.0),
 		"remover": Rect2(32.0, 564.0, 296.0, 52.0),
 		"faixa": Rect2(32.0, 472.0, 296.0, 84.0),
-		"last": Rect2(40.0, 478.0, 280.0, 34.0),
-		"best": Rect2(40.0, 516.0, 280.0, 34.0),
+		"last": Rect2(40.0, 487.0, 280.0, 27.0),
+		"best": Rect2(40.0, 514.0, 280.0, 27.0),
 	},
 	# 360x800 sem entalhe (play_top 364, Play centrado na safe area)
 	{
@@ -62,8 +62,8 @@ const VARIANTES: Array = [
 		"ranking": Rect2(32.0, 512.0, 296.0, 52.0),
 		"remover": Rect2(32.0, 724.0, 296.0, 52.0),
 		"faixa": Rect2(32.0, 632.0, 296.0, 84.0),
-		"last": Rect2(40.0, 638.0, 280.0, 34.0),
-		"best": Rect2(40.0, 676.0, 280.0, 34.0),
+		"last": Rect2(40.0, 647.0, 280.0, 27.0),
+		"best": Rect2(40.0, 674.0, 280.0, 27.0),
 	},
 	# 360x800 com entalhe (s_top 40, s_bottom 12; play_top 378)
 	{
@@ -77,8 +77,8 @@ const VARIANTES: Array = [
 		"ranking": Rect2(32.0, 526.0, 296.0, 52.0),
 		"remover": Rect2(32.0, 712.0, 296.0, 52.0),
 		"faixa": Rect2(32.0, 620.0, 296.0, 84.0),
-		"last": Rect2(40.0, 626.0, 280.0, 34.0),
-		"best": Rect2(40.0, 664.0, 280.0, 34.0),
+		"last": Rect2(40.0, 635.0, 280.0, 27.0),
+		"best": Rect2(40.0, 662.0, 280.0, 27.0),
 	},
 	# 360x924 com entalhe (s_top 40, s_bottom 20; play_top 436)
 	{
@@ -92,8 +92,8 @@ const VARIANTES: Array = [
 		"ranking": Rect2(32.0, 584.0, 296.0, 52.0),
 		"remover": Rect2(32.0, 828.0, 296.0, 52.0),
 		"faixa": Rect2(32.0, 736.0, 296.0, 84.0),
-		"last": Rect2(40.0, 742.0, 280.0, 34.0),
-		"best": Rect2(40.0, 780.0, 280.0, 34.0),
+		"last": Rect2(40.0, 751.0, 280.0, 27.0),
+		"best": Rect2(40.0, 778.0, 280.0, 27.0),
 	},
 ]
 
@@ -142,11 +142,11 @@ func test_c1112_play_nao_sobe_acima_de_s_top_mais_172_com_u_pequeno() -> void:
 	assert_eq(MenuLayout.modo(vis, safe).position.y, 208.0, "Modo 64 px acima do Play")
 
 
-# C1112 [mutacao]: em 360x640 o Play sobe ate o card caber (y 272, nao o centro 284); em 360x800 centra
+# C1112 [mutacao]: em 360x640 o Play sobe ate o card caber (y 260 = 640 - 380, nao o centro 284); em 360x800 centra
 func test_c1112_em_360x640_play_sobe_ate_o_card_caber_e_em_360x800_fica_centrado() -> void:
 	var baixo := Vector2(360.0, 640.0)
 	var safe_baixo := Rect2(0.0, 0.0, 360.0, 640.0)
-	assert_eq(MenuLayout.play(baixo, safe_baixo).position.y, 272.0, "360x640: Play em y 272 (nao 284)")
+	assert_eq(MenuLayout.play(baixo, safe_baixo).position.y, 260.0, "360x640: Play em y 260 (nao 284)")
 	assert_lte(MenuLayout.faixa_placar(baixo, safe_baixo).end.y, 632.0, "360x640: card termina com 8 px de margem")
 	var alto := Vector2(360.0, 800.0)
 	assert_eq(MenuLayout.play(alto, Rect2(0.0, 0.0, 360.0, 800.0)).position.y, 364.0, "360x800: Play centrado (y 364)")

@@ -2,10 +2,10 @@
   "path": "index.html?seed=666&semderrota=1&tutorial=visto&progresso=1.0&modos=teste&dia=20001",
   "viewport": [360, 640],
   "boot_ms": 6000,
-  "notes": "Pausa do Desafio diario (f665): so Continuar, Opcoes e Sair (placa de 316 px, y0 162; layout do pausa.yaml): Continuar [180,282], Opcoes [180,360], Sair [180,440] (primeiro destrutivo: vao de 28 depois de Opcoes); sem Reiniciar. Seleciona o Diario pelo seletor (Modo [180,234], seta direita x4 [328,212], OK [180,532]; coordenadas da modos.smoke.json). O clique em [180,326] cai no vao entre Continuar (246..318) e Opcoes (334..386) (no 4 botoes cairia sobre Opcoes): nao age, a pausa segue (still). Sair volta ao menu no modo diario sem gravar; a tentativa gasta ao iniciar deixa o Play bloqueado (dia 20001 proprio deste roteiro, user:// limpo por contexto).",
+  "notes": "Pausa do Desafio diario (f665): so Continuar, Opcoes e Sair (placa de 316 px, y0 162; layout do pausa.yaml): Continuar [180,282], Opcoes [180,360], Sair [180,440] (primeiro destrutivo: vao de 28 depois de Opcoes); sem Reiniciar. Seleciona o Diario pelo seletor (Modo [180,222], seta direita x4 [328,212], OK [180,532]; coordenadas da modos.smoke.json). O clique em [180,326] cai no vao entre Continuar (246..318) e Opcoes (334..386) (no 4 botoes cairia sobre Opcoes): nao age, a pausa segue (still). Sair volta ao menu no modo diario sem gravar; a tentativa gasta ao iniciar deixa o Play bloqueado (dia 20001 proprio deste roteiro, user:// limpo por contexto).",
   "steps": [
     { "expect": { "state": "menu", "modo": "classico" }, "timeout_ms": 3000 },
-    { "click": [180, 234] },
+    { "click": [180, 222] },
     { "wait": 300 },
     { "click": [328, 212] },
     { "wait": 300 },

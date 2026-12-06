@@ -6,7 +6,7 @@
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
-    { "tap": [360, 616] },
+    { "tap": [360, 592] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "expect": { "player.on_floor": true }, "timeout_ms": 3000 },
     { "tap": [540, 1000] },

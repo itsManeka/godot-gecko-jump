@@ -41,13 +41,13 @@ func _modo(rotulo: String) -> GameMode:
 
 func test_c592_retangulo_do_botao_bate_com_o_handoff_em_360x640_e_360x800() -> void:
 	var r: Rect2 = _novo().rect_botao()
-	assert_eq(r.position, Vector2(32.0, 208.0), "origem em 360x640")
-	assert_eq(r.end, Vector2(328.0, 260.0), "fim em 360x640")
+	assert_eq(r.position, Vector2(32.0, 196.0), "origem em 360x640")
+	assert_eq(r.end, Vector2(328.0, 248.0), "fim em 360x640")
 	var alto: Rect2 = _novo(Vector2(360.0, 800.0), Rect2(0.0, 0.0, 360.0, 800.0)).rect_botao()
 	assert_eq(alto.position, Vector2(32.0, 300.0), "origem em 360x800 (Play centrado)")
 	assert_eq(alto.end, Vector2(328.0, 352.0), "fim em 360x800 (Play centrado)")
 	var com_topo: Rect2 = _novo(Vector2(360.0, 640.0), Rect2(0.0, 40.0, 360.0, 588.0)).rect_botao()
-	assert_eq(com_topo.position.y, 196.0, "y deslocado pelo entalhe (Play em 260)")
+	assert_eq(com_topo.position.y, 184.0, "y deslocado pelo entalhe (Play em 248)")
 
 
 func test_c593_botao_nao_intersecta_play_nem_opcoes_e_a_folga_ate_o_play_e_12() -> void:

@@ -18,6 +18,8 @@ const POINTS_HEIGHT: float = 48.0
 # (MenuLayout.play estendido, 296x72) para caber. A geometria do menu inteiro vem de MenuLayout (spec 5.3).
 const TEXTO_DIA_JA_JOGADO: String = "Já jogado hoje"
 const TAMANHO_TEXTO_DIA: int = UiHelpers.TAMANHO_TEXTO
+# Estilo do Button (nome do Godot) -> estado do kit (normal/apertado/desligado/foco)
+const ESTADOS_KIT_DO_PLAY: Dictionary = {"normal": "normal", "hover": "normal", "pressed": "apertado", "disabled": "desligado", "focus": "foco"}
 # Chaves do ctx do dia (f528 T6), citadas pela Stage e pela regra do Diario so via PartidaCtx
 const CTX_DIA: String = PartidaCtx.DIA
 const CTX_DIA_DA_STAGE: String = PartidaCtx.DIA_DA_STAGE
@@ -125,10 +127,6 @@ var _store_diario: DesafioDiarioStore = null
 # f528 T6 (D3): rotulo original do Play e o estado do dia avaliado na UI (decide largura/texto no layout)
 var _texto_play_original: String = ""
 var _ui_dia_bloqueada: bool = false
-# Tamanho de fonte do Play antes da UI do dia (override da cena ou do layout), para o estado habilitado restaurar
-var _play_capturado: bool = false
-var _play_tinha_tamanho_proprio: bool = false
-var _tamanho_play_original: int = 0
 # Estagio da dificuldade na ultima publicacao da ponte; mudanca por tempo republica 1x (ver _physics_process)
 var _estagio_publicado: int = 0
 # Moldura de aviso de subida de estagio (filha da Stage, criada em _ready) e o `aviso` da ultima publicacao da ponte
@@ -179,6 +177,8 @@ var _posicao_espera: bool = false
 # f751 T7: y de repouso do `Pontos` (o do ultimo layout) e o pop em curso (null = nenhum)
 var _pontos_y_repouso: float = 0.0
 var _pop_pontos_tween: Tween = null
+# Auxiliar do aperta/solta do Play (`_criar_rotulo_mov_play`) e o deslocamento do rotulo ja aplicado as peles
+var _play_mov: Control = null
 
 # Referencias aos nós da interface e jogo
 @onready var animation = $AnimationPlayer
@@ -278,7 +278,7 @@ func _ready():
 		regra = GameModes.de_id(Global.get_modo_jogo()).regra
 	# f528 T6: store do dia quando o modo pede (Diario) e o rotulo original do Play para a UI do dia restaurar
 	_store_do_dia()
-	_texto_play_original = playbutton.text
+	_texto_play_original = texto_play()
 	# O gancho so desliga: quem setou `power_ups_habilitados = false` antes do add_child continua valendo
 	_power_ups_base = power_ups_habilitados
 	power_ups_habilitados = power_ups_habilitados and regra.power_ups_habilitados()
@@ -568,22 +568,17 @@ func _place_rect(control: Control, rect: Rect2) -> void:
 	_place(control, rect.position.x, rect.position.y, rect.end.x, rect.end.y)
 
 # Pele texturizada do Play (CTA, 5 estados do Button -> 4 do kit) e do card do placar (placa). A margem de conteudo do CTA
-# zera: o 9-slice so desenha, e sem isso o Button cresceria alem do slot ao medir o texto de 54 px. No `apertado` o
-# rotulo desce `rotulo_desce` px (margem de cima = 2x, porque o Button centra o texto na area de conteudo).
+# zera: o 9-slice so desenha. O movimento do texto e do Label `_play_mov` (`_criar_rotulo_mov_play`).
 func _aplicar_pele_do_menu() -> void:
 	# chave = nome do estilo do Button (nomes do Godot); valor = estado do kit
-	var estados := {"normal": "normal", "hover": "normal", "pressed": "apertado", "disabled": "desligado", "focus": "foco"}
 	var kit := UiHelpers.kit()
-	for estilo_button in estados:
-		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(estados[estilo_button])
+	for estilo_button in ESTADOS_KIT_DO_PLAY:
+		var estilo: StyleBoxTexture = UiHelpers.estilo_cta(ESTADOS_KIT_DO_PLAY[estilo_button])
 		estilo.set_content_margin_all(0.0)
-		if estados[estilo_button] == "apertado":
-			estilo.content_margin_top = float(2 * kit.rotulo_desce("cta"))
-		else:
-			estilo.content_margin_bottom = float(2 * kit.rotulo_sobe("cta"))
 		playbutton.add_theme_stylebox_override(estilo_button, estilo)
 	# Rotulo do Play = estilo `rotulo_cta` do kit (cor e contorno do `ui.json`; `cor_desligado` no desligado). O `Button`
-	# nao tem sombra de texto no tema (so o `Label` tem): a sombra do `rotulo_cta` fica fora do Play.
+	# nao tem sombra de texto no tema (so o `Label` tem): o texto visivel e um Label do kit com a sombra do `rotulo_cta`
+	# (`_criar_rotulo_mov_play`); o Button fica sem texto proprio.
 	var ls := kit.label_settings("rotulo_cta")
 	for cor in ["font_color", "font_pressed_color", "font_hover_color", "font_focus_color"]:
 		playbutton.add_theme_color_override(cor, ls.font_color)
@@ -591,9 +586,79 @@ func _aplicar_pele_do_menu() -> void:
 	playbutton.add_theme_color_override("font_outline_color", ls.outline_color)
 	playbutton.add_theme_constant_override("outline_size", ls.outline_size)
 	faixaplacar.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
-	# Texto sobre a placa (creme) usa a cor do estilo `placa` do kit; o branco antigo (fundo escuro) daria contraste 1,26:1.
-	lastscore.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
-	bestscore.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
+	# Texto sobre a placa (creme) = estilo `placa` do kit (menu.yaml): cor escura e SEM contorno (`outline_size` do estilo, 0).
+	var placa := kit.label_settings("placa")
+	for linha: Label in [lastscore, bestscore]:
+		linha.add_theme_color_override("font_color", placa.font_color)
+		linha.add_theme_constant_override("outline_size", placa.outline_size)
+	_criar_rotulo_mov_play()
+
+
+# Aperta/solta do Play (`ui.yaml` movimento): o texto visivel do Play e um Label do kit (estilo `rotulo_cta`, com a sombra
+# que o `Button` nao desenha), filho do Play e sem tocar o mouse; e ele que `UiHelpers.animar_pressao` leva com a peca
+# `cta` (como o Continuar da Pausa). O `Button` segue sendo o controle (foco, button_down, disabled) e fica sem texto
+# proprio.
+func _criar_rotulo_mov_play() -> void:
+	if _play_mov != null:
+		return
+	var rotulo := UiHelpers.novo_rotulo_botao(playbutton.text, UiHelpers.TAMANHO_BOTAO, HORIZONTAL_ALIGNMENT_CENTER, "rotulo_cta")
+	rotulo.name = "RotuloMov"
+	rotulo.size = playbutton.size
+	playbutton.text = ""
+	playbutton.resized.connect(_ajustar_rotulo_play)
+	_play_mov = rotulo
+	playbutton.add_child(_play_mov)
+	UiHelpers.repouso_com_sobe(_play_mov, "cta")
+	playbutton.button_down.connect(_on_play_aperta)
+	playbutton.button_up.connect(_on_play_solta)
+	playbutton.visibility_changed.connect(_on_play_visibilidade)
+
+
+# O Label ocupa o Play inteiro (centrado no texto); a posicao dele (repouso/apertado) nao muda.
+func _ajustar_rotulo_play() -> void:
+	if _play_mov != null:
+		_play_mov.size = playbutton.size
+
+
+# Texto que o jogador ve no Play (unica fonte: o Label; o Button nao desenha texto).
+func texto_play() -> String:
+	var rotulo := _play_mov as Label
+	return rotulo.text if rotulo != null else playbutton.text
+
+
+# Texto e estilo do Label do Play: tamanho do texto e cor do estado (`desligado` do kit com o dia ja jogado); a sombra e o
+# contorno seguem o `rotulo_cta` nos dois estados.
+func _definir_texto_play(texto: String, tamanho: int, desligado: bool) -> void:
+	var rotulo := _play_mov as Label
+	if rotulo == null:
+		playbutton.text = texto
+		return
+	rotulo.text = texto
+	var kit := UiHelpers.kit()
+	var ls := kit.label_settings("rotulo_cta")
+	ls.font_size = tamanho
+	var cor: Color = kit.cor_desligado("rotulo_cta") as Color if desligado else ls.font_color
+	ls.font_color = cor
+	rotulo.label_settings = ls
+	rotulo.add_theme_font_size_override("font_size", tamanho)
+	rotulo.add_theme_color_override("font_color", cor)
+
+
+func _on_play_aperta() -> void:
+	UiHelpers.animar_pressao(_play_mov, "apertado", "cta")
+
+
+func _on_play_solta() -> void:
+	UiHelpers.animar_pressao(_play_mov, "normal", "cta")
+
+
+# Play que reaparece (voltou ao menu) nasce em repouso: sem tween e sem estado `apertado` pendente da partida anterior.
+func _on_play_visibilidade() -> void:
+	if not playbutton.visible or _play_mov == null:
+		return
+	_play_mov.set_meta(UiHelpers.META_ESTADO, "normal")
+	UiHelpers.repouso_com_sobe(_play_mov, "cta")
+
 
 # `Pontos` so aparece com a partida iniciada (no menu ele poluiria o topo acima do logo)
 func _aplicar_visibilidade_pontos() -> void:
@@ -1642,23 +1707,12 @@ func _bloquear_inicio() -> void:
 # aberta e resolvida pela recarga do primeiro inicio bloqueado (C783), nao por polling do relogio.
 func _aplicar_ui_dia() -> void:
 	var bloqueado: bool = not _pode_iniciar()
-	if not _play_capturado:
-		# 1a avaliacao (fim do _ready, o estilo da cena ja aplicado e o estado do dia ainda nao): guarda o tamanho do Play
-		_play_capturado = true
-		_play_tinha_tamanho_proprio = playbutton.has_theme_font_size_override("font_size")
-		_tamanho_play_original = playbutton.get_theme_font_size("font_size")
 	_ui_dia_bloqueada = bloqueado
 	playbutton.disabled = bloqueado
 	if bloqueado:
-		playbutton.text = TEXTO_DIA_JA_JOGADO
-		playbutton.add_theme_font_size_override("font_size", TAMANHO_TEXTO_DIA)
+		_definir_texto_play(TEXTO_DIA_JA_JOGADO, TAMANHO_TEXTO_DIA, true)
 	else:
-		playbutton.text = _texto_play_original
-		# Devolve o tamanho que a cena dava ao Play (o override do .tscn, ex. TAMANHO_BOTAO), nunca o do tema
-		if _play_tinha_tamanho_proprio:
-			playbutton.add_theme_font_size_override("font_size", _tamanho_play_original)
-		elif playbutton.has_theme_font_size_override("font_size"):
-			playbutton.remove_theme_font_size_override("font_size")
+		_definir_texto_play(_texto_play_original, UiHelpers.TAMANHO_BOTAO, false)
 	var store_dia: DesafioDiarioStore = _store_do_dia()
 	if store_dia != null:
 		var resultado: int = store_dia.resultado_do(_dia_utc_atual())

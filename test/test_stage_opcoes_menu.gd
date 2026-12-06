@@ -156,10 +156,10 @@ func test_botao_some_ao_iniciar_e_nao_aparece_apos_a_derrota() -> void:
 func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_o_play() -> void:
 	var stage := await _novo_stage()
 	var r: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(r.position, Vector2(32.0, 356.0), "origem em 360x640")
-	assert_eq(r.end, Vector2(328.0, 408.0), "fim em 360x640")
-	assert_eq(r.position.y - 344.0, 12.0, "folga ate o Play (y 272..344)")
-	var play := Rect2(32.0, 272.0, 296.0, 72.0)
+	assert_eq(r.position, Vector2(32.0, 344.0), "origem em 360x640")
+	assert_eq(r.end, Vector2(328.0, 396.0), "fim em 360x640")
+	assert_eq(r.position.y - 332.0, 12.0, "folga ate o Play (y 260..332)")
+	var play := Rect2(32.0, 260.0, 296.0, 72.0)
 	assert_false(r.intersects(play), "sem sobrepor o Play")
 	var card := Rect2(16.0, 548.0, 328.0, 84.0)
 	assert_false(r.intersects(card), "sem sobrepor o card do placar")
@@ -168,8 +168,8 @@ func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_o_play() -> void:
 	assert_false(hint.visible, "dica de toque oculta no menu, onde o botao Opcoes esta")
 	stage.apply_layout(VISIVEL, SAFE_COM_TOPO)
 	var rs: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(rs.position, Vector2(32.0, 344.0), "origem com s_top 40")
-	assert_eq(rs.end, Vector2(328.0, 396.0), "fim com s_top 40")
+	assert_eq(rs.position, Vector2(32.0, 332.0), "origem com s_top 40")
+	assert_eq(rs.end, Vector2(328.0, 384.0), "fim com s_top 40")
 
 
 func test_toque_no_retangulo_do_botao_nao_inicia_a_partida() -> void:

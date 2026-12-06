@@ -79,7 +79,7 @@ func test_geometria_em_360x640_e_360x800() -> void:
 		assert_eq(_tela.rect_seta_esq(), Rect2(8.0, yc - 132.0, 48.0, 48.0), "seta esq 48x48 em x=8 em %s" % altura)
 		assert_eq(_tela.rect_seta_dir(), Rect2(304.0, yc - 132.0, 48.0, 48.0), "seta dir 48x48 em x=304 em %s" % altura)
 		assert_eq(_tela.rect_nome(), Rect2(8.0, yc - 28.0, 344.0, 44.0), "nome 344x44 em %s" % altura)
-		assert_eq(_tela.rect_descricao(), Rect2(8.0, yc + 24.0, 344.0, desc_h), "descricao com o teto de 4 linhas em %s" % altura)
+		assert_eq(_tela.rect_descricao(), Rect2(8.0, yc + 24.0, 344.0, desc_h), "descricao com o teto de 3 linhas em %s" % altura)
 		assert_eq(_tela.rect_ok().size, Vector2(200.0, 72.0), "OK 200x72 em %s" % altura)
 		assert_eq(_tela.rect_ok().position.x, 80.0, "OK centrado na largura em %s" % altura)
 		assert_gte(_tela.rect_ok().position.y, yc + 176.0, "OK no yaml (y=176) ou abaixo das marcas em %s" % altura)
@@ -298,10 +298,10 @@ func test_c1166_painel_centralizado_dentro_da_safe_area_em_360x800_sem_sobreposi
 		_tela.fechar()
 
 
-# C1167: teto de 4 linhas: nenhum modo passa dele e o OK/painel nao saem da safe area em 360x640 (o estouro seria
+# C1167: teto de 3 linhas: nenhum modo passa dele e o OK/painel nao saem da safe area em 360x640 (o estouro seria
 # G-EXCECAO, nunca copy encurtada).
-func test_c1167_teto_de_4_linhas_nao_empurra_o_ok_para_fora_da_safe_area_em_360x640() -> void:
-	assert_eq(ModosScreen.LINHAS_DESC_MAX, 4, "C1167: teto de 4 linhas")
+func test_c1167_teto_de_3_linhas_nao_empurra_o_ok_para_fora_da_safe_area_em_360x640() -> void:
+	assert_eq(ModosScreen.LINHAS_DESC_MAX, 3, "C1167: teto de 3 linhas")
 	for safe in [Rect2(0.0, 0.0, 360.0, 640.0), Rect2(0.0, 40.0, 360.0, 588.0)]:
 		for modo in GameModes.lista(true):
 			_abrir_no(modo, 640.0, safe)
@@ -310,7 +310,7 @@ func test_c1167_teto_de_4_linhas_nao_empurra_o_ok_para_fora_da_safe_area_em_360x
 			assert_true(safe.encloses(_tela.rect_placa()), "C1167: placa de %s dentro da safe area %s" % [modo.id, str(safe)])
 			assert_true(safe.encloses(_tela.rect_titulo()), "C1167: titulo de %s dentro da safe area %s" % [modo.id, str(safe)])
 			_tela.fechar()
-		# modo com descricao que passaria de 4 linhas: o OK nao anda, o rotulo nao passa do teto e nada invade as marcas
+		# modo com descricao que passaria de 3 linhas: o OK nao anda, o rotulo nao passa do teto e nada invade as marcas
 		var longo := GameMode.new(&"longo", "Longo", "Longo", "Uma descricao muito comprida que ocupa bem mais do que quatro linhas de texto na fonte real da tela de modos, com palavras para quebrar varias vezes em seguida.", ClassicoRule.new())
 		var curto := GameModes.lista(true)[0]
 		_abrir_no(curto, 640.0, safe)
@@ -493,8 +493,9 @@ func test_c1607_modo_teste_sem_imagem_mantem_placa_e_nome_sem_erro() -> void:
 	assert_eq(_tela._desc_lbl.text, teste.descricao, "C1607: descricao do modo mantida")
 
 
-# C1608 (modos.yaml): veu #052018 a 85%, OK = peca `cta` 200x72, descricao de ate 4 linhas sem corte e sem passar das marcas.
-func test_c1608_veu_85_ok_cta_200x72_e_descricao_de_4_linhas_sem_corte() -> void:
+# C1608 (modos.yaml): veu #052018 a 85%, OK = peca `cta` 200x72, descricao de ate 3 linhas sem corte (o texto mais longo de
+# todos os modos cabe em 3 linhas na largura 344) e marcas em y=128 do yaml (relativo ao centro do bloco).
+func test_c1608_veu_85_ok_cta_200x72_e_descricao_de_3_linhas_sem_corte() -> void:
 	var veu := Color.html("#052018")
 	veu.a = 0.85
 	_abrir([_modo_a, _modo_b] as Array[GameMode])
@@ -506,20 +507,24 @@ func test_c1608_veu_85_ok_cta_200x72_e_descricao_de_4_linhas_sem_corte() -> void
 	assert_eq(rotulo.text, "OK", "C1608: rotulo OK")
 	assert_eq(rotulo.label_settings.font_size, UiHelpers.kit().tamanho_fonte("rotulo_cta"), "C1608: rotulo no estilo rotulo_cta")
 	var longo := GameMode.new(&"longo", "Longo", "Longo", "Uma descricao muito comprida que ocupa bem mais do que quatro linhas de texto na fonte real da tela de modos, com palavras para quebrar varias vezes em seguida e ainda mais palavras para garantir o estouro do teto de linhas mesmo com a largura de 344 px do yaml, sem encurtar a copy.", ClassicoRule.new())
-	var quatro := GameMode.new(&"quatro", "Quatro", "Quatro", "Uma descricao de tamanho medio que ocupa quatro linhas de texto na fonte real da tela.", ClassicoRule.new())
-	for modo in [longo, quatro]:
+	var modos: Array[GameMode] = [longo]
+	modos.append_array(GameModes.lista(true))
+	for modo in modos:
 		_tela.fechar()
 		_tela.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 		assert_true(_tela.abrir(modo, [modo] as Array[GameMode]), "C1608: abre %s" % modo.id)
 		var desc := _tela.rotulo_descricao()
 		assert_false(desc.clip_text, "C1608: %s sem clip_text" % modo.id)
-		assert_eq(desc.max_lines_visible, 4, "C1608: teto de 4 linhas")
-		assert_lte(desc.get_visible_line_count(), 4, "C1608: %s com no maximo 4 linhas" % modo.id)
+		assert_eq(desc.max_lines_visible, 3, "C1608: teto de 3 linhas")
+		assert_lte(desc.get_visible_line_count(), 3, "C1608: %s com no maximo 3 linhas" % modo.id)
 		assert_lte(float(desc.get_visible_line_count()) * desc.get_line_height(), _tela.rect_descricao().size.y, "C1608: texto de %s cabe na altura do rect" % modo.id)
+		assert_eq(_tela.rect_marcas()[0].position.y, _tela.rect_nome().position.y + 28.0 + 128.0, "C1608: marcas de %s em y=128 do yaml (relativo ao centro do bloco)" % modo.id)
 		assert_lte(_tela.rect_descricao().end.y, _tela.rect_marcas()[0].position.y, "C1608: descricao de %s nao passa das marcas" % modo.id)
 		assert_lte(_tela.rect_marcas()[0].end.y, _tela.rect_ok().position.y, "C1608: marcas acima do OK")
 		if modo == longo:
-			assert_gt(desc.get_line_count(), 4, "fixture: o texto longo passaria de 4 linhas (so 4 visiveis)")
+			assert_gt(desc.get_line_count(), 3, "fixture: o texto longo passaria de 3 linhas (so 3 visiveis)")
+		else:
+			assert_eq(desc.get_line_count(), desc.get_visible_line_count(), "C1608: descricao de %s inteira em ate 3 linhas, sem corte" % modo.id)
 
 
 # C1609: alvos >= 48 de menor lado, margem lateral >= 8 e espaco >= 8 entre setas e OK; o comportamento (arrasto, teclado,

@@ -9,7 +9,7 @@ extends CanvasLayer
 # `rotulo_desce` no apertado (`UiHelpers.animar_pressao`). Montado por codigo; a Stage o instancia e injeta o layout
 # (`aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque e consumido; toque no
 # fundo nao retoma; cada botao aciona ao soltar com o dedo dentro do retangulo (9.3, 7.3). Esc/P (acao `pause`) =
-# Continuar. O foco por teclado percorre os botoes visiveis na ordem do enum (igual ao baseline).
+# Continuar. O foco por teclado percorre os botoes visiveis na ordem da tela (`ORDEM`), com wrap.
 
 # Emitido por Continuar e pela acao `pause` com o overlay aberto.
 signal retomar
@@ -39,7 +39,6 @@ const BOTAO_ALTURA: float = 52.0
 const BOTAO_LARGURA: float = 248.0
 const BOTAO_ESPACO: float = 16.0
 const VAO_DESTRUTIVO: float = 28.0
-const ICONE_MARGEM: float = 16.0
 const LARGURA: float = 360.0
 const TAMANHO_TITULO: int = 54
 const TAMANHO_CONTINUAR: int = UiHelpers.TAMANHO_BOTAO
@@ -128,7 +127,7 @@ func _ready() -> void:
 		painel.add_child(rotulo)
 		UiHelpers.repouso_com_sobe(rotulo, peca)
 		_rotulos.append(rotulo)
-		_icones.append(_novo_icone(painel, ICONES[b]))
+		_icones.append(UiHelpers.novo_icone_botao(painel, ICONES[b]))
 	_atualizar_visual()
 
 
@@ -139,22 +138,6 @@ func _novo_titulo() -> Label:
 	l.label_settings = ls
 	l.add_theme_color_override("font_color", ls.font_color)
 	return l
-
-
-# Icone do kit dentro do painel do botao (nulo para botao sem icone); acompanha o rotulo ao apertar.
-func _novo_icone(painel: Panel, nome: String) -> TextureRect:
-	if nome == "":
-		return null
-	var icone := TextureRect.new()
-	var texturas := UiHelpers.kit().icone_texturas(nome)
-	icone.texture = texturas[0] if not texturas.is_empty() else null
-	icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icone.focus_mode = Control.FOCUS_NONE
-	icone.stretch_mode = TextureRect.STRETCH_KEEP
-	var dados := UiHelpers.kit().icone(nome)
-	icone.size = Vector2(float(dados.get("largura", 0)), float(dados.get("altura", 0)))
-	painel.add_child(icone)
-	return icone
 
 
 func _input(event: InputEvent) -> void:
@@ -221,7 +204,6 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 		# A moldura de foco desenha a folga do kit alem do retangulo (expand margin do estilo)
 		_molduras[b].position = r.position
 		_molduras[b].size = r.size
-		_rotulos[b].size = r.size
 	_atualizar_visual()
 
 
@@ -423,19 +405,8 @@ func _atualizar_visual() -> void:
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
 		UiHelpers.animar_pressao(_rotulos[b], estado, peca)
-		var icone: TextureRect = _icones[b]
-		if icone != null:
-			icone.visible = true
-			UiHelpers.animar_pressao(icone, estado, peca, _repouso_icone(b))
-
-
-# Posicao do icone em repouso dentro do painel do botao: margem a esquerda, centrado na vertical e com o mesmo
-# `rotulo_sobe` do rotulo.
-func _repouso_icone(b: int) -> Vector2:
-	var icone: TextureRect = _icones[b]
-	var r: Rect2 = _rects[b]
-	var sobe := float(UiHelpers.kit().rotulo_sobe(PECAS[b]))
-	return Vector2(ICONE_MARGEM, (r.size.y - icone.size.y) / 2.0 - sobe)
+		# Icone e texto agrupados no centro do botao; o icone acompanha o rotulo ao apertar
+		UiHelpers.atualizar_grupo_icone(_rotulos[b], _icones[b], (_rects[b] as Rect2).size, estado, peca)
 
 
 # Altura da placa, derivada dos botoes visiveis: 396 com 4, 316 com 3, 236 com 2
@@ -495,10 +466,10 @@ func _visivel(b: int) -> bool:
 # Proximo botao visivel a partir do foco, na ordem da tela e em ciclo (`passo` 1 = ui_down, -1 = ui_up); nunca para
 # num oculto
 func _foco_vizinho(passo: int) -> int:
-	var n := Botao.size()
-	var f := _foco
-	for i in n:
-		f = (f + passo + n) % n
-		if _visivel(f):
-			return f
+	var n := ORDEM.size()
+	var i := ORDEM.find(_foco)
+	for _k in n:
+		i = (i + passo + n) % n
+		if _visivel(ORDEM[i]):
+			return ORDEM[i]
 	return Botao.CONTINUAR

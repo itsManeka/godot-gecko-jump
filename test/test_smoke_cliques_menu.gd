@@ -298,7 +298,7 @@ func _entrada_que_inicia(spec: Dictionary) -> Dictionary:
 
 
 # C1130: cada click/tap/drag de menu de TODOS os roteiros, no viewport de cada um, cai no retangulo real do botao do Stage
-# instanciado naquele viewport (e no seu centro); a coordenada da ordem anterior (Modo (180,272)) falha.
+# instanciado naquele viewport (e no seu centro); a coordenada da ordem anterior (Modo (180,260)) falha.
 func test_c1130_cada_click_de_menu_dos_smokes_cai_no_retangulo_real_do_botao() -> void:
 	var smokes: Array[String] = _nomes_dos_smokes()
 	assert_gt(smokes.size(), 40, "a pasta tem os roteiros de smoke")

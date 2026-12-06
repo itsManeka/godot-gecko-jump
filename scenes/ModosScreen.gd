@@ -40,8 +40,8 @@ const NOME_Y: float = -28.0
 const NOME_ALTURA: float = 44.0
 const DESC_Y: float = 24.0
 # Teto de linhas da descricao: a altura reservada e LINHAS_DESC_MAX * altura da linha da fonte real, sem clip_text
-const LINHAS_DESC_MAX: int = 4
-# Marcas (yaml y=128 com 3 linhas de descricao): descem o necessario para ficar abaixo do teto de 4 linhas
+const LINHAS_DESC_MAX: int = 3
+# Marcas (yaml y=128, com o teto de 3 linhas de descricao): so descem se o teto de linhas deixar de caber ate y=128
 const MARCA_Y_MIN: float = 128.0
 const MARCA_LADO: float = 20.0
 const DESC_FOLGA_MARCA: float = 8.0

@@ -24,11 +24,14 @@ const TOPO: float = MenuLayout.Y_RANKING
 const LARGURA_TELA: float = 360.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const TEXTO: String = "Ranking"
+# Icone do kit (menu.yaml): agrupado com o rotulo no centro do botao
+const ICONE: String = "trofeu"
 
 var _rect: Rect2 = MenuLayout.slot_ranking(Vector2(LARGURA_TELA, 640.0), Rect2(0.0, 0.0, LARGURA_TELA, 640.0))
 var _moldura: Panel
 var _painel: Panel
 var _rotulo: Label
+var _icone: TextureRect
 var _dedo: int = -1
 var _pressed: bool = false
 var _foco: bool = false
@@ -47,6 +50,7 @@ func _ready() -> void:
 	add_child(_painel)
 	_rotulo = UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
 	_painel.add_child(_rotulo)
+	_icone = UiHelpers.novo_icone_botao(_painel, ICONE)
 	_aplicar_rect()
 
 
@@ -176,7 +180,6 @@ func _aplicar_rect() -> void:
 	_painel.size = _rect.size
 	_moldura.position = _rect.position
 	_moldura.size = _rect.size
-	_rotulo.size = _rect.size
 	_atualizar_visual()
 
 
@@ -187,4 +190,5 @@ func _atualizar_visual() -> void:
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 	_moldura.visible = _foco
 	_rotulo.text = ("> " if _foco else "") + TEXTO
+	UiHelpers.atualizar_grupo_icone(_rotulo, _icone, _rect.size, estado)
 	UiHelpers.animar_pressao(_rotulo, estado)

@@ -15,7 +15,7 @@ const PLAY_TAMANHO: Vector2 = Vector2(296.0, 72.0)
 const PLAY_TAMANHO_ESTENDIDO: Vector2 = Vector2(296.0, 72.0)
 const MODO_TAMANHO: Vector2 = Vector2(296.0, 52.0)
 const FAIXA_TAMANHO: Vector2 = Vector2(296.0, 84.0)
-const LINHA_TAMANHO: Vector2 = Vector2(280.0, 34.0)
+const LINHA_LARGURA: float = 280.0
 const OPCOES_TAMANHO: Vector2 = Vector2(296.0, 52.0)
 const RANKING_TAMANHO: Vector2 = Vector2(296.0, 52.0)
 const REMOVER_TAMANHO: Vector2 = Vector2(296.0, 52.0)
@@ -28,16 +28,16 @@ const Y_RANKING: float = 148.0
 # reservado fica abaixo do card, com 24 de margem inferior (so retangulo, nenhum node o desenha ate o E8 ativar).
 const Y_FAIXA: float = -168.0
 const Y_REMOVER: float = -76.0
-# y das linhas Last/Best relativo ao topo do card
-const Y_LAST: float = 6.0
-const Y_BEST: float = 44.0
+# As linhas Last/Best (estilo `placa` do kit, sem contorno) ocupam `passo_linhas()` cada uma (altura de linha da fonte do
+# estilo, 27 px) e as duas ficam centradas na altura do card (84): ver `y_last`.
 
 # Folga entre blocos e espaco reservado acima/abaixo do Play
 const FOLGA: float = 12.0
 # Do topo da safe area ao topo do Play: Logo (96) + folga + Modo (52) + folga
 const PLAY_TOPO_MINIMO: float = 172.0
-# Do topo do Play ao fim da safe area: 288 ate o fim do card + 72 do Play + 8 de margem inferior
-const PLAY_ESPACO_ABAIXO: float = 368.0
+# Do topo do Play ao fim da safe area: 380 = 640 - 260 (o y do Play em `telas/menu.yaml`). Com o Play em 260 o Ranking
+# termina em 460 e o card (base-168 = 472) fica 12 abaixo dele.
+const PLAY_ESPACO_ABAIXO: float = 380.0
 
 
 ## Topo do Play: max(s_top + 172, min(s_top + floor((U - 72) / 2), safe_bottom - 368)), U = altura util da safe area.
@@ -94,14 +94,27 @@ static func faixa_placar(visible_size: Vector2, safe: Rect2) -> Rect2:
 	return _rect_da_base(visible_size, safe, FAIXA_TAMANHO, Y_FAIXA)
 
 
-## Linha Last (filha do card): 280x34, centrada na largura util como o card.
+## Passo entre as linhas do card = altura de linha do estilo `placa` do kit (fonte e tamanho do `ui.json`; 27 px).
+static func passo_linhas() -> float:
+	var ls: LabelSettings = UiHelpers.kit().label_settings("placa")
+	if ls == null or ls.font == null:
+		return float(UiHelpers.FONTE_NATIVO)
+	return float(ls.font.get_height(ls.font_size))
+
+
+## y da 1a linha relativo ao topo do card: as 2 linhas (2 passos) centradas na altura do card.
+static func y_last() -> float:
+	return floorf((FAIXA_TAMANHO.y - 2.0 * passo_linhas()) / 2.0)
+
+
+## Linha Last (filha do card): 280 x passo, centrada na largura util como o card.
 static func last(visible_size: Vector2, safe: Rect2) -> Rect2:
-	return _rect_da_base(visible_size, safe, LINHA_TAMANHO, Y_FAIXA + Y_LAST)
+	return _rect_da_base(visible_size, safe, Vector2(LINHA_LARGURA, passo_linhas()), Y_FAIXA + y_last())
 
 
-## Linha Best (filha do card): 280x34; no Zen fica oculta e o card nao se move.
+## Linha Best (filha do card): 280 x passo, 1 passo abaixo do Last; no Zen fica oculta e o card nao se move.
 static func best(visible_size: Vector2, safe: Rect2) -> Rect2:
-	return _rect_da_base(visible_size, safe, LINHA_TAMANHO, Y_FAIXA + Y_BEST)
+	return _rect_da_base(visible_size, safe, Vector2(LINHA_LARGURA, passo_linhas()), Y_FAIXA + y_last() + passo_linhas())
 
 
 static func opcoes(visible_size: Vector2, safe: Rect2) -> Rect2:

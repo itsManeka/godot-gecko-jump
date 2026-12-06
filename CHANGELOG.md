@@ -7,6 +7,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Changed
 
+- Menu inicial com o logo novo do Gecko Jump e o layout das telas da esteira: botao **Jogar** (antes "Play") com a pele de destaque e a animacao de apertar, **Opções** e **Ranking** com icones de engrenagem e trofeu, e o placar em **Última pontuação** / **Melhor pontuação** numa placa clara.
+- Pausa, HUD, HUD de power-up e tela de modos com as pecas e o movimento do kit de interface; na pausa os icones ficam junto do texto e o foco por teclado segue a ordem da tela (Continuar, Opções, Reiniciar, Sair).
+- Cada modo tem a sua ilustracao na tela de modos; titulos e descricoes dos modos agora com acento ("Desafio diário", "Clássico").
 - Gecko com arte nova da esteira de sprites: uma folha so com 9 animacoes (parado, andando, pulo, subida, queda, pouso, power-up, dano e derrota); o pouso com troca de cor toca a animacao de pouso.
 - As 4 cores do gecko saem da mesma folha, recolorida ao carregar pelas rampas de cada cor (sombra, base e luz), no lugar de uma folha desenhada por cor.
 - Gecko azul mais escuro (azul-marinho): em tons de cinza ele agora se distingue do gecko vermelho, para quem nao enxerga a diferenca de cor.

@@ -53,4 +53,4 @@ func test_c1387_todo_texto_ate_24_caracteres() -> void:
 		for modo: String in ["classico", "diario"]:
 			for linha in R.linhas(est, modo, 99999):
 				assert_true(linha.length() <= 24, "estado %d modo %s: '%s' passa de 24" % [est, modo, linha])
-	assert_eq(_linhas(true, true, "diario_primeira_do_dia", S.SENT, "", "diario")[1], "Diario enviado!", "Diario em SENT")
+	assert_eq(_linhas(true, true, "diario_primeira_do_dia", S.SENT, "", "diario")[1], "Diário enviado!", "Diario em SENT")

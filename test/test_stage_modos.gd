@@ -1,7 +1,7 @@
 extends GutTest
 
 # f523 T8: botao Modo e tela Modos na Stage real. Valores de layout da direcao de arte 5.3 em 360x640 sem entalhe
-# (Modo y208-260, Play y272-344, Opcoes y356-408, card do placar y548-632), nunca recalculados da implementacao.
+# (Modo y196-248, Play y260-332, Opcoes y344-396, card do placar y548-632), nunca recalculados da implementacao.
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const VISIVEL := Vector2(360.0, 640.0)
 const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
@@ -10,8 +10,8 @@ const SAFE_ALTO := Rect2(0.0, 0.0, 360.0, 800.0)
 const PLAY_CENTRO := Vector2(180.0, 308.0)
 # Card FaixaPlacar do HUD (5.3): 328x84, x 16..344, y 548..632
 const FAIXA_PLACAR := Rect2(16.0, 548.0, 328.0, 84.0)
-# Play 296x72 (5.3): x 32..328, y 272..344
-const PLAY_RECT := Rect2(32.0, 272.0, 296.0, 72.0)
+# Play 296x72 (5.3): x 32..328, y 260..332
+const PLAY_RECT := Rect2(32.0, 260.0, 296.0, 72.0)
 
 var _modo_original: StringName = GameModes.ID_CLASSICO
 var _teste_original: bool = false
@@ -143,7 +143,7 @@ func test_c605_play_inicia_apos_fechar_e_toque_no_modo_nao_inicia() -> void:
 	_apertar_ok(stage)
 	assert_false(stage.modos_screen.esta_aberta(), "OK fechou a tela")
 	assert_false(stage.started, "fechar a tela nao inicia")
-	assert_false(stage.modo_botao.tratar_evento(_toque(true, PLAY_CENTRO)), "o toque no Play (y 272-344) nao e do Modo")
+	assert_false(stage.modo_botao.tratar_evento(_toque(true, PLAY_CENTRO)), "o toque no Play (y 260-332) nao e do Modo")
 	# A janela raiz do GUT headless nao faz o hit-test da GUI: o toque no Play vira button_down emitido direto
 	stage.playbutton.button_down.emit()
 	assert_true(stage.started, "o Play inicia a partida depois de fechar")
@@ -182,8 +182,8 @@ func test_c831_rotulos_de_modo_cabem_no_botao_e_botoes_centrados_sem_sobrepor_a_
 	opcoes.aplicar_layout(VISIVEL, SAFE_TOTAL)
 	assert_eq(modo_botao.rect_botao().get_center().x, 180.0, "C831: Modo centrado em x = 180")
 	assert_eq(opcoes.rect_botao().get_center().x, 180.0, "C831: Opcoes centrado em x = 180")
-	assert_eq(modo_botao.rect_botao().get_center().y, 234.0, "C831: Modo com centro visual em y = 234")
-	assert_eq(opcoes.rect_botao().get_center().y, 382.0, "C831: Opcoes com centro visual em y = 382")
+	assert_eq(modo_botao.rect_botao().get_center().y, 222.0, "C831: Modo com centro visual em y = 222")
+	assert_eq(opcoes.rect_botao().get_center().y, 370.0, "C831: Opcoes com centro visual em y = 370")
 	assert_false(modo_botao.rect_botao().intersects(FAIXA_PLACAR), "C831: Modo nao sobrepoe a FaixaPlacar")
 	assert_false(opcoes.rect_botao().intersects(FAIXA_PLACAR), "C831: Opcoes nao sobrepoe a FaixaPlacar")
 

@@ -83,12 +83,21 @@ func test_c351_contraste_do_texto_sobre_a_faixa_em_cada_plataforma() -> void:
 		assert_gte(razao, LIMIAR_AA, "contraste %s (razao %.2f)" % [hex, razao])
 
 
-# C352: contorno do texto proporcional (2 px) a 32 px.
-func test_c352_contorno_do_placar_permanece_2px_a_32px() -> void:
+# C352 (f751 T2.corr1, D5): texto do card no estilo `placa` do kit: SEM contorno (menu.yaml), fonte 27 e as 2 linhas
+# separadas pelo passo do estilo `placa` (altura de linha da fonte do kit, nao literal), centradas no card de 84.
+func test_c352_texto_do_card_sem_contorno_e_com_o_passo_do_estilo_placa() -> void:
+	var placa: LabelSettings = UiHelpers.kit().label_settings("placa")
+	assert_eq(placa.outline_size, 0, "pre-condicao: o estilo placa do ui.json nao tem contorno")
 	for nome in ["Last", "Best"]:
 		var l := _no(nome)
-		assert_eq(l.get_theme_constant("outline_size"), 2, "%s outline 2 px" % nome)
+		assert_eq(l.get_theme_constant("outline_size"), 0, "%s sem contorno (outline_size efetivo 0)" % nome)
 		assert_eq(l.get_theme_font_size("font_size"), UiHelpers.TAMANHO_TEXTO, "%s fonte 27 px" % nome)
+	var passo: float = placa.font.get_height(placa.font_size)
+	var card: Rect2 = _no("FaixaPlacar").get_global_rect()
+	var last: Rect2 = _no("Last").get_global_rect()
+	var best: Rect2 = _no("Best").get_global_rect()
+	assert_eq(best.position.y - last.position.y, passo, "passo entre as linhas = altura de linha do estilo placa (%s)" % passo)
+	assert_eq(last.position.y - card.position.y, card.end.y - best.end.y, "as 2 linhas ficam centradas no card de 84")
 
 
 # C353: a faixa nao intercepta toque e nao encosta no Play nem no botao Opcoes.
@@ -139,8 +148,8 @@ func test_c1114_play_do_menu_sem_stylebox_flat() -> void:
 		assert_true(estilo is StyleBoxTexture, "Play %s e StyleBoxTexture" % estado)
 
 
-# C1115 / C1596 [mutacao]: Zen sem Best: o card nao se move e Last/Best seguem 280x34 dentro do card 296x84.
-func test_c1115_zen_nao_move_o_card_e_mantem_last_best_280x34() -> void:
+# C1115 / C1596 [mutacao]: Zen sem Best: o card nao se move e Last/Best seguem 280x27 dentro do card 296x84.
+func test_c1115_zen_nao_move_o_card_e_mantem_last_best_280x27() -> void:
 	var antes: Rect2 = _no("FaixaPlacar").get_global_rect()
 	_stage._fechar_modos(GameModes.de_id(GameModes.ID_ZEN))
 	assert_false(_stage.bestscore.visible, "C1596: Zen oculta Melhor")
@@ -148,7 +157,7 @@ func test_c1115_zen_nao_move_o_card_e_mantem_last_best_280x34() -> void:
 	assert_eq(antes.size, Vector2(296.0, 84.0), "card 296x84")
 	for nome in ["Last", "Best"]:
 		var r: Rect2 = _no(nome).get_global_rect()
-		assert_eq(r.size, Vector2(280.0, 34.0), "%s 280x34" % nome)
+		assert_eq(r.size, Vector2(280.0, 27.0), "%s 280 de largura e 1 passo do estilo placa de altura (27)" % nome)
 		assert_true(antes.encloses(r), "%s dentro do card" % nome)
 
 

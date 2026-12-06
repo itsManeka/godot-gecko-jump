@@ -10,6 +10,8 @@ extends GutTest
 const ALVO_MIN: float = 48.0
 const MARGEM_MIN: float = 8.0
 const ESPACO_MIN: float = 8.0
+# Vao do card do placar ate o Ranking no `telas/menu.yaml` (460 -> 472)
+const VAO_CARD_RANKING: float = 12.0
 
 const STAGE: String = "res://scenes/Stage.tscn"
 
@@ -197,6 +199,17 @@ func test_c1626_telas_cabem_na_safe_area_com_alvo_48_margem_8_e_espaco_8_em_360x
 			violacoes.append_array(_verificar(tela, v[0], safe, itens))
 	assert_eq(varridos, 10, "C1626: 5 telas x 2 viewports varridas")
 	assert_eq(violacoes.size(), 0, "C1626: violacoes de layout: %s" % "; ".join(violacoes))
+
+
+# T8.corr1 (lacuna do C1626): o card entra no verificador com `alvo=false`, entao o vao dele ate o Ranking nunca era medido
+# (passou com vao 0). `telas/menu.yaml`: Ranking termina em 460 e o card comeca em 472 (vao 12) em 360x640; em 360x800 sobra mais.
+func test_vao_entre_o_card_do_placar_e_o_ranking_e_de_pelo_menos_12_em_360x640_e_360x800() -> void:
+	for v: Array in VIEWPORTS:
+		_stage.apply_layout(v[1], v[2])
+		var card: Rect2 = _no("FaixaPlacar").get_global_rect()
+		var ranking: Rect2 = _stage.ranking_botao.rect_botao()
+		var vao: float = _separacao(card, ranking)
+		assert_gte(vao, VAO_CARD_RANKING, "%s: vao card x Ranking = %s (minimo %s do menu.yaml)" % [v[0], vao, VAO_CARD_RANKING])
 
 
 # C1627 [mutacao]: o verificador reprova o caso invertido (rect fora da safe area, alvo de 40 px, espaco de 4 px e margem de 4).

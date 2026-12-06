@@ -28,7 +28,7 @@ static func classico() -> GameMode:
 			ID_CLASSICO,
 			"Clássico",
 			"Clássico",
-			"Pule, suba o maximo que puder e nao caia; o recorde e o seu melhor pouso.",
+			"Pule, suba o máximo que puder e não caia; o recorde é o seu melhor pouso.",
 			ClassicoRule.new()
 		)
 	return _classico
@@ -41,7 +41,7 @@ static func puro() -> GameMode:
 			ID_PURO,
 			"Puro",
 			"Puro",
-			"Sem power-ups: so voce, o pulo e a cor; o recorde e o seu melhor pouso.",
+			"Sem power-ups: só você, o pulo e a cor; o recorde é o seu melhor pouso.",
 			PuroRule.new()
 		)
 	return _puro
@@ -54,7 +54,7 @@ static func tempo() -> GameMode:
 			ID_TEMPO,
 			"Tempo",
 			"Contra o tempo",
-			"Pontue o maximo antes do relogio zerar; o recorde e o seu melhor pouso.",
+			"Pontue o máximo antes do relógio zerar; o recorde é o seu melhor pouso.",
 			TempoRule.new()
 		)
 	return _tempo
@@ -67,7 +67,7 @@ static func zen() -> GameMode:
 			ID_ZEN,
 			"Zen",
 			"Zen",
-			"Sem pressa e sem derrota: o mundo para e, se cair, voce volta.",
+			"Sem pressa e sem derrota: o mundo para e, se cair, você volta.",
 			ZenRule.new()
 		)
 	return _zen
@@ -79,9 +79,9 @@ static func diario() -> GameMode:
 	if _diario == null:
 		_diario = GameMode.new(
 			ID_DIARIO,
-			"Diario",
-			"Desafio diario",
-			"Uma tentativa por dia, com a fase da data; o resultado vale so para hoje.",
+			"Diário",
+			"Desafio diário",
+			"Uma tentativa por dia, com a fase da data; o resultado vale só para hoje.",
 			DiarioRule.new()
 		)
 	return _diario

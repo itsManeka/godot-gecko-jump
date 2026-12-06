@@ -187,13 +187,14 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 	scroll.free()
 	stage.apply_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
 	var play := stage.get_node("CanvasLayer/Play") as Control
-	var largura_play := UiHelpers.FONTE.get_string_size("Play", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_BOTAO).x
-	assert_lte(largura_play, play.get_global_rect().size.x, "'Play' cabe no botao")
-	assert_gte(play.get_global_rect().size.y, play.get_minimum_size().y, "altura do Play comporta a fonte de 54 px")
+	var largura_play := UiHelpers.FONTE.get_string_size("Jogar", HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_BOTAO).x
+	assert_lte(largura_play, play.get_global_rect().size.x, "'Jogar' cabe no botao")
+	var texto_play: Control = stage._play_mov
+	assert_gte(play.get_global_rect().size.y, texto_play.get_minimum_size().y, "altura do Play comporta a fonte de 54 px")
 	# O Button cresce sozinho ate o minimo do texto; o que a cena declara (offsets) tem de comportar o rotulo por si
 	var declarado := _offsets_do_play()
-	assert_gte(declarado.size.x, largura_play, "largura declarada do Play comporta 'Play'")
-	assert_gte(declarado.size.y, play.get_minimum_size().y, "altura declarada do Play comporta a fonte")
+	assert_gte(declarado.size.x, largura_play, "largura declarada do Play comporta 'Jogar'")
+	assert_gte(declarado.size.y, texto_play.get_minimum_size().y, "altura declarada do Play comporta a fonte")
 
 	var pausa: PauseOverlay = add_child_autofree(PauseOverlay.new())
 	pausa.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
