@@ -7,7 +7,9 @@ extends GutTest
 const BRANCO := Color(1, 1, 1, 1)
 const PRETO := Color(0, 0, 0, 1)
 const TIPOS_REAIS: Array[StringName] = [&"camaleao", &"desacelera", &"segunda_chance"]
-const PERIODO := 1.2
+const ITENS := {&"camaleao": "pocao", &"desacelera": "relogio", &"segunda_chance": "coracao"}
+const DURACAO_IDLE_S := 0.130
+const QUADROS_IDLE := 8
 
 
 class FakeSemForma:
@@ -123,37 +125,134 @@ func test_icone_32x32_centrado_e_comando_cobre_o_icone() -> void:
 	assert_eq(icone.comandos()[0]["rect"], Rect2(0.0, 0.0, 32.0, 32.0), "o comando cobre os 32x32 do icone")
 
 
-# C937 [mutacao]: flutuacao: offset inteiro em [-2, 2], varia, periodico; retangulo_local e HUD nao mudam
-func test_c937_flutuacao_do_icone_e_inteira_limitada_periodica_e_so_do_desenho() -> void:
+# Primeiro quadro do clipe `idle` do item, lido direto do JSON e da folha da esteira
+func _imagem_quadro0(item: String) -> Image:
+	var base := "res://assets/itens/%s/%s" % [item, item]
+	var dados: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(base + ".json"))
+	var quadros: Dictionary = dados["frames"]
+	var r: Dictionary = quadros[quadros.keys()[0]]["frame"]
+	var folha: Image = (load(base + ".png") as Texture2D).get_image()
+	return folha.get_region(Rect2i(int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"])))
+
+
+func _imagem_do_comando(tipo: StringName) -> Image:
+	var textura: Texture2D = PowerUpDesenho.comandos(tipo)[0]["textura"]
+	return textura.get_image()
+
+
+# C1641 [mutacao]: cada tipo desenha o quadro 0 do SEU item (pocao, relogio, coracao), nao o de outro
+func test_c1641_cada_tipo_desenha_o_quadro_0_do_seu_item() -> void:
+	var imagens_vistas: Array[PackedByteArray] = []
+	for tipo: StringName in TIPOS_REAIS:
+		var esperada: Image = _imagem_quadro0(ITENS[tipo])
+		var obtida: Image = _imagem_do_comando(tipo)
+		assert_eq(obtida.get_size(), Vector2i(32, 32), "%s: quadro 32x32" % tipo)
+		assert_true(obtida.get_data() == esperada.get_data(), "%s: imagem difere do quadro 0 de %s" % [tipo, ITENS[tipo]])
+		imagens_vistas.append(obtida.get_data())
+	assert_ne(imagens_vistas[0], imagens_vistas[1], "pocao e relogio sao imagens distintas")
+	assert_ne(imagens_vistas[1], imagens_vistas[2], "relogio e coracao sao imagens distintas")
+
+
+# C1642 [mutacao]: o quadro do idle avanca pelas durations do JSON (130 ms), com `tempo` injetado, e da a volta
+func test_c1642_quadro_do_idle_avanca_pelas_duracoes_do_json_e_da_a_volta() -> void:
 	var icone := _icone(&"camaleao")
-	var rect_base: Rect2 = icone.retangulo_local()
-	var vistos: Array[int] = []
-	for i in 12:
-		var t: float = i * 0.1
-		icone.tempo = t
-		var offset: Variant = icone.offset_vertical()
-		assert_eq(typeof(offset), TYPE_INT, "offset inteiro em t=%s" % t)
-		assert_between(int(offset), -2, 2, "offset dentro de [-2, 2] em t=%s" % t)
-		assert_eq(PowerUpIcone.offset_flutuacao(t + PERIODO), offset, "volta ao mesmo valor apos 1 periodo (t=%s)" % t)
-		if not vistos.has(int(offset)):
-			vistos.append(int(offset))
-		assert_eq(icone.retangulo_local(), rect_base, "retangulo_local nao muda com o tempo (t=%s)" % t)
-	assert_gte(vistos.size(), 2, "o offset assume pelo menos 2 valores ao longo de 1 periodo: %s" % [vistos])
-	var hud := PowerUpHud.new()
-	add_child_autofree(hud)
-	assert_eq(hud._icone.position, hud.rect_icone().position, "HUD: sem offset no controle do icone")
-	assert_eq(PowerUpHud.comandos_do_tipo(&"camaleao")[0]["rect"].position, Vector2.ZERO, "HUD: comando sem offset")
+	assert_eq(PowerUpDesenho.duracoes_ms(&"camaleao").size(), QUADROS_IDLE, "idle tem 8 quadros")
+	icone.tempo = 0.129
+	assert_eq(icone.quadro_atual(), 0, "t=129 ms: quadro 0")
+	icone.tempo = 0.130
+	assert_eq(icone.quadro_atual(), 1, "t=130 ms: quadro 1")
+	icone.tempo = 0.130 * 7
+	assert_eq(icone.quadro_atual(), 7, "t=910 ms: ultimo quadro")
+	icone.tempo = 0.0
+	icone.avancar(1.04)
+	assert_eq(icone.quadro_atual(), 0, "apos 8 quadros volta ao 0 (loop)")
+	icone.avancar(DURACAO_IDLE_S)
+	assert_eq(icone.quadro_atual(), 1, "e segue pelo quadro 1")
+	var q0: Image = _imagem_quadro0("pocao")
+	icone.tempo = 0.0
+	var desenhado: Image = (icone.comandos()[0]["textura"] as Texture2D).get_image()
+	assert_true(desenhado.get_data() == q0.get_data(), "quadro 0 do idle nao e o desenhado em t=0")
 
 
-# O relogio da flutuacao so avanca em _process: com a arvore pausada o icone nao anda
-func test_flutuacao_para_com_a_arvore_pausada() -> void:
+# C1643: arvore pausada: o icone nao avanca de quadro (o relogio so anda em _process)
+func test_c1643_arvore_pausada_o_icone_nao_avanca_de_quadro() -> void:
 	var icone := _icone(&"camaleao")
 	assert_true(icone.can_process(), "fixture: despausado processa")
 	get_tree().paused = true
 	var pausado: bool = icone.can_process()
+	var tempo_antes: float = icone.tempo
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var tempo_depois: float = icone.tempo
 	get_tree().paused = false
 	assert_false(pausado, "arvore pausada: _process do icone nao roda")
-	icone.avancar(PERIODO / 4.0)
-	assert_almost_eq(icone.tempo, PERIODO / 4.0, 0.0001, "avancar soma o delta")
-	icone.avancar(PERIODO)
-	assert_almost_eq(icone.tempo, PERIODO / 4.0, 0.0001, "tempo fica dentro de 1 periodo")
+	assert_eq(tempo_depois, tempo_antes, "tempo do icone nao andou pausado")
+	assert_eq(icone.quadro_atual(), 0, "quadro nao avancou pausado")
+
+
+# C1644: tipo desconhecido segue com o glifo 4x4 (rects), sem quebrar nem animar
+func test_c1644_tipo_desconhecido_segue_com_o_glifo() -> void:
+	var icone := _icone(&"tipo_que_nao_existe")
+	var lista: Array = icone.comandos()
+	assert_gt(lista.size(), 1, "glifo com fundo e blocos")
+	assert_eq(lista[0]["forma"], &"rect", "fundo do glifo e rect")
+	icone.avancar(1.0)
+	assert_eq(icone.tempo, 0.0, "sem item animado o relogio nao anda")
+	assert_eq(icone.quadro_atual(), 0, "quadro 0 sempre")
+	assert_eq(icone.comandos(), lista, "glifo estavel")
+
+
+# C1645 [mutacao]: retangulo de coleta, LADO_PX, tamanho e posicao do no nao mudam com o tempo; sem filhos
+func test_c1645_retangulo_tamanho_e_posicao_nao_mudam_com_o_tempo() -> void:
+	var icone := _icone(&"camaleao")
+	icone.position = Vector2(10.0, 20.0)
+	var rect_base: Rect2 = icone.retangulo_local()
+	assert_eq(PowerUpIcone.LADO_PX, 32, "LADO_PX 32")
+	assert_eq(rect_base, Rect2(-16.0, -16.0, 32.0, 32.0), "retangulo centrado 32x32")
+	for i in QUADROS_IDLE + 2:
+		icone.avancar(DURACAO_IDLE_S)
+		assert_eq(icone.retangulo_local(), rect_base, "retangulo_local fixo (passo %d)" % i)
+		assert_eq(icone.tamanho, Vector2(32, 32), "tamanho fixo (passo %d)" % i)
+		assert_eq(icone.position, Vector2(10.0, 20.0), "posicao do no fixa (passo %d)" % i)
+	assert_eq(icone.get_children().size(), 0, "icone sem filhos")
+	var hud := PowerUpHud.new()
+	add_child_autofree(hud)
+	assert_eq(hud._icone.position, hud.rect_icone().position, "HUD: sem offset no controle do icone")
+
+
+# Todo arquivo .gd/.tscn sob `dir` (recursivo)
+func _arquivos(dir: String) -> Array[String]:
+	var achados: Array[String] = []
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd") or f.ends_with(".tscn"):
+			achados.append(dir.path_join(f))
+	for d in DirAccess.get_directories_at(dir):
+		achados.append_array(_arquivos(dir.path_join(d)))
+	return achados
+
+
+# Arquivos de `scripts/`+`scenes/` cujo texto contem `trecho`
+func _citam(trecho: String) -> Array[String]:
+	var citam: Array[String] = []
+	for dir in ["res://scripts", "res://scenes"]:
+		for arq in _arquivos(dir):
+			if FileAccess.get_file_as_string(arq).contains(trecho):
+				citam.append(arq)
+	return citam
+
+
+# C1646: nenhuma referencia aos PNG antigos em scripts/ e scenes/, e os 3 foram para assets/src/_orig/
+func test_c1646_png_antigos_sem_referencia_e_guardados_em_orig() -> void:
+	for nome in ["powerup-camaleao", "powerup-desacelera", "powerup-segunda-chance"]:
+		assert_eq(_citam(nome), [], "%s ainda citado" % nome)
+		assert_true(FileAccess.file_exists("res://assets/src/_orig/%s.png" % nome), "%s em _orig" % nome)
+		assert_false(FileAccess.file_exists("res://assets/%s.png" % nome), "%s saiu de assets/" % nome)
+
+
+# C1647: o clipe `warn` fica carregado e nunca tocado: nenhum codigo do jogo o referencia
+func test_c1647_clipe_warn_carregado_e_sem_referencia_no_jogo() -> void:
+	for tipo: StringName in TIPOS_REAIS:
+		var frames: SpriteFrames = PowerUpDesenho.frames_do_tipo(tipo)
+		assert_true(frames.has_animation(&"warn"), "%s: clipe warn carregado" % tipo)
+	assert_eq(_citam('&"warn"'), [], "nada toca o clipe warn (&\"warn\")")
+	assert_eq(_citam('"warn"'), [], "nada toca o clipe warn (\"warn\")")

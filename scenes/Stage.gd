@@ -346,6 +346,7 @@ func _ready():
 	efeitos = Node2D.new()
 	efeitos.name = "Efeitos"
 	add_child(efeitos)
+	player.efeitos = efeitos
 	# Camada de toque de um polegar (criada por codigo; inerte fora de partida em curso)
 	touch_controls = TouchControls.new()
 	touch_controls.player = player

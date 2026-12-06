@@ -83,10 +83,12 @@ nunca aqui.
   fator vem de `power_ups.tres`.
 - PowerUpConfig.gd: le `ressources/power_ups.tres`, com o fallback do ADR quando ausente ou invalido.
 - PowerUpDraw.gd: sorteio do tipo por `raridade_power_up` e `pesos_power_ups` da curva; rng dedicado.
-- PowerUpDesenho.gd: fonte unica dos comandos de desenho; os 3 tipos reais viram textura 32x32 colorida
-  (`assets/powerup-*.png`); glifo 4x4 derivado do nome so para tipo sem forma (fakes).
-- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; so o desenho
-  flutua, o HUD fica parado.
+- PowerUpDesenho.gd: fonte unica dos comandos de desenho; os 3 tipos reais viram o quadro 32x32 do clipe `idle` do item
+  da esteira (`assets/itens/{pocao,relogio,coracao}/`, lidos pelo `SheetLoader`); glifo 4x4 derivado do nome so para
+  tipo sem forma (fakes). O clipe `warn` dos itens fica carregado e sem uso. Os PNG estaticos antigos ficam em
+  `assets/src/_orig/`.
+- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; anima o `idle`
+  pelas `durations` do JSON (`tempo` injetavel, so avanca em `_process`); o HUD fica parado.
 - PowerUpDeTeste.gd: fake dos testes, nunca no registro de producao.
 
 ### `scripts/` — fundo, nuvem e medicao de FPS

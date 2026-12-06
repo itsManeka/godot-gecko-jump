@@ -33,6 +33,7 @@ var _guarda_reaparecimento := false # f526 T4: o reaparecimento (Segunda chance)
 var rng: RandomNumberGenerator = null  # Sorteio da cor no pouso; null usa o global (so teste fixa semente)
 var dificuldade: DifficultyState = null  # Injetada pela Stage (scroll vigente para a previsao); null = cena isolada
 var power_up_estado: PowerUpState = null  # Injetado pela Stage (fator do scroll efetivo na previsao, f522 T4); null = neutro
+var efeitos: Node = null  # f748 T5: container `Efeitos` do mundo da Stage (injetado por ela); null = cena isolada, sem efeitos
 # Fator forcado pela regra do modo (f527: Zen = 0.0), o mesmo que a Stage entrega ao ScrollLevel; 1.0 = neutro
 var fator_scroll_forcado: float = 1.0
 
@@ -206,6 +207,20 @@ func _tocar_subida() -> void:
 func _iniciar_land() -> void:
 	_land_ativa = true
 	sprite.play(&"land")
+	_disparar_efeitos_do_pouso()
+
+# f748 T5: poeira e brilho da troca de cor, 1 de cada por pouso, na base do quadro do gecko (o sprite e centrado, o quadro
+# tem a altura inteira da folha). So o pouso chega aqui (reaparecimento e set_color avulso nao); sem sorteio e sem tocar RNG.
+func _disparar_efeitos_do_pouso() -> void:
+	if efeitos == null or not is_instance_valid(efeitos):
+		return
+	var altura: float = 64.0
+	var quadro: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
+	if quadro != null:
+		altura = float(quadro.get_height())
+	var pes: Vector2 = sprite.global_position + Vector2(0.0, altura / 2.0)
+	EfeitoOneShot.disparar(efeitos, "poeira", pes)
+	EfeitoOneShot.disparar(efeitos, "brilho", pes)
 
 # Fim de land volta ao idle; fim de jump com o gecko ainda subindo passa a rise. Sinal tardio de clipe ja
 # interrompido (animation diferente) nao mexe em nada
