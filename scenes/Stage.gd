@@ -8,6 +8,9 @@ var points = -1
 var started = false
 # Espessura da faixa de derrota (abaixo da borda inferior visivel)
 const CHECK_THICKNESS: float = 40.0
+# f748 T9: faixa da base onde o respingo nasce (arquivo no cena.json da base) e a altura dela se a faixa faltar
+const ARQUIVO_BASE_RESPINGO: String = "base-0.png"
+const ALTURA_BASE_PADRAO: float = 80.0
 # Medidas do HUD (as de 360x640 do Stage.tscn); y do menu relativo ao topo da safe area
 const HUD_RIGHT_MARGIN: float = 8.0
 const HUD_TOP_MARGIN: float = 8.0
@@ -1179,16 +1182,35 @@ func _on_CheckPlayer_body_exited(body):
 	if !body.is_jumping() && !body.is_end():
 		# f527 T4: a regra do modo pode trocar a queda por reposicionamento (Zen); sem derrota e sem gastar carga
 		if regra.reposiciona_ao_cair():
+			_disparar_respingo_da_queda(body)
 			_reposicionar_na_ultima_plataforma(body)
 			return
 		# A regra do modo decide se cair encerra (Classico: sim, como sempre); falso = carga intacta (Q5)
 		if not regra.ao_cair(_ctx_partida()):
 			return
+		# f748 T9 (D5=B): queda que cruza a borda = respingo na base, tambem quando o resgate da Segunda chance a desfaz
+		_disparar_respingo_da_queda(body)
 		# f526 T5: com carga guardada o reaparecimento substitui a derrota; sem carga ou sem
 		# candidata visivel (Q3) vale a derrota padrao
 		if _tentar_reaparecimento(body):
 			return
 		_encerrar_partida(body)
+
+# f748 T9: `respingo` no x do gecko, na altura do topo da base (faixa `base-0` do FundoBiomas, ancorada em y = altura visivel).
+# Vive no `Efeitos` da Stage (nunca no Player): sobrevive ao lose_animation ate o fim do clipe. Sem ler a Nevoa.
+func _disparar_respingo_da_queda(body) -> void:
+	# Corpo sem posicao no mundo (espiao de teste do handler) nao tem onde nascer o respingo
+	if efeitos == null or not is_instance_valid(efeitos) or not body is Node2D:
+		return
+	EfeitoOneShot.disparar(efeitos, "respingo", Vector2((body as Node2D).global_position.x, _y_da_base()))
+
+# Topo da faixa `base-0` (altura lida do cena.json da base; 80 px se a faixa nao existir)
+func _y_da_base() -> float:
+	var altura: float = ALTURA_BASE_PADRAO
+	for faixa: Dictionary in FundoBiomas.base():
+		if String(faixa["arquivo"]) == ARQUIVO_BASE_RESPINGO:
+			altura = float(faixa["altura"])
+	return _tamanho_visivel.y - altura
 
 # f527 T4 (Zen): devolve o gecko a ultima plataforma pisada, com a cor dela (D4); pontos intactos (D2). Sem pisada
 # ainda ou com a ultima ja liberada (D3), cai na escolha da Segunda chance (SegundaChanceAlvo) com a cor da escolhida.
