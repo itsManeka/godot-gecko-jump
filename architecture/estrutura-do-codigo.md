@@ -13,7 +13,8 @@ nunca aqui.
 
 - Stage (fluxo, pontuacao), Player, Platform (corpo em 3 fatias montadas por codigo e clipes da folha da cor; ADR 0016), RunningPlatforms (gerador).
 - ScrollLevel: scroll vindo da curva de dificuldade, com avanco suavizado quando o gecko sobe acima do limite de topo.
-- PowerUpHud: icone colorido e barra de duracao do power-up ativo, parados; desenho pela fonte unica `PowerUpDesenho`.
+- PowerUpHud: pastilha do power-up ativo com o icone `relogio` do kit (anima pela troca de quadro) e a barra de duracao;
+  pastilha da carga com o `idle` do `coracao`, desenhado pela fonte unica `PowerUpDesenho` e animado pelo tempo.
 - TouchControls: toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B
   padrao (ADR 0013). TouchHint: dica das zonas.
 - PauseBotao / PauseOverlay: pausa por toque, clique e acao `pause` (Continuar/Reiniciar/Opcoes/Sair, Diario sem
@@ -48,6 +49,14 @@ nunca aqui.
 - CameraFollow.gd: limite de topo do gecko e avanco suavizado do excesso de subida, sem cena.
 - PauseState.gd: pausa = `get_tree().paused`, nunca `Global.iniciado`; sem cena (ADR 0008).
 - TutorialFlag.gd: flag "tutorial ja visto" no OptionsStore.
+
+### `scripts/` — efeitos one-shot (poeira, salto, brilho, respingo, recorde)
+
+- EfeitoOneShot.gd (Sprite2D, sem cena): componente generico dos efeitos da esteira. `disparar(container, nome, posicao)`
+  carrega a folha de `assets/efeitos/<nome>/` (cache por nome), toca o clipe `play` uma vez na posicao global pedida,
+  com a origem no pivo do JSON, e libera o no ao fim. O teto de vivos por container e a constante `LIMITE_VIVOS`: o
+  disparo acima dele e descartado. Falha de leitura ou clipe ausente vira erro e nenhum no; pausa da arvore congela o
+  quadro. Quem chama decide quando e onde disparar; o componente nao conhece gecko, pouso nem Stage.
 
 ### `scripts/` — gecko (folha e cores)
 
@@ -85,10 +94,10 @@ nunca aqui.
 - PowerUpDraw.gd: sorteio do tipo por `raridade_power_up` e `pesos_power_ups` da curva; rng dedicado.
 - PowerUpDesenho.gd: fonte unica dos comandos de desenho; os 3 tipos reais viram o quadro 32x32 do clipe `idle` do item
   da esteira (`assets/itens/{pocao,relogio,coracao}/`, lidos pelo `SheetLoader`); glifo 4x4 derivado do nome so para
-  tipo sem forma (fakes). O clipe `warn` dos itens fica carregado e sem uso. Os PNG estaticos antigos ficam em
-  `assets/src/_orig/`.
-- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; anima o `idle`
-  pelas `durations` do JSON (`tempo` injetavel, so avanca em `_process`); o HUD fica parado.
+  tipo sem forma (fakes).
+- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; ciclo spawn ->
+  idle (loop) -> collect; anima pelas `durations` do JSON (`tempo` injetavel, so avanca em `_process`). Sem flutuacao
+  por codigo: o `idle` ja move o item.
 - PowerUpDeTeste.gd: fake dos testes, nunca no registro de producao.
 
 ### `scripts/` — fundo, nuvem e medicao de FPS
@@ -139,6 +148,12 @@ nunca aqui.
 
 ### `assets/`
 
+- `assets/efeitos/<nome>/` (`poeira`, `salto`, `brilho`, `respingo`, `recorde`): png e json do export da esteira, sem edicao;
+  cada um tem so o clipe `play` (lido pelo `EfeitoOneShot`). `_normal`/`_emissive` nao entram.
+- `assets/itens/<item>/` (`pocao` = camaleao, `relogio` = desacelera, `coracao` = segunda chance): 32x32 com os clipes
+  `idle` (loop), `spawn`, `collect` e `warn`. O `warn` fica carregado e sem gatilho no jogo (fora do contrato dos itens).
+- `assets/src/_orig/` guarda os 3 PNG estaticos antigos do power-up (`powerup-camaleao`, `powerup-desacelera`,
+  `powerup-segunda-chance`), so como historico.
 - `assets/gecko/`: folha e JSON da esteira, verde como cor base. Fontes de arte em `assets/src/` (`.gdignore`);
   `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` permanece: o TutorialCard o consome.
 - `assets/cenarios/<bioma>/`: `cena.json` (nome, texturas do ceu e das camadas, fator de parallax, particulas e faixas da
@@ -153,6 +168,15 @@ nunca aqui.
 
 - A Stage conduz a partida e consome as regras de `scripts/`; as cenas se falam por sinais, o estado global fica no
   autoload `Global`.
+- Efeitos da esteira (poeira, salto, brilho, respingo, recorde): quem decide e o gatilho, nao o efeito. O Player dispara
+  poeira e brilho no pouso, salto ao decolar e poeira de corrida no passo do `walk`; a Platform avisa o colapso
+  (`colapsou`) e a Stage dispara a poeira da quebra, o respingo da queda na base, o `brilho` da pega do item e toca o
+  clipe `hurt` do gecko no resgate da Segunda chance. Os efeitos do mundo entram no no `Efeitos` da Stage, nunca como
+  filhos do Player ou da Platform.
+- O `recorde` vive na `CamadaRecorde` da Stage (layer acima do `DerrotaOverlay`). E decidido em `_encerrar_partida`
+  (queda ou fim por regra, com o melhor lido antes de gravar) e disparado so ao abrir a placa da derrota.
+- Power-up na plataforma: o icone toca `spawn`, fica em `idle` e, na coleta, toca `collect` antes de sair. A coleta
+  devolve o tipo na hora; o clipe e so visual. Na pega, a Stage toca o clipe `powerup` do gecko.
 - Os roteiros de `test/smoke/` dependem do `window.__GAME_STATE__` (`GameState.gd`) e dos seams `Modo*.gd`. O roteiro
   `gecko-troca-de-cor.smoke.json` cobre a troca de cor a cada pouso sem `semderrota`; so estado e pontos, porque nao ha
   ponte para a cor do gecko.

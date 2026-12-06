@@ -117,13 +117,13 @@ func _physics_process(_delta):
 	# Processa o pulo
 	if Input.is_action_pressed("jump"):
 		if on_ground:
-			# f748 T6: so a decolagem dispara o salto. No tick do impulso is_on_floor ainda vale do tick anterior: o
-			# reimpulso (tecla segurada) chega com velocity.y ja negativa e nao conta de novo (pre-existente: jumpaudio duplo).
-			var decolando := velocity.y >= 0.0
-			jumpaudio.play()
-			velocity.y = JUMP_POWER
-			on_ground = false
-			if decolando:
+			# f748 T6 corr1: impulso e salto saem 1x por decolagem. No tick seguinte ao impulso is_on_floor ainda vale do
+			# tick anterior (on_ground volta a true): com a tecla segurada, velocity.y ja negativa barra o reimpulso
+			# (JUMP_POWER e jumpaudio de novo), a mesma guarda que limita o salto.
+			if velocity.y >= 0.0:
+				jumpaudio.play()
+				velocity.y = JUMP_POWER
+				on_ground = false
 				_disparar_efeito_do_salto()
 	
 	# Aplica gravidade

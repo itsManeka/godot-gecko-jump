@@ -179,6 +179,9 @@ var _id_envio_ranking: int = 0
 var _resumo_espera_s: float = 0.0
 # f748 T10: melhor geral lido por `_registrar_no_ranking` ANTES de `Global.set_score` (base da deteccao de recorde novo)
 var _melhor_geral_antes: int = 0
+# f748 T10 corr1: recorde novo decidido na queda (`_encerrar_partida`) e disparado so ao abrir a placa da derrota
+# (`_abrir_derrota_overlay`), que consome o campo. Zerado em `_recarregar_stage` (todo reinicio) e por padrao em cada Stage nova.
+var _recorde_novo_pendente: bool = false
 # f673 T3b: posicao `#N hoje` do jogador (0 = sem numero) e se a consulta `get_my_rank` ainda e aguardada. So o ENVIADO usa.
 var _resumo_posicao: int = 0
 var _posicao_espera: bool = false
@@ -952,6 +955,8 @@ func _encerrar_pela_pausa() -> void:
 # em teste (o GUT nao pode trocar a cena do proprio runner); sem injecao vale o reload real de `_recarregar_cena_real`,
 # que recria a cena e roda o _enter_tree desta Stage de novo (modo persistido + seed do dia, se for o caso).
 func _recarregar_stage() -> void:
+	# f748 T10 corr1: todo reinicio (Jogar de novo, Ver ranking, Menu, Reiniciar da pausa, Sair) zera o recorde pendente
+	_recorde_novo_pendente = false
 	if recarregar_cena.is_valid():
 		recarregar_cena.call()
 		return
@@ -1319,12 +1324,11 @@ func _encerrar_partida(body) -> void:
 	# f670 T6: o ranking decide com os melhores de ANTES de Global.set_score (depois, os pontos nunca batem o geral)
 	_registrar_no_ranking(points)
 	_iniciar_resumo_derrota()
-	# f748 T10: recorde novo decidido com o melhor lido por `_registrar_no_ranking` (ANTES de gravar; nunca relido depois)
-	var recorde_novo: bool = regra.grava_recorde() and maxi(0, points) > 0 and maxi(0, points) > _melhor_geral_antes
+	# f748 T10: recorde novo decidido com o melhor lido por `_registrar_no_ranking` (ANTES de gravar; nunca relido depois).
+	# O disparo nao acontece aqui: a queda dura ~0,5 s e o `recorde` sumiria antes da placa; ele sai em `_abrir_derrota_overlay`.
+	_recorde_novo_pendente = regra.grava_recorde() and maxi(0, points) > 0 and maxi(0, points) > _melhor_geral_antes
 	if regra.grava_recorde():
 		Global.set_score(points)
-	if recorde_novo:
-		_disparar_recorde()
 	# f528 T6 (D7): o resultado do dia vive no DesafioDiarioStore, sempre no DIA DA STAGE — o do inicio:
 	# virada no meio da partida nao muda o dia de gravacao (C784) — e nunca no best_score_* do modo (C781).
 	# Stage Diario sem dia (seed setada pelo chamador em teste) nao grava nada no store.
@@ -1524,6 +1528,10 @@ func _abrir_derrota_overlay() -> void:
 	derrota_overlay.definir_pontos(str(maxi(points, 0)))
 	_atualizar_resumo_do_overlay()
 	derrota_overlay.abrir()
+	# f748 T10 corr1 (D2-A): o `recorde` sai com a placa aberta (sobre os pontos), nao na queda; consome o campo
+	if _recorde_novo_pendente:
+		_recorde_novo_pendente = false
+		_disparar_recorde()
 
 
 func _congelar_mundo(congelar: bool) -> void:

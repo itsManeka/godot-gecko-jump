@@ -70,6 +70,11 @@ func _derrota_com(pontos: int) -> void:
 	_stage._encerrar_partida(_p)
 
 
+# A placa abre no fim da animacao de derrota (`_abrir_derrota_overlay`); o `recorde` so nasce aqui (f748 T10 corr1)
+func _abrir_placa() -> void:
+	_stage._abrir_derrota_overlay()
+
+
 func _recordes() -> Array:
 	var lista: Array = []
 	for filho in (_stage.get("camada_recorde") as Node).get_children():
@@ -82,6 +87,7 @@ func test_recorde_vive_numa_canvaslayer_da_stage_acima_do_overlay_de_derrota_e_n
 	Global.set_score(1)
 	await _novo_stage()
 	_derrota_com(4)
+	_abrir_placa()
 	var camada: CanvasLayer = _stage.get("camada_recorde") as CanvasLayer
 	assert_not_null(camada, "a Stage cria a CanvasLayer do recorde")
 	assert_eq(camada.get_parent(), _stage, "a camada do recorde e filha da Stage")
@@ -100,6 +106,8 @@ func test_derrota_com_pontos_acima_do_melhor_dispara_1_recorde_sobre_a_placa_de_
 	await _novo_stage()
 	assert_eq(_recordes().size(), 0, "fixture: nenhum efeito antes da derrota")
 	_derrota_com(8)
+	assert_eq(_recordes().size(), 0, "encerrar a partida nao dispara o recorde (a queda dura ~0,5 s; sai na placa)")
+	_abrir_placa()
 	var lista := _recordes()
 	assert_eq(lista.size(), 1, "pontos 8 > melhor 5: 1 recorde")
 	var alvo: Vector2 = _stage.derrota_overlay.rect_pontos().get_center()
@@ -111,9 +119,11 @@ func test_derrota_com_pontos_igual_ou_abaixo_do_melhor_nao_dispara_recorde() -> 
 	Global.set_score(5)
 	await _novo_stage()
 	_derrota_com(5)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "pontos == melhor: nenhum recorde")
 	await _novo_stage()
 	_derrota_com(3)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "pontos < melhor: nenhum recorde")
 
 
@@ -121,10 +131,12 @@ func test_modo_que_nao_grava_recorde_nunca_dispara_recorde_mesmo_acima_do_melhor
 	await _novo_stage(_regra_sem_gravar())
 	assert_false(_stage.regra.grava_recorde(), "fixture: a regra nao grava recorde (Zen/Diario)")
 	_derrota_com(9)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "grava_recorde falso: nenhum recorde com pontos acima do melhor")
 	await _novo_stage(ZenRule.new())
 	assert_false(_stage.regra.grava_recorde(), "fixture: o Zen nao grava recorde")
 	_derrota_com(9)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "Zen: nenhum recorde com pontos acima do melhor")
 
 
@@ -132,9 +144,11 @@ func test_derrota_com_zero_pontos_nao_dispara_recorde_mesmo_com_melhor_zero() ->
 	assert_eq(Global.get_best_score(), 0, "fixture: melhor geral 0")
 	await _novo_stage()
 	_derrota_com(0)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "0 pontos: nenhum recorde")
 	await _novo_stage()
 	_derrota_com(-1)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "partida sem ponto (points -1): nenhum recorde")
 
 
@@ -142,6 +156,7 @@ func test_reiniciar_e_perder_de_novo_com_os_mesmos_pontos_nao_repete_o_recorde()
 	Global.set_score(2)
 	await _novo_stage()
 	_derrota_com(6)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 1, "fixture: a 1a derrota bateu o recorde (6 > 2)")
 	var primeira := _stage
 	remove_child(primeira)
@@ -149,4 +164,28 @@ func test_reiniciar_e_perder_de_novo_com_os_mesmos_pontos_nao_repete_o_recorde()
 	await get_tree().process_frame
 	await _novo_stage()
 	_derrota_com(6)
+	_abrir_placa()
 	assert_eq(_recordes().size(), 0, "mesmos 6 pontos com o recorde ja em 6: nenhum recorde (nao relê depois de gravar)")
+
+
+func test_reinicio_zera_o_recorde_pendente_da_derrota_que_nao_abriu_a_placa() -> void:
+	Global.set_score(2)
+	await _novo_stage()
+	# Seam de recarga (o GUT nao troca a cena do runner): o reinicio acontece na mesma Stage
+	_stage.recarregar_cena = func() -> void: pass
+	# Derrota com recorde: a queda decide, a placa nao abre (reinicio antes do fim da animacao)
+	_derrota_com(6)
+	assert_eq(_recordes().size(), 0, "fixture: a queda nao disparou o recorde (ele espera a placa)")
+	_stage._recarregar_stage()
+	_abrir_placa()
+	assert_eq(_recordes().size(), 0, "reinicio zerou o recorde pendente: a placa aberta depois do reinicio nao mostra o recorde da derrota anterior")
+
+
+func test_recorde_novo_so_aparece_quando_a_placa_abre_e_nao_na_queda() -> void:
+	Global.set_score(5)
+	await _novo_stage()
+	_derrota_com(8)
+	assert_eq(_recordes().size(), 0, "encerrar a partida (queda) nao dispara o recorde")
+	_abrir_placa()
+	assert_eq(_recordes().size(), 1, "abrir a placa da derrota dispara 1 recorde")
+	assert_eq(_recordes()[0].get_parent(), _stage.get("camada_recorde"), "o recorde mora na camada_recorde")

@@ -23,6 +23,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Input.action_release("jump")
 	Global.sem_derrota = false
 	Global.set_iniciado(false)
 	Global.cor_livre = false
@@ -217,3 +218,61 @@ func test_c1664_um_pulo_um_salto_segurar_no_ar_nao_soma_e_dois_pulos_dois() -> v
 			break
 		await get_tree().physics_frame
 	assert_eq(_saltos_vivos(), 0, "salto liberado ao fim do clipe")
+
+
+# f748 T6 corr1: o impulso (velocity.y e jumpaudio) sai 1x por decolagem. Espia no lugar do AudioStreamPlayer: `jumpaudio`
+# e untyped no Player, entao o play() do espia e contado sem tocar audio (sem override de metodo nativo).
+class EspiaAudio:
+	extends Node
+	var tocou := 0
+	func play(_from_position: float = 0.0) -> void:
+		tocou += 1
+
+
+func test_t6_corr1_tecla_segurada_na_decolagem_nao_reaplica_impulso_nem_audio() -> void:
+	Global.sem_derrota = true
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao antes do 1o pulo")
+	var espia := EspiaAudio.new()
+	add_child_autofree(espia)
+	player.jumpaudio = espia
+	Input.action_press("jump")
+	for i in range(4):
+		await get_tree().physics_frame
+	Input.action_release("jump")
+	assert_eq(espia.tocou, 1, "tecla segurada na decolagem: jumpaudio tocado 1x")
+	assert_eq(player.velocity.y, -420.0, "impulso 1x: JUMP_POWER (-500) + 4 ticks de gravidade (20); reimpulso daria -440")
+
+
+func test_t6_corr1_pousar_e_pular_de_novo_toca_audio_e_impulsiona_de_novo() -> void:
+	Global.sem_derrota = true
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao antes do 1o pulo")
+	var espia := EspiaAudio.new()
+	add_child_autofree(espia)
+	player.jumpaudio = espia
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	assert_eq(espia.tocou, 1, "1o pulo: 1 audio")
+	for i in range(6):
+		await get_tree().physics_frame
+	assert_false(player.on_ground, "setup: o gecko segue no ar")
+	for i in range(240):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko pousou de volta")
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	assert_eq(espia.tocou, 2, "pulo novo apos pousar: 2 audios no total")
+	assert_eq(player.velocity.y, -480.0, "pulo novo apos pousar: impulso aplicado (-500 + 1 tick de gravidade)")
