@@ -112,9 +112,14 @@ func _physics_process(_delta):
 	# Processa o pulo
 	if Input.is_action_pressed("jump"):
 		if on_ground:
+			# f748 T6: so a decolagem dispara o salto. No tick do impulso is_on_floor ainda vale do tick anterior: o
+			# reimpulso (tecla segurada) chega com velocity.y ja negativa e nao conta de novo (pre-existente: jumpaudio duplo).
+			var decolando := velocity.y >= 0.0
 			jumpaudio.play()
 			velocity.y = JUMP_POWER
 			on_ground = false
+			if decolando:
+				_disparar_efeito_do_salto()
 	
 	# Aplica gravidade
 	velocity.y += GRAVITY
@@ -214,13 +219,23 @@ func _iniciar_land() -> void:
 func _disparar_efeitos_do_pouso() -> void:
 	if efeitos == null or not is_instance_valid(efeitos):
 		return
+	var pes: Vector2 = _pes_global()
+	EfeitoOneShot.disparar(efeitos, "poeira", pes)
+	EfeitoOneShot.disparar(efeitos, "brilho", pes)
+
+# f748 T6: salto no instante do decolar (1 por pulo, nunca por frame de subida); na mesma base do pouso. Sem RNG.
+func _disparar_efeito_do_salto() -> void:
+	if efeitos == null or not is_instance_valid(efeitos):
+		return
+	EfeitoOneShot.disparar(efeitos, "salto", _pes_global())
+
+# Base do quadro do gecko (o sprite e centrado; o quadro tem a altura inteira da folha), em coordenada global.
+func _pes_global() -> Vector2:
 	var altura: float = 64.0
 	var quadro: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
 	if quadro != null:
 		altura = float(quadro.get_height())
-	var pes: Vector2 = sprite.global_position + Vector2(0.0, altura / 2.0)
-	EfeitoOneShot.disparar(efeitos, "poeira", pes)
-	EfeitoOneShot.disparar(efeitos, "brilho", pes)
+	return sprite.global_position + Vector2(0.0, altura / 2.0)
 
 # Fim de land volta ao idle; fim de jump com o gecko ainda subindo passa a rise. Sinal tardio de clipe ja
 # interrompido (animation diferente) nao mexe em nada

@@ -8,6 +8,7 @@ var _nos: Array = []
 var _efeitos: Node2D
 var _posicoes_do_ponto: Array[Vector2] = []
 var _player = null
+var _saltos_disparados := 0
 
 
 func before_each() -> void:
@@ -16,6 +17,7 @@ func before_each() -> void:
 	Global.sem_derrota = false
 	Global.set_iniciado(false)
 	_posicoes_do_ponto = []
+	_saltos_disparados = 0
 	_efeitos = Node2D.new()
 	add_child_autofree(_efeitos)
 
@@ -165,3 +167,53 @@ func test_c1663_sem_derrota_pouso_segue_sorteando_cor_sem_erro() -> void:
 	assert_eq(_posicoes_do_ponto.size(), 1, "pouso confirmado com sem_derrota ligado")
 	assert_eq(int(player.color), int(Enums.COR_INICIAL), "sem_derrota: a cor fica COR_INICIAL")
 	assert_eq(",".join(_nomes_dos_efeitos()), "brilho,poeira", "sem_derrota: efeitos do pouso normais")
+
+
+func _on_efeito_entrou(no: Node) -> void:
+	if no is EfeitoOneShot and _nome_do(no) == "salto":
+		_saltos_disparados += 1
+
+
+func _saltos_vivos() -> int:
+	var total := 0
+	for filho in _efeitos.get_children():
+		if filho is EfeitoOneShot and _nome_do(filho) == "salto" and not filho.is_queued_for_deletion():
+			total += 1
+	return total
+
+
+# f748 T6: 1 pulo = 1 salto (na decolagem); segurar a tecla no ar nao dispara; 2 pulos em sequencia = 2 saltos.
+# Conta os disparos (entrada no container), nao os nos vivos: o salto libera o proprio no ao fim do clipe.
+func test_c1664_um_pulo_um_salto_segurar_no_ar_nao_soma_e_dois_pulos_dois() -> void:
+	Global.sem_derrota = true
+	_efeitos.child_entered_tree.connect(_on_efeito_entrou)
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao antes do 1o pulo")
+	assert_eq(_saltos_disparados, 0, "setup: nenhum salto antes de pular")
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	assert_eq(_saltos_disparados, 1, "1o pulo = 1 salto")
+	for i in range(4):
+		await get_tree().physics_frame
+	assert_false(player.on_ground, "setup: o gecko segue no ar com a tecla segurada")
+	assert_eq(_saltos_disparados, 1, "segurar a tecla no ar nao dispara salto novo")
+	Input.action_release("jump")
+	for i in range(240):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko voltou ao chao")
+	Input.action_press("jump")
+	for i in range(3):
+		await get_tree().physics_frame
+	Input.action_release("jump")
+	assert_eq(_saltos_disparados, 2, "2o pulo em sequencia = 2 saltos no total")
+	for i in range(120):
+		if _saltos_vivos() == 0:
+			break
+		await get_tree().physics_frame
+	assert_eq(_saltos_vivos(), 0, "salto liberado ao fim do clipe")

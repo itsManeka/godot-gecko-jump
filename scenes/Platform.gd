@@ -73,6 +73,9 @@ var _tempo_aviso_pisca := 0.0
 # Tipo de power-up desta plataforma (&"" = nenhum) e o icone filho; o icone nunca entra em Global.platforms
 var tipo_power_up: StringName = &""
 var icone_power_up: Node2D = null
+# Icone ja coletado, tocando o `collect` (f748 T3): referencia separada, para `icone_power_up` ser null no pouso. Vira
+# null no fim do clipe (o icone se libera); plataforma liberada antes leva o icone junto (e filho dela).
+var icone_em_coleta: PowerUpIcone = null
 # Distancia (px) entre a base do icone e o topo da plataforma
 const ICONE_FOLGA := 4.0
 # Desvio horizontal (px/s, negativo = esquerda) somado a `speed` pelo modificador de movimento; 0 = sem efeito
@@ -132,6 +135,8 @@ func definir_power_up(tipo: StringName) -> void:
 	icone.tipo = tipo
 	icone_power_up = icone
 	add_child(icone)
+	# Toca o spawn e entra em idle (o relogio so corre com o icone na tela)
+	icone.iniciar_spawn()
 
 # Topo real do desenho (1a linha de pixels do quadro) no espaco da Platform (a superficie da peca alinha ao topo da
 # colisao: -16). O Visual nao tem scale.
@@ -153,7 +158,8 @@ func _regra_de_cor_no_nascimento() -> void:
 		player_color_changed(Global.cor_gecko)
 
 # Pouso confirmado do jogador: despacha o hook aos modificadores e devolve o power-up da plataforma
-# (consumido aqui: o tipo zera e o icone sai da arvore; &"" = nao tinha ou ja foi coletado)
+# (consumido aqui: o tipo zera e o icone passa a `icone_em_coleta`, que toca o collect e se libera; &"" = nao tinha ou
+# ja foi coletado)
 func notificar_pouso() -> StringName:
 	_iniciar_land()
 	var tipo: StringName = _consumir_power_up()
@@ -162,14 +168,22 @@ func notificar_pouso() -> StringName:
 	return tipo
 
 
-# Coleta unica: devolve o tipo desta plataforma e limpa o seu power-up (o icone sai junto)
+# Coleta unica: devolve o tipo desta plataforma e limpa o seu power-up (o icone toca o collect e se libera ao fim)
 func _consumir_power_up() -> StringName:
 	var tipo: StringName = tipo_power_up
 	tipo_power_up = &""
 	if icone_power_up != null:
-		icone_power_up.queue_free()
+		var icone := icone_power_up as PowerUpIcone
 		icone_power_up = null
+		if is_instance_valid(icone):
+			icone_em_coleta = icone
+			icone.coleta_concluida.connect(_ao_fim_da_coleta, CONNECT_ONE_SHOT)
+			# Sem o clipe `collect` o icone se libera na hora (e o sinal limpa a referencia)
+			icone.iniciar_coleta()
 	return tipo
+
+func _ao_fim_da_coleta() -> void:
+	icone_em_coleta = null
 
 # Largura da colisao e do visual; o shape e duplicado por instancia (o sub_resource da cena e compartilhado).
 # Sem scale no corpo; AreaCheck fica como esta; o notifier so tem `scale.y` fixo na cena para cobrir a altura do visual (ADR 0016).
