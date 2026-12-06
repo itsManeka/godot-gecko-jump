@@ -1,0 +1,152 @@
+extends GutTest
+
+# f748 T10 (C1675-C1678): `recorde` na derrota com recorde novo, na Stage real (sem ScrollLevel). A derrota entra por
+# `_encerrar_partida` (a queda pela borda tambem dispara o respingo, que nao e assunto aqui). O melhor geral e semeado no
+# keeper de teste ANTES da derrota; o efeito conta so filhos `EfeitoOneShot` do `Efeitos` que nao sao respingo.
+const STAGE_SCENE := "res://scenes/Stage.tscn"
+const RegraDeTeste := preload("res://test/support/RegraDeTeste.gd")
+const VISIVEL := Vector2(360.0, 640.0)
+const SAFE := Rect2(0.0, 0.0, 360.0, 640.0)
+
+var _stage: Node = null
+var _p: Node = null
+var _plataformas_original: Array = []
+var _iniciado_original := false
+var _tutorial_espelho_original := false
+var _sem_derrota_original := false
+var _keeper_original: ScoreKeeper
+
+
+func before_each() -> void:
+	_plataformas_original = Global.platforms
+	_iniciado_original = Global.iniciado
+	_tutorial_espelho_original = Global.tutorial_visto_espelho
+	_sem_derrota_original = Global.sem_derrota
+	Global.tutorial_visto_espelho = true
+	Global.platforms = []
+	Global.iniciado = false
+	Global.sem_derrota = false
+	_keeper_original = Global.pontuacao
+	Global.pontuacao = ScoreKeeper.new()
+
+
+func after_each() -> void:
+	if is_instance_valid(_p):
+		_p.end = true
+	Global.platforms = _plataformas_original
+	Global.iniciado = _iniciado_original
+	Global.tutorial_visto_espelho = _tutorial_espelho_original
+	Global.sem_derrota = _sem_derrota_original
+	Global.pontuacao = _keeper_original
+	_stage = null
+	_p = null
+
+
+func _novo_stage(regra: GameModeRule = null) -> void:
+	_stage = load(STAGE_SCENE).instantiate()
+	if regra != null:
+		_stage.regra = regra
+	var scroll: Node = _stage.get_node("ScrollLevel")
+	_stage.remove_child(scroll)
+	scroll.free()
+	add_child_autofree(_stage)
+	await wait_frames(2)
+	_stage.apply_layout(VISIVEL, SAFE)
+	Global.platforms = []
+	_p = _stage.get_node("Node2D/Player")
+	_p.set_physics_process(false)
+	_p.jumping = false
+
+
+func _regra_sem_gravar() -> GameModeRule:
+	var r = RegraDeTeste.new()
+	r.cair_encerra = true
+	r.grava = false
+	return r
+
+
+func _derrota_com(pontos: int) -> void:
+	_stage.points = pontos
+	_stage._encerrar_partida(_p)
+
+
+func _recordes() -> Array:
+	var lista: Array = []
+	for filho in (_stage.get("camada_recorde") as Node).get_children():
+		if filho is EfeitoOneShot:
+			lista.append(filho)
+	return lista
+
+
+func test_recorde_vive_numa_canvaslayer_da_stage_acima_do_overlay_de_derrota_e_nao_no_efeitos() -> void:
+	Global.set_score(1)
+	await _novo_stage()
+	_derrota_com(4)
+	var camada: CanvasLayer = _stage.get("camada_recorde") as CanvasLayer
+	assert_not_null(camada, "a Stage cria a CanvasLayer do recorde")
+	assert_eq(camada.get_parent(), _stage, "a camada do recorde e filha da Stage")
+	assert_gt(camada.layer, DerrotaOverlay.CAMADA, "a camada do recorde fica acima da do DerrotaOverlay")
+	assert_eq(camada.layer, DerrotaOverlay.CAMADA + 1, "a camada e CAMADA + 1")
+	assert_eq(_recordes().size(), 1, "fixture: o recorde nasceu na camada")
+	var no_mundo := 0
+	for filho in (_stage.get("efeitos") as Node).get_children():
+		if filho is EfeitoOneShot:
+			no_mundo += 1
+	assert_eq(no_mundo, 0, "nenhum recorde no Efeitos do mundo (ficava atras do veu)")
+
+
+func test_derrota_com_pontos_acima_do_melhor_dispara_1_recorde_sobre_a_placa_de_pontos() -> void:
+	Global.set_score(5)
+	await _novo_stage()
+	assert_eq(_recordes().size(), 0, "fixture: nenhum efeito antes da derrota")
+	_derrota_com(8)
+	var lista := _recordes()
+	assert_eq(lista.size(), 1, "pontos 8 > melhor 5: 1 recorde")
+	var alvo: Vector2 = _stage.derrota_overlay.rect_pontos().get_center()
+	assert_eq((lista[0] as Node2D).global_position, alvo, "o recorde nasce no centro da placa de pontos da derrota")
+	assert_eq(Global.get_best_score(), 8, "fixture: o melhor foi gravado depois de decidir")
+
+
+func test_derrota_com_pontos_igual_ou_abaixo_do_melhor_nao_dispara_recorde() -> void:
+	Global.set_score(5)
+	await _novo_stage()
+	_derrota_com(5)
+	assert_eq(_recordes().size(), 0, "pontos == melhor: nenhum recorde")
+	await _novo_stage()
+	_derrota_com(3)
+	assert_eq(_recordes().size(), 0, "pontos < melhor: nenhum recorde")
+
+
+func test_modo_que_nao_grava_recorde_nunca_dispara_recorde_mesmo_acima_do_melhor() -> void:
+	await _novo_stage(_regra_sem_gravar())
+	assert_false(_stage.regra.grava_recorde(), "fixture: a regra nao grava recorde (Zen/Diario)")
+	_derrota_com(9)
+	assert_eq(_recordes().size(), 0, "grava_recorde falso: nenhum recorde com pontos acima do melhor")
+	await _novo_stage(ZenRule.new())
+	assert_false(_stage.regra.grava_recorde(), "fixture: o Zen nao grava recorde")
+	_derrota_com(9)
+	assert_eq(_recordes().size(), 0, "Zen: nenhum recorde com pontos acima do melhor")
+
+
+func test_derrota_com_zero_pontos_nao_dispara_recorde_mesmo_com_melhor_zero() -> void:
+	assert_eq(Global.get_best_score(), 0, "fixture: melhor geral 0")
+	await _novo_stage()
+	_derrota_com(0)
+	assert_eq(_recordes().size(), 0, "0 pontos: nenhum recorde")
+	await _novo_stage()
+	_derrota_com(-1)
+	assert_eq(_recordes().size(), 0, "partida sem ponto (points -1): nenhum recorde")
+
+
+func test_reiniciar_e_perder_de_novo_com_os_mesmos_pontos_nao_repete_o_recorde() -> void:
+	Global.set_score(2)
+	await _novo_stage()
+	_derrota_com(6)
+	assert_eq(_recordes().size(), 1, "fixture: a 1a derrota bateu o recorde (6 > 2)")
+	var primeira := _stage
+	remove_child(primeira)
+	primeira.queue_free()
+	await get_tree().process_frame
+	await _novo_stage()
+	_derrota_com(6)
+	assert_eq(_recordes().size(), 0, "mesmos 6 pontos com o recorde ja em 6: nenhum recorde (nao relê depois de gravar)")

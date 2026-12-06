@@ -48,6 +48,8 @@ var fundo: Fundo = null
 var nevoa: Nevoa = null
 # Container dos efeitos one-shot (f748 T1, `EfeitoOneShot.disparar(efeitos, ...)`), criado em _ready
 var efeitos: Node2D = null
+# f748 T10: CanvasLayer do `recorde` (layer = DerrotaOverlay.CAMADA + 1), criada em _ready
+var camada_recorde: CanvasLayer = null
 # Fonte do sorteio de bioma do Zen (f559 T6): seam de teste, setada ANTES do add_child; null = o Fundo cria a propria
 var fundo_rng: RandomNumberGenerator = null
 # Camada de toque (filha da Stage, criada em _ready)
@@ -175,6 +177,8 @@ var _resumo_escuta: bool = false
 # SENT/DROPPED de item antigo da fila (flush do `_ligar`) nao leva o id e nunca fecha o resumo.
 var _id_envio_ranking: int = 0
 var _resumo_espera_s: float = 0.0
+# f748 T10: melhor geral lido por `_registrar_no_ranking` ANTES de `Global.set_score` (base da deteccao de recorde novo)
+var _melhor_geral_antes: int = 0
 # f673 T3b: posicao `#N hoje` do jogador (0 = sem numero) e se a consulta `get_my_rank` ainda e aguardada. So o ENVIADO usa.
 var _resumo_posicao: int = 0
 var _posicao_espera: bool = false
@@ -350,6 +354,11 @@ func _ready():
 	efeitos.name = "Efeitos"
 	add_child(efeitos)
 	player.efeitos = efeitos
+	# f748 T10: camada propria do `recorde`, acima do overlay de derrota (veu e placa); coordenada de tela
+	camada_recorde = CanvasLayer.new()
+	camada_recorde.name = "CamadaRecorde"
+	camada_recorde.layer = DerrotaOverlay.CAMADA + 1
+	add_child(camada_recorde)
 	# Camada de toque de um polegar (criada por codigo; inerte fora de partida em curso)
 	touch_controls = TouchControls.new()
 	touch_controls.player = player
@@ -1204,6 +1213,13 @@ func _disparar_respingo_da_queda(body) -> void:
 		return
 	EfeitoOneShot.disparar(efeitos, "respingo", Vector2((body as Node2D).global_position.x, _y_da_base()))
 
+# f748 T10 (D2=A): `recorde` sobre a placa de pontos da derrota (centro do `rect_pontos` do overlay, sem editar o overlay).
+# Vive no `Efeitos` da Stage, como os demais one-shots.
+func _disparar_recorde() -> void:
+	if camada_recorde == null or not is_instance_valid(camada_recorde) or derrota_overlay == null:
+		return
+	EfeitoOneShot.disparar(camada_recorde, "recorde", derrota_overlay.rect_pontos().get_center())
+
 # Topo da faixa `base-0` (altura lida do cena.json da base; 80 px se a faixa nao existir)
 func _y_da_base() -> float:
 	var altura: float = ALTURA_BASE_PADRAO
@@ -1303,8 +1319,12 @@ func _encerrar_partida(body) -> void:
 	# f670 T6: o ranking decide com os melhores de ANTES de Global.set_score (depois, os pontos nunca batem o geral)
 	_registrar_no_ranking(points)
 	_iniciar_resumo_derrota()
+	# f748 T10: recorde novo decidido com o melhor lido por `_registrar_no_ranking` (ANTES de gravar; nunca relido depois)
+	var recorde_novo: bool = regra.grava_recorde() and maxi(0, points) > 0 and maxi(0, points) > _melhor_geral_antes
 	if regra.grava_recorde():
 		Global.set_score(points)
+	if recorde_novo:
+		_disparar_recorde()
 	# f528 T6 (D7): o resultado do dia vive no DesafioDiarioStore, sempre no DIA DA STAGE — o do inicio:
 	# virada no meio da partida nao muda o dia de gravacao (C784) — e nunca no best_score_* do modo (C781).
 	# Stage Diario sem dia (seed setada pelo chamador em teste) nao grava nada no store.
@@ -1351,6 +1371,7 @@ func _registrar_no_ranking(pontos_brutos: int) -> void:
 		modo_id == GameModes.ID_CLASSICO or modo_id == GameModes.ID_PURO or modo_id == GameModes.ID_TEMPO
 	)
 	var melhor_geral: int = Global.get_best_score()
+	_melhor_geral_antes = melhor_geral
 	var chave_dia: String = ""
 	var chave_semana: String = ""
 	var melhor_dia: int = 0
