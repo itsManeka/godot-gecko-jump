@@ -13,8 +13,9 @@ nunca aqui.
 
 - Stage (fluxo, pontuacao), Player, Platform (corpo em 3 fatias montadas por codigo e clipes da folha da cor; ADR 0016), RunningPlatforms (gerador).
 - ScrollLevel: scroll vindo da curva de dificuldade, com avanco suavizado quando o gecko sobe acima do limite de topo.
-- PowerUpHud: pastilha do power-up ativo com o icone `relogio` do kit (anima pela troca de quadro) e a barra de duracao;
-  pastilha da carga com o `idle` do `coracao`, desenhado pela fonte unica `PowerUpDesenho` e animado pelo tempo.
+- PowerUpHud: pastilha do power-up ativo com o `idle` do item pego (pocao ou relogio, anima pelas duracoes do clipe) e a
+  barra de duracao; pastilha da carga com o `idle` do `coracao`, logo abaixo da ativa ou, sem temporizado, no lugar
+  dela. Os icones vem da fonte unica `PowerUpDesenho` e animam pelo tempo.
 - TouchControls: toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B
   padrao (ADR 0013). TouchHint: dica das zonas.
 - PauseBotao / PauseOverlay: pausa por toque, clique e acao `pause` (Continuar/Reiniciar/Opcoes/Sair, Diario sem
