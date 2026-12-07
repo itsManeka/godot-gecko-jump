@@ -1,0 +1,516 @@
+{
+ "nome": "primeira_partida",
+ "tipo": "guiado",
+ "controle": "toque_b",
+ "tela": {
+  "largura": 360,
+  "altura": 640
+ },
+ "passos": [
+  {
+   "id": "andar",
+   "ensina": "andar",
+   "quando": "aula_comeca",
+   "conclui": "andou",
+   "texto": "Arraste aqui",
+   "alvo": null,
+   "alvos": [],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Arraste aqui",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "tipo": "veu",
+     "cor": "#fffdf5",
+     "opacidade": 0.14,
+     "x": 0,
+     "y": 64,
+     "w": 180,
+     "h": 900,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [
+    {
+     "gesto": "arrasta",
+     "em": [
+      56,
+      440
+     ],
+     "base": 200
+    }
+   ],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "mel",
+     "x": 180,
+     "y": 520,
+     "w": 120
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "amarelo",
+     "sobre": "chao",
+     "dx": -28
+    }
+   ]
+  },
+  {
+   "id": "pular",
+   "ensina": "pular",
+   "quando": "passo_anterior",
+   "conclui": "pulou",
+   "texto": "Toque aqui",
+   "alvo": null,
+   "alvos": [],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Toque aqui",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "tipo": "veu",
+     "cor": "#fffdf5",
+     "opacidade": 0.14,
+     "x": 180,
+     "y": 64,
+     "w": 180,
+     "h": 900,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [
+    {
+     "gesto": "toque",
+     "em": [
+      290,
+      440
+     ],
+     "base": 200
+    }
+   ],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "mel",
+     "x": 180,
+     "y": 520,
+     "w": 120
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "amarelo",
+     "sobre": "chao",
+     "dx": 24
+    }
+   ]
+  },
+  {
+   "id": "cor",
+   "ensina": "cor",
+   "quando": "passo_anterior",
+   "conclui": "pousou_na_cor",
+   "texto": "Pise na sua cor",
+   "alvo": "certa",
+   "alvos": [
+    "certa"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Pise na sua cor",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "mel",
+     "x": 180,
+     "y": 520,
+     "w": 120
+    },
+    {
+     "id": "certa",
+     "plataforma": "mel",
+     "x": 96,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "errada",
+     "plataforma": "gelo",
+     "x": 270,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "amarelo",
+     "sobre": "chao",
+     "dx": 24
+    }
+   ]
+  },
+  {
+   "id": "troca",
+   "ensina": "troca_cor",
+   "quando": "passo_anterior",
+   "conclui": "pousou_na_cor",
+   "texto": "Siga a cor nova",
+   "alvo": "nova",
+   "alvos": [
+    "nova"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Siga a cor nova",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "mel",
+     "x": 96,
+     "y": 520,
+     "w": 104
+    },
+    {
+     "id": "velha",
+     "plataforma": "mel",
+     "x": 84,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "nova",
+     "plataforma": "grama",
+     "x": 264,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "verde",
+     "sobre": "chao",
+     "dx": 10
+    }
+   ]
+  },
+  {
+   "id": "subir",
+   "ensina": "subir",
+   "quando": "passo_anterior",
+   "conclui": "pontuou_3",
+   "texto": "Suba sem cair",
+   "alvo": "a",
+   "alvos": [
+    "a",
+    "c",
+    "e"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Suba sem cair",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "grama",
+     "x": 264,
+     "y": 520,
+     "w": 104
+    },
+    {
+     "id": "a",
+     "plataforma": "gelo",
+     "x": 150,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "b",
+     "plataforma": "mel",
+     "x": 290,
+     "y": 420,
+     "w": 88
+    },
+    {
+     "id": "c",
+     "plataforma": "cogumelo",
+     "x": 90,
+     "y": 320,
+     "w": 104
+    },
+    {
+     "id": "d",
+     "plataforma": "mel",
+     "x": 250,
+     "y": 320,
+     "w": 104
+    },
+    {
+     "id": "e",
+     "plataforma": "grama",
+     "x": 180,
+     "y": 220,
+     "w": 104
+    },
+    {
+     "id": "f",
+     "plataforma": "gelo",
+     "x": 300,
+     "y": 220,
+     "w": 88
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "azul",
+     "sobre": "chao",
+     "dx": -30
+    }
+   ]
+  }
+ ],
+ "gestos": {
+  "arrasta": {
+   "icone": "dedo",
+   "ponta": [
+    15,
+    11
+   ],
+   "zona": "esquerda",
+   "passos": [
+    {
+     "ms": 250,
+     "quadro": 0
+    },
+    {
+     "ms": 150,
+     "quadro": 1
+    },
+    {
+     "ms": 600,
+     "quadro": 1,
+     "move": [
+      44,
+      0
+     ]
+    },
+    {
+     "ms": 250,
+     "quadro": 0,
+     "move": [
+      44,
+      0
+     ]
+    }
+   ]
+  },
+  "toque": {
+   "icone": "dedo",
+   "ponta": [
+    15,
+    11
+   ],
+   "zona": "direita",
+   "passos": [
+    {
+     "ms": 350,
+     "quadro": 0
+    },
+    {
+     "ms": 200,
+     "quadro": 1
+    },
+    {
+     "ms": 250,
+     "quadro": 0
+    }
+   ]
+  }
+ },
+ "aponta": {
+  "icone": "aponta",
+  "folga": 6,
+  "sobe": [
+   0,
+   1,
+   2,
+   3,
+   2,
+   1
+  ],
+  "ms": 100
+ },
+ "feito": {
+  "icone": "check",
+  "folga": 6
+ },
+ "zonas": {
+  "esquerda": [
+   0,
+   64,
+   180,
+   576
+  ],
+  "direita": [
+   180,
+   64,
+   180,
+   576
+  ]
+ }
+}

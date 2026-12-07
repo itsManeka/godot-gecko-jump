@@ -14,3 +14,6 @@
 
 # Copia byte a byte do export da esteira (f746 T1): o hash fixo do teste exige o CRLF da origem, sem normalizar.
 assets/gecko/gecko.json -text
+
+# Copia byte a byte da esteira (f753 T2): a origem tem CRLF; o teste compara bytes com o arquivo da esteira.
+assets/tutorial/*.json -text

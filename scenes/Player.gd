@@ -14,6 +14,10 @@ const ESPERA_MAXIMA_S = 0.6         # Quanto o gecko pode esperar apos o pouso n
 # f748 T11 (D4): o clipe `walk` apoia o pe nos quadros com evento step_l/step_r do gecko.json (lidos no _ready); 1 poeira por passo
 const GECKO_JSON := "res://assets/gecko/gecko.json"
 const LIMITE_POEIRA_CORRIDA := 4    # poeiras de corrida vivas ao mesmo tempo (o teto total de 12 e do EfeitoOneShot)
+# f753 T4 (D3): `andou` sai a cada LIMIAR_ANDOU_PX acumulados por comando do jogador (24 px = ~0,15 s de corrida a SPEED 160).
+# EPSILON_ANDOU absorve o erro de ponto flutuante da soma de varios ticks (9 ticks de 1/60 s dao 23,999...).
+const LIMIAR_ANDOU_PX := 24.0
+const EPSILON_ANDOU := 0.001
 
 # Cor atual do jogador (definida no editor)
 @export var color: Enums.COLOR = Enums.COR_INICIAL
@@ -42,6 +46,9 @@ var _quadro_walk_anterior: int = -1  # f748 T11: ultimo quadro do walk ja visto 
 var _poeiras_corrida: Array = []     # f748 T11: poeiras de corrida disparadas (as liberadas saem da lista ao contar)
 # Fator forcado pela regra do modo (f527: Zen = 0.0), o mesmo que a Stage entrega ao ScrollLevel; 1.0 = neutro
 var fator_scroll_forcado: float = 1.0
+# f753 T4: barramento dos eventos do tutorial (injetado pela Stage, ADR 0019); null = cena isolada, nao emite
+var tutorial_eventos: TutorialEventos = null
+var _andou_acumulado: float = 0.0  # f753 T4: px percorridos por comando do jogador desde o ultimo `andou`
 
 # Inicializa o jogador definindo sua cor inicial
 func _ready():
@@ -99,7 +106,7 @@ func _sync_ghost() -> void:
 		ghost.visible = false
 
 # Processa a física e input do jogador a cada frame
-func _physics_process(_delta):
+func _physics_process(delta):
 	# Para o movimento se o jogo acabou ou não iniciou
 	if end || !Global.is_iniciado():
 		return
@@ -116,18 +123,22 @@ func _physics_process(_delta):
 			var tipo: StringName = actual_platform.notificar_pouso()
 			if tipo != &"":
 				power_up_coletado.emit(tipo)
+				_emitir_tutorial(&"pegou_power_up")
 		change_color_random()
 		emit_signal("add_point")
+		_emitir_tutorial(&"pousou_na_cor")
 	
 	# Processa movimento horizontal
 	if Input.is_action_pressed("ui_right"):
 		velocity.x = SPEED
 		sprite.flip_h = false
+		_acumular_andou(delta)
 		if on_ground:
 			_tocar(&"walk")
 	elif Input.is_action_pressed("ui_left"):
 		velocity.x = -SPEED
 		sprite.flip_h = true
+		_acumular_andou(delta)
 		if on_ground:
 			_tocar(&"walk")
 	else:
@@ -146,6 +157,7 @@ func _physics_process(_delta):
 				velocity.y = JUMP_POWER
 				on_ground = false
 				_disparar_efeito_do_salto()
+				_emitir_tutorial(&"pulou")
 	
 	# Aplica gravidade
 	velocity.y += GRAVITY
@@ -174,6 +186,19 @@ func _physics_process(_delta):
 
 	# Wrap horizontal: o centro que cruza uma borda reaparece do lado oposto (velocity intacta)
 	position.x = wrap_x(position.x, PlayArea.LARGURA)
+
+# f753 T4: evento do tutorial pelo barramento injetado; sem barramento (null) nao faz nada
+func _emitir_tutorial(nome: StringName) -> void:
+	if tutorial_eventos != null:
+		tutorial_eventos.emitir(nome)
+
+# f753 T4 (D3): so o comando do jogador (tecla pressionada) soma px; empurrao, queda e rolagem nao passam por aqui.
+# Cada LIMIAR_ANDOU_PX acumulado emite 1 `andou` e o resto fica para o proximo.
+func _acumular_andou(delta: float) -> void:
+	_andou_acumulado += SPEED * delta
+	if _andou_acumulado + EPSILON_ANDOU >= LIMIAR_ANDOU_PX:
+		_andou_acumulado = maxf(_andou_acumulado - LIMIAR_ANDOU_PX, 0.0)
+		_emitir_tutorial(&"andou")
 
 # Detecta quando o jogador entra em contato com uma plataforma
 func _on_DetectorPlataforma_body_entered(_body):
