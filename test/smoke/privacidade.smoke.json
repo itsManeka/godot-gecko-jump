@@ -10,7 +10,7 @@
     { "click": [180, 445] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "privacidade-subtela", "still": true },
-    { "click": [180, 492] },
+    { "click": [180, 506] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "privacidade-voltou-opcoes", "still": true },
     { "click": [180, 523] },

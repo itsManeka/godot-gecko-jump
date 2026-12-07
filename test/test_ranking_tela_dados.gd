@@ -356,6 +356,14 @@ func test_c1338_bias_entra_no_calculo_e_meia_noite_utc_projeta_o_proximo_dia() -
 	assert_eq(RankingTelaDados.proximo_envio_utc(1796126400), 1796169600, "meio-dia projeta a meia-noite seguinte")
 
 
+func test_proximo_envio_em_minutos_arredonda_para_cima_e_nunca_zero() -> void:
+	# 1796126400 = meio-dia UTC (12h ate a meia-noite = 720 min); 1796169540 = 60 s antes da meia-noite; a meia-noite exata projeta o dia seguinte.
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796126400), "Próximo envio: 720 min", "12 h = 720 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169540), "Próximo envio: 1 min", "60 s = 1 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169541), "Próximo envio: 1 min", "59 s arredonda para 1 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600), "Próximo envio: 1440 min", "meia-noite exata = 24 h")
+
+
 func test_c1339_texto_tem_no_maximo_20_caracteres() -> void:
 	for utc in [1796083200, 1796093940, 1796126400, 1796094060]:
 		for bias in [-720, -180, 0, 60, 840]:

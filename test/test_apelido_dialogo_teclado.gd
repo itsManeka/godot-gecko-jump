@@ -1,14 +1,13 @@
 extends GutTest
 
-# Dialogo de apelido com teclado virtual (handoff 6.3): layout compacto decidido pelo seam `teclado_aberto`.
+# Dialogo de apelido com teclado virtual: layout compacto (sem titulo, placa em s_top + 8 com as pecas do `apelido.yaml`)
+# decidido pelo seam `teclado_aberto`. Placa 336x268 em (12, 8); dica y=24; campo y=60; Salvar y=124; Cancelar y=200.
 const Resultado := RankingApelido.ResultadoApelido
-const PAINEL := Rect2(8, 8, 344, 274)
-const DICA := Rect2(32, 24, 220, 34)
-const CONTADOR := Rect2(264, 24, 64, 34)
-const CAMPO := Rect2(32, 70, 296, 52)
-const MENSAGEM := Rect2(32, 134, 296, 68)
-const SALVAR := Rect2(32, 214, 144, 52)
-const CANCELAR := Rect2(184, 214, 144, 52)
+const PAINEL := Rect2(12, 8, 336, 268)
+const DICA := Rect2(12, 24, 336, 28)
+const CAMPO := Rect2(36, 60, 288, 52)
+const SALVAR := Rect2(36, 124, 288, 64)
+const CANCELAR := Rect2(36, 200, 288, 52)
 const TECLADO_ESTIMADO: float = 300.0
 
 
@@ -56,7 +55,7 @@ func _toque(pos: Vector2, pressed: bool) -> InputEventScreenTouch:
 
 
 func _retangulos_compactos(d: ApelidoDialogo) -> Array[Rect2]:
-	return [d.rect_dica(), d.rect_contador(), d.rect_campo(), d.rect_mensagem(), d.rect_salvar(), d.rect_cancelar()]
+	return [d.rect_dica(), d.rect_campo(), d.rect_salvar(), d.rect_cancelar()]
 
 
 func test_c1311_teclado_aberto_usa_os_retangulos_da_tabela_6_3_sem_titulo() -> void:
@@ -67,13 +66,11 @@ func test_c1311_teclado_aberto_usa_os_retangulos_da_tabela_6_3_sem_titulo() -> v
 	d.atualizar_teclado()
 	assert_true(d.teclado_ativo(), "C1311: o seam ligou o layout compacto")
 	assert_false(d.titulo_visivel(), "C1311: titulo oculto com o teclado aberto")
-	assert_eq(d.rect_painel(), PAINEL, "C1311: painel (8, 8, 344, 274)")
-	assert_eq(d.rect_dica(), DICA, "C1311: dica (32, 24, 220, 34)")
-	assert_eq(d.rect_contador(), CONTADOR, "C1311: contador (264, 24, 64, 34)")
-	assert_eq(d.rect_campo(), CAMPO, "C1311: campo (32, 70, 296, 52)")
-	assert_eq(d.rect_mensagem(), MENSAGEM, "C1311: mensagem (32, 134, 296, 68)")
-	assert_eq(d.rect_salvar(), SALVAR, "C1311: Salvar (32, 214, 144, 52)")
-	assert_eq(d.rect_cancelar(), CANCELAR, "C1311: Cancelar (184, 214, 144, 52)")
+	assert_eq(d.rect_painel(), PAINEL, "C1311: painel (12, 8, 336, 268)")
+	assert_eq(d.rect_dica(), DICA, "C1311: dica (12, 24, 336, 28)")
+	assert_eq(d.rect_campo(), CAMPO, "C1311: campo (36, 60, 288, 52)")
+	assert_eq(d.rect_salvar(), SALVAR, "C1311: Salvar (36, 124, 288, 64)")
+	assert_eq(d.rect_cancelar(), CANCELAR, "C1311: Cancelar (36, 200, 288, 52)")
 	assert_eq(d.campo().position, CAMPO.position, "C1311: o LineEdit acompanha o campo compacto")
 	assert_lte(d.rect_painel().end.y, 640.0 - TECLADO_ESTIMADO - 0.0, "C1311: painel acima do teclado de 300 px")
 

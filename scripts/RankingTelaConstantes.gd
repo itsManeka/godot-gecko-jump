@@ -35,6 +35,17 @@ const COLUNA_PONTOS_W: float = 84.0
 const CALHA_X: float = 304.0
 const CALHA_W: float = 8.0
 
+## Linha do layout da esteira (`ranking.yaml`, f752 T5): painel `linha` de 344x44 em x=8 com passo 48 (4 px de vao). Colunas em
+## x RELATIVO ao inicio da linha (yaml absoluto - 8): posicao x=24 (32 de largura), nome x=64 (160), pontos x=224 (112, alinha dir).
+const AREA_X: float = 8.0
+const AREA_LARGURA: float = 344.0
+const LINHA_POSICAO_X: float = 16.0
+const LINHA_POSICAO_W: float = 32.0
+const LINHA_NOME_X: float = 56.0
+const LINHA_NOME_W: float = 160.0
+const LINHA_PONTOS_X: float = 216.0
+const LINHA_PONTOS_W: float = 112.0
+
 ## Barra de rolagem da lista: 4 px sem foco, 8 px com foco (handoff 4.4).
 const BARRA_SEM_FOCO: float = 4.0
 const BARRA_COM_FOCO: float = 8.0

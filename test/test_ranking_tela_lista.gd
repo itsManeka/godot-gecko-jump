@@ -1,8 +1,9 @@
 extends GutTest
 
-# Lista rolavel, destaque do jogador e rodape da RankingTela (handoff 4.1, 4.3, 4.4, 5.7 e 5.8). Valores esperados
-# escritos a mao a partir da tabela do handoff 4.3 (nunca recalculados da implementacao). O cliente do ranking e um duplo
-# que devolve a lista e o `my_rank` dados.
+# Lista rolavel, linha do jogador em `foco` e rodape da RankingTela no layout de `esteira-sprites/jogos/gecko-jump/telas/ranking.yaml`
+# (f752 T5): linha `linha` 344x44 em x=8 com passo 48 a partir de y=192 (8 linhas, a ultima termina em 572); posicao x=24 w=32,
+# nome x=64 w=160, pontos x=224 w=112 (alinhados a direita). Valores esperados escritos a mao a partir do yaml (nunca
+# recalculados da implementacao). O cliente do ranking e um duplo que devolve a lista e o `my_rank` dados.
 const E := RankingTelaDados.Estado
 const I := RankingTela.Item
 
@@ -96,48 +97,43 @@ func _arrasto(pos: Vector2) -> InputEventScreenDrag:
 	return ev
 
 
-func test_c1356_linhas_inteiras_visiveis_por_altura_com_e_sem_rodape() -> void:
+func test_c1356_linhas_inteiras_visiveis_8_e_menos_com_a_safe_area_curta() -> void:
+	# [altura, util, linhas esperadas]: ate o rodape (base-44) so cabem linhas inteiras, no maximo 8 (yaml).
 	var casos: Array = [
-		[640.0, 137, 8, "360x640 com rodape"],
-		[640.0, 5, 9, "360x640 sem rodape"],
-		[800.0, 137, 13, "360x800 com rodape"],
-		[800.0, 5, 14, "360x800 sem rodape"],
-		[1034.0, 5, 20, "360x1034 sem rodape"],
+		[640.0, 0.0, 8, "360x640"],
+		[800.0, 0.0, 8, "360x800"],
+		[1034.0, 0.0, 8, "360x1034 (ancorada ao topo)"],
+		[640.0, 480.0, 5, "util 480"],
+		[640.0, 479.0, 4, "util 479"],
 	]
 	for c: Array in casos:
-		var t := _nova(_duplo(_lista(20), _meu(c[1] as int)), c[0] as float)
+		var t := _nova(_duplo(_lista(20), _meu(137)), c[0] as float, c[1] as float)
 		await _abrir(t)
 		assert_eq(t.estado_atual(), E.LISTA, "lista montada em %s" % c[3])
 		assert_eq(t.linhas_inteiras_visiveis(), c[2] as int, "linhas inteiras em %s" % c[3])
-	var alta := _nova(_duplo(_lista(20), _meu(5)), 1034.0)
-	await _abrir(alta)
-	assert_eq(alta.deslocamento_maximo(), 0.0, "360x1034 sem rodape cabe inteira: sem rolagem")
-	assert_eq(alta.rect_barra(), Rect2(), "sem rolagem nao ha barra")
+		assert_eq(t.rect_area_lista().size.y, float(c[2] as int) * 48.0, "altura da area = linhas x 48 em %s" % c[3])
 
 
-func test_c1357_deslocamento_maximo_396_e_ultima_linha_acima_do_rodape() -> void:
+func test_c1357_deslocamento_maximo_576_e_ultima_linha_termina_no_fim_da_area() -> void:
 	var t := _nova(_duplo(_lista(20), _meu(137)))
 	await _abrir(t)
-	assert_eq(t.rect_area_lista(), Rect2(24, 228, 312, 284), "area rolavel com rodape em 360x640")
-	assert_eq(t.deslocamento_maximo(), 396.0, "deslocamento maximo = 20*34 - 284")
+	assert_eq(t.rect_area_lista(), Rect2(8, 192, 344, 384), "area rolavel: 8 linhas x 48 em (8, 192)")
+	assert_eq(t.deslocamento_maximo(), 576.0, "deslocamento maximo = 20*48 - 384")
 	t.definir_deslocamento(9999.0)
-	assert_eq(t.deslocamento(), 396.0, "o deslocamento nunca passa de 396")
-	assert_eq(t.textos_linha(19)[1], "#20", "a ultima linha e a #20")
-	var fim_da_ultima := 20.0 * 34.0 - t.deslocamento()
-	assert_eq(fim_da_ultima, t.rect_area_lista().size.y, "a ultima linha termina no fim da area rolavel")
-	assert_true(
-		t.rect_area_lista().end.y <= t.rect_rodape().position.y, "a area (e o #20) termina acima do rodape"
-	)
+	assert_eq(t.deslocamento(), 576.0, "o deslocamento nunca passa de 576")
+	assert_eq(t.textos_linha(19)[0], "20", "a ultima linha e a 20")
+	assert_eq(20.0 * 48.0 - t.deslocamento(), t.rect_area_lista().size.y, "o fim das 20 linhas coincide com o fim da area")
+	assert_lte(t.rect_area_lista().end.y, t.rect_rodape().position.y, "a area termina acima do rodape")
 
 
 func test_c1358_rolar_nao_move_o_rodape_e_lista_curta_nao_rola() -> void:
 	var t := _nova(_duplo(_lista(20), _meu(137)))
 	await _abrir(t)
-	var antes := t.rect_rodape_no()
-	assert_eq(antes, Rect2(24, 524, 312, 34), "rodape fixo em 524")
+	var antes := t.rotulo_rodape().position
+	assert_eq(antes, Vector2(8, 596), "rodape fixo em (8, 596)")
 	t.definir_deslocamento(200.0)
 	assert_eq(t.deslocamento(), 200.0, "a lista rolou")
-	assert_eq(t.rect_rodape_no(), antes, "rolar nao move o rodape")
+	assert_eq(t.rotulo_rodape().position, antes, "rolar nao move o rodape")
 	var curta := _nova(_duplo(_lista(3), _meu(137)))
 	await _abrir(curta)
 	assert_eq(curta.deslocamento_maximo(), 0.0, "3 linhas cabem: deslocamento maximo 0")
@@ -151,89 +147,79 @@ func test_c1359_barra_de_rolagem_4px_8px_com_foco_e_tamanho_minimo() -> void:
 	await _abrir(t)
 	var barra := t.rect_barra()
 	assert_eq(barra.size.x, 4.0, "barra de 4 px sem foco")
-	assert_eq(barra.position.x, 332.0, "barra encostada na direita (332 a 336)")
-	assert_almost_eq(barra.size.y, 118.61, 0.05, "altura = L*L/total = 284*284/680")
-	assert_eq(barra.position.y, 228.0, "no topo com deslocamento 0")
+	assert_eq(barra.position.x, 348.0, "barra encostada na direita da area (348 a 352)")
+	assert_almost_eq(barra.size.y, 153.6, 0.05, "altura = L*L/total = 384*384/960")
+	assert_eq(barra.position.y, 192.0, "no topo com deslocamento 0")
 	t.focar(I.LISTA)
 	assert_eq(t.foco_atual(), I.LISTA, "foco na lista")
 	assert_eq(t.rect_barra().size.x, 8.0, "barra de 8 px com foco")
-	assert_eq(t.rect_barra().position.x, 328.0, "barra larga de 328 a 336")
+	assert_eq(t.rect_barra().position.x, 344.0, "barra larga de 344 a 352")
 	t.definir_deslocamento(9999.0)
-	assert_almost_eq(t.rect_barra().end.y, 512.0, 0.05, "no fim da rolagem a barra chega ao fim da area")
-	var piso := _nova(_duplo(_lista(20), _meu(137)), 640.0, 492.0)
+	assert_almost_eq(t.rect_barra().end.y, 576.0, 0.05, "no fim da rolagem a barra chega ao fim da area")
+	var curta := _nova(_duplo(_lista(20), _meu(137)), 640.0, 480.0)
+	await _abrir(curta)
+	assert_eq(curta.rect_area_lista().size.y, 240.0, "util 480: 5 linhas")
+	assert_eq(curta.rect_barra().size.y, 60.0, "barra = 240*240/960")
+	var piso := _nova(_duplo(_lista(40), _meu(137)), 640.0, 480.0)
 	await _abrir(piso)
-	assert_eq(piso.rect_area_lista().size.y, 136.0, "U=492 com rodape: 4 linhas")
-	assert_eq(piso.rect_barra().size.y, 34.0, "barra nunca menor que 34 (136*136/680 = 27,2)")
+	assert_eq(piso.rect_barra().size.y, 48.0, "barra nunca menor que 48 (240*240/1920 = 30)")
 
 
-func test_c1360_jogador_no_top_tem_faixa_e_fora_tem_rodape() -> void:
+func test_c1360_jogador_no_top_tem_a_linha_em_foco_e_fora_do_top_nenhuma() -> void:
 	var no_top := _nova(_duplo(_lista(20), _meu(5, 4960)))
 	await _abrir(no_top)
-	var linha: Array[String] = no_top.textos_linha(4)
-	assert_eq(linha[0], "+", "marcador + na linha do jogador no top")
-	assert_eq(linha.slice(1), ["#5", "Você", "4.960"] as Array[String], "posicao, Voce e pontos do jogador no top")
-	assert_eq(no_top.textos_linha(3)[0], "", "linha vizinha sem marcador")
-	assert_eq(no_top.textos_linha(3)[2], "Jog4", "linha vizinha com o apelido")
-	assert_eq(no_top.faixas_na_lista(), 1, "uma faixa de destaque na lista")
-	assert_false(no_top.rodape_visivel(), "no top nao ha rodape de posicao")
-	assert_eq(no_top.textos_rodape().size(), 0, "sem textos de rodape")
-	assert_eq(no_top.rect_area_lista().size.y, 330.0, "a lista ocupa o espaco do rodape")
+	assert_eq(no_top.textos_linha(4), ["5", "Você", "4.960"] as Array[String], "posicao, Voce e pontos do jogador no top")
+	assert_eq(no_top.textos_linha(3), ["4", "Jog4", "4.970"] as Array[String], "linha vizinha com o apelido")
+	assert_eq(no_top.linhas_em_foco(), 1, "uma linha em foco na lista")
+	assert_eq(no_top.estado_linha(4), "foco", "a linha em foco e a do jogador")
 	var fora := _nova(_duplo(_lista(20), _meu(137, 1240)))
 	await _abrir(fora)
-	assert_true(fora.rodape_visivel(), "fora do top ha rodape")
-	assert_eq(fora.textos_rodape(), ["+", "#137", "Você", "1.240"] as Array[String], "rodape + #137 Voce 1.240")
-	assert_true(fora.rodape_tem_faixa(), "rodape com faixa")
-	assert_eq(fora.faixas_na_lista(), 0, "sem faixa na lista")
+	assert_eq(fora.linhas_em_foco(), 0, "fora do top nenhuma linha em foco")
+	assert_eq(fora.rect_area_lista().size.y, 384.0, "fora do top a lista mantem as 8 linhas")
 	for i in fora.total_linhas():
-		assert_ne(fora.textos_linha(i)[2], "Você", "nenhuma linha da lista e o jogador (linha %d)" % i)
+		assert_ne(fora.textos_linha(i)[1], "Você", "nenhuma linha da lista e o jogador (linha %d)" % i)
 
 
-func test_c1361_sem_posicao_mostra_o_aviso_sem_marcador_nem_faixa() -> void:
+func test_c1361_sem_posicao_nao_tem_linha_em_foco_nem_aviso() -> void:
 	var t := _nova(_duplo(_lista(20), _sem_posicao()))
 	await _abrir(t)
-	assert_true(t.rodape_visivel(), "o retangulo do rodape fica reservado ao aviso")
-	assert_eq(t.textos_rodape(), ["Sem posicao ainda"] as Array[String], "texto literal do 5.7")
-	assert_false(t.rodape_tem_faixa(), "aviso sem faixa")
-	assert_eq(t.faixas_na_lista(), 0, "nenhuma faixa na lista")
-	assert_eq(t.rect_area_lista().size.y, 284.0, "a lista mantem a altura com rodape")
+	assert_eq(t.linhas_em_foco(), 0, "sem posicao: nenhuma linha em foco")
+	assert_eq(t.rect_area_lista().size.y, 384.0, "sem posicao a lista mantem as 8 linhas")
+	assert_eq(t.texto_rodape(), "Definir apelido", "o rodape fora do Diario enviado e o botao de apelido")
 	for i in t.total_linhas():
-		assert_eq(t.textos_linha(i)[0], "", "nenhum marcador + (linha %d)" % i)
+		assert_eq(t.estado_linha(i), "normal", "linha %d em estado normal" % i)
 
 
-func test_c1362_diario_ja_enviado_encurta_a_lista_e_so_aparece_na_lista() -> void:
+func test_c1362_diario_ja_enviado_troca_o_rodape_para_proximo_envio_em_min() -> void:
 	var com := _nova(_duplo(_lista(20), _meu(137, 1240)), 640.0, 0.0, true)
 	await _abrir(com, "diario")
 	assert_true(com.aviso_5_8_visivel(), "aviso 5.8 visivel com a lista")
-	assert_eq(com.texto_mensagem_1(), "Já enviado hoje", "linha 1 do 5.8")
-	var re := RegEx.create_from_string("^Próximo envio: [0-9][0-9]:[0-9][0-9]$")
-	assert_not_null(re.search(com.texto_mensagem_2()), "linha 2 do 5.8 em HH:MM: %s" % com.texto_mensagem_2())
-	assert_eq(com.rect_area_lista(), Rect2(24, 308, 312, 204), "lista em (24, 308) com L-80 (com rodape)")
-	assert_eq(com.linhas_inteiras_visiveis(), 6, "6 linhas com rodape em 360x640")
-	var sem := _nova(_duplo(_lista(20), _meu(12, 1240)), 640.0, 0.0, true)
-	await _abrir(sem, "diario")
-	assert_eq(sem.linhas_inteiras_visiveis(), 7, "7 linhas sem rodape em 360x640")
+	var re := RegEx.create_from_string("^Próximo envio: [0-9]+ min$")
+	assert_not_null(re.search(com.texto_rodape()), "rodape do 5.8 em minutos: %s" % com.texto_rodape())
+	assert_eq(com.rotulo_rodape().text, com.texto_rodape(), "o rotulo do rodape mostra o texto")
+	assert_eq(com.texto_mensagem_1(), "", "a lista nao tem faixa de aviso: sem mensagem")
+	assert_eq(com.rect_area_lista(), Rect2(8, 192, 344, 384), "a lista mantem as 8 linhas com o aviso")
+	assert_false(com.item_habilitado(I.APELIDO), "no 5.8 o rodape e o aviso, nao o botao de apelido")
 	var alta := _nova(_duplo(_lista(20), _meu(137)), 800.0, 0.0, true)
 	await _abrir(alta, "diario")
-	assert_eq(alta.linhas_inteiras_visiveis(), 10, "10 linhas com rodape em 360x800 (floor((444-80)/34))")
-	var alta_sem := _nova(_duplo(_lista(20), _meu(5)), 800.0, 0.0, true)
-	await _abrir(alta_sem, "diario")
-	assert_eq(alta_sem.linhas_inteiras_visiveis(), 12, "12 linhas sem rodape em 360x800")
+	assert_eq(alta.linhas_inteiras_visiveis(), 8, "8 linhas em 360x800")
+	assert_eq(alta.rect_rodape(), Rect2(8, 756, 344, 28), "rodape em base-44 em 360x800")
 	var outro := _nova(_duplo(_lista(20), _meu(137)), 640.0, 0.0, true)
 	await _abrir(outro, "classico")
 	assert_false(outro.aviso_5_8_visivel(), "fora do Diario nao ha aviso 5.8")
-	assert_eq(outro.rect_area_lista().position.y, 228.0, "fora do Diario a lista comeca em 228")
+	assert_eq(outro.rect_area_lista().position.y, 192.0, "a lista comeca em 192")
 	var offline := _nova(_duplo(_falha("OFFLINE"), null), 640.0, 0.0, true)
 	await _abrir(offline, "diario")
-	assert_false(offline.aviso_5_8_visivel(), "5.3 oculta a faixa 5.8")
+	assert_false(offline.aviso_5_8_visivel(), "5.3 oculta o aviso 5.8")
 	assert_eq(offline.texto_mensagem_1(), "Sem conexão", "5.3 prevalece")
 	var erro := _nova(_duplo(_falha("SERVER_ERROR"), null), 640.0, 0.0, true)
 	await _abrir(erro, "diario")
-	assert_false(erro.aviso_5_8_visivel(), "5.4 oculta a faixa 5.8")
+	assert_false(erro.aviso_5_8_visivel(), "5.4 oculta o aviso 5.8")
 	assert_eq(erro.texto_mensagem_1(), "Servidor com problema", "5.4 prevalece")
 	var carregando := _nova(_duplo(_lista(20), _meu(5)), 640.0, 0.0, true)
 	carregando.abrir("diario", "daily")
 	assert_eq(carregando.estado_atual(), E.CARREGANDO, "pedido ainda nao respondido")
-	assert_false(carregando.aviso_5_8_visivel(), "5.2 oculta a faixa 5.8")
+	assert_false(carregando.aviso_5_8_visivel(), "5.2 oculta o aviso 5.8")
 	assert_eq(carregando.texto_mensagem_1(), "Carregando...", "5.2 prevalece")
 
 
@@ -254,7 +240,7 @@ func test_c1363_arrasto_vertical_com_limiar_sem_inercia_e_foco_passa_no_limite()
 	t.tratar_evento(_toque(false, Vector2(100.0, 40.0)))
 	t.focar(I.LISTA)
 	t.tratar_evento(_acao("ui_down"))
-	assert_eq(t.deslocamento(), 84.0, "ui_down rola 34 px")
+	assert_eq(t.deslocamento(), 98.0, "ui_down rola 48 px")
 	assert_eq(t.foco_atual(), I.LISTA, "o foco fica na lista enquanto rola")
 	t.definir_deslocamento(9999.0)
 	t.tratar_evento(_acao("ui_down"))
@@ -265,16 +251,127 @@ func test_c1363_arrasto_vertical_com_limiar_sem_inercia_e_foco_passa_no_limite()
 	assert_eq(t.foco_atual(), I.ESC_HOJE, "no topo da lista ui_up passa o foco ao escopo")
 
 
-func test_c1364_piso_dispensa_o_rodape_abaixo_de_492() -> void:
-	var limite := _nova(_duplo(_lista(20), _meu(137)), 640.0, 492.0)
+func test_c1364_safe_area_curta_so_leva_linhas_inteiras_ate_o_rodape() -> void:
+	var limite := _nova(_duplo(_lista(20), _meu(137)), 640.0, 480.0)
 	await _abrir(limite)
-	assert_true(limite.rodape_visivel(), "U=492 mantem o rodape")
-	assert_eq(limite.linhas_inteiras_visiveis(), 4, "U=492 com rodape: 4 linhas")
-	var abaixo := _nova(_duplo(_lista(20), _meu(137)), 640.0, 491.0)
+	assert_eq(limite.linhas_inteiras_visiveis(), 5, "util 480: 5 linhas")
+	assert_lte(limite.rect_area_lista().end.y - 4.0 + 8.0, limite.rect_rodape().position.y, "ultima linha + 8 px de folga ate o rodape")
+	var abaixo := _nova(_duplo(_lista(20), _meu(137)), 640.0, 479.0)
 	await _abrir(abaixo)
-	assert_false(abaixo.rodape_visivel(), "U=491 dispensa o rodape")
-	assert_eq(abaixo.rect_area_lista().size.y, 181.0, "sem rodape a lista usa U - 310")
-	assert_eq(abaixo.linhas_inteiras_visiveis(), 5, "U=491: 5 linhas inteiras")
-	var sem := _nova(_duplo(_lista(20), _sem_posicao()), 640.0, 491.0)
-	await _abrir(sem)
-	assert_false(sem.rodape_visivel(), "sem posicao tambem dispensa o rodape no piso")
+	assert_eq(abaixo.linhas_inteiras_visiveis(), 4, "util 479: 4 linhas")
+	var minimo := _nova(_duplo(_lista(20), _meu(137)), 640.0, 100.0)
+	await _abrir(minimo)
+	assert_eq(minimo.linhas_inteiras_visiveis(), 1, "a lista tem ao menos 1 linha")
+
+
+# ---- f752 T5: layout do yaml (C1713 a C1717) ----
+
+func test_c1713_linha_44_passo_48_8_linhas_em_192_ate_572() -> void:
+	assert_eq(RankingLista.LINHA_ALTURA, 44.0, "C1713: LINHA_ALTURA = 44 (yaml linha 344x44)")
+	assert_eq(RankingLista.LINHA_PASSO, 48.0, "C1713: passo = 48 (yaml: y=192, 240, 288...)")
+	var t := _nova(_duplo(_lista(12), _meu(137)))
+	await _abrir(t)
+	assert_eq(t.linhas_inteiras_visiveis(), 8, "C1713: 8 linhas visiveis")
+	for i in 8:
+		var r := t.painel_da_linha(i).get_global_rect()
+		assert_eq(r, Rect2(8, 192 + 48 * i, 344, 44), "C1713: linha %d em x=8 y=192+48*i 344x44" % i)
+	assert_eq(t.painel_da_linha(7).get_global_rect().end.y, 572.0, "C1713: a 8a linha termina em y=572")
+
+
+func test_c1714_colunas_posicao_nome_e_pontos_dentro_da_linha() -> void:
+	var t := _nova(_duplo(_lista(5), _meu(137)))
+	await _abrir(t)
+	var rotulos := t.rotulos_da_linha(0)
+	var posicao := rotulos[0].get_global_rect()
+	var nome := rotulos[1].get_global_rect()
+	var pontos := rotulos[2].get_global_rect()
+	assert_eq(posicao.position.x, 24.0, "C1714: posicao em x=24")
+	assert_eq(posicao.size.x, 32.0, "C1714: posicao com w=32")
+	assert_eq(posicao.size.y, 44.0, "C1714: posicao com h=44")
+	assert_eq(nome.position.x, 64.0, "C1714: nome em x=64")
+	assert_eq(nome.size.x, 160.0, "C1714: nome com w=160")
+	assert_eq(nome.size.y, 44.0, "C1714: nome com h=44")
+	assert_eq(pontos.position.x, 224.0, "C1714: pontos em x=224")
+	assert_eq(pontos.size.x, 112.0, "C1714: pontos com w=112")
+	assert_eq(pontos.size.y, 44.0, "C1714: pontos com h=44")
+	assert_eq(rotulos[0].horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "C1714: posicao alinhada a esquerda (placa_esq)")
+	assert_eq(rotulos[1].horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "C1714: nome alinhado a esquerda (placa_esq)")
+	assert_eq(rotulos[2].horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT, "C1714: pontos alinhados a direita (placa)")
+	assert_eq(rotulos[0].label_settings.font_color, UiHelpers.cor_rotulo("placa_esq", false), "C1714: posicao com a cor do estilo placa_esq do kit")
+	assert_eq(rotulos[2].label_settings.font_color, UiHelpers.cor_rotulo("placa", false), "C1714: pontos com a cor do estilo placa do kit")
+	assert_eq(t.textos_linha(0), ["1", "Jog1", "5.000"] as Array[String], "C1714: posicao sem '#', nome e pontos com milhar")
+
+
+func test_c1715_so_a_linha_do_jogador_fica_em_foco_e_sem_linha_nenhuma() -> void:
+	var foco_textura: Texture2D = UiHelpers.estilo_linha("foco").texture
+	var normal_textura: Texture2D = UiHelpers.estilo_linha("normal").texture
+	var meio := _nova(_duplo(_lista(12), _meu(6, 4950)))
+	await _abrir(meio)
+	assert_eq(meio.linhas_em_foco(), 1, "C1715: exatamente 1 linha em foco")
+	assert_eq(meio.estado_linha(5), "foco", "C1715: a linha em foco e a do jogador (6a)")
+	assert_eq(meio.textos_linha(5)[1], "Você", "C1715: a linha em foco mostra o jogador")
+	assert_eq(meio.painel_da_linha(5).get_theme_stylebox("panel").get("texture"), foco_textura, "C1715: a 6a usa a textura foco do kit")
+	assert_eq(meio.painel_da_linha(4).get_theme_stylebox("panel").get("texture"), normal_textura, "C1715: a 5a usa a textura normal do kit")
+	var fora := _nova(_duplo(_lista(12), _meu(137)))
+	await _abrir(fora)
+	assert_eq(fora.linhas_em_foco(), 0, "C1715: jogador fora do top: nenhuma linha em foco")
+	var anonimo := _nova(_duplo(_lista(12), _sem_posicao()))
+	await _abrir(anonimo)
+	assert_eq(anonimo.linhas_em_foco(), 0, "C1715: anonimo: nenhuma linha em foco")
+	var zen := _nova(_duplo(_lista(12), _meu(3)))
+	await _abrir(zen, "zen")
+	assert_eq(zen.total_linhas(), 0, "C1715: Zen nao monta lista")
+	assert_eq(zen.linhas_em_foco(), 0, "C1715: Zen: nenhuma linha em foco")
+	var curta := _nova(_duplo(_lista(3), _meu(2, 4990)))
+	await _abrir(curta)
+	assert_eq(curta.total_linhas(), 3, "C1715: 3 entradas = 3 linhas, sem linhas vazias")
+	assert_eq(curta.linhas_em_foco(), 1, "C1715: 3 linhas: o foco nao se repete")
+	assert_eq(curta.estado_linha(1), "foco", "C1715: a 2a linha e a do jogador")
+
+
+func test_c1716_rodape_em_base_44_sem_colidir_com_a_ultima_linha_nem_as_marcas() -> void:
+	var t := _nova(_duplo(_lista(12), _meu(137)), 640.0, 0.0, true)
+	await _abrir(t, "diario")
+	assert_eq(t.rect_rodape(), Rect2(8, 596, 344, 28), "C1716: rodape 344x28 em y=596 (640)")
+	assert_eq(t.rotulo_rodape().position, Vector2(8, 596), "C1716: o rotulo do rodape esta no retangulo")
+	assert_false(t.rect_rodape().intersects(t.painel_da_linha(7).get_global_rect()), "C1716: o rodape nao encosta na 8a linha (572)")
+	assert_false(t.rect_rodape().intersects(t.rect_marca()), "C1716: o rodape nao encosta na marca de pagina")
+	assert_eq(t.rect_marca().size, Vector2(16, 8), "C1716: marca de pagina 16x8 mantida")
+	assert_false(t.rect_marca().intersects(t.painel_da_linha(0).get_global_rect()), "C1716: a marca nao encosta na 1a linha")
+	var alta := _nova(_duplo(_lista(12), _meu(137)), 800.0, 0.0, true)
+	await _abrir(alta, "diario")
+	assert_eq(alta.rect_rodape(), Rect2(8, 756, 344, 28), "C1716: rodape em y=756 (800), ancorado a base")
+	assert_eq(alta.rect_area_lista(), Rect2(8, 192, 344, 384), "C1716: em 800 o bloco segue ancorado ao topo")
+	var marca_centro := t.rect_marca().get_center()
+	var escopo_antes := t.escopo_atual()
+	t.tratar_evento(_toque(true, marca_centro))
+	t.tratar_evento(_toque(false, marca_centro))
+	assert_eq(t.escopo_atual(), escopo_antes, "C1716: a marca nao e alvo de toque")
+
+
+func test_c1717_mais_de_8_entradas_rolam_na_area_e_mensagens_ficam_dentro_dela() -> void:
+	var t := _nova(_duplo(_lista(12), _meu(137)))
+	await _abrir(t)
+	assert_eq(t.rect_area_lista(), Rect2(8, 192, 344, 384), "C1717: area = 8 x 48 (384)")
+	assert_eq(t.total_linhas(), 12, "C1717: as 12 entradas existem")
+	assert_eq(t.deslocamento_maximo(), 192.0, "C1717: 12*48 - 384 = 192 de rolagem")
+	var recorte := t._lista._conteudo.get_parent() as Control
+	assert_true(recorte.clip_contents, "C1717: o recorte esconde a linha fora da area")
+	assert_eq(recorte.size.y, 384.0, "C1717: o recorte tem a altura da area (sem linha parcial)")
+	var casos: Array = [
+		[_duplo(_falha("OFFLINE"), null), "classico", "offline"],
+		[_duplo(_falha("SERVER_ERROR"), null), "classico", "erro"],
+		[_duplo(_lista(0), null), "classico", "vazio"],
+		[_duplo(_lista(3), null), "zen", "Zen"],
+	]
+	for c: Array in casos:
+		var u := _nova(c[0] as Duplo)
+		await _abrir(u, c[1] as String)
+		assert_ne(u.texto_mensagem_1(), "", "C1717: %s tem mensagem" % c[2])
+		assert_true(u.rect_lista().encloses(u._msg_1.get_rect()), "C1717: a mensagem 1 (%s) fica dentro da area" % c[2])
+		assert_true(u.rect_lista().encloses(u._msg_2.get_rect()), "C1717: a mensagem 2 (%s) fica dentro da area" % c[2])
+		if u.item_habilitado(I.TENTAR):
+			assert_true(u.rect_lista().encloses(u.rect_item(I.TENTAR)), "C1717: Tentar de novo (%s) fica dentro da area" % c[2])
+	var carregando := _nova(_duplo(_lista(12), _meu(1)))
+	carregando.abrir("classico", "all")
+	assert_true(carregando.rect_lista().encloses(carregando._msg_1.get_rect()), "C1717: Carregando fica dentro da area")

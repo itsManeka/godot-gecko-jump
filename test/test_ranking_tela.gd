@@ -225,36 +225,33 @@ func test_c1351_tentar_de_novo_refaz_o_pedido_e_o_foco_volta_a_pilula() -> void:
 	assert_eq(t.foco_atual(), RankingTela.Item.PILULA, "foco volta a pilula do modo")
 
 
-func test_c1352_retangulos_de_4_2_em_360x640_e_com_safe_recortada() -> void:
+func test_c1352_retangulos_do_yaml_em_360x640_e_com_safe_recortada() -> void:
+	# Origem: esteira-sprites/jogos/gecko-jump/telas/ranking.yaml (f752 T5); y relativo ao topo da safe area.
 	var t := _nova(_duplo([_lista(3)]))
 	var I := RankingTela.Item
-	var ls: float = RankingTelaConstantes.LARGURA_ESCOPO
-	assert_eq(ls, 100.0, "escopo de 100 px pela contingencia 4.4")
-	assert_eq(t.rect_item(I.VOLTAR), Rect2(24, 20, 96, 52), "Voltar 96x52")
-	assert_eq(t.rect_titulo(), Rect2(128, 16, 208, 60), "titulo")
-	assert_eq(t.rect_item(I.SETA_ESQ), Rect2(24, 90, 48, 48), "seta esquerda 48x48")
-	assert_eq(t.rect_item(I.PILULA), Rect2(84, 88, 192, 52), "pilula 192x52")
-	assert_eq(t.rect_item(I.SETA_DIR), Rect2(288, 90, 48, 48), "seta direita 48x48")
-	assert_eq(t.rect_item(I.ESC_GERAL), Rect2(24, 152, ls, 52), "escopo Geral")
-	assert_eq(t.rect_item(I.ESC_SEMANA), Rect2(130, 152, ls, 52), "escopo Semana")
-	assert_eq(t.rect_item(I.ESC_HOJE), Rect2(236, 152, ls, 52), "escopo Hoje")
-	assert_eq(t.rect_lista(), Rect2(24, 228, 312, 330), "lista sem rodape")
-	assert_eq(t.rect_rodape(), Rect2(24, 524, 312, 34), "rodape do jogador")
-	assert_eq(t.rect_item(I.APELIDO), Rect2(32, 570, 296, 52), "botao de apelido")
-	assert_eq(t.rect_item(I.TENTAR), Rect2(32, 332, 296, 52), "Tentar de novo em +104 da lista")
-	assert_eq(t.rect_painel(), Rect2(0, 0, 360, 640), "painel ocupa a safe area")
+	assert_eq(t.rect_item(I.VOLTAR), Rect2(304, 8, 48, 48), "fechar 48x48 em (304, 8)")
+	assert_eq(t.rect_titulo(), Rect2(80, 8, 200, 48), "titulo 200x48 centrado")
+	assert_eq(t.rect_item(I.SETA_ESQ), Rect2(40, 72, 48, 48), "seta esquerda 48x48")
+	assert_eq(t.rect_item(I.PILULA), Rect2(80, 72, 200, 48), "nome do modo 200x48")
+	assert_eq(t.rect_item(I.SETA_DIR), Rect2(272, 72, 48, 48), "seta direita 48x48")
+	assert_eq(t.rect_item(I.ESC_GERAL), Rect2(8, 132, 108, 48), "aba Geral")
+	assert_eq(t.rect_item(I.ESC_SEMANA), Rect2(126, 132, 108, 48), "aba Semana")
+	assert_eq(t.rect_item(I.ESC_HOJE), Rect2(244, 132, 108, 48), "aba Hoje")
+	assert_eq(t.rect_lista(), Rect2(8, 192, 344, 384), "lista: 8 linhas x 48")
+	assert_eq(t.rect_rodape(), Rect2(8, 596, 344, 28), "rodape 344x28 em base-44")
+	assert_eq(t.rect_item(I.APELIDO), Rect2(8, 588, 344, 48), "alvo do apelido (48 de altura ao redor do rodape)")
+	assert_eq(t.rect_item(I.TENTAR), Rect2(32, 308, 296, 52), "Tentar de novo em +116 da lista")
 	assert_eq(RankingTela.CAMADA, 12, "camada 12 (Privacidade = 12, nunca coexistem)")
 	t.visible = true
 	assert_eq(t.layer, RankingTela.CAMADA, "a camada do CanvasLayer e a constante")
 	assert_lt(t.layer, ApelidoDialogo.CAMADA, "camada 12 abaixo do dialogo de apelido (14)")
 	var r := _nova(_duplo([_lista(3)]), true, SAFE_RECORTE)
-	assert_eq(r.rect_item(I.VOLTAR), Rect2(24, 60, 96, 52), "recorte desloca o Voltar")
-	assert_eq(r.rect_item(I.PILULA), Rect2(84, 128, 192, 52), "recorte desloca a pilula")
-	assert_eq(r.rect_item(I.ESC_HOJE), Rect2(236, 192, ls, 52), "recorte desloca os escopos")
-	assert_eq(r.rect_lista(), Rect2(24, 268, 312, 278), "recorte encurta a lista")
-	assert_eq(r.rect_item(I.APELIDO), Rect2(32, 558, 296, 52), "recorte desloca o apelido")
-	assert_eq(r.rect_painel(), Rect2(0, 40, 360, 588), "painel acompanha a safe area")
-	assert_eq(r.rect_marca(), Rect2(66, 248, 16, 8), "marca do escopo Geral abaixo do botao")
+	assert_eq(r.rect_item(I.VOLTAR), Rect2(304, 48, 48, 48), "recorte desloca o fechar")
+	assert_eq(r.rect_item(I.PILULA), Rect2(80, 112, 200, 48), "recorte desloca o nome do modo")
+	assert_eq(r.rect_item(I.ESC_HOJE), Rect2(244, 172, 108, 48), "recorte desloca as abas")
+	assert_eq(r.rect_lista(), Rect2(8, 232, 344, 336), "recorte encurta a lista para 7 linhas inteiras")
+	assert_eq(r.rect_rodape(), Rect2(8, 584, 344, 28), "recorte ancora o rodape na base da safe area")
+	assert_eq(r.rect_marca(), Rect2(54, 222, 16, 8), "marca do escopo Geral abaixo da aba")
 
 
 func test_c1353_trocar_seletor_reinicia_o_pedido_com_modo_e_escopo_mapeados() -> void:
@@ -363,7 +360,7 @@ func test_c1355_textos_literais_por_estado_e_botoes() -> void:
 	assert_false(vazio.item_habilitado(I.TENTAR), "5.5 sem botao de estado")
 	var zen := _nova(_duplo([_lista(3)]))
 	await _abrir(zen, "zen")
-	assert_eq(zen.texto_mensagem_1(), "Zen nao tem ranking", "5.6 linha 1")
+	assert_eq(zen.texto_mensagem_1(), "Zen não tem ranking", "5.6 linha 1")
 	assert_eq(zen.texto_mensagem_2(), "Sem recorde, sem pressa.", "5.6 linha 2")
 	assert_false(zen.item_habilitado(I.TENTAR), "5.6 sem botao de estado")
 	assert_eq(zen.texto_item(I.APELIDO), "Definir apelido", "apelido vazio em todos os estados")
@@ -379,3 +376,127 @@ func test_abrir_sem_argumento_usa_o_modo_do_menu_e_escopo_geral() -> void:
 	assert_eq(t.modo_id(), "puro", "modo do menu")
 	assert_eq(t.escopo_atual(), "all", "escopo Geral")
 	assert_eq(t.foco_atual(), RankingTela.Item.VOLTAR, "foco inicial no Voltar")
+
+
+# ---- f752 T5: layout do yaml (`esteira-sprites/jogos/gecko-jump/telas/ranking.yaml`), C1709 a C1712 e C1718 ----
+
+func _textos_visiveis(no: Node) -> Array[String]:
+	var saida: Array[String] = []
+	if no is Label and (no as Label).visible and (no as Label).text != "":
+		saida.append((no as Label).text)
+	for filho: Node in no.get_children():
+		saida.append_array(_textos_visiveis(filho))
+	return saida
+
+
+# Distancia entre dois retangulos (maior folga horizontal ou vertical); negativa se invadem um ao outro.
+func _vao(a: Rect2, b: Rect2) -> float:
+	var h := maxf(a.position.x - b.end.x, b.position.x - a.end.x)
+	var v := maxf(a.position.y - b.end.y, b.position.y - a.end.y)
+	return maxf(h, v)
+
+
+func test_c1709_fechar_e_o_icone_48x48_em_304_8_e_nao_ha_mais_voltar_96x52() -> void:
+	var I := RankingTela.Item
+	var t := _nova(_duplo([_lista(3)]))
+	await _abrir(t)
+	assert_eq(t.rect_voltar(), Rect2(304, 8, 48, 48), "C1709: rect_voltar = (304, 8, 48, 48)")
+	assert_ne(t.rect_voltar().size, Vector2(96, 52), "C1709: o botao 96x52 nao existe mais")
+	assert_eq(t.icone_do_item(I.VOLTAR).texture, UiHelpers.kit().icone_texturas("fechar")[0], "C1709: o fechar usa o icone-fechar do kit")
+	assert_null(t.rotulo_do_item(I.VOLTAR), "C1709: o fechar so tem o icone, sem rotulo")
+	assert_false(_textos_visiveis(t).has("Voltar"), "C1709: nenhum texto Voltar na tela")
+	assert_false(_textos_visiveis(t).has("> Voltar"), "C1709: nenhum texto > Voltar na tela")
+
+
+func test_c1710_pause_e_toque_no_fechar_emitem_voltar_e_toque_fora_nao() -> void:
+	var voltas: Array[int] = [0]
+	var t := _nova(_duplo([_lista(3)]))
+	t.voltar.connect(func() -> void: voltas[0] += 1)
+	await _abrir(t)
+	t.tratar_evento(_acao("pause"))
+	assert_eq(voltas[0], 1, "C1710: a acao pause emite voltar 1 vez")
+	# centro do icone-fechar no yaml: (304 + 24, 8 + 24)
+	t.tratar_evento(_toque(true, Vector2(328, 32)))
+	t.tratar_evento(_toque(false, Vector2(328, 32)))
+	assert_eq(voltas[0], 2, "C1710: o toque no fechar (328, 32) emite voltar 1 vez")
+	t.tratar_evento(_toque(true, Vector2(300, 60)))
+	t.tratar_evento(_toque(false, Vector2(300, 60)))
+	assert_eq(voltas[0], 2, "C1710: o toque fora do fechar (300, 60) nao emite voltar")
+
+
+func test_c1711_setas_de_modo_48x48_com_icones_do_kit_e_nome_do_modo_200x48() -> void:
+	var I := RankingTela.Item
+	var t := _nova(_duplo([_lista(3)]))
+	await _abrir(t)
+	assert_eq(t.rect_item(I.SETA_ESQ), Rect2(40, 72, 48, 48), "C1711: seta esquerda 48x48 em (40, 72)")
+	assert_eq(t.rect_item(I.SETA_DIR), Rect2(272, 72, 48, 48), "C1711: seta direita 48x48 em (272, 72)")
+	assert_eq(t.icone_do_item(I.SETA_ESQ).texture, UiHelpers.kit().icone_texturas("seta_esq")[0], "C1711: textura icone-seta_esq")
+	assert_eq(t.icone_do_item(I.SETA_DIR).texture, UiHelpers.kit().icone_texturas("seta_dir")[0], "C1711: textura icone-seta_dir")
+	assert_eq(t.rect_item(I.PILULA), Rect2(80, 72, 200, 48), "C1711: nome do modo 200x48 centrado em x=80")
+	assert_eq(t.rotulo_pilula().position, Vector2(80, 72), "C1711: o rotulo do nome esta no retangulo")
+	assert_eq(t.rotulo_pilula().text, "Clássico", "C1711: nome do modo com acento")
+	assert_eq(t.rotulo_pilula().horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER, "C1711: nome centrado")
+	_tocar(t, I.SETA_DIR)
+	await wait_process_frames(2)
+	assert_eq(t.modo_id(), "puro", "C1711: a seta direita vai ao proximo modo")
+	assert_eq(t.rotulo_pilula().text, "Puro", "C1711: o nome acompanha o modo")
+	_tocar(t, I.SETA_ESQ)
+	await wait_process_frames(2)
+	assert_eq(t.modo_id(), "classico", "C1711: a seta esquerda volta ao modo anterior")
+
+
+func test_c1712_tres_abas_108x48_com_a_ativa_em_foco_e_a_troca_move_o_foco() -> void:
+	var I := RankingTela.Item
+	var t := _nova(_duplo([_lista(3)]))
+	await _abrir(t)
+	var abas: Array[int] = [I.ESC_GERAL, I.ESC_SEMANA, I.ESC_HOJE]
+	var xs: Array[float] = [8.0, 126.0, 244.0]
+	for i in 3:
+		assert_eq(t.rect_item(abas[i]), Rect2(xs[i], 132.0, 108.0, 48.0), "C1712: aba %d 108x48 em x=%d y=132" % [i, int(xs[i])])
+	assert_gte(t.rect_item(I.ESC_SEMANA).position.x - t.rect_item(I.ESC_GERAL).end.x, 8.0, "C1712: vao entre as abas >= 8")
+	var foco_textura: Texture2D = UiHelpers.estilo_aba("foco").texture
+	var normal_textura: Texture2D = UiHelpers.estilo_aba("normal").texture
+	assert_eq(t.estado_item(I.ESC_GERAL), "foco", "C1712: Geral (escopo inicial) em foco")
+	assert_eq(t.painel_do_item(I.ESC_GERAL).get_theme_stylebox("panel").get("texture"), foco_textura, "C1712: Geral usa a textura foco da aba")
+	_tocar(t, I.ESC_SEMANA)
+	await wait_process_frames(2)
+	for i in 3:
+		var esperado := "foco" if abas[i] == I.ESC_SEMANA else "normal"
+		assert_eq(t.estado_item(abas[i]), esperado, "C1712: aba %d em %s apos escolher Semana" % [i, esperado])
+		var textura: Texture2D = foco_textura if abas[i] == I.ESC_SEMANA else normal_textura
+		assert_eq(t.painel_do_item(abas[i]).get_theme_stylebox("panel").get("texture"), textura, "C1712: textura da aba %d" % i)
+	_tocar(t, I.ESC_HOJE)
+	await wait_process_frames(2)
+	assert_eq(t.estado_item(I.ESC_SEMANA), "normal", "C1712: o foco saiu da Semana")
+	assert_eq(t.estado_item(I.ESC_HOJE), "foco", "C1712: o foco foi para Hoje")
+
+
+func test_c1718_textos_com_acento_alvos_de_48_com_vao_8_e_8_linhas_na_safe_area() -> void:
+	var I := RankingTela.Item
+	for altura: float in [640.0, 800.0]:
+		var t := _nova(_duplo([_lista(12)]), true, Rect2(0.0, 0.0, 360.0, altura))
+		t.aplicar_layout(Vector2(360.0, altura), Rect2(0.0, 0.0, 360.0, altura))
+		t.definir_apelido("")
+		t.configurar_ja_enviado(true)
+		await _abrir(t, "diario")
+		var textos := _textos_visiveis(t)
+		assert_true(textos.has("Diário"), "C1718: nome do modo Diario com acento (%d)" % int(altura))
+		assert_false(textos.has("Voltar"), "C1718: sem Voltar (%d)" % int(altura))
+		assert_eq(textos.filter(func(s: String) -> bool: return s.begins_with("Próximo envio: ")).size(), 1, "C1718: rodape Próximo envio com acento (%d)" % int(altura))
+		var alvos: Array[int] = [I.VOLTAR, I.SETA_ESQ, I.SETA_DIR, I.ESC_GERAL, I.ESC_SEMANA, I.ESC_HOJE]
+		for a: int in alvos:
+			var ra := t.rect_item(a)
+			assert_gte(minf(ra.size.x, ra.size.y), 48.0, "C1718: alvo %d >= 48 (%d)" % [a, int(altura)])
+			assert_gte(ra.position.x, 8.0, "C1718: alvo %d com margem lateral >= 8 (%d)" % [a, int(altura)])
+			assert_lte(ra.end.x, 352.0, "C1718: alvo %d com margem lateral >= 8 a direita (%d)" % [a, int(altura)])
+			for b: int in alvos:
+				if b > a:
+					assert_gte(_vao(ra, t.rect_item(b)), 8.0, "C1718: vao >= 8 entre %d e %d (%d)" % [a, b, int(altura)])
+		var u := _nova(_duplo([_lista(12)]), true, Rect2(0.0, 0.0, 360.0, altura))
+		u.aplicar_layout(Vector2(360.0, altura), Rect2(0.0, 0.0, 360.0, altura))
+		await _abrir(u)
+		var textos_u := _textos_visiveis(u)
+		assert_true(textos_u.has("Clássico"), "C1718: Clássico com acento (%d)" % int(altura))
+		assert_eq(u.linhas_inteiras_visiveis(), 8, "C1718: 8 linhas visiveis (%d)" % int(altura))
+		assert_lte(u.rect_area_lista().end.y, altura, "C1718: as 8 linhas dentro da safe area (%d)" % int(altura))
+		assert_lte(u.rect_area_lista().end.y, u.rect_rodape().position.y, "C1718: as linhas terminam acima do rodape (%d)" % int(altura))

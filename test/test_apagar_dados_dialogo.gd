@@ -1,12 +1,16 @@
 extends GutTest
 
-# Dialogo de apagar em 2 passos (ApagarDadosDialogo): retangulos e rotulos das tabelas 8.4/8.5, foco, chamadas ao servico
+# Dialogo de apagar em 2 passos (ApagarDadosDialogo): retangulos do `apagar_dados.yaml`, rotulos, foco, chamadas ao servico
 # e estados do resultado. O servico e um duplo roteirizado (conta chamadas; resultado adiavel por sinal).
+# Origem das coordenadas: `esteira-sprites/jogos/gecko-jump/telas/apagar_dados.yaml`, `ancora: meio` em 360x640 (centro y =
+# 320): placa y=-153 -> 167 (336x306, x=12); pergunta -129 -> 191 (288x64); placa_sec -59 -> 261 (288x28); Apagar `botao`
+# -15 -> 305 (288x52); Cancelar `cta` 65 -> 385 (288x64). `x: 36`.
 const Resultado := RankingService.ResultadoApagar
-const PAINEL := Rect2(8, 206, 344, 228)
-const TEXTO := Rect2(32, 222, 296, 68)
-const PRIMARIO := Rect2(32, 302, 296, 52)
-const CANCELAR := Rect2(32, 366, 296, 52)
+const PAINEL := Rect2(12, 167, 336, 306)
+const TEXTO := Rect2(36, 191, 288, 64)
+const TEXTO_SEC := Rect2(36, 261, 288, 28)
+const PRIMARIO := Rect2(36, 305, 288, 52)
+const CANCELAR := Rect2(36, 385, 288, 64)
 
 
 class Duplo:
@@ -77,16 +81,16 @@ func _apagar_mesmo(d: ApagarDadosDialogo) -> void:
 
 
 func _retangulos(d: ApagarDadosDialogo) -> Array[Rect2]:
-	return [d.rect_painel(), d.rect_texto(), d.rect_primario(), d.rect_cancelar()]
+	return [d.rect_painel(), d.rect_texto(), d.rect_texto_sec(), d.rect_primario(), d.rect_cancelar()]
 
 
-func test_c1270_rotulos_e_retangulos_exatos_das_tabelas_8_4_e_8_5_sem_mudar_entre_passos() -> void:
+func test_c1270_rotulos_e_retangulos_exatos_do_yaml_sem_mudar_entre_passos() -> void:
 	var duplo := Duplo.new()
 	duplo.adiar = true
 	var d := _novo(duplo)
-	var esperados: Array[Rect2] = [PAINEL, TEXTO, PRIMARIO, CANCELAR]
-	assert_eq(_retangulos(d), esperados, "C1270: retangulos da 8.4 no passo 1")
-	assert_eq(d.texto_linha1(), "Apagar dados do ranking?", "C1270: passo 1 linha 1")
+	var esperados: Array[Rect2] = [PAINEL, TEXTO, TEXTO_SEC, PRIMARIO, CANCELAR]
+	assert_eq(_retangulos(d), esperados, "C1270: retangulos do yaml no passo 1")
+	assert_eq(d.texto_linha1(), "Apagar seus dados\ndo ranking?", "C1270: passo 1 linha 1")
 	assert_eq(d.texto_linha2(), "Seu recorde local fica.", "C1270: passo 1 linha 2")
 	assert_eq(d.texto_primario(), "Continuar", "C1270: passo 1 primario")
 	assert_eq(d.texto_cancelar(), "Cancelar", "C1270: passo 1 cancelar")
@@ -110,6 +114,88 @@ func test_c1270_rotulos_e_retangulos_exatos_das_tabelas_8_4_e_8_5_sem_mudar_entr
 	assert_eq(_retangulos(d), esperados, "C1270: nenhum retangulo muda no sucesso")
 	assert_eq(d.texto_primario(), "OK", "C1270: sucesso primario OK")
 	assert_eq(d.texto_linha2(), "Seu recorde local fica.", "C1270: sucesso linha 2")
+
+
+func test_c1698_placa_336x306_cancelar_cta_288x64_maior_que_apagar_288x52_e_pergunta_em_2_linhas() -> void:
+	var d := _novo(Duplo.new())
+	assert_eq(d.rect_painel(), PAINEL, "C1698: placa 336x306")
+	assert_eq(d.rect_cancelar().size, Vector2(288, 64), "C1698: Cancelar cta 288x64")
+	assert_eq(d.rect_primario().size, Vector2(288, 52), "C1698: Apagar botao 288x52")
+	assert_gt(d.rect_cancelar().size.y, d.rect_primario().size.y, "C1698: Cancelar maior que Apagar")
+	assert_eq(d.rect_cancelar().position.x, 36.0, "C1698: Cancelar em x=36")
+	assert_eq(d.rect_primario().position.x, 36.0, "C1698: Apagar em x=36")
+	assert_gte(d.rect_cancelar().position.y - d.rect_primario().end.y, 8.0, "C1698: vao >= 8 entre Apagar e Cancelar")
+	assert_eq(d.rect_texto_sec(), TEXTO_SEC, "C1698: 'Seu recorde local fica.' em placa_sec")
+	assert_eq(d.texto_linha2(), "Seu recorde local fica.", "C1698: a linha secundaria do passo 1")
+	assert_eq((d._texto_sec as Label).text, "Seu recorde local fica.", "C1698: o rotulo placa_sec mostra o recorde")
+	assert_eq(d.texto_linha1().split("\n").size(), 2, "C1698: a pergunta tem 2 linhas")
+	var pergunta: Label = d._texto
+	assert_eq(pergunta.text.split("\n").size(), 2, "C1698: o rotulo da pergunta tem 2 linhas")
+	assert_lte(pergunta.get_minimum_size().y, d.rect_texto().size.y, "C1698: as 2 linhas da pergunta cabem sem corte")
+	assert_lte(pergunta.get_minimum_size().x, d.rect_texto().size.x, "C1698: a linha mais larga da pergunta cabe nos 288")
+
+
+func test_c1699_foco_inicial_em_cancelar_enter_no_foco_inicial_nao_apaga_e_apagar_so_por_foco_explicito() -> void:
+	var duplo := Duplo.new()
+	var d := _novo(duplo)
+	assert_eq(d.foco_atual(), ApagarDadosDialogo.Item.CANCELAR, "C1699: foco inicial em Cancelar")
+	assert_true(d.tratar_evento(_acao("ui_accept")), "C1699: aceitar consumido")
+	await _esperar()
+	assert_eq(duplo.chamadas, 0, "C1699: aceitar no foco inicial nao apaga")
+	assert_false(d.esta_aberta(), "C1699: aceitar no foco inicial cancela")
+	d.abrir()
+	assert_eq(d.foco_atual(), ApagarDadosDialogo.Item.CANCELAR, "C1699: reabrir volta o foco inicial a Cancelar")
+	# Apagar so por foco explicito: cima/baixo leva ao primario e o aceitar o avanca; o pedido so sai no 2o aceitar
+	d.tratar_evento(_acao("ui_up"))
+	assert_eq(d.foco_atual(), ApagarDadosDialogo.Item.PRIMARIO, "C1699: o foco explicito chega ao Apagar/Continuar")
+	d.tratar_evento(_acao("ui_accept"))
+	await _esperar()
+	assert_eq(duplo.chamadas, 0, "C1699: Continuar nao apaga")
+	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.CONFIRMACAO, "C1699: Continuar leva a confirmacao")
+	assert_eq(d.foco_atual(), ApagarDadosDialogo.Item.CANCELAR, "C1699: a confirmacao abre com o foco em Cancelar")
+	d.tratar_evento(_acao("ui_accept"))
+	await _esperar()
+	assert_eq(duplo.chamadas, 0, "C1699: aceitar na confirmacao com o foco inicial cancela, nao apaga")
+
+
+func test_c1700_desligado_usa_cor_e_textura_do_kit_e_as_3_telas_ficam_na_safe_area_com_alvos_de_48() -> void:
+	var duplo := Duplo.new()
+	duplo.adiar = true
+	var d := _novo(duplo)
+	await _apagar_mesmo(d)
+	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.APAGANDO, "C1700: pedido em voo")
+	var painel: Panel = d._botao_paineis[ApagarDadosDialogo.Item.PRIMARIO]
+	var rotulo: Label = d._botao_rotulos[ApagarDadosDialogo.Item.PRIMARIO]
+	assert_eq((painel.get_theme_stylebox("panel") as StyleBoxTexture).texture, UiHelpers.kit().textura_peca("botao", "desligado"), "C1700: Apagar desligado usa a textura do kit")
+	assert_eq(rotulo.get_theme_color("font_color"), UiHelpers.cor_rotulo("rotulo", true), "C1700: rotulo desligado usa UiKit.cor_desligado")
+	assert_ne(UiHelpers.cor_rotulo("rotulo", true), UiHelpers.cor_rotulo("rotulo", false), "C1700: o kit tem cor_desligado diferente da cor normal")
+	duplo.liberado.emit()
+	await _esperar()
+	var casos: Array[Array] = [[Vector2(360, 640), Rect2(0, 0, 360, 640)], [Vector2(360, 800), Rect2(0, 40, 360, 740)]]
+	for caso in casos:
+		var safe: Rect2 = caso[1]
+		var apagar := ApagarDadosDialogo.new()
+		add_child_autofree(apagar)
+		apagar.aplicar_layout(caso[0], safe)
+		var apelido := ApelidoDialogo.new()
+		add_child_autofree(apelido)
+		apelido.aplicar_layout(caso[0], safe)
+		var privacidade := PrivacidadeScreen.new()
+		add_child_autofree(privacidade)
+		privacidade.aplicar_layout(caso[0], safe)
+		var placas: Array[Rect2] = [apagar.rect_painel(), apelido.rect_painel(), privacidade.rect_painel()]
+		for placa in placas:
+			assert_true(safe.encloses(placa), "C1700: placa %s dentro da safe area %s" % [str(placa), str(safe)])
+		var alvos: Array[Rect2] = [
+			apagar.rect_primario(), apagar.rect_cancelar(), apelido.rect_campo(), apelido.rect_salvar(), apelido.rect_cancelar(),
+			privacidade.rect_apelido(), privacidade.rect_politica(), privacidade.rect_apagar(), privacidade.rect_voltar(),
+		]
+		for alvo in alvos:
+			assert_gte(alvo.size.x, 48.0, "C1700: alvo %s >= 48 de largura" % str(alvo))
+			assert_gte(alvo.size.y, 48.0, "C1700: alvo %s >= 48 de altura" % str(alvo))
+		assert_gte(apagar.rect_cancelar().position.y - apagar.rect_primario().end.y, 8.0, "C1700: vao >= 8 em Apagar dados")
+		assert_gte(apelido.rect_cancelar().position.y - apelido.rect_salvar().end.y, 8.0, "C1700: vao >= 8 em Apelido")
+		assert_gte(privacidade.rect_politica().position.y - privacidade.rect_apelido().end.y, 8.0, "C1700: vao >= 8 em Privacidade")
 
 
 func test_c1271_foco_inicial_e_cancelar_e_ui_accept_cancela_sem_chamar_o_servico() -> void:

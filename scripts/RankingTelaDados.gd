@@ -175,6 +175,12 @@ static func texto_proximo_envio(utc_unix: int, bias_min: int) -> String:
 	return PREFIXO_PROXIMO_ENVIO + "%02d:%02d" % [horas, minutos]
 
 
+# Minutos ate o proximo envio do Diario (arredondado para cima), no rodape da tela: `Próximo envio: 2 min` (f752 T5).
+static func texto_proximo_envio_em_min(utc_unix: int) -> String:
+	var falta := proximo_envio_utc(utc_unix) - utc_unix
+	return PREFIXO_PROXIMO_ENVIO + "%d min" % ceili(float(falta) / 60.0)
+
+
 # Pontos com `.` de milhar (`1240` -> `1.240`).
 static func formatar_pontos(pontos: int) -> String:
 	var digitos := str(absi(pontos))

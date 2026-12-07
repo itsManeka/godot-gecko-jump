@@ -1,7 +1,8 @@
 class_name ApagarDadosDialogo
 extends CanvasLayer
 
-# Dialogo de apagar os dados do ranking, em 2 passos (handoff 8.4 e 8.5): pergunta -> confirmacao -> pedido ao servico.
+# Dialogo de apagar os dados do ranking, em 2 passos (f752 T3, `apagar_dados.yaml`): pergunta -> confirmacao -> pedido ao
+# servico. Placa 336x306; Apagar `botao` 288x52 e Cancelar `cta` 288x64 (o maior); layout estatico (movimento = T6).
 # Overlay modal (camada 13, `process_mode = ALWAYS`, fundo COR_VEU); todo toque/clique e consumido e o fundo
 # nao fecha nada. Botao aciona ao soltar com o dedo dentro do retangulo; Esc/P (acao `pause`) = Cancelar (ou `OK` no
 # sucesso). Texto sem acento. Nenhum retangulo muda entre passos e estados: so o texto e o rotulo trocam.
@@ -21,17 +22,25 @@ enum Item { PRIMARIO, CANCELAR }
 const CAMADA: int = 13
 const COR_FUNDO: Color = UiHelpers.COR_VEU
 
-# Medidas em px logicos de 360x640 (handoff 8.4), relativas ao topo do bloco (y0)
+# Medidas em px logicos de 360x640 de `esteira-sprites/jogos/gecko-jump/telas/apagar_dados.yaml` (y do yaml - (-153), o
+# topo da placa, = offset relativo ao topo da placa `y0`; `ancora: meio`; `x: centro` de 336 = 12).
 const LARGURA: float = 360.0
-const X: float = 32.0
-const CONTEUDO_LARGURA: float = 296.0
-const BLOCO_ALTURA: float = 196.0
-const TEXTO_ALTURA: float = 68.0
-const BOTAO_ALTURA: float = 52.0
-const PRIMARIO_Y: float = 80.0
-const CANCELAR_Y: float = 144.0
+const PLACA_X: float = 12.0
+const PLACA_LARGURA: float = 336.0
+const PLACA_ALTURA: float = 306.0
+const X: float = 36.0
+const CONTEUDO_LARGURA: float = 288.0
+const TEXTO_Y: float = 24.0
+const TEXTO_ALTURA: float = 64.0
+const TEXTO_SEC_Y: float = 94.0
+const TEXTO_SEC_ALTURA: float = 28.0
+# Apagar (`botao` 288x52) acima; Cancelar (`cta` 288x64, o maior) embaixo
+const PRIMARIO_Y: float = 138.0
+const PRIMARIO_ALTURA: float = 52.0
+const CANCELAR_Y: float = 218.0
+const CANCELAR_ALTURA: float = 64.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TEXTO: int = 2
+const TAMANHO_CTA: int = UiHelpers.TAMANHO_BOTAO
 # Pontos de `Apagando...`: um passo a cada 0,4 s (`Apagando`, `Apagando.`, `Apagando..`, `Apagando...`).
 const INTERVALO_PONTOS: float = 0.4
 const PONTOS_MAX: int = 3
@@ -53,11 +62,13 @@ var _acumulado: float = 0.0
 var _fundo: ColorRect
 var _painel: Panel
 var _texto: Label
+var _texto_sec: Label
 var _molduras: Array[Panel] = []
 var _botao_paineis: Array[Panel] = []
 var _botao_rotulos: Array[Label] = []
 var _rects: Array[Rect2] = []
 var _rect_texto: Rect2 = Rect2()
+var _rect_texto_sec: Rect2 = Rect2()
 var _rect_painel: Rect2 = Rect2()
 var _tamanho: Vector2 = Vector2(LARGURA, 640.0)
 var _toques: Dictionary = {}
@@ -81,15 +92,18 @@ func _ready() -> void:
 	add_child(_fundo)
 	_painel = _novo_panel(UiHelpers.estilo_painel())
 	add_child(_painel)
-	_texto = UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
+	_texto = UiHelpers.novo_label_placa("", "placa")
 	add_child(_texto)
+	_texto_sec = UiHelpers.novo_label_placa("", "placa_sec")
+	add_child(_texto_sec)
 	for i in 2:
-		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
+		var cta := i == Item.CANCELAR
+		var moldura := _novo_panel(UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
-		var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
+		var painel := _novo_panel(UiHelpers.estilo_cta("normal") if cta else UiHelpers.estilo_botao("normal"))
 		add_child(painel)
-		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
+		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_CTA if cta else TAMANHO_TEXTO)
 		painel.add_child(rotulo)
 		_botao_paineis.append(painel)
 		_botao_rotulos.append(rotulo)
@@ -132,17 +146,18 @@ func tratar_evento(event: InputEvent) -> bool:
 	return false
 
 
-# Centra o bloco de 196 px na altura visivel da safe area: y0 = s_top + floor((U - 196) / 2) (640 -> 222).
+# Centra a placa de 306 px na altura visivel da safe area: y0 = s_top + floor((U - 306) / 2) (640 -> 167).
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var y0 := s_top + floorf((util - BLOCO_ALTURA) / 2.0)
-	_rect_texto = Rect2(X, y0, CONTEUDO_LARGURA, TEXTO_ALTURA)
-	_rects[Item.PRIMARIO] = Rect2(X, y0 + PRIMARIO_Y, CONTEUDO_LARGURA, BOTAO_ALTURA)
-	_rects[Item.CANCELAR] = Rect2(X, y0 + CANCELAR_Y, CONTEUDO_LARGURA, BOTAO_ALTURA)
-	_rect_painel = UiHelpers.rect_painel(Rect2(X, y0, CONTEUDO_LARGURA, BLOCO_ALTURA))
+	var y0 := s_top + floorf((util - PLACA_ALTURA) / 2.0)
+	_rect_texto = Rect2(X, y0 + TEXTO_Y, CONTEUDO_LARGURA, TEXTO_ALTURA)
+	_rect_texto_sec = Rect2(X, y0 + TEXTO_SEC_Y, CONTEUDO_LARGURA, TEXTO_SEC_ALTURA)
+	_rects[Item.PRIMARIO] = Rect2(X, y0 + PRIMARIO_Y, CONTEUDO_LARGURA, PRIMARIO_ALTURA)
+	_rects[Item.CANCELAR] = Rect2(X, y0 + CANCELAR_Y, CONTEUDO_LARGURA, CANCELAR_ALTURA)
+	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, PLACA_ALTURA)
 	if _fundo != null:
 		_posicionar()
 		_atualizar_visual()
@@ -150,6 +165,11 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 
 func rect_texto() -> Rect2:
 	return _rect_texto
+
+
+## Linha secundaria (`placa_sec`): "Seu recorde local fica." e as variantes de estado.
+func rect_texto_sec() -> Rect2:
+	return _rect_texto_sec
 
 
 func rect_primario() -> Rect2:
@@ -239,7 +259,7 @@ func _textos(estado: int) -> Array[String]:
 			return ["Sem conexão", LINHA_NADA_APAGADO, "Tentar de novo"]
 		Estado.ERRO_SERVIDOR:
 			return ["Servidor com problema", LINHA_NADA_APAGADO, "Tentar de novo"]
-	return ["Apagar dados do ranking?", LINHA_RECORDE, "Continuar"]
+	return ["Apagar seus dados\ndo ranking?", LINHA_RECORDE, "Continuar"]
 
 
 # Foco de todo passo e estado: o Cancelar; sem ele (sucesso), o `OK`.
@@ -304,6 +324,8 @@ func _posicionar() -> void:
 	_fundo.size = Vector2(LARGURA, _tamanho.y)
 	_texto.position = _rect_texto.position
 	_texto.size = _rect_texto.size
+	_texto_sec.position = _rect_texto_sec.position
+	_texto_sec.size = _rect_texto_sec.size
 	for i in 2:
 		var r: Rect2 = _rects[i]
 		_molduras[i].position = r.position
@@ -390,9 +412,11 @@ func _item_em(pos: Vector2) -> int:
 func _atualizar_visual() -> void:
 	if _molduras.is_empty():
 		return
-	_texto.text = texto_linha1() + "\n" + texto_linha2()
+	_texto.text = texto_linha1()
+	_texto_sec.text = texto_linha2()
 	var nomes: Array[String] = [texto_primario(), texto_cancelar()]
 	for i in 2:
+		var cta := i == Item.CANCELAR
 		var visivel := item_visivel(i)
 		var habilitado := item_habilitado(i)
 		var estado := "normal"
@@ -402,9 +426,15 @@ func _atualizar_visual() -> void:
 			estado = "apertado"
 		_molduras[i].visible = habilitado and _foco == i
 		_botao_paineis[i].visible = visivel
-		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
+		var estilo := UiHelpers.estilo_cta(estado) if cta else UiHelpers.estilo_botao(estado)
+		_botao_paineis[i].add_theme_stylebox_override("panel", estilo)
 		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + nomes[i]
-		UiHelpers.animar_pressao(_botao_rotulos[i], estado)
+		# Botao desligado (Apagar em `Apagando`): cor `cor_desligado` do kit, sem cor nova
+		var cor := UiHelpers.cor_rotulo("rotulo_cta" if cta else "rotulo", not habilitado)
+		if _botao_rotulos[i].label_settings != null:
+			_botao_rotulos[i].label_settings.font_color = cor
+		_botao_rotulos[i].add_theme_color_override("font_color", cor)
+		UiHelpers.animar_pressao(_botao_rotulos[i], estado, "cta" if cta else "botao")
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:

@@ -65,23 +65,65 @@ func _ordem(p: PrivacidadeScreen, passos: int) -> Array[int]:
 	return ordem
 
 
-func test_c1262_retangulos_da_8_3_exatos_sem_sobreposicao_12_px_entre_eles_e_painel_106_534() -> void:
+# Origem das coordenadas (C1690): `esteira-sprites/jogos/gecko-jump/telas/privacidade.yaml`, `ancora: meio` em 360x640 (centro
+# y = 320): placa y=-246 -> 74; titulo -230 -> 90; apelido (texto) -166 -> 154; Definir apelido -130 -> 190; Ver politica -70
+# -> 250; aviso 10 -> 330; Apagar 70 -> 390; Voltar `cta` 150 -> 470. `x: centro` de 288 = 36; placa de 328 = x 16.
+func test_c1690_placa_328x492_botoes_288x52_x36_voltar_cta_288x72_e_aviso_de_2_linhas_sem_corte() -> void:
 	var p := _nova()
-	assert_eq(p.rect_titulo(), Rect2(32, 122, 296, 60), "C1262: titulo")
-	assert_eq(p.rect_apelido(), Rect2(32, 194, 296, 52), "C1262: Apelido")
-	assert_eq(p.rect_politica(), Rect2(32, 258, 296, 52), "C1262: Ver politica")
-	assert_eq(p.rect_aviso(), Rect2(32, 322, 296, 68), "C1262: Aviso")
-	assert_eq(p.rect_apagar(), Rect2(32, 402, 296, 52), "C1262: Apagar")
-	assert_eq(p.rect_voltar(), Rect2(32, 466, 296, 52), "C1262: Voltar")
-	var rects: Array[Rect2] = [p.rect_titulo(), p.rect_apelido(), p.rect_politica(), p.rect_aviso(), p.rect_apagar(), p.rect_voltar()]
-	for i in rects.size() - 1:
-		assert_false(rects[i].intersects(rects[i + 1]), "C1262: retangulos %d e %d nao se sobrepoem" % [i, i + 1])
-		assert_eq(rects[i + 1].position.y - rects[i].end.y, 12.0, "C1262: 12 px entre %d e %d" % [i, i + 1])
-	assert_eq(p.rect_painel().position.y, 106.0, "C1262: painel comeca em 106")
-	assert_eq(p.rect_painel().end.y, 534.0, "C1262: painel termina em 534 (margens simetricas de 16)")
-	var justa := _nova(false, "", Vector2(360.0, 430.0))
-	for r in [justa.rect_titulo(), justa.rect_apelido(), justa.rect_voltar()]:
-		assert_true(Rect2(0, 0, 360, 430).encloses(r), "C1262: cabe com U = 430 (%s)" % str(r))
+	assert_eq(p.rect_painel(), Rect2(16, 74, 328, 492), "C1690: placa 328x492 (yaml y=-246)")
+	assert_eq(p.rect_titulo(), Rect2(16, 90, 328, 56), "C1690: titulo (yaml y=-230)")
+	assert_eq(p.rect_apelido_texto(), Rect2(36, 154, 288, 28), "C1690: 'Apelido: <nome>' (yaml y=-166)")
+	assert_eq(p.rect_apelido(), Rect2(36, 190, 288, 52), "C1690: Definir apelido 288x52 (yaml y=-130)")
+	assert_eq(p.rect_politica(), Rect2(36, 250, 288, 52), "C1690: Ver politica 288x52 (yaml y=-70)")
+	assert_eq(p.rect_aviso(), Rect2(36, 330, 288, 56), "C1690: aviso (yaml y=10)")
+	assert_eq(p.rect_apagar(), Rect2(36, 390, 288, 52), "C1690: Apagar meus dados 288x52 (yaml y=70)")
+	assert_eq(p.rect_voltar(), Rect2(36, 470, 288, 72), "C1690: Voltar cta 288x72 (yaml y=150)")
+	var botoes: Array[Rect2] = [p.rect_apelido(), p.rect_politica(), p.rect_apagar(), p.rect_voltar()]
+	for i in botoes.size() - 1:
+		assert_false(botoes[i].intersects(botoes[i + 1]), "C1690: botoes %d e %d nao se sobrepoem" % [i, i + 1])
+		assert_gte(botoes[i + 1].position.y - botoes[i].end.y, 8.0, "C1690: vao >= 8 entre os botoes %d e %d" % [i, i + 1])
+	assert_eq(p.texto_aviso().split("\n").size(), 2, "C1690: aviso em 2 linhas")
+	var aviso: Label = p._aviso
+	assert_eq(aviso.get_line_count(), 2, "C1690: o rotulo do aviso quebra em exatamente 2 linhas")
+	assert_eq(aviso.get_visible_line_count(), 2, "C1690: as 2 linhas do aviso ficam visiveis (sem corte)")
+	assert_false(aviso.clip_text, "C1690: o aviso nao corta o texto")
+	# Medido: o minimo do rotulo `placa_sec` com 2 linhas e 57 (o yaml diz 56): o no cresce 1 px para baixo, sem cortar
+	# nada (discrepancia yaml x kit de 1 px, registrada no relatorio). Mais que isso e regressao.
+	assert_eq(aviso.get_rect().position, p.rect_aviso().position, "C1690: o aviso comeca onde o yaml manda")
+	assert_eq(aviso.get_rect().size.x, p.rect_aviso().size.x, "C1690: o aviso tem os 288 de largura do yaml")
+	assert_lte(aviso.get_rect().size.y, p.rect_aviso().size.y + 1.0, "C1690: o aviso cresce no maximo 1 px alem dos 56 do yaml")
+	assert_true(p.rect_painel().encloses(aviso.get_rect()), "C1690: o aviso cabe dentro da placa")
+	assert_lte(aviso.get_minimum_size().x, p.rect_aviso().size.x, "C1690: a linha mais larga do aviso cabe nos 288 de largura")
+
+
+# C1700 (Privacidade): placa e botoes dentro da safe area em 360x640 e 360x800 (com entalhe de 40 px), alvos >= 48.
+func test_c1700_privacidade_dentro_da_safe_area_em_640_e_800_com_alvos_de_48() -> void:
+	var casos: Array[Array] = [[Vector2(360, 640), Rect2(0, 0, 360, 640)], [Vector2(360, 800), Rect2(0, 40, 360, 740)]]
+	for caso in casos:
+		var safe: Rect2 = caso[1]
+		var p := _nova(true, "dev", caso[0], safe)
+		assert_true(safe.encloses(p.rect_painel()), "C1700: placa dentro da safe area %s" % str(safe))
+		for r: Rect2 in [p.rect_titulo(), p.rect_apelido_texto(), p.rect_aviso()]:
+			assert_true(p.rect_painel().encloses(r), "C1700: texto %s dentro da placa" % str(r))
+		for r: Rect2 in [p.rect_apelido(), p.rect_politica(), p.rect_apagar(), p.rect_voltar()]:
+			assert_true(p.rect_painel().encloses(r), "C1700: botao %s dentro da placa" % str(r))
+			assert_gte(r.size.y, 48.0, "C1700: alvo de toque >= 48 de altura")
+			assert_gte(r.size.x, 48.0, "C1700: alvo de toque >= 48 de largura")
+
+
+# C1691: 'Apelido: <nome>' vive no texto `placa_esq` da placa (nao no botao); sem apelido mostra o vazio do baseline.
+func test_c1691_apelido_nome_em_placa_esq_e_sem_apelido_mostra_o_texto_de_vazio_do_baseline() -> void:
+	var p := _nova()
+	var texto: Label = p._apelido_texto
+	assert_eq(texto.text, "Definir apelido", "C1691: sem apelido definido mostra o vazio do baseline")
+	assert_ne(texto.text, "", "C1691: o vazio nao e string vazia")
+	assert_false(texto.text.contains("null"), "C1691: o vazio nao traz 'null'")
+	assert_eq(texto.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "C1691: placa_esq alinha a esquerda")
+	p.definir_apelido("Ana")
+	assert_eq(texto.text, "Apelido: Ana", "C1691: 'Apelido: <nome>' no texto da placa")
+	assert_eq(p._botao_rotulos[PrivacidadeScreen.Item.APELIDO].text.trim_prefix("> "), "Definir apelido", "C1691: o botao segue 'Definir apelido'")
+	p.definir_apelido("")
+	assert_eq(texto.text, "Definir apelido", "C1691: apelido apagado volta ao vazio do baseline")
 
 
 func test_c1315_ranking_ligado_habilita_apelido_com_foco_inicial_e_desligado_deixa_disabled_fora_do_foco() -> void:

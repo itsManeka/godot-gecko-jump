@@ -1,17 +1,18 @@
 extends GutTest
 
-# Dialogo de apelido (ApelidoDialogo): retangulos da 6.2, estados da 6.4, foco e entrada da 6.5. O servico e um duplo
+# Dialogo de apelido (ApelidoDialogo): retangulos do `apelido.yaml`, estados, foco e entrada. O servico e um duplo
 # roteirizado (conta chamadas e textos; resultado adiavel por sinal).
+# Origem das coordenadas: `esteira-sprites/jogos/gecko-jump/telas/apelido.yaml`, `ancora: meio` em 360x640 (centro y = 320):
+# placa y=-166 -> 154 (336x332, x=12); titulo -150 -> 170 (336x48); dica -98 -> 222 (336x28); campo -58 -> 262 (288x52, x=36);
+# Salvar `cta` 10 -> 330 (288x64); Cancelar 90 -> 410 (288x52). OK (sucesso) ocupa o lugar do Salvar.
 const Resultado := RankingApelido.ResultadoApelido
-const PAINEL := Rect2(8, 147, 344, 346)
-const TITULO := Rect2(32, 163, 296, 60)
-const DICA := Rect2(32, 235, 220, 34)
-const CONTADOR := Rect2(264, 235, 64, 34)
-const CAMPO := Rect2(32, 281, 296, 52)
-const MENSAGEM := Rect2(32, 345, 296, 68)
-const SALVAR := Rect2(32, 425, 144, 52)
-const CANCELAR := Rect2(184, 425, 144, 52)
-const OK := Rect2(32, 425, 296, 52)
+const PAINEL := Rect2(12, 154, 336, 332)
+const TITULO := Rect2(12, 170, 336, 48)
+const DICA := Rect2(12, 222, 336, 28)
+const CAMPO := Rect2(36, 262, 288, 52)
+const SALVAR := Rect2(36, 330, 288, 64)
+const CANCELAR := Rect2(36, 410, 288, 52)
+const OK := Rect2(36, 330, 288, 64)
 
 
 class Duplo:
@@ -102,10 +103,7 @@ func _salvar(d: ApelidoDialogo, texto: String) -> void:
 
 
 func _retangulos(d: ApelidoDialogo) -> Array[Rect2]:
-	return [
-		d.rect_painel(), d.rect_titulo(), d.rect_dica(), d.rect_contador(), d.rect_campo(), d.rect_mensagem(),
-		d.rect_salvar(), d.rect_cancelar(), d.rect_ok(),
-	]
+	return [d.rect_painel(), d.rect_titulo(), d.rect_dica(), d.rect_campo(), d.rect_salvar(), d.rect_cancelar(), d.rect_ok()]
 
 
 func test_c1297_abrir_vazio_pede_apelido_e_abrir_com_atual_mostra_igual_ao_atual() -> void:
@@ -169,7 +167,7 @@ func test_c1300_salvar_verifica_e_sucesso_fecha_com_o_apelido_devolvido() -> voi
 	assert_true(d.item_visivel(ApelidoDialogo.Item.OK), "C1300: botao OK visivel")
 	assert_false(d.item_visivel(ApelidoDialogo.Item.SALVAR), "C1300: Salvar some no sucesso")
 	assert_false(d.item_visivel(ApelidoDialogo.Item.CANCELAR), "C1300: Cancelar some no sucesso")
-	assert_eq(d.rect_ok().size, Vector2(296, 52), "C1300: OK tem 296x52")
+	assert_eq(d.rect_ok().size, Vector2(288, 64), "C1300: OK tem 288x64 (cta, no lugar do Salvar)")
 	assert_false(d.campo().editable, "C1300: campo disabled no sucesso")
 	assert_eq(d.campo().text, "Ana Maria", "C1300: campo mostra o apelido devolvido")
 	assert_eq(d.foco_atual(), ApelidoDialogo.Item.OK, "C1300: foco no OK")
@@ -375,12 +373,12 @@ func test_c1305_toque_no_campo_passa_e_o_resto_e_consumido() -> void:
 
 func test_c1306_retangulos_exatos_sem_sobreposicao_e_na_safe_area() -> void:
 	var d := _novo(Duplo.new())
-	var esperados: Array[Rect2] = [PAINEL, TITULO, DICA, CONTADOR, CAMPO, MENSAGEM, SALVAR, CANCELAR, OK]
-	assert_eq(_retangulos(d), esperados, "C1306: retangulos da 6.2 exatos com U default")
+	var esperados: Array[Rect2] = [PAINEL, TITULO, DICA, CAMPO, SALVAR, CANCELAR, OK]
+	assert_eq(_retangulos(d), esperados, "C1306: retangulos do yaml exatos com U default")
 	assert_eq(d.campo().size, CAMPO.size, "C1306: o LineEdit tem o tamanho do retangulo do campo")
 	assert_eq(d.campo().position, CAMPO.position, "C1306: o LineEdit esta no retangulo do campo")
 	var tela := Rect2(0, 0, 360, 640)
-	var internos: Array[Rect2] = [TITULO, DICA, CONTADOR, CAMPO, MENSAGEM, SALVAR, CANCELAR]
+	var internos: Array[Rect2] = [TITULO, DICA, CAMPO, SALVAR, CANCELAR]
 	for i in internos.size():
 		assert_true(tela.encloses(internos[i]), "C1306: retangulo %d dentro de 360x640" % i)
 		assert_true(PAINEL.encloses(internos[i]), "C1306: retangulo %d dentro do painel" % i)
@@ -390,20 +388,133 @@ func test_c1306_retangulos_exatos_sem_sobreposicao_e_na_safe_area() -> void:
 		assert_true(r.size.x >= 48.0 and r.size.y >= 48.0, "C1306: alvo de toque >= 48x48")
 	d.aplicar_layout(Vector2(360, 800), Rect2(0, 40, 360, 740))
 	var safe := Rect2(0, 40, 360, 740)
-	var y0 := 40.0 + floorf((740.0 - 314.0) / 2.0)
-	assert_eq(d.rect_titulo().position.y, y0, "C1306: y0 = s_top + floor((U-314)/2) com U=740 de safe")
+	var y0 := 40.0 + floorf((740.0 - 332.0) / 2.0)
+	assert_eq(d.rect_painel().position.y, y0, "C1306: y0 = s_top + floor((U-332)/2) com U=740 de safe")
 	assert_true(safe.encloses(d.rect_painel()), "C1306: painel dentro da safe area (U=800)")
 	for r: Rect2 in _retangulos(d):
 		assert_true(safe.encloses(r), "C1306: retangulo %s dentro da safe area (U=800)" % str(r))
 	assert_eq(d.campo().position, d.rect_campo().position, "C1306: o LineEdit acompanha o layout novo")
 
 
+func test_c1692_rect_campo_36_y_do_yaml_288x52_e_o_lineedit_ocupa_o_mesmo_retangulo() -> void:
+	var d := _novo(Duplo.new())
+	# apelido.yaml: campo x=36, y=-58 (ancora meio, 320 - 58 = 262), 288x52
+	assert_eq(d.rect_campo(), Rect2(36, 262, 288, 52), "C1692: rect_campo = (36, y do yaml, 288, 52)")
+	assert_eq(d.campo().position, d.rect_campo().position, "C1692: o LineEdit comeca onde o campo comeca")
+	assert_eq(d.campo().size, d.rect_campo().size, "C1692: o LineEdit tem o tamanho do campo")
+	d.aplicar_layout(Vector2(360, 800), Rect2(0, 40, 360, 740))
+	assert_eq(d.campo().get_rect(), d.rect_campo(), "C1692: o LineEdit acompanha o campo no layout de 800")
+
+
+# Nome do arquivo PNG da textura (legivel na mensagem de falha, ao contrario do dump do recurso)
+func _arq(estilo: Variant) -> String:
+	return ((estilo as StyleBoxTexture).texture as Texture2D).resource_path.get_file()
+
+
+func _arq_kit(peca: String, estado: String) -> String:
+	return UiHelpers.kit().textura_peca(peca, estado).resource_path.get_file()
+
+
+func test_c1693_lineedit_com_foco_mostra_o_estado_foco_do_campo_e_sem_foco_o_normal() -> void:
+	var d := _novo(Duplo.new())
+	assert_true(d.campo().has_focus(), "C1693: o campo abre focado")
+	assert_eq(_arq(d.campo().get_theme_stylebox("normal")), _arq_kit("campo", "foco"), "C1693: com foco o campo usa o estado foco do kit")
+	d.tratar_evento(_acao("ui_down"))
+	assert_false(d.campo().has_focus(), "C1693: o foco saiu do campo")
+	assert_eq(_arq(d.campo().get_theme_stylebox("normal")), _arq_kit("campo", "normal"), "C1693: perder o foco volta ao normal")
+	d.campo().grab_focus()
+	assert_eq(_arq(d.campo().get_theme_stylebox("normal")), _arq_kit("campo", "foco"), "C1693: voltar o foco mostra foco de novo")
+	d.campo().release_focus()
+	assert_eq(_arq(d.campo().get_theme_stylebox("normal")), _arq_kit("campo", "normal"), "C1693: release_focus volta ao normal")
+
+
+func test_c1694_salvar_desabilitado_usa_o_estado_desligado_do_kit_e_nao_dispara() -> void:
+	var duplo := Duplo.new()
+	duplo.adiar = true
+	var d := _novo(duplo)
+	var painel: Panel = d._botao_paineis[ApelidoDialogo.Item.SALVAR]
+	var rotulo: Label = d._botao_rotulos[ApelidoDialogo.Item.SALVAR]
+	var desligado := _arq_kit("cta", "desligado")
+	var normal := _arq_kit("cta", "normal")
+	assert_ne(desligado, normal, "C1694: o kit tem texturas diferentes para desligado e normal")
+	# Menos de 3 caracteres
+	_digitar(d, "ab")
+	assert_eq(_arq(painel.get_theme_stylebox("panel")), desligado, "C1694: 2 caracteres -> textura desligado do kit")
+	assert_eq(rotulo.get_theme_color("font_color"), UiHelpers.cor_rotulo("rotulo_cta", true), "C1694: rotulo na cor desligado do kit")
+	_tocar(d, d.rect_salvar())
+	await _esperar()
+	assert_eq(duplo.chamadas, 0, "C1694: Salvar desabilitado nao dispara o pedido")
+	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.EDITANDO, "C1694: o toque em Salvar desabilitado nao muda o estado")
+	# Habilitado
+	_digitar(d, "abc")
+	assert_eq(_arq(painel.get_theme_stylebox("panel")), normal, "C1694: 3 caracteres -> textura normal do kit")
+	_tocar(d, d.rect_salvar())
+	await _esperar()
+	assert_eq(duplo.chamadas, 1, "C1694: Salvar habilitado dispara o pedido")
+	# Verificando: desligado de novo
+	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.VALIDANDO, "C1694: pedido em voo")
+	assert_eq(_arq(painel.get_theme_stylebox("panel")), desligado, "C1694: Verificando -> textura desligado do kit")
+	duplo.liberado.emit()
+	await _esperar()
+
+
+func test_c1695_placa_336x332_salvar_cta_288x64_cancelar_288x52_vao_8_e_dica_visivel() -> void:
+	var d := _novo(Duplo.new())
+	assert_eq(d.rect_painel().size, Vector2(336, 332), "C1695: placa 336x332")
+	assert_eq(d.rect_salvar(), Rect2(36, 330, 288, 64), "C1695: Salvar cta 288x64 em x=36 (yaml y=10)")
+	assert_eq(d.rect_cancelar(), Rect2(36, 410, 288, 52), "C1695: Cancelar 288x52 em x=36 (yaml y=90)")
+	assert_gte(d.rect_cancelar().position.y - d.rect_salvar().end.y, 8.0, "C1695: vao >= 8 entre Salvar e Cancelar")
+	assert_eq(d.texto_dica(), "3 a 24 caracteres", "C1695: a dica do yaml")
+	assert_eq((d._dica as Label).text, "3 a 24 caracteres", "C1695: a dica esta no rotulo")
+	assert_true(d._dica.is_visible_in_tree(), "C1695: a dica esta visivel")
+
+
+func test_c1696_verificando_ok_e_erro_de_rede_aparecem_na_linha_de_dica_sem_no_novo_e_dentro_da_safe_area() -> void:
+	var duplo := Duplo.new()
+	duplo.adiar = true
+	duplo.devolve = "Ana"
+	var d := _novo(duplo)
+	var nos := d.get_child_count()
+	var dica := d.rect_dica()
+	var safe := Rect2(0, 0, 360, 640)
+	await _salvar(d, "Ana")
+	assert_eq(d.texto_dica(), "Verificando...", "C1696: Verificando na linha de dica")
+	assert_eq((d._dica as Label).text, "Verificando...", "C1696: o rotulo da dica mostra Verificando")
+	duplo.liberado.emit()
+	await _esperar()
+	assert_eq((d._dica as Label).text, "Apelido salvo!", "C1696: o sucesso troca o texto da dica")
+	assert_eq(d.texto_item(ApelidoDialogo.Item.OK), "OK", "C1696: botao OK no sucesso")
+	assert_eq(d.get_child_count(), nos, "C1696: nenhum no novo em sucesso")
+	assert_eq(d.rect_dica(), dica, "C1696: a dica nao muda de lugar")
+	var rede := Duplo.new()
+	rede.roteiro = [Resultado.SEM_CONEXAO]
+	var e := _novo(rede)
+	var nos_e := e.get_child_count()
+	await _salvar(e, "Ana")
+	assert_eq((e._dica as Label).text, "Sem conexão.", "C1696: erro de rede troca o texto da dica")
+	assert_eq(e.get_child_count(), nos_e, "C1696: nenhum no novo no erro de rede")
+	assert_eq(e.rect_dica(), dica, "C1696: a dica de erro nao muda de lugar")
+	assert_true(safe.encloses(e.rect_dica()), "C1696: a dica fica na safe area")
+	assert_true(e.rect_painel().encloses(e.rect_dica()), "C1696: a dica fica dentro da placa")
+	assert_lte((e._dica as Label).get_minimum_size().x, e.rect_dica().size.x, "C1696: o texto de erro cabe na linha")
+
+
+func test_c1697_toque_no_campo_nao_e_consumido_e_o_lineedit_pede_o_teclado_do_sistema() -> void:
+	var d := _novo(Duplo.new())
+	var no_campo := d.rect_campo().get_center()
+	assert_false(d.tratar_evento(_toque(no_campo, true)), "C1697: toque no campo NAO e consumido (press)")
+	assert_false(d.tratar_evento(_toque(no_campo, false)), "C1697: toque no campo NAO e consumido (release)")
+	assert_true(d.campo().virtual_keyboard_enabled, "C1697: o LineEdit habilita o teclado virtual")
+	assert_eq(d.campo().mouse_filter, Control.MOUSE_FILTER_STOP, "C1697: o LineEdit recebe o toque")
+	assert_true(d.tratar_evento(_toque(d.rect_salvar().get_center(), true)), "C1697: o resto continua consumido")
+
+
 func test_c1307_prefixo_de_foco_e_contador_pelo_medido() -> void:
 	var medida := ApelidoDialogo.largura_texto("> Cancelar")
 	assert_gt(medida, 0.0, "C1307: a medida existe")
-	var cabe := medida <= 130.0
-	assert_eq(cabe, true, "C1307: '> Cancelar' mede %s e cabe nos 144 px com margem" % str(medida))
-	assert_lte(ApelidoDialogo.largura_texto("24/24"), 64.0, "C1307: o contador 24/24 cabe em 64 px")
+	var cabe := medida <= ApelidoDialogo.LARGURA_ROTULO_MAX
+	assert_eq(cabe, true, "C1307: '> Cancelar' mede %s e cabe nos 288 px do botao com margem" % str(medida))
+	assert_eq(RankingApelido.contador("a".repeat(24)), "24/24", "C1307: o contador do servico segue 24/24")
 	var d := _novo(Duplo.new())
 	assert_eq(d.prefixo_cabe(), cabe, "C1307: o ramo do dialogo segue a medida")
 	d.tratar_evento(_acao("ui_down"))

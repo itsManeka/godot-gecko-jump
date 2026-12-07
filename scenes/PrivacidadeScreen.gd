@@ -1,8 +1,10 @@
 class_name PrivacidadeScreen
 extends CanvasLayer
 
-# Subtela Privacidade das Opcoes (handoff 8.2 e 8.3): titulo, linha de apelido, Ver politica, aviso, Apagar meus dados e
-# Voltar, num bloco de 396 px centrado na altura visivel, com fundo COR_VEU e painel 9-slice como as Opcoes.
+# Subtela Privacidade das Opcoes (f752 T3, `privacidade.yaml` da esteira): placa 328x492 centrada na altura visivel com
+# titulo (`titulo_placa`), "Apelido: <nome>" (`placa_esq`), Definir apelido e Ver politica (`botao` 288x52), aviso de 2
+# linhas (`placa_sec`), Apagar meus dados (`botao` 288x52) e Voltar (`cta` 288x72), sobre o fundo COR_VEU. Layout estatico;
+# o movimento (`entra_tela`/`aperta`) e da T6.
 # Montada por codigo (a Stage a instancia e injeta o layout: `aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com
 # a arvore pausada. Todo toque/clique e consumido e o fundo nao fecha nada. Botao aciona ao soltar com o dedo dentro do
 # retangulo; Esc/P (acao `pause`) = Voltar. Texto sem acento.
@@ -34,21 +36,26 @@ const PREFIXO_APELIDO: String = "Apelido: "
 const APELIDO_MAX: int = 10
 const APELIDO_CORTE: int = 7
 
-# Medidas em px logicos de 360x640 (handoff 8.3), relativas ao topo do bloco (y0)
+# Medidas em px logicos de 360x640 de `esteira-sprites/jogos/gecko-jump/telas/privacidade.yaml` (y do yaml - (-246), o topo
+# da placa, = offset relativo ao topo da placa `y0`; `ancora: meio`, `x: centro` de 288 = 36).
 const LARGURA: float = 360.0
-const X: float = 32.0
-const CONTEUDO_LARGURA: float = 296.0
-const BLOCO_ALTURA: float = 396.0
-const TITULO_Y: float = 0.0
-const TITULO_ALTURA: float = 60.0
+const PLACA_X: float = 16.0
+const PLACA_LARGURA: float = 328.0
+const PLACA_ALTURA: float = 492.0
+const X: float = 36.0
+const CONTEUDO_LARGURA: float = 288.0
+const TITULO_Y: float = 16.0
+const TITULO_ALTURA: float = 56.0
+const APELIDO_TEXTO_Y: float = 80.0
+const APELIDO_TEXTO_ALTURA: float = 28.0
 const BOTAO_ALTURA: float = 52.0
-const AVISO_ALTURA: float = 68.0
-const OFFSETS_Y: Array[float] = [72.0, 136.0, 280.0, 344.0]
-const AVISO_Y: float = 200.0
-const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
+const VOLTAR_ALTURA: float = 72.0
+# Y de Definir apelido, Ver politica, Apagar meus dados e Voltar (yaml: -130, -70, 70, 150)
+const OFFSETS_Y: Array[float] = [116.0, 176.0, 316.0, 396.0]
+const AVISO_Y: float = 256.0
+const AVISO_ALTURA: float = 56.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TITULO: int = 4
-const CONTORNO_TEXTO: int = 2
+const TAMANHO_CTA: int = UiHelpers.TAMANHO_BOTAO
 
 # Dialogo de apelido aberto por cima: a tela nao trata nem consome entrada (a Stage liga e desliga).
 var entrada_suspensa: bool = false
@@ -63,12 +70,14 @@ var _texto_apelido: String = TEXTO_APELIDO_VAZIO
 var _fundo: ColorRect
 var _painel: Panel
 var _titulo: Label
+var _apelido_texto: Label
 var _aviso: Label
 var _molduras: Array[Panel] = []
 var _botao_paineis: Array[Panel] = []
 var _botao_rotulos: Array[Label] = []
 var _rects: Array[Rect2] = []
 var _rect_titulo: Rect2 = Rect2()
+var _rect_apelido_texto: Rect2 = Rect2()
 var _rect_aviso: Rect2 = Rect2()
 var _rect_painel: Rect2 = Rect2()
 var _tamanho: Vector2 = Vector2.ZERO
@@ -95,19 +104,22 @@ func _ready() -> void:
 	add_child(_fundo)
 	_painel = _novo_panel(UiHelpers.estilo_painel())
 	add_child(_painel)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
+	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
 	add_child(_titulo)
+	_apelido_texto = UiHelpers.novo_label_placa(_texto_apelido, "placa_esq")
+	add_child(_apelido_texto)
 	for i in NOMES.size():
-		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
+		var cta := i == Item.VOLTAR
+		var moldura := _novo_panel(UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
 		add_child(moldura)
 		_molduras.append(moldura)
-		var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
+		var painel := _novo_panel(UiHelpers.estilo_cta("normal") if cta else UiHelpers.estilo_botao("normal"))
 		add_child(painel)
-		var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], TAMANHO_TEXTO)
+		var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], TAMANHO_CTA if cta else TAMANHO_TEXTO)
 		painel.add_child(rotulo)
 		_botao_paineis.append(painel)
 		_botao_rotulos.append(rotulo)
-	_aviso = UiHelpers.novo_label(TEXTO_AVISO, TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
+	_aviso = UiHelpers.novo_label_placa(TEXTO_AVISO, "placa_sec")
 	add_child(_aviso)
 	if _layout_aplicado:
 		_posicionar()
@@ -139,19 +151,21 @@ func tratar_evento(event: InputEvent) -> bool:
 	return false
 
 
-# Posiciona os blocos (classe centro: y0 = s_top + floor((U - 396) / 2)) a partir do tamanho visivel e da safe area.
+# Posiciona a placa (classe centro: y0 = s_top + floor((U - 492) / 2)) a partir do tamanho visivel e da safe area.
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
 	_layout_aplicado = true
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var y0 := s_top + floorf((util - BLOCO_ALTURA) / 2.0)
-	_rect_titulo = Rect2(X, y0 + TITULO_Y, CONTEUDO_LARGURA, TITULO_ALTURA)
+	var y0 := s_top + floorf((util - PLACA_ALTURA) / 2.0)
+	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, PLACA_ALTURA)
+	_rect_titulo = Rect2(PLACA_X, y0 + TITULO_Y, PLACA_LARGURA, TITULO_ALTURA)
+	_rect_apelido_texto = Rect2(X, y0 + APELIDO_TEXTO_Y, CONTEUDO_LARGURA, APELIDO_TEXTO_ALTURA)
 	for i in NOMES.size():
-		_rects[i] = Rect2(X, y0 + OFFSETS_Y[i], CONTEUDO_LARGURA, BOTAO_ALTURA)
+		var altura := VOLTAR_ALTURA if i == Item.VOLTAR else BOTAO_ALTURA
+		_rects[i] = Rect2(X, y0 + OFFSETS_Y[i], CONTEUDO_LARGURA, altura)
 	_rect_aviso = Rect2(X, y0 + AVISO_Y, CONTEUDO_LARGURA, AVISO_ALTURA)
-	_rect_painel = UiHelpers.rect_painel(Rect2(X, y0, CONTEUDO_LARGURA, BLOCO_ALTURA))
 	if _fundo != null:
 		_posicionar()
 		_atualizar_visual()
@@ -161,6 +175,12 @@ func rect_titulo() -> Rect2:
 	return _rect_titulo
 
 
+## Texto "Apelido: <nome>" (`placa_esq`).
+func rect_apelido_texto() -> Rect2:
+	return _rect_apelido_texto
+
+
+## Botao Definir apelido.
 func rect_apelido() -> Rect2:
 	return _rects[Item.APELIDO]
 
@@ -205,7 +225,8 @@ func item_habilitado(item: int) -> bool:
 	return true
 
 
-# Texto do botao sem o marcador de foco.
+# Texto do item sem o marcador de foco: no Apelido e o texto `placa_esq` ("Apelido: <nome>" ou o vazio); o botao
+# Definir apelido tem sempre o rotulo de `NOMES`.
 func texto_item(item: int) -> String:
 	return _texto_apelido if item == Item.APELIDO else NOMES[item]
 
@@ -271,6 +292,8 @@ func _posicionar() -> void:
 	_fundo.size = Vector2(LARGURA, _tamanho.y)
 	_titulo.position = _rect_titulo.position
 	_titulo.size = _rect_titulo.size
+	_apelido_texto.position = _rect_apelido_texto.position
+	_apelido_texto.size = _rect_apelido_texto.size
 	_aviso.position = _rect_aviso.position
 	_aviso.size = _rect_aviso.size
 	for i in NOMES.size():
@@ -381,15 +404,19 @@ func _atualizar_visual() -> void:
 			estado = "desligado"
 		elif _pressionado == i:
 			estado = "apertado"
+		var cta := i == Item.VOLTAR
 		_molduras[i].visible = habilitado and _foco == i
-		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
-		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + texto_item(i)
-		if i == Item.VER_POLITICA and _botao_rotulos[i].label_settings != null:
-			# Politica indisponivel: cor `cor_desligado` do kit (f752 T1), nao cor inventada
-			var cor := UiHelpers.cor_rotulo("rotulo", not habilitado)
+		var estilo := UiHelpers.estilo_cta(estado) if cta else UiHelpers.estilo_botao(estado)
+		_botao_paineis[i].add_theme_stylebox_override("panel", estilo)
+		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + NOMES[i]
+		# Item indisponivel: cor `cor_desligado` do kit (f752 T1), nao cor inventada
+		var cor := UiHelpers.cor_rotulo("rotulo_cta" if cta else "rotulo", not habilitado)
+		if _botao_rotulos[i].label_settings != null:
 			_botao_rotulos[i].label_settings.font_color = cor
-			_botao_rotulos[i].add_theme_color_override("font_color", cor)
-		UiHelpers.animar_pressao(_botao_rotulos[i], estado)
+		_botao_rotulos[i].add_theme_color_override("font_color", cor)
+		UiHelpers.animar_pressao(_botao_rotulos[i], estado, "cta" if cta else "botao")
+	if _apelido_texto != null:
+		_apelido_texto.text = _texto_apelido
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:
