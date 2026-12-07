@@ -234,6 +234,58 @@ func test_c1532_botao_apertado_desce_rotulo_solto_volta_puxador_aperta_e_desliga
 	assert_eq(rotulo.position, Vector2.ZERO, "C1532: apertado -> desligado volta direto ao repouso, sem solta")
 
 
+# C1679 [mutacao]: acessos de estilo do kit devolvem textura nao nula; `foco` difere do repouso; estado inexistente nao quebra
+func test_c1679_estilo_linha_campo_e_aba_tem_textura_e_foco_difere_do_repouso() -> void:
+	for estado in ["normal", "foco", "desligado", "apertado"]:
+		assert_not_null(UiHelpers.estilo_linha(estado).texture, "C1679: linha %s com textura" % estado)
+		assert_not_null(UiHelpers.estilo_campo(estado).texture, "C1679: campo %s com textura" % estado)
+		assert_not_null(UiHelpers.estilo_aba(estado).texture, "C1679: aba %s com textura" % estado)
+	assert_ne(UiHelpers.estilo_linha("foco").texture, UiHelpers.estilo_linha("normal").texture, "C1679: linha foco difere do repouso")
+	assert_ne(UiHelpers.estilo_campo("foco").texture, UiHelpers.estilo_campo("normal").texture, "C1679: campo foco difere do repouso")
+	assert_ne(UiHelpers.estilo_aba("foco").texture, UiHelpers.estilo_aba("normal").texture, "C1679: aba foco difere do repouso")
+	assert_eq(UiHelpers.estilo_linha("inexistente").texture, UiHelpers.estilo_linha("normal").texture, "C1679: linha estado inexistente cai em normal")
+	assert_eq(UiHelpers.estilo_campo("inexistente").texture, UiHelpers.estilo_campo("normal").texture, "C1679: campo estado inexistente cai em normal")
+	assert_eq(UiHelpers.estilo_aba("inexistente").texture, UiHelpers.estilo_aba("normal").texture, "C1679: aba estado inexistente cai em normal")
+
+
+# C1680 [mutacao]: estilos sobre a placa resolvem do ui.json (tamanho e cor do arquivo, nenhuma cor no codigo)
+func test_c1680_estilos_da_placa_resolvem_do_ui_json_com_tamanho_e_cor_do_arquivo() -> void:
+	var dados := JSON.parse_string(FileAccess.get_file_as_string("res://assets/ui/kit/ui.json")) as Dictionary
+	var estilos := dados["estilos"] as Dictionary
+	var nativo := int(((dados["fontes"] as Dictionary)["pixel"] as Dictionary)["nativo"])
+	# valores hardcodados com origem: assets/ui/kit/ui.json (estilos.<nome>.escala e .cor)
+	var esperado := {
+		"placa": [1, "#3a1f10"],
+		"placa_esq": [1, "#3a1f10"],
+		"placa_sec": [1, "#7a5636"],
+		"titulo_placa": [2, "#3a1f10"],
+		"numero_placa": [3, "#3a1f10"],
+	}
+	for nome: String in esperado:
+		var l: Label = autofree(UiHelpers.novo_label_placa("x", nome))
+		var par: Array = esperado[nome]
+		assert_not_null(l.label_settings, "C1680: %s com LabelSettings do kit" % nome)
+		assert_eq(l.label_settings.font_size, int(par[0]) * nativo, "C1680: %s tamanho = escala x nativo do ui.json" % nome)
+		assert_eq(l.label_settings.font_color, Color.html(par[1]), "C1680: %s cor hardcodada confere" % nome)
+		assert_eq(l.label_settings.font_color, Color.html(String((estilos[nome] as Dictionary)["cor"])), "C1680: %s cor = a do ui.json" % nome)
+	var esq: Label = autofree(UiHelpers.novo_label_placa("x", "placa_esq"))
+	assert_eq(esq.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "C1680: placa_esq alinha a esquerda (alinha esq)")
+
+
+# C1681 [mutacao]: "Ver politica" indisponivel usa exatamente `UiKit.cor_desligado`; disponivel mantem a cor normal
+func test_c1681_ver_politica_indisponivel_usa_cor_desligado_do_kit() -> void:
+	var kit := UiKit.padrao()
+	var tela: PrivacidadeScreen = add_child_autofree(PrivacidadeScreen.new())
+	var item := PrivacidadeScreen.Item.VER_POLITICA
+	tela.configurar_ranking(true, "")
+	assert_false(tela.item_habilitado(item), "fixture: sem URL a politica esta indisponivel")
+	assert_eq(tela._botao_rotulos[item].label_settings.font_color, kit.cor_desligado("rotulo") as Color, "C1681: indisponivel = cor_desligado do kit")
+	assert_ne(kit.cor_desligado("rotulo") as Color, kit.label_settings("rotulo").font_color, "fixture: cor desligada difere da normal")
+	tela.configurar_ranking(true, "dev")
+	assert_true(tela.item_habilitado(item), "fixture: ambiente dev tem URL")
+	assert_eq(tela._botao_rotulos[item].label_settings.font_color, kit.label_settings("rotulo").font_color, "C1681: disponivel = cor normal do rotulo")
+
+
 func _toque_tela(pressionado: bool, pos: Vector2) -> InputEventScreenTouch:
 	var ev := InputEventScreenTouch.new()
 	ev.index = 0

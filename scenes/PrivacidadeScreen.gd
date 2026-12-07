@@ -384,6 +384,11 @@ func _atualizar_visual() -> void:
 		_molduras[i].visible = habilitado and _foco == i
 		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 		_botao_rotulos[i].text = ("> " if habilitado and _foco == i else "") + texto_item(i)
+		if i == Item.VER_POLITICA and _botao_rotulos[i].label_settings != null:
+			# Politica indisponivel: cor `cor_desligado` do kit (f752 T1), nao cor inventada
+			var cor := UiHelpers.cor_rotulo("rotulo", not habilitado)
+			_botao_rotulos[i].label_settings.font_color = cor
+			_botao_rotulos[i].add_theme_color_override("font_color", cor)
 		UiHelpers.animar_pressao(_botao_rotulos[i], estado)
 
 

@@ -94,6 +94,16 @@ static func estilo_campo(estado: String = "normal") -> StyleBoxTexture:
 	return kit().estilo_peca("campo", _estado_valido(estado))
 
 
+## Linha de lista do kit (peca `linha`, 4 estados: `foco` = a linha do jogador no Ranking).
+static func estilo_linha(estado: String = "normal") -> StyleBoxTexture:
+	return kit().estilo_peca("linha", _estado_valido(estado))
+
+
+## Aba do kit (peca `aba`; a ativa usa `foco`).
+static func estilo_aba(estado: String = "normal") -> StyleBoxTexture:
+	return kit().estilo_peca("aba", _estado_valido(estado))
+
+
 ## Cor do texto sobre a `placa` e o `campo` (estilo `placa` do `ui.json`).
 static func cor_texto_campo() -> Color:
 	return kit().label_settings("placa").font_color
@@ -259,6 +269,33 @@ static func novo_rotulo_botao(
 	l.label_settings = ls
 	l.add_theme_color_override("font_color", ls.font_color)
 	return l
+
+
+## Rotulo de texto sobre a placa (f752 T1): `estilo` = `placa`, `placa_esq`, `placa_sec`, `titulo_placa` ou `numero_placa`;
+## tamanho, fonte e cor saem do `ui.json` (nenhuma cor no codigo). `placa_esq` (`alinha: esq`) alinha a esquerda quando o
+## chamador nao pede outro alinhamento.
+static func novo_label_placa(texto: String, estilo: String = "placa", alinhamento: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var k := kit()
+	var al := alinhamento
+	if al == HORIZONTAL_ALIGNMENT_CENTER and k.alinha(estilo) == "esq":
+		al = HORIZONTAL_ALIGNMENT_LEFT
+	var l := novo_label(texto, k.tamanho_fonte(estilo), 0, al)
+	var ls := k.label_settings(estilo)
+	l.label_settings = ls
+	if ls != null:
+		l.add_theme_color_override("font_color", ls.font_color)
+	return l
+
+
+## Cor do rotulo do estilo `estilo` do kit: a do estilo, ou `cor_desligado` do `ui.json` quando `desligado` (estilo sem
+## `cor_desligado` mantem a cor normal).
+static func cor_rotulo(estilo: String, desligado: bool) -> Color:
+	var k := kit()
+	if desligado:
+		var cor: Variant = k.cor_desligado(estilo)
+		if cor is Color:
+			return cor
+	return k.label_settings(estilo).font_color
 
 
 ## Icone do kit (nulo se `nome` vazio) como filho de `painel`: o icone de botao com rotulo (Opcoes, Ranking, Pausa).
