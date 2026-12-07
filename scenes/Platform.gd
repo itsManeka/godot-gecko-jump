@@ -143,6 +143,18 @@ func definir_power_up(tipo: StringName) -> void:
 func topo_visual() -> float:
 	return visual.position.y + _fatias[0].position.y + _topo_desenho
 
+# f753 T5: y global do topo da colisao (a superficie onde o gecko pisa); a Stage decide "a vista" por ele (y >= 0 da area de jogo)
+func topo_global() -> float:
+	var forma: RectangleShape2D = shape.shape as RectangleShape2D
+	return global_position.y + shape.position.y - forma.size.y / 2.0
+
+# f753 T5: plataforma do tipo que racha (modificador de desmoronamento), antes e depois de o gecko pousar nela
+func e_que_racha() -> bool:
+	for modificador in _modificadores:
+		if modificador is PlatformCrumble:
+			return true
+	return false
+
 # Icone centrado no x da plataforma, com a base ICONE_FOLGA px acima do topo do visual
 func _posicionar_icone() -> void:
 	if icone_power_up == null:

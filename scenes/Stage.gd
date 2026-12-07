@@ -186,6 +186,18 @@ var _recorde_novo_pendente: bool = false
 var _resumo_posicao: int = 0
 var _posicao_espera: bool = false
 
+# f753 T5: barramento dos eventos do tutorial (ADR 0019). A Stage o cria e entrega ao Player; o runner (T6) escuta `evento`.
+var tutorial_eventos: TutorialEventos = TutorialEventos.new()
+# f753 T5: partida em modo aula (a T6 liga ao abrir a aula); so ela emite `aula_comeca` ao iniciar
+var aula_ativa: bool = false
+# f753 T5 (D4): "a vista" = topo da plataforma com y >= 0 na area de jogo 360x640 (a faixa de HUD nao conta)
+const TOPO_A_VISTA_Y: float = 0.0
+# f753 T5: `pontuou_3` sai no 3o pouso seguido com o scroll andando; a queda zera a sequencia
+const POUSOS_PARA_PONTUOU_3: int = 3
+var _pousos_seguidos: int = 0
+# f753 T5: eventos `*_a_vista` ja emitidos nesta partida (so a 1a plataforma de cada tipo emite, 1x)
+var _a_vista_emitidos: Dictionary = {}
+
 # f751 T7: y de repouso do `Pontos` (o do ultimo layout) e o pop em curso (null = nenhum)
 var _pontos_y_repouso: float = 0.0
 var _pop_pontos_tween: Tween = null
@@ -357,6 +369,7 @@ func _ready():
 	efeitos.name = "Efeitos"
 	add_child(efeitos)
 	player.efeitos = efeitos
+	player.tutorial_eventos = tutorial_eventos
 	# f748 T10: camada propria do `recorde`, acima do overlay de derrota (veu e placa); coordenada de tela
 	camada_recorde = CanvasLayer.new()
 	camada_recorde.name = "CamadaRecorde"
@@ -715,6 +728,7 @@ func _process(delta):
 func _physics_process(delta: float) -> void:
 	# Camera do topo antes de tudo: depois do Player (process_physics_priority = 1) e antes de publicar player.y na ponte
 	_avancar_camera()
+	_observar_plataformas_a_vista()
 	dificuldade.tick(delta)
 	# Estado de power-up no mesmo relogio da dificuldade: fora de partida iniciada nao corre e a pausa
 	# congela a arvore inteira (sem codigo de pausa proprio, ADR 0008)
@@ -763,6 +777,44 @@ func _physics_process(delta: float) -> void:
 		and (_posicao_atual() != _posicao_publicada or _alvo_atual(GameState.STATE_PLAYING) != _alvo_publicado)
 	):
 		_republicar_estado()
+
+# f753 T5: evento do tutorial pelo barramento da Stage
+func _emitir_tutorial(nome: StringName) -> void:
+	if tutorial_eventos != null:
+		tutorial_eventos.emitir(nome)
+
+# f753 T5: varre Global.platforms e emite `power_up_a_vista`/`racha_a_vista`/`muda_cor_a_vista`/`pisca_a_vista` na 1a
+# plataforma de cada tipo cujo topo chega a y >= TOPO_A_VISTA_Y; so em partida em curso e sem input (acao:false). A trava
+# por tipo (`_a_vista_emitidos`) cobre "1x por plataforma": rolar a mesma plataforma pela borda de novo nao repete.
+func _observar_plataformas_a_vista() -> void:
+	if not started or _partida_perdida() or _a_vista_emitidos.size() >= 4:
+		return
+	for item in Global.platforms:
+		if not is_instance_valid(item):
+			continue
+		var plataforma: Platform = item as Platform
+		if plataforma == null or plataforma.topo_global() < TOPO_A_VISTA_Y:
+			continue
+		for nome in _eventos_a_vista_da(plataforma):
+			if _a_vista_emitidos.has(nome):
+				continue
+			_a_vista_emitidos[nome] = true
+			_emitir_tutorial(nome)
+
+# f753 T5: eventos `*_a_vista` que a plataforma carrega (uma plataforma pode ter mais de um tipo)
+func _eventos_a_vista_da(plataforma: Platform) -> Array[StringName]:
+	var nomes: Array[StringName] = []
+	if plataforma.tipo_power_up != &"":
+		nomes.append(&"power_up_a_vista")
+	if plataforma.e_que_racha():
+		nomes.append(&"racha_a_vista")
+	if plataforma.obter_ciclo() != null:
+		nomes.append(&"muda_cor_a_vista")
+	# Piscante neutralizada pelo gerador (inerte: sempre visivel e solida) nao pisca, entao nao e "pisca a vista"
+	var pisca: PlatformBlink = plataforma.obter_pisca()
+	if pisca != null and pisca.esta_ativo():
+		nomes.append(&"pisca_a_vista")
+	return nomes
 
 # f562 T5 (D5): liga o sinal `colapsou` da plataforma no momento em que ela entra em Global.platforms (o gerador as
 # cria fora do Stage.gd); idempotente.
@@ -1197,6 +1249,7 @@ func _on_CheckPlayer_body_exited(body):
 	if not body.is_inside_tree():
 		return
 	if !body.is_jumping() && !body.is_end():
+		_pousos_seguidos = 0  # f753 T5: a queda zera a sequencia de `pontuou_3`
 		# f527 T4: a regra do modo pode trocar a queda por reposicionamento (Zen); sem derrota e sem gastar carga
 		if regra.reposiciona_ao_cair():
 			_disparar_respingo_da_queda(body)
@@ -1577,7 +1630,16 @@ func _on_player_add_point():
 	# f527 T4: a plataforma do pouso (a pontuada) e o alvo do reposicionamento do Zen; sem tipo: pode ser liberada depois
 	_ultima_plataforma = player.actual_platform
 	add_point()
+	_contar_pouso_seguido()
 
+
+# f753 T5: conta o pouso so com o scroll andando (mundo parado da aula nao conta); o 3o seguido emite `pontuou_3`
+func _contar_pouso_seguido() -> void:
+	if player.scroll_efetivo() <= 0.0:
+		return
+	_pousos_seguidos += 1
+	if _pousos_seguidos == POUSOS_PARA_PONTUOU_3:
+		_emitir_tutorial(&"pontuou_3")
 
 # Coleta do pouso do jogador: resolve o tipo no registro e guarda no estado da partida. Com o gancho de
 # modos desligado a coleta e ignorada (o estado segue vazio); tipo desconhecido nao ativa nada.
@@ -1756,6 +1818,8 @@ func _on_Play_button_down():
 	_mostrar_menu(false)
 	player.visible = true
 	Global.set_iniciado(true)
+	if aula_ativa:
+		_emitir_tutorial(&"aula_comeca")
 	_abrir_tutorial()
 	_publicar_estado(GameState.STATE_PLAYING, true)
 

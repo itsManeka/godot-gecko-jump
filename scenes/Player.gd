@@ -18,6 +18,9 @@ const LIMITE_POEIRA_CORRIDA := 4    # poeiras de corrida vivas ao mesmo tempo (o
 # EPSILON_ANDOU absorve o erro de ponto flutuante da soma de varios ticks (9 ticks de 1/60 s dao 23,999...).
 const LIMIAR_ANDOU_PX := 24.0
 const EPSILON_ANDOU := 0.001
+# f753 T5 (D3): `perto_da_borda` com o centro a menos de MARGEM_PERTO_BORDA_PX de uma lateral da area de jogo (so a posicao,
+# sem input); sai 1x ao entrar na faixa e so volta a sair depois de o gecko deixar a faixa.
+const MARGEM_PERTO_BORDA_PX := 48.0
 
 # Cor atual do jogador (definida no editor)
 @export var color: Enums.COLOR = Enums.COR_INICIAL
@@ -49,6 +52,9 @@ var fator_scroll_forcado: float = 1.0
 # f753 T4: barramento dos eventos do tutorial (injetado pela Stage, ADR 0019); null = cena isolada, nao emite
 var tutorial_eventos: TutorialEventos = null
 var _andou_acumulado: float = 0.0  # f753 T4: px percorridos por comando do jogador desde o ultimo `andou`
+var _perto_da_borda: bool = false  # f753 T5: o centro esta na faixa de MARGEM_PERTO_BORDA_PX de uma lateral (evita repetir `perto_da_borda`)
+var _pisou_na_rachada: bool = false  # f753 T5: pousou numa plataforma que ja comecou a rachar e ainda nao saiu dela
+var _rachada_pisada: Platform = null  # f753 T5: a plataforma rachada do pouso (pode ser liberada: checar is_instance_valid)
 
 # Inicializa o jogador definindo sua cor inicial
 func _ready():
@@ -121,6 +127,10 @@ func _physics_process(delta):
 		if actual_platform != null:
 			# O pouso devolve o power-up da plataforma (coletado 1x, icone some); vazio = nao havia
 			var tipo: StringName = actual_platform.notificar_pouso()
+			# f753 T5: o pouso que dispara a rachadura arma o `saiu_da_que_racha` (so plataforma que racha, nunca a normal)
+			if actual_platform.esta_desmoronando():
+				_pisou_na_rachada = true
+				_rachada_pisada = actual_platform
 			if tipo != &"":
 				power_up_coletado.emit(tipo)
 				_emitir_tutorial(&"pegou_power_up")
@@ -179,13 +189,39 @@ func _physics_process(delta):
 			jumping = false
 			_tocar(&"fall")
 	
+	_observar_saida_da_rachada()
 	_poeira_de_corrida()
 
 	# Aplica o movimento
 	move_and_slide()
 
 	# Wrap horizontal: o centro que cruza uma borda reaparece do lado oposto (velocity intacta)
+	var x_antes_do_wrap: float = position.x
 	position.x = wrap_x(position.x, PlayArea.LARGURA)
+	if position.x != x_antes_do_wrap:
+		_emitir_tutorial(&"cruzou_a_borda")
+	_observar_perto_da_borda()
+
+# f753 T5: `perto_da_borda` (acao:false, so a posicao) sai 1x na entrada da faixa lateral; o wrap leva o gecko a faixa do
+# lado oposto sem sair dela, entao o cruzamento nao repete o evento
+func _observar_perto_da_borda() -> void:
+	var perto: bool = (
+		position.x < MARGEM_PERTO_BORDA_PX or position.x > PlayArea.LARGURA - MARGEM_PERTO_BORDA_PX
+	)
+	if perto and not _perto_da_borda:
+		_emitir_tutorial(&"perto_da_borda")
+	_perto_da_borda = perto
+
+# f753 T5: `saiu_da_que_racha` so depois de pisar numa plataforma que racha e deixar de estar nela (pulo, queda ou
+# plataforma liberada); sair de plataforma normal, ou sem nunca ter pisado na rachada, nao emite
+func _observar_saida_da_rachada() -> void:
+	if not _pisou_na_rachada:
+		return
+	if is_instance_valid(_rachada_pisada) and actual_platform == _rachada_pisada:
+		return
+	_pisou_na_rachada = false
+	_rachada_pisada = null
+	_emitir_tutorial(&"saiu_da_que_racha")
 
 # f753 T4: evento do tutorial pelo barramento injetado; sem barramento (null) nao faz nada
 func _emitir_tutorial(nome: StringName) -> void:
