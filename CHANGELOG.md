@@ -22,6 +22,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Added
 
+- Aula da primeira partida no Clássico e no Puro: o jogo acompanha andar, pular, pousar na cor e trocar de cor com o mundo parado e sem derrota (cair reposiciona o gecko); no último passo a tela volta a descer e 3 pousos seguidos concluem a aula. "Ver tutorial" nas opções repete a aula na próxima partida. Os textos e setas da aula ainda virão; por enquanto o cartão "Como jogar" segue por cima.
 - Efeitos de pouso (poeira e brilho), de pulo (salto), de corrida (uma poeira por passo), de quebra de plataforma, de queda na nuvem (respingo) e de recorde na placa de derrota.
 
 ### Fixed

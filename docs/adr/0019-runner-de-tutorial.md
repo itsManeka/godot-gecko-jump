@@ -1,6 +1,6 @@
 # 0019 — Runner de tutorial guiado por dados e eventos
 
-- **Status:** proposto
+- **Status:** aceito
 - **Data:** 2026-12-03
 - **Decisores:** itsManeka + Claude
 
@@ -53,20 +53,42 @@ O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
   runner mapeia para o campo `tutorial` (aberto/fechado) da ponte dos smokes.
 - **Reabertura pelo "Ver tutorial" das opcoes continua** (`scenes/Stage.gd:997-1001`), agora rodando a aula.
 
+### Como ficou no codigo
+
+- **Barramento.** `scripts/TutorialEventos.gd` (`RefCounted`, `signal evento(nome)` e `emitir(nome)`). A Stage o cria e
+  o injeta no `Player` (`player.tutorial_eventos`; null = nao emite).
+- **Onde cada evento nasce.** No `Player`: `andou` (a cada `LIMIAR_ANDOU_PX` = 24 px acumulados por comando do jogador),
+  `pulou`, `pousou_na_cor`, `pegou_power_up`, `perto_da_borda` (centro a menos de `MARGEM_PERTO_BORDA_PX` = 48 px de uma
+  lateral), `cruzou_a_borda` e `saiu_da_que_racha`. Na Stage: `aula_comeca`, `pontuou_3` (3o pouso seguido com a tela
+  descendo; a queda zera a sequencia) e os quatro `*_a_vista` (topo da plataforma com y >= 0 na area de jogo; so a 1a
+  plataforma de cada tipo por partida).
+- **Leitura dos JSON.** `scripts/TutorialDados.gd` le `res://assets/tutorial/<nome>.json` (copia sem edicao de
+  `export/tutorial/`) com parse proprio e valida o minimo: `nome`, `tipo` (`guiado` ou `dica`) e `passos`, cada passo com
+  `id`, `quando` e `conclui` em texto. O nome aceita so `a-z`, `0-9` e `_`. Arquivo ausente ou invalido devolve erro com
+  mensagem; a Stage avisa e segue sem aquele roteiro.
+- **Flags.** Uma por mecanica, chave `tutorial/dica_<mecanica>` ao lado de `tutorial/visto`; so `racha`, `power_up` e
+  `borda` tem roteiro. `tutorial/visto` gravado pula a aula, mas cada dica ainda dispara no 1o encontro.
+- **Aula.** Abre so em Classico e Puro (no Zen o mundo ja e parado; Tempo e Diario tem relogio e tentativa). Usa a regra
+  do Zen ate o passo `subir` ativar; dali em diante vale a regra do modo (tela desce, cair e derrota), e `pontuou_3`
+  conclui a aula e grava `tutorial/visto`. "Ver tutorial" nas opcoes abre a aula na proxima partida mesmo com a flag gravada.
+- **Dica durante a aula.** Fica suprimida, sem gastar a flag; ao concluir a aula a trava dos `*_a_vista` e liberada e a
+  dica dispara no proximo encontro da mesma partida.
+- **Seam `?tutorial=visto`.** Liga `Global.tutorial_forcado_visto`, flag propria do seam, que desliga aula e dicas.
+  `TutorialFlag.marcar()` liga so o espelho em memoria (`Global.tutorial_visto_espelho`, que segura o cartao); escrita em
+  disco que falha nao desliga as dicas.
+- **Ponte dos smokes.** Ainda espelha o `TutorialCard`, que segue por cima da aula; o runner fica exposto so por
+  `tutorial_runner_ativo()` na Stage. Dica concluida so grava a flag com a chave `dicas_gravam_flag` da Stage (desligada:
+  sem apresentacao a dica gastaria a flag sem o jogador ver).
+
 ### Em aberto
 
-- **Onde cada evento e emitido.** `andou` (quantos px contam), `pulou`, `pousou_na_cor` (`Player.add_point`),
-  `pontuou_3` (3 pousos seguidos com a tela descendo), `power_up_a_vista`, `racha_a_vista`, `perto_da_borda`,
-  `cruzou_a_borda` e `pegou_power_up` (`Player.power_up_coletado`). Dono: `E9 tutorial eventos e runner`.
-- **Granularidade das flags por mecanica** (uma por dica ou por mecanica, e a chave). Dono: `E9 tutorial eventos e runner`.
+- **Apresentacao** (texto, seta, dedo, veu), saida do `TutorialCard` e do `TouchHint`, mapeamento do runner para
+  `tutorial` aberto/fechado na ponte dos smokes e a chave `dicas_gravam_flag` ligada (com o reset do espelho por mecanica,
+  hoje `static` em `TutorialFlag`). Dono: `E9 tutorial apresentacao`.
 - **Dicas `muda_cor` e `pisca`.** Existem a mecanica e o evento no `ui.yaml`, mas nao ha JSON no export. Dono:
   `E9 tutorial apresentacao` (pedir o roteiro na esteira).
 - **Roteiro de teclado.** `tutoriais/primeira_partida_teclado.yaml` nao tem export nem revisao; falta a peca `tecla` do
   kit. Dono: `E9 tutorial apresentacao`.
-- **Mapeamento do estado do runner para `tutorial` aberto/fechado** na ponte dos smokes, e o que acontece quando uma dica
-  dispara no meio de uma aula. Dono: `E9 tutorial eventos e runner`.
-- **Como o jogo le os JSON** (caminho em `res://`, parse proprio ou o mesmo trecho do [ADR 0018](0018-carregador-de-folha-e-json.md)).
-  Dono: `E9 tutorial eventos e runner`.
 
 ## Consequencias
 

@@ -48,7 +48,10 @@ nunca aqui.
 - PlayArea.gd: largura jogavel, fonte unica de wrap, fantasma, cor do pouso e gerador.
 - CameraFollow.gd: limite de topo do gecko e avanco suavizado do excesso de subida, sem cena.
 - PauseState.gd: pausa = `get_tree().paused`, nunca `Global.iniciado`; sem cena (ADR 0008).
-- TutorialFlag.gd: flag "tutorial ja visto" no OptionsStore.
+- TutorialFlag.gd: flags do tutorial no OptionsStore: `tutorial/visto` (aula) e `tutorial/dica_<mecanica>` (uma por dica).
+- TutorialDados.gd: le e valida os roteiros `assets/tutorial/<nome>.json` (copia do export da esteira); sem cena.
+- TutorialEventos.gd: barramento dos eventos do tutorial (`evento(nome)`), criado pela Stage e injetado no Player.
+- TutorialRunner.gd: runner puro da aula e das dicas (passo ativo por `quando`/`conclui`), sem UI nem no (ADR 0019).
 
 ### `scripts/` — efeitos one-shot (poeira, salto, brilho, respingo, recorde)
 
