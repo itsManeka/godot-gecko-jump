@@ -2,12 +2,12 @@ class_name PowerUpHud
 extends CanvasLayer
 
 # HUD da duracao do power-up no layout de `hud_powerup.yaml` (f751 T6). Coordenadas do yaml sao relativas ao topo do
-# retrato: somam `safe.position.y`. Power-up ativo = pastilha `botao_hud` 96x60 (sem toque) com o icone `relogio` do
-# item do power-up ativo (clipe `idle` de PowerUpDesenho: pocao/relogio; anima pela troca de quadro nas duracoes do
-# clipe, sem escala), os segundos "Ns" (estilo `texto`, a direita) e a barra
-# `trilho` + `cheio` 80x8 (esvazia pela direita). Carga guardada (Segunda chance) = segunda pastilha: logo abaixo da
-# ativa quando ha temporizado; sozinha ocupa o slot da ativa (x252,y64). Sprite da fonte unica PowerUpDesenho. Relogio `m:ss` do modo Tempo = canto esquerdo, abaixo da pausa,
-# fora das pastilhas e da coluna do meio. Cada elemento some quando o seu estado some; com o card do tutorial aberto
+# retrato: somam `safe.position.y`. Power-up ativo = pastilha `botao_hud` 96x60 (sem toque) com o icone do item do
+# power-up ativo (clipe `idle` de PowerUpDesenho: pocao/relogio; anima pela troca de quadro nas duracoes do clipe, sem
+# escala), os segundos "Ns" (estilo `texto`, a direita) e a barra `trilho` + `cheio` 80x8 (esvazia pela direita).
+# Carga guardada (Segunda chance) = segunda pastilha: logo abaixo da ativa quando ha temporizado; sozinha ocupa o slot
+# da ativa (x252,y64). Sprite da fonte unica PowerUpDesenho. Relogio `m:ss` do modo Tempo = canto esquerdo, abaixo da
+# pausa, fora das pastilhas e da coluna do meio. Cada elemento some quando o seu estado some; com o card do tutorial aberto
 # tudo fica oculto. Cores vem das pecas do kit, nunca cor de plataforma.
 
 # Pastilha do power-up ativo (x absoluto; y relativo ao topo da safe area)
@@ -69,6 +69,9 @@ var _segundos: Label = null
 var _tipo_icone: StringName = &""
 var _tempo_icone_ms: float = 0.0
 var _quadro_icone: int = 0
+# Duracoes (ms) do idle do tipo mostrado e a soma, lidas uma vez por troca de tipo
+var _duracoes_icone: Array[int] = []
+var _total_icone_ms: float = 0.0
 # Idle do item da carga (`coracao`): tempo acumulado (ms) no ciclo e quadro corrente
 var _tempo_carga_ms: float = 0.0
 var _quadro_carga: int = 0
@@ -316,6 +319,10 @@ func _sincronizar_tipo_icone() -> void:
 	_tipo_icone = tipo
 	_tempo_icone_ms = 0.0
 	_quadro_icone = 0
+	_duracoes_icone = PowerUpDesenho.duracoes_ms(tipo)
+	_total_icone_ms = 0.0
+	for d in _duracoes_icone:
+		_total_icone_ms += float(d)
 	_icone.definir(PowerUpDesenho.comandos(tipo, 0))
 
 
@@ -325,14 +332,10 @@ func avancar_icone(delta: float) -> void:
 	_sincronizar_tipo_icone()
 	if _tipo_icone == &"":
 		return
-	var duracoes: Array[int] = PowerUpDesenho.duracoes_ms(_tipo_icone)
-	var total_ms: float = 0.0
-	for d in duracoes:
-		total_ms += float(d)
-	if total_ms <= 0.0:
+	if _total_icone_ms <= 0.0:
 		return
-	_tempo_icone_ms = fposmod(_tempo_icone_ms + delta * 1000.0, total_ms)
-	var quadro: int = _quadro_em(duracoes, _tempo_icone_ms)
+	_tempo_icone_ms = fposmod(_tempo_icone_ms + delta * 1000.0, _total_icone_ms)
+	var quadro: int = _quadro_em(_duracoes_icone, _tempo_icone_ms)
 	if quadro == _quadro_icone:
 		return
 	_quadro_icone = quadro
