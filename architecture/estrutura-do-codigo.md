@@ -120,7 +120,9 @@ nunca aqui.
   power-up ativo ao iniciar), ModoTempoInicial.gd (`?tempo=<s>`: duracao do Contra o tempo), ModoDiaInicial.gd
   (`?dia=<int>`: dia UTC forcado do Desafio diario via `Global.relogio_do_dia()`), ModoToqueInicial.gd (`?toque=`),
   ModoMolduraFixa.gd (`?moldura=fixa`), ModoMolduraLenta.gd (`?moldura=lenta`: pulso em camera lenta), ModoSemDerrota.gd
-  (`?semderrota=1`), ModoIdleParado.gd (`?idleparado=1`: o `idle` das plataformas fica no quadro 0).
+  (`?semderrota=1`), ModoIdleParado.gd (`?idleparado=1`: o `idle` das plataformas fica no quadro 0),
+  ModoRankingFalso.gd (`?ranking=falso`, nativo `-- --ranking=falso`: liga o `RankingService` sob automacao com o
+  transporte falso RankingBackendFalso.gd, sem rede e sem tocar os arquivos locais do jogador; so debug).
 
 ### `scripts/` — UI e modos de jogo
 

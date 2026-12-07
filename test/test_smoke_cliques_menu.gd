@@ -26,6 +26,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"modo-tempo": ["modo"],
 	"opcoes": ["opcoes"],
 	"ranking": ["ranking"],
+	"ranking-foco": ["ranking"],
 	"opcoes-persistencia": ["opcoes"],
 	"privacidade": ["opcoes"],
 	"tutorial-reabertura": ["opcoes"],
