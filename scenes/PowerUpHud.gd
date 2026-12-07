@@ -3,7 +3,8 @@ extends CanvasLayer
 
 # HUD da duracao do power-up no layout de `hud_powerup.yaml` (f751 T6). Coordenadas do yaml sao relativas ao topo do
 # retrato: somam `safe.position.y`. Power-up ativo = pastilha `botao_hud` 96x60 (sem toque) com o icone `relogio` do
-# kit (8 quadros, anima pela troca de quadro, sem escala), os segundos "Ns" (estilo `texto`, a direita) e a barra
+# item do power-up ativo (clipe `idle` de PowerUpDesenho: pocao/relogio; anima pela troca de quadro nas duracoes do
+# clipe, sem escala), os segundos "Ns" (estilo `texto`, a direita) e a barra
 # `trilho` + `cheio` 80x8 (esvazia pela direita). Carga guardada (Segunda chance) = segunda pastilha empilhada logo
 # abaixo, com o sprite da fonte unica PowerUpDesenho. Relogio `m:ss` do modo Tempo = canto esquerdo, abaixo da pausa,
 # fora das pastilhas e da coluna do meio. Cada elemento some quando o seu estado some; com o card do tutorial aberto
@@ -41,12 +42,9 @@ const SEGUNDOS_POR_MINUTO: int = 60
 const PECA_PASTILHA: StringName = &"botao_hud"
 const PECA_TRILHO: StringName = &"trilho"
 const PECA_CHEIO: StringName = &"cheio"
-const ICONE_RELOGIO: String = "relogio"
 # Tipo cuja carga a segunda pastilha mostra (idle do item `coracao`)
 const TIPO_CARGA: StringName = &"segunda_chance"
 const ESTILO_SEGUNDOS: String = "texto"
-# Tempo (s) de cada quadro do icone `relogio`
-const QUADRO_S: float = 0.1
 
 # Estado de power-up da Stage e o card do tutorial da 1a partida (injetados por quem cria o HUD)
 var estado: PowerUpState = null
@@ -62,12 +60,15 @@ var _y0: float = 0.0
 var _largura: float = 360.0
 var _pastilha: Panel = null
 var _pastilha_carga: Panel = null
-var _icone: _Quadros = null
+var _icone: _Desenho = null
 var _trilho: Panel = null
 var _cheio: Panel = null
 var _carga: _Desenho = null
 var _segundos: Label = null
-var _tempo_icone: float = 0.0
+# Idle do item do tipo ativo: tipo mostrado, tempo acumulado (ms) no ciclo e quadro corrente
+var _tipo_icone: StringName = &""
+var _tempo_icone_ms: float = 0.0
+var _quadro_icone: int = 0
 # Idle do item da carga (`coracao`): tempo acumulado (ms) no ciclo e quadro corrente
 var _tempo_carga_ms: float = 0.0
 var _quadro_carga: int = 0
@@ -95,33 +96,6 @@ class _Desenho:
 		PowerUpDesenho.desenhar(self, comandos)
 
 
-# Controle que desenha um quadro do icone, centrado no controle em pixel inteiro (sem escala)
-class _Quadros:
-	extends Control
-
-	var quadros: Array[Texture2D] = []
-	var indice: int = 0
-
-	func _init() -> void:
-		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		focus_mode = Control.FOCUS_NONE
-
-	func definir_indice(novo: int) -> void:
-		if novo == indice:
-			return
-		indice = novo
-		queue_redraw()
-
-	func _draw() -> void:
-		if quadros.is_empty():
-			return
-		var textura: Texture2D = quadros[clampi(indice, 0, quadros.size() - 1)]
-		var origem := Vector2(
-			floorf((size.x - float(textura.get_width())) / 2.0), floorf((size.y - float(textura.get_height())) / 2.0)
-		)
-		draw_texture(textura, origem)
-
-
 func _init() -> void:
 	# Mesmo layer do HUD (Pontos/pausa): acima do jogo, abaixo do overlay de pausa
 	layer = 1
@@ -130,9 +104,7 @@ func _init() -> void:
 	_pastilha_carga = _novo_painel(kit, PECA_PASTILHA)
 	_trilho = _novo_painel(kit, PECA_TRILHO)
 	_cheio = _novo_painel(kit, PECA_CHEIO)
-	_icone = _Quadros.new()
-	if kit.ok:
-		_icone.quadros = kit.icone_texturas(ICONE_RELOGIO)
+	_icone = _Desenho.new()
 	_carga = _Desenho.new()
 	_segundos = UiHelpers.novo_label("", UiHelpers.TAMANHO_TEXTO, 2)
 	if kit.ok and kit.label_settings(ESTILO_SEGUNDOS) != null:
@@ -283,13 +255,13 @@ func carga_visivel() -> bool:
 	return _carga.visible
 
 
-# Quadro atual do icone `relogio` e quantos quadros ele tem
+# Quadro atual do icone do tipo ativo e quantos quadros o clipe `idle` dele tem (0 = tipo sem item, cai no glifo)
 func quadro_icone() -> int:
-	return _icone.indice
+	return _quadro_icone
 
 
 func total_quadros_icone() -> int:
-	return _icone.quadros.size()
+	return PowerUpDesenho.duracoes_ms(_tipo_icone).size()
 
 
 # Escala e tamanho do no do icone (o idle anima so pela troca de quadro)
@@ -301,17 +273,62 @@ func tamanho_icone() -> Vector2:
 	return _icone.size
 
 
+func comandos_icone() -> Array:
+	return _icone.comandos
+
+
 func comandos_carga() -> Array:
 	return _carga.comandos
 
 
-# Avanca o idle do icone: o quadro e funcao do tempo acumulado (8 quadros em ciclo)
-func avancar_icone(delta: float) -> void:
-	var total: int = _icone.quadros.size()
-	if total <= 0:
+# Quadro do clipe para o tempo (ms) acumulado no ciclo, pelas duracoes (ms) de cada quadro; ultimo se passar do fim
+static func _quadro_em(duracoes: Array[int], tempo_ms: float) -> int:
+	var acumulado: float = 0.0
+	for i in duracoes.size():
+		acumulado += float(duracoes[i])
+		if tempo_ms < acumulado:
+			return i
+	return maxi(duracoes.size() - 1, 0)
+
+
+# Tipo do power-up ativo (vazio sem ativo)
+func _tipo_ativo() -> StringName:
+	if estado == null or estado.ativo() == null:
+		return &""
+	return estado.ativo().nome
+
+
+# Troca o tipo mostrado no icone: reinicia o ciclo no quadro 0 e redesenha no mesmo frame
+func _sincronizar_tipo_icone() -> void:
+	var tipo: StringName = _tipo_ativo()
+	if tipo == &"":
 		return
-	_tempo_icone = fposmod(_tempo_icone + delta, QUADRO_S * float(total))
-	_icone.definir_indice(mini(int(_tempo_icone / QUADRO_S), total - 1))
+	if tipo == _tipo_icone and not _icone.comandos.is_empty():
+		return
+	_tipo_icone = tipo
+	_tempo_icone_ms = 0.0
+	_quadro_icone = 0
+	_icone.definir(PowerUpDesenho.comandos(tipo, 0))
+
+
+# Avanca o idle do icone do tipo ativo pelo tempo injetado (s): o quadro e funcao do tempo acumulado e das duracoes (ms)
+# do clipe `idle` do item; tipo sem item (sem duracoes) fica no glifo, parado
+func avancar_icone(delta: float) -> void:
+	_sincronizar_tipo_icone()
+	if _tipo_icone == &"":
+		return
+	var duracoes: Array[int] = PowerUpDesenho.duracoes_ms(_tipo_icone)
+	var total_ms: float = 0.0
+	for d in duracoes:
+		total_ms += float(d)
+	if total_ms <= 0.0:
+		return
+	_tempo_icone_ms = fposmod(_tempo_icone_ms + delta * 1000.0, total_ms)
+	var quadro: int = _quadro_em(duracoes, _tempo_icone_ms)
+	if quadro == _quadro_icone:
+		return
+	_quadro_icone = quadro
+	_icone.definir(PowerUpDesenho.comandos(_tipo_icone, quadro))
 
 
 # Quadro corrente do idle do `coracao` na carga
@@ -357,6 +374,7 @@ func atualizar() -> void:
 	_pastilha_carga.visible = mostra_carga
 	_carga.visible = mostra_carga
 	if mostra_ativo:
+		_sincronizar_tipo_icone()
 		_atualizar_barra()
 		_segundos.text = "%ds" % ceili(estado.restante())
 	else:

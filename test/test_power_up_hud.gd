@@ -213,7 +213,9 @@ func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma
 	var hud := _hud()
 	_estado().coletar(FakeA.new())
 	hud.atualizar()
-	assert_eq(hud.total_quadros_icone(), 8, "o icone da pastilha ativa e o relogio do kit (8 quadros)")
+	assert_eq(
+		hud.comandos_icone(), PowerUpDesenho.comandos(&"fake_hud_a", 0), "o icone da pastilha ativa e o desenho do tipo"
+	)
 	assert_ne(
 		PowerUpHud.comandos_do_tipo(&"camaleao"),
 		PowerUpHud.comandos_do_tipo(&"segunda_chance"),
@@ -353,23 +355,131 @@ func test_c1617_barra_cheio_e_a_fracao_restante_ancorada_a_esquerda() -> void:
 	assert_eq(hud.rect_barra_cheia().position.y, hud.rect_barra().position.y, "o cheio na altura do trilho")
 
 
-# C1618: o icone `relogio` anima trocando de quadro (8 quadros), sem alterar escala nem tamanho do no
-func test_c1618_icone_relogio_troca_de_quadro_sem_alterar_escala_nem_tamanho() -> void:
-	_stage = await _novo_stage()
-	var hud := _hud()
-	_estado().coletar(FakeA.new())
+# HUD solto com o estado de power-up real (sem Stage nem processo): o teste injeta o tempo por avancar_icone()
+func _hud_solto() -> PowerUpHud:
+	var hud := PowerUpHud.new()
+	add_child_autofree(hud)
+	hud.set_process(false)
+	hud.estado = PowerUpState.new()
+	return hud
+
+
+func _coletar(hud: PowerUpHud, tipo: StringName) -> void:
+	var ativo := PowerUp.new()
+	ativo.nome = tipo
+	ativo.duracao = DURACAO
+	hud.estado.coletar(ativo)
+
+
+# C1800 [mutacao]: o desenho do painel e o clipe `idle` do item do tipo ativo (pocao x relogio), no quadro corrente
+func test_c1800_icone_do_painel_e_o_desenho_do_item_do_tipo_ativo() -> void:
+	var hud := _hud_solto()
+	for tipo in [&"camaleao", &"desacelera"]:
+		_coletar(hud, tipo)
+		hud.atualizar()
+		assert_true(hud.comandos_icone() == PowerUpDesenho.comandos(tipo, 0), "%s: icone difere do quadro 0 do item" % tipo)
+		hud.avancar_icone(0.131)
+		assert_eq(hud.quadro_icone(), 1, "%s: 131 ms = quadro 1" % tipo)
+		assert_true(hud.comandos_icone() == PowerUpDesenho.comandos(tipo, 1), "%s: icone difere do quadro 1 do item" % tipo)
+		hud.estado.tick(DURACAO + 1.0)
+	assert_ne(
+		PowerUpDesenho.comandos(&"camaleao", 1), PowerUpDesenho.comandos(&"desacelera", 1), "fixture: pocao x relogio"
+	)
+	_coletar(hud, &"camaleao")
 	hud.atualizar()
-	assert_eq(hud.total_quadros_icone(), 8, "o relogio tem 8 quadros")
-	var tamanho: Vector2 = hud.tamanho_icone()
+	hud.avancar_icone(0.131)
+	var da_pocao: Array = hud.comandos_icone()
+	hud.estado.tick(DURACAO + 1.0)
+	_coletar(hud, &"desacelera")
+	hud.atualizar()
+	hud.avancar_icone(0.131)
+	assert_false(hud.comandos_icone() == da_pocao, "desacelera no mesmo quadro desenhou a pocao")
+
+
+# C1801 [mutacao]: trocar o tipo ativo troca o icone no mesmo frame (1 atualizar), sem esperar avanco de quadro
+func test_c1801_trocar_o_tipo_ativo_muda_o_icone_no_mesmo_frame() -> void:
+	var hud := _hud_solto()
+	_coletar(hud, &"camaleao")
+	hud.atualizar()
+	hud.avancar_icone(0.4)
+	assert_gt(hud.quadro_icone(), 0, "fixture: o ciclo da pocao ja passou do quadro 0")
+	var da_pocao: Array = hud.comandos_icone()
+	hud.estado.tick(DURACAO + 1.0)
+	_coletar(hud, &"desacelera")
+	hud.atualizar()
+	assert_true(
+		hud.comandos_icone() == PowerUpDesenho.comandos(&"desacelera", 0), "1 atualizar: o icone nao e o relogio, quadro 0"
+	)
+	assert_eq(hud.quadro_icone(), 0, "o ciclo recomeca no quadro 0 do novo tipo")
+	assert_false(hud.comandos_icone() == da_pocao, "o icone continua sendo a pocao")
+
+
+# C1802 [mutacao]: o quadro avanca pelas duracoes (ms) do clipe `idle` do item, nas fronteiras de cada quadro, e da a volta
+func test_c1802_quadro_do_icone_avanca_pelas_duracoes_do_clipe_idle() -> void:
+	for tipo in [&"camaleao", &"desacelera"]:
+		var hud := _hud_solto()
+		_coletar(hud, tipo)
+		hud.atualizar()
+		var duracoes: Array[int] = PowerUpDesenho.duracoes_ms(tipo)
+		assert_gt(duracoes.size(), 1, "%s: fixture: o idle tem varios quadros" % tipo)
+		var decorrido_ms: float = 0.0
+		var fronteira_ms: float = 0.0
+		for i in duracoes.size():
+			fronteira_ms += float(duracoes[i])
+			hud.avancar_icone((fronteira_ms - 1.0 - decorrido_ms) / 1000.0)
+			assert_eq(hud.quadro_icone(), i, "%s: 1 ms antes da fronteira %d ainda e o quadro %d" % [tipo, i, i])
+			hud.avancar_icone(0.002)
+			decorrido_ms = fronteira_ms + 1.0
+			assert_eq(hud.quadro_icone(), (i + 1) % duracoes.size(), "%s: passou da fronteira %d" % [tipo, i])
+		assert_eq(hud.comandos_icone(), PowerUpDesenho.comandos(tipo, 0), "%s: depois do ultimo quadro volta ao 0" % tipo)
+
+
+# C1803 [mutacao]: sem power-up ativo o icone fica oculto e sem desenho; volta ao coletar e some ao expirar
+func test_c1803_sem_power_up_ativo_o_icone_fica_oculto() -> void:
+	var hud := _hud_solto()
+	hud.avancar_icone(1.0)
+	hud.atualizar()
+	assert_false(hud.icone_visivel(), "sem ativo: icone oculto")
+	assert_eq(hud.comandos_icone(), [], "sem ativo: nenhum comando de desenho")
+	_coletar(hud, &"camaleao")
+	hud.atualizar()
+	assert_true(hud.icone_visivel(), "ativo: icone visivel")
+	hud.estado.tick(DURACAO + 1.0)
+	hud.atualizar()
+	assert_false(hud.icone_visivel(), "expirou: icone oculto")
+
+
+# C1804 [mutacao]: tipo sem item em ITENS cai no glifo de PowerUpDesenho.comandos, sem erro nem animacao
+func test_c1804_tipo_sem_item_cai_no_glifo() -> void:
+	var hud := _hud_solto()
+	hud.estado.coletar(FakeA.new())
+	hud.atualizar()
+	hud.avancar_icone(1.0)
+	hud.atualizar()
+	assert_eq(hud.comandos_icone(), PowerUpDesenho.comandos(&"fake_hud_a", 0), "o icone e o glifo do nome")
+	assert_eq(hud.comandos_icone()[0]["forma"], &"rect", "o glifo e feito de rect")
+	assert_eq(hud.total_quadros_icone(), 0, "sem item: sem clipe")
+	assert_eq(hud.quadro_icone(), 0, "sem item: o quadro nao anda")
+	assert_true(hud.icone_visivel(), "o glifo aparece")
+
+
+# C1805 [mutacao]: rect_icone() segue 32x32 em (258, 66), sem escala, em todos os quadros do clipe
+func test_c1805_rect_do_icone_segue_32x32_sem_escala_em_todos_os_quadros() -> void:
+	var hud := _hud_solto()
+	_coletar(hud, &"camaleao")
+	hud.atualizar()
+	var duracoes: Array[int] = PowerUpDesenho.duracoes_ms(&"camaleao")
+	assert_gt(duracoes.size(), 1, "fixture: o idle tem varios quadros")
 	var vistos: Array[int] = []
-	for i in 8:
-		hud.avancar_icone(PowerUpHud.QUADRO_S)
+	for d in duracoes:
+		hud.avancar_icone(float(d) / 1000.0)
+		hud.atualizar()
 		if not vistos.has(hud.quadro_icone()):
 			vistos.append(hud.quadro_icone())
-		assert_eq(hud.escala_icone(), Vector2.ONE, "escala do no inalterada no passo %d" % i)
-		assert_eq(hud.tamanho_icone(), tamanho, "tamanho do no inalterado no passo %d" % i)
-	assert_eq(vistos.size(), 8, "os 8 quadros aparecem em 1 ciclo: %s" % [vistos])
-	assert_eq(tamanho, Vector2(32.0, 32.0), "no do icone 32x32")
+		assert_eq(hud.rect_icone(), Rect2(258.0, 66.0, 32.0, 32.0), "rect do icone no quadro %d" % hud.quadro_icone())
+		assert_eq(hud.tamanho_icone(), Vector2(32.0, 32.0), "no do icone 32x32 no quadro %d" % hud.quadro_icone())
+		assert_eq(hud.escala_icone(), Vector2.ONE, "sem escala no quadro %d" % hud.quadro_icone())
+	assert_eq(vistos.size(), duracoes.size(), "todos os quadros do clipe aparecem em 1 ciclo: %s" % [vistos])
 
 
 # C1619: carga guardada (2a pastilha empilhada) e relogio m:ss nao colidem com a pastilha ativa; card aberto esconde tudo
@@ -443,8 +553,8 @@ func test_c1656_todos_os_rect_do_layout_do_yaml_inalterados() -> void:
 	assert_eq(hud.rect_relogio(), Rect2(8.0, 64.0, 80.0, 32.0), "relogio m:ss")
 
 
-# C1657 (D7=A): a pastilha ativa segue com o `relogio` do kit para qualquer tipo; a carga nunca mostra o ativo
-func test_c1657_pastilha_ativa_segue_com_o_relogio_do_kit_e_a_carga_nunca_mostra_o_ativo() -> void:
+# C1806 (preserva C1657): a carga nunca mostra o desenho do ativo e a pastilha ativa nunca o do coracao
+func test_c1806_carga_nunca_mostra_o_ativo_e_o_ativo_nunca_mostra_o_coracao() -> void:
 	var estado := PowerUpState.new()
 	var hud := PowerUpHud.new()
 	add_child_autofree(hud)
@@ -455,12 +565,14 @@ func test_c1657_pastilha_ativa_segue_com_o_relogio_do_kit_e_a_carga_nunca_mostra
 		ativo.nome = tipo
 		ativo.duracao = DURACAO
 		estado.coletar(ativo)
-		var antes: int = hud.quadro_icone()
-		hud.avancar_icone(PowerUpHud.QUADRO_S)
+		hud.avancar_icone(0.131)
 		hud.atualizar()
 		assert_true(hud.icone_visivel(), "%s ativo: icone visivel" % tipo)
-		assert_eq(hud.total_quadros_icone(), 8, "%s ativo: icone segue o relogio do kit (8 quadros)" % tipo)
-		assert_ne(hud.quadro_icone(), antes, "%s ativo: o relogio avanca pelo relogio do kit" % tipo)
+		assert_ne(
+			hud.comandos_icone(),
+			PowerUpDesenho.comandos(&"segunda_chance", hud.quadro_icone()),
+			"%s ativo: o icone nao e o coracao" % tipo
+		)
 		assert_false(hud.carga_visivel(), "%s ativo: a carga nao mostra o ativo" % tipo)
 		assert_eq(
 			hud.comandos_carga(), PowerUpDesenho.comandos(&"segunda_chance", hud.quadro_carga()), "a carga e so o coracao"
