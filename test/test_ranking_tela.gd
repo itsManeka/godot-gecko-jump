@@ -482,7 +482,7 @@ func test_c1718_textos_com_acento_alvos_de_48_com_vao_8_e_8_linhas_na_safe_area(
 		var textos := _textos_visiveis(t)
 		assert_true(textos.has("Diário"), "C1718: nome do modo Diario com acento (%d)" % int(altura))
 		assert_false(textos.has("Voltar"), "C1718: sem Voltar (%d)" % int(altura))
-		assert_eq(textos.filter(func(s: String) -> bool: return s.begins_with("Próximo envio: ")).size(), 1, "C1718: rodape Próximo envio com acento (%d)" % int(altura))
+		assert_eq(textos.filter(func(s: String) -> bool: return s.contains("Próximo envio: ")).size(), 1, "C1718: rodape Próximo envio com acento (%d)" % int(altura))
 		var alvos: Array[int] = [I.VOLTAR, I.SETA_ESQ, I.SETA_DIR, I.ESC_GERAL, I.ESC_SEMANA, I.ESC_HOJE]
 		for a: int in alvos:
 			var ra := t.rect_item(a)

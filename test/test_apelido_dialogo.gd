@@ -499,6 +499,20 @@ func test_c1696_verificando_ok_e_erro_de_rede_aparecem_na_linha_de_dica_sem_no_n
 	assert_lte((e._dica as Label).get_minimum_size().x, e.rect_dica().size.x, "C1696: o texto de erro cabe na linha")
 
 
+func test_c1696_texto_invalido_mostra_a_validacao_local_na_dica_e_texto_valido_volta_a_dica_do_yaml() -> void:
+	var d := _novo(Duplo.new())
+	assert_eq((d._dica as Label).text, "3 a 24 caracteres", "C1696: campo vazio mostra a dica do yaml")
+	_digitar(d, "ab")
+	assert_eq((d._dica as Label).text, "Minimo de 3 caracteres.", "C1696: texto curto mostra a validacao local na linha de dica")
+	_digitar(d, "abc")
+	assert_eq((d._dica as Label).text, "3 a 24 caracteres", "C1696: texto valido volta a dica do yaml")
+	_digitar(d, "a".repeat(24))
+	assert_eq((d._dica as Label).text, "3 a 24 caracteres", "C1696: 24 caracteres (valido) mostra a dica do yaml")
+	d.fechar()
+	d.abrir("Ana")
+	assert_eq((d._dica as Label).text, "Esse ja e seu apelido.", "C1696: igual ao atual mostra a validacao local")
+
+
 func test_c1697_toque_no_campo_nao_e_consumido_e_o_lineedit_pede_o_teclado_do_sistema() -> void:
 	var d := _novo(Duplo.new())
 	var no_campo := d.rect_campo().get_center()

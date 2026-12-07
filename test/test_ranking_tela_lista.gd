@@ -185,7 +185,8 @@ func test_c1361_sem_posicao_nao_tem_linha_em_foco_nem_aviso() -> void:
 	await _abrir(t)
 	assert_eq(t.linhas_em_foco(), 0, "sem posicao: nenhuma linha em foco")
 	assert_eq(t.rect_area_lista().size.y, 384.0, "sem posicao a lista mantem as 8 linhas")
-	assert_eq(t.texto_rodape(), "Definir apelido", "o rodape fora do Diario enviado e o botao de apelido")
+	assert_eq(t.texto_rodape(), "Sem posição ainda", "sem posicao o rodape avisa")
+	assert_true(t.item_habilitado(I.APELIDO), "o alvo de apelido segue ativo fora do Diario enviado")
 	for i in t.total_linhas():
 		assert_eq(t.estado_linha(i), "normal", "linha %d em estado normal" % i)
 
@@ -194,7 +195,7 @@ func test_c1362_diario_ja_enviado_troca_o_rodape_para_proximo_envio_em_min() -> 
 	var com := _nova(_duplo(_lista(20), _meu(137, 1240)), 640.0, 0.0, true)
 	await _abrir(com, "diario")
 	assert_true(com.aviso_5_8_visivel(), "aviso 5.8 visivel com a lista")
-	var re := RegEx.create_from_string("^Próximo envio: [0-9]+ min$")
+	var re := RegEx.create_from_string("^#137 Você · Próximo envio: [0-9]+ min$")
 	assert_not_null(re.search(com.texto_rodape()), "rodape do 5.8 em minutos: %s" % com.texto_rodape())
 	assert_eq(com.rotulo_rodape().text, com.texto_rodape(), "o rotulo do rodape mostra o texto")
 	assert_eq(com.texto_mensagem_1(), "", "a lista nao tem faixa de aviso: sem mensagem")
@@ -262,6 +263,36 @@ func test_c1364_safe_area_curta_so_leva_linhas_inteiras_ate_o_rodape() -> void:
 	var minimo := _nova(_duplo(_lista(20), _meu(137)), 640.0, 100.0)
 	await _abrir(minimo)
 	assert_eq(minimo.linhas_inteiras_visiveis(), 1, "a lista tem ao menos 1 linha")
+
+
+func test_rodape_mostra_a_posicao_fora_do_top_ou_sem_posicao_e_nada_dentro_do_top() -> void:
+	var fora := _nova(_duplo(_lista(20), _meu(137, 1240)))
+	await _abrir(fora)
+	assert_eq(fora.texto_rodape(), "#137 Você 1.240", "fora do top: posicao, Você e pontos no rodape")
+	assert_eq(fora.rotulo_rodape().text, "#137 Você 1.240", "o rotulo do rodape mostra a posicao")
+	var sem := _nova(_duplo(_lista(20), _sem_posicao()))
+	await _abrir(sem)
+	assert_eq(sem.rotulo_rodape().text, "Sem posição ainda", "sem posicao: aviso no rodape")
+	var dentro := _nova(_duplo(_lista(20), _meu(5, 4960)))
+	await _abrir(dentro)
+	assert_eq(dentro.rotulo_rodape().text, "Definir apelido", "dentro do top: o rodape nao traz a posicao (a linha em foco mostra)")
+	var vazio := _nova(_duplo(_lista(0), null))
+	await _abrir(vazio)
+	assert_eq(vazio.rotulo_rodape().text, "Definir apelido", "sem lista: rodape e o apelido")
+
+
+func test_rodape_no_diario_enviado_junta_posicao_e_proximo_envio_dentro_de_344_px() -> void:
+	assert_true(UiHelpers.FONTE.has_char(0xB7), "a Jersey tem o separador · no rodape")
+	for meu: ChumGamesClient.Result in [_meu(137, 1240), _meu(99999, 1240), _sem_posicao(), _meu(5, 4960)]:
+		var t := _nova(_duplo(_lista(20), meu), 640.0, 0.0, true)
+		await _abrir(t, "diario")
+		var texto := t.rotulo_rodape().text
+		var largura := UiHelpers.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+		assert_true(texto.contains("Próximo envio: "), "o rodape tem o proximo envio: %s" % texto)
+		assert_lte(largura, 344.0, "o rodape '%s' cabe em 344 px sem corte (%s)" % [texto, str(largura)])
+	var fora := _nova(_duplo(_lista(20), _meu(137, 1240)), 640.0, 0.0, true)
+	await _abrir(fora, "diario")
+	assert_true(fora.texto_rodape().begins_with("#137 Você"), "fora do top o rodape comeca com a posicao: %s" % fora.texto_rodape())
 
 
 # ---- f752 T5: layout do yaml (C1713 a C1717) ----

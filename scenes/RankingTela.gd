@@ -16,8 +16,9 @@ extends CanvasLayer
 # Lista: o estado de rolagem e as linhas vivem em `RankingLista` (filha desta tela); `_montar_lista()` e `_limpar_lista()` rodam
 # ao entrar/sair do estado LISTA e delegam. A area rolavel tem 8 linhas (n x 48, ate `U - 240`); so a linha do jogador no
 # top fica em estado `foco` (fora do top, anonimo e Zen: nenhuma). Rolagem por arrasto vertical (acima do limiar, sem
-# inercia) e por `ui_up|ui_down` com a lista focada (48 px; no limite o foco passa adiante). O rodape (`base-44`) mostra
-# `Próximo envio: N min` com o Diario ja enviado e, fora disso, o botao de apelido (alvo de 48 px ao redor do rodape).
+# inercia) e por `ui_up|ui_down` com a lista focada (48 px; no limite o foco passa adiante). O rodape (`base-44`) mostra a
+# posicao do jogador fora do top (`#137 Você 1.240`) ou `Sem posição ainda`, com `Próximo envio: N min` junto no Diario ja
+# enviado (o que couber em 344 px); sem nada disso, o botao de apelido (alvo de 48 px ao redor do rodape).
 # `resultado_lista()` e `resultado_meu_rank()` expoem a resposta ja classificada.
 
 # Emitido pelo fechar e pela acao `pause` com a tela aberta (quem a abriu chama `fechar`).
@@ -56,6 +57,8 @@ const TEXTO_VAZIO_2: String = "Seja o primeiro!"
 const TEXTO_ZEN_1: String = "Zen não tem ranking"
 const TEXTO_ZEN_2: String = "Sem recorde, sem pressa."
 const PREFIXO_FOCO: String = "> "
+const TEXTO_SEM_POSICAO: String = "Sem posição ainda"
+const SEPARADOR_RODAPE: String = " · "
 const PONTOS_MAX: int = 3
 const TIPO_BOTAO: String = "botao"
 const TIPO_ABA: String = "aba"
@@ -480,9 +483,41 @@ func aviso_5_8_visivel() -> bool:
 
 # Texto do rodape sem o marcador de foco: proximo envio no 5.8, senao o rotulo do botao de apelido.
 func texto_rodape() -> String:
+	var proximo := ""
 	if aviso_5_8_visivel():
-		return RankingTelaDados.texto_proximo_envio_em_min(int(Time.get_unix_time_from_system()))
-	return texto_item(Item.APELIDO)
+		proximo = RankingTelaDados.texto_proximo_envio_em_min(int(Time.get_unix_time_from_system()))
+	var candidatos := _candidatos_posicao()
+	if proximo != "":
+		var com_proximo: Array[String] = []
+		for c: String in candidatos:
+			com_proximo.append(c + SEPARADOR_RODAPE + proximo)
+		com_proximo.append(proximo)
+		candidatos = com_proximo
+	for c: String in candidatos:
+		if _cabe_no_rodape(c):
+			return c
+	return texto_item(Item.APELIDO) if candidatos.is_empty() else candidatos[candidatos.size() - 1]
+
+
+# Posicao do jogador fora do yaml (decisao do dono): fora do top `#N Você <pontos>`, sem posicao `Sem posição ainda`, dentro do
+# top nada (a linha em `foco` ja mostra). Do mais completo ao mais curto; so com a lista na tela.
+func _candidatos_posicao() -> Array[String]:
+	var saida: Array[String] = []
+	if _estado != RankingTelaDados.Estado.LISTA:
+		return saida
+	var posicao := RankingTelaDados.posicao_do_jogador(_resultado_lista, _resultado_meu_rank)
+	if posicao == RankingTelaDados.Posicao.SEM_POSICAO:
+		saida.append(TEXTO_SEM_POSICAO)
+	elif posicao == RankingTelaDados.Posicao.FORA_DO_TOP:
+		var rank := RankingTelaDados.texto_posicao(RankingTelaDados.rank_do_jogador(_resultado_meu_rank))
+		var pontos := RankingTelaDados.formatar_pontos(RankingTelaDados.pontos_do_jogador(_resultado_meu_rank))
+		var voce := rank + " " + RankingTelaDados.TEXTO_VOCE
+		saida.append_array([voce + " " + pontos, voce, rank])
+	return saida
+
+
+func _cabe_no_rodape(texto: String) -> bool:
+	return UiHelpers.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, TAMANHO_TEXTO).x <= CONTEUDO_LARGURA
 
 
 # Retangulo da area rolavel (zero sem lista montada).

@@ -324,9 +324,13 @@ func texto_contador() -> String:
 # Linha de dica do yaml: `3 a 24 caracteres` ao editar; Verificando, sucesso e os erros (recusado, invalido, rede,
 # servidor) trocam o texto dela (linha 1 da mensagem), sem no novo.
 func texto_dica() -> String:
-	if _estado == Estado.EDITANDO:
+	if _estado != Estado.EDITANDO:
+		return mensagem_linha1()
+	# Em repouso (campo vazio ou texto valido) a dica do yaml; texto invalido mostra a validacao local do baseline
+	var local := mensagem_linha1()
+	if _texto_campo().is_empty() or local.is_empty() or item_habilitado(Item.SALVAR):
 		return TEXTO_DICA
-	return mensagem_linha1()
+	return local
 
 
 # `Salvar` e `OK` (mesmo lugar) sao `cta` 288x64; `Cancelar` e `botao` 288x52.
