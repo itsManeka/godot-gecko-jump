@@ -2,7 +2,7 @@ class_name ApagarDadosDialogo
 extends CanvasLayer
 
 # Dialogo de apagar os dados do ranking, em 2 passos (f752 T3, `apagar_dados.yaml`): pergunta -> confirmacao -> pedido ao
-# servico. Placa 336x306; Apagar `botao` 288x52 e Cancelar `cta` 288x64 (o maior); layout estatico (movimento = T6).
+# servico. Placa 336x306; Apagar `botao` 288x52 e Cancelar `cta` 288x64 (o maior); movimento (f752 T6): conteudo em `_raiz` (`entra_tela`/`sai_tela`).
 # Overlay modal (camada 13, `process_mode = ALWAYS`, fundo COR_VEU); todo toque/clique e consumido e o fundo
 # nao fecha nada. Botao aciona ao soltar com o dedo dentro do retangulo; Esc/P (acao `pause`) = Cancelar (ou `OK` no
 # sucesso). Texto sem acento. Nenhum retangulo muda entre passos e estados: so o texto e o rotulo trocam.
@@ -60,6 +60,8 @@ var _pedido: int = 0
 var _pontos: int = PONTOS_MAX
 var _acumulado: float = 0.0
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _painel: Panel
 var _texto: Label
 var _texto_sec: Label
@@ -90,19 +92,24 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = _novo_panel(UiHelpers.estilo_painel())
-	add_child(_painel)
+	_raiz.add_child(_painel)
 	_texto = UiHelpers.novo_label_placa("", "placa")
-	add_child(_texto)
+	_raiz.add_child(_texto)
 	_texto_sec = UiHelpers.novo_label_placa("", "placa_sec")
-	add_child(_texto_sec)
+	_raiz.add_child(_texto_sec)
 	for i in 2:
 		var cta := i == Item.CANCELAR
 		var moldura := _novo_panel(UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		var painel := _novo_panel(UiHelpers.estilo_cta("normal") if cta else UiHelpers.estilo_botao("normal"))
-		add_child(painel)
+		_raiz.add_child(painel)
 		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_CTA if cta else TAMANHO_TEXTO)
 		painel.add_child(rotulo)
 		_botao_paineis.append(painel)
@@ -237,14 +244,17 @@ func abrir() -> void:
 	_toques.clear()
 	_pressionado = -1
 	_foco = _foco_padrao()
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberta`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-# Fecha por fora (a Stage encerra a pausa): so esconde, nao apaga nada.
-func fechar() -> void:
+# Fecha por fora (a Stage encerra a pausa): so esconde, nao apaga nada. `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	if _aberta:
-		_fechar(false)
+		_fechar(false, imediato)
 
 
 func _textos(estado: int) -> Array[String]:
@@ -275,13 +285,45 @@ func _mudar_estado(novo: int) -> void:
 	_atualizar_visual()
 
 
-func _fechar(apagou: bool) -> void:
+func _fechar(apagou: bool, imediato: bool = false) -> void:
+	var estava_visivel := visible
 	_aberta = false
 	_pedido += 1
 	_toques.clear()
 	_pressionado = -1
-	visible = false
+	_sair(estava_visivel, imediato)
 	fechado.emit(apagou)
+
+
+# Saida: o conteudo e o veu apagam em `sai_tela.ms` sem deslocar nada; so depois o dialogo some.
+func _sair(estava_visivel: bool, imediato: bool) -> void:
+	_parar_tweens()
+	if not estava_visivel:
+		visible = false
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberta:
+		return
+	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 # Ao apertar `Apagar mesmo`/`Tentar de novo`: vai a `Apagando` e dispara o pedido no fim do frame (fire-and-forget de

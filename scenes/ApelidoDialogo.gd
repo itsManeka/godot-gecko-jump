@@ -5,7 +5,7 @@ extends CanvasLayer
 # molde de `ApagarDadosDialogo`: camada 14 (acima de Apagar = 13), `process_mode = ALWAYS` (roda com a arvore pausada),
 # fundo COR_VEU, painel do kit. Texto sem acento.
 # Layout (f752 T3, `apelido.yaml`): placa 336x332 com titulo, dica (`3 a 24 caracteres`; Verificando, `OK` e erros de rede
-# trocam o texto da mesma linha), campo 288x52, Salvar `cta` 288x64 e Cancelar 288x52. Layout estatico (movimento = T6).
+# trocam o texto da mesma linha), campo 288x52, Salvar `cta` 288x64 e Cancelar 288x52. Movimento (f752 T6): conteudo em `_raiz` (`entra_tela`/`sai_tela`).
 # Entrada de texto: um `LineEdit` real (so ele abre o teclado do sistema), entao o `_input` do dialogo NAO consome
 # toque/clique dentro do retangulo do campo; todo o resto e consumido e o fundo nao fecha nada. Botao aciona ao soltar
 # com o dedo dentro do retangulo. Com o campo focado so Esc cancela: a letra P (acao `pause`) e o Espaco (`ui_accept`)
@@ -85,6 +85,8 @@ var _pedido: int = 0
 var _pontos: int = PONTOS_MAX
 var _acumulado: float = 0.0
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _painel: Panel
 var _titulo: Label
 var _dica: Label
@@ -118,27 +120,32 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = _novo_panel(UiHelpers.estilo_painel())
-	add_child(_painel)
+	_raiz.add_child(_painel)
 	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	_dica = UiHelpers.novo_label_placa(TEXTO_DICA, "placa_sec")
-	add_child(_dica)
+	_raiz.add_child(_dica)
 	for i in 4:
 		if i == Item.CAMPO:
 			# O estado `foco` do campo e o `normal` do proprio LineEdit trocado ao focar (sem moldura a parte)
 			_campo = _novo_campo()
-			add_child(_campo)
+			_raiz.add_child(_campo)
 			_molduras.append(null)
 			_botao_paineis.append(null)
 			_botao_rotulos.append(null)
 			continue
 		var cta := _e_cta(i)
 		var moldura := _novo_panel(UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		var painel := _novo_panel(UiHelpers.estilo_cta("normal") if cta else UiHelpers.estilo_botao("normal"))
-		add_child(painel)
+		_raiz.add_child(painel)
 		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_CTA if cta else TAMANHO_TEXTO)
 		painel.add_child(rotulo)
 		_botao_paineis.append(painel)
@@ -403,15 +410,18 @@ func abrir(apelido_atual: String = "") -> void:
 	_foco = Item.CAMPO
 	_campo.text = apelido_atual
 	_campo.caret_column = _campo.text.length()
+	_parar_tweens()
 	visible = true
 	atualizar_teclado()
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberto`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-# Fecha por fora (a Stage encerra a pausa): so esconde, nao grava nada.
-func fechar() -> void:
+# Fecha por fora (a Stage encerra a pausa): so esconde, nao grava nada. `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	if _aberto:
-		_fechar(false, "")
+		_fechar(false, "", imediato)
 
 
 func _texto_campo() -> String:
@@ -452,15 +462,50 @@ func _mudar_estado(novo: int) -> void:
 	_atualizar_visual()
 
 
-func _fechar(salvo: bool, apelido: String) -> void:
+func _fechar(salvo: bool, apelido: String, imediato: bool = false) -> void:
+	var estava_visivel := visible
 	_aberto = false
 	_pedido += 1
 	_toques.clear()
 	_pressionado = -1
 	if _campo != null and _campo.has_focus():
 		_campo.release_focus()
-	visible = false
+	_sair(estava_visivel, imediato)
 	fechado.emit(salvo, apelido)
+
+
+# Saida: o conteudo e o veu apagam em `sai_tela.ms` sem deslocar nada; so depois o dialogo some.
+func _sair(estava_visivel: bool, imediato: bool) -> void:
+	_parar_tweens()
+	# O campo apagando nao pode tomar o foco de quem ja esta de volta no jogo
+	if _campo != null:
+		_campo.focus_mode = Control.FOCUS_NONE
+	if not estava_visivel:
+		visible = false
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberto:
+		return
+	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 # Ao apertar Salvar: vai a `Verificando` e dispara o pedido no fim do frame (fire-and-forget de corrotina: o Godot nao

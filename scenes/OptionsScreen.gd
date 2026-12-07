@@ -73,6 +73,8 @@ const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 const TEXTO_TITULO: String = "Opções"
 
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _painel: Panel
 var _titulo: Label
 var _molduras: Array[Panel] = []
@@ -123,38 +125,43 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo (placa, titulo, sliders, botoes) numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
-	add_child(_painel)
+	_raiz.add_child(_painel)
 	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	for i in TIPOS.size():
 		var moldura := _novo_panel(_estilo_botao(i, "foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		_botao_paineis.append(null)
 		_botao_rotulos.append(null)
 		if TIPOS[i] == Tipo.SLIDER:
 			var nome := UiHelpers.novo_label_placa(NOMES[i], "placa_esq")
-			add_child(nome)
+			_raiz.add_child(nome)
 			_nomes.append(nome)
 			var valor := UiHelpers.novo_label_placa("", "placa", HORIZONTAL_ALIGNMENT_RIGHT)
-			add_child(valor)
+			_raiz.add_child(valor)
 			_valores_lbl.append(valor)
 			var trilha := _novo_panel(UiHelpers.estilo_trilho())
-			add_child(trilha)
+			_raiz.add_child(trilha)
 			_trilhas.append(trilha)
 			var fill := _novo_panel(UiHelpers.estilo_preenchimento())
-			add_child(fill)
+			_raiz.add_child(fill)
 			_preenchimentos.append(fill)
 			var cursor := _novo_panel(UiHelpers.estilo_cursor(false))
-			add_child(cursor)
+			_raiz.add_child(cursor)
 			_cursores.append(cursor)
 		else:
 			var painel := _novo_panel(_estilo_botao(i, "normal"))
-			add_child(painel)
+			_raiz.add_child(painel)
 			var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], _tamanho_rotulo(i))
 			painel.add_child(rotulo)
 			_botao_paineis[i] = painel
@@ -382,16 +389,47 @@ func abrir(foco: int = Item.MUSIC) -> void:
 	_valores[Item.MUSIC] = roundi(Global.get_volume_music() * SliderMath.VALOR_MAX)
 	_valores[Item.SFX] = roundi(Global.get_volume_sfx() * SliderMath.VALOR_MAX)
 	_valores[Item.SENSIBILIDADE] = valor_da_sensibilidade(Global.get_touch_sensibilidade())
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberta`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-func fechar() -> void:
+# Fecha na hora (entrada, foco e toque param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
+# `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	_persistir_pendente()
+	var estava_visivel := visible
 	_aberta = false
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberta:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 # Item aparece na tela: o slider de Sensibilidade so com o modo Flick (A) ativo (decisao 2a do G1). Em Joy invisivel (B) a placa

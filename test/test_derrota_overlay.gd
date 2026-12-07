@@ -76,6 +76,9 @@ func test_c1702_rect_pontos_e_o_numero_e_o_centro_acompanha_a_safe_area() -> voi
 	var com_safe := _novo(PEQUENA, true, Rect2(20, 60, 340, 540))
 	assert_eq(com_safe.rect_pontos().get_center(), Vector2(190, 230), "safe (20,60,340,540): centro (190,230)")
 	var numero: Label = com_safe._numero
+	# O pop do numero (f752 T6) acaba no repouso do layout: so entao o no esta no centro de `rect_pontos`
+	com_safe._pop_tween.pause()
+	com_safe._pop_tween.custom_step(1.0)
 	var centro_no := Rect2(numero.position, numero.size).get_center()
 	assert_almost_eq(centro_no.x, com_safe.rect_pontos().get_center().x, 1.0, "o no do numero esta no x de rect_pontos")
 	assert_almost_eq(centro_no.y, com_safe.rect_pontos().get_center().y, 1.0, "o no do numero esta no y de rect_pontos")
@@ -116,7 +119,8 @@ func test_c1705_pontos_e_numero_ficam_em_nos_separados() -> void:
 	o.definir_pontos("1.240")
 	assert_eq(o._pontos.text, "Pontos", "o rotulo mostra so \"Pontos\"")
 	assert_eq(o._numero.text, "1.240", "o numero mostra so \"1.240\"")
-	for filho in o.get_children():
+	assert_gt(o._raiz.get_child_count(), 0, "o conteudo mora na raiz (f752 T6)")
+	for filho in o._raiz.get_children():
 		if filho is Label:
 			assert_false((filho as Label).text.contains("Pontos: "), "nenhum no contem \"Pontos: \", veio \"%s\"" % (filho as Label).text)
 

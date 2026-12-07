@@ -254,6 +254,8 @@ func test_c1303_cancelar_com_pedido_em_voo_ignora_resposta_tardia() -> void:
 	duplo.liberado.emit()
 	await _esperar()
 	assert_false(d.esta_aberto(), "C1303: a resposta tardia nao reabre o dialogo")
+	# A saida apaga o dialogo em `sai_tela.ms` (f752 T6): depois dela ele esta escondido
+	await wait_process_frames(100)
 	assert_false(d.visible, "C1303: o dialogo segue escondido")
 	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.VALIDANDO, "C1303: a resposta tardia nao muda o estado")
 	assert_eq(_fechamentos.size(), 1, "C1303: nenhum 2o fechado emitido pela resposta tardia")
@@ -474,7 +476,8 @@ func test_c1696_verificando_ok_e_erro_de_rede_aparecem_na_linha_de_dica_sem_no_n
 	duplo.adiar = true
 	duplo.devolve = "Ana"
 	var d := _novo(duplo)
-	var nos := d.get_child_count()
+	# O conteudo mora na raiz (f752 T6): os nos novos apareceriam nela
+	var nos := d._raiz.get_child_count()
 	var dica := d.rect_dica()
 	var safe := Rect2(0, 0, 360, 640)
 	await _salvar(d, "Ana")
@@ -484,15 +487,15 @@ func test_c1696_verificando_ok_e_erro_de_rede_aparecem_na_linha_de_dica_sem_no_n
 	await _esperar()
 	assert_eq((d._dica as Label).text, "Apelido salvo!", "C1696: o sucesso troca o texto da dica")
 	assert_eq(d.texto_item(ApelidoDialogo.Item.OK), "OK", "C1696: botao OK no sucesso")
-	assert_eq(d.get_child_count(), nos, "C1696: nenhum no novo em sucesso")
+	assert_eq(d._raiz.get_child_count(), nos, "C1696: nenhum no novo em sucesso")
 	assert_eq(d.rect_dica(), dica, "C1696: a dica nao muda de lugar")
 	var rede := Duplo.new()
 	rede.roteiro = [Resultado.SEM_CONEXAO]
 	var e := _novo(rede)
-	var nos_e := e.get_child_count()
+	var nos_e := e._raiz.get_child_count()
 	await _salvar(e, "Ana")
 	assert_eq((e._dica as Label).text, "Sem conexão.", "C1696: erro de rede troca o texto da dica")
-	assert_eq(e.get_child_count(), nos_e, "C1696: nenhum no novo no erro de rede")
+	assert_eq(e._raiz.get_child_count(), nos_e, "C1696: nenhum no novo no erro de rede")
 	assert_eq(e.rect_dica(), dica, "C1696: a dica de erro nao muda de lugar")
 	assert_true(safe.encloses(e.rect_dica()), "C1696: a dica fica na safe area")
 	assert_true(e.rect_painel().encloses(e.rect_dica()), "C1696: a dica fica dentro da placa")

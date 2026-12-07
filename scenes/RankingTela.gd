@@ -6,8 +6,8 @@ extends CanvasLayer
 # `aba` 108x48 (a do escopo escolhido em estado `foco`), 8 linhas `linha` 344x44 com passo 48 e rodape em `base-44`. Montada por
 # codigo no molde de `PrivacidadeScreen` (a Stage a instancia e injeta o layout: `aplicar_layout`; coordenadas relativas ao topo
 # da safe area, bloco ancorado ao topo). `process_mode = ALWAYS`. Todo toque/clique e consumido. Botao aciona ao soltar com o
-# dedo dentro do retangulo; Esc/P (acao `pause`) e o fechar emitem `voltar`. Estados de movimento (`entra_tela`, `pop`,
-# `aperta`) ficam para a T6: aqui so layout estatico.
+# dedo dentro do retangulo; Esc/P (acao `pause`) e o fechar emitem `voltar`. Movimento (f752 T6): o conteudo mora em `_raiz`
+# (`entra_tela`/`sai_tela`, veu parado) e os botoes fazem `aperta`/`solta` por `UiHelpers.animar_pressao`.
 # O seletor de modo e local da tela (nunca chama `Global.set_modo_jogo`). O pedido (`get_leaderboard` + `get_my_rank`)
 # e numerado por geracao: trocar seletor, `Tentar de novo`, `abrir` e `fechar` abrem uma geracao nova e a resposta de
 # geracao antiga e ignorada; nada espera a rede para sair (`voltar` e emitido na hora). Tela desligada
@@ -148,6 +148,8 @@ var _ja_enviado_injetado: bool = false
 var _util: float = 0.0
 var _lista: RankingLista = RankingLista.new()
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _titulo: Label
 var _msg_1: Label
 var _msg_2: Label
@@ -170,27 +172,32 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo")
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	_msg_1 = UiHelpers.novo_label_placa("", "texto")
-	add_child(_msg_1)
+	_raiz.add_child(_msg_1)
 	_msg_2 = UiHelpers.novo_label_placa("", "texto")
-	add_child(_msg_2)
+	_raiz.add_child(_msg_2)
 	_pilula = UiHelpers.novo_label_placa("", "texto")
-	add_child(_pilula)
+	_raiz.add_child(_pilula)
 	_rodape = UiHelpers.novo_label_placa("", "texto")
-	add_child(_rodape)
+	_raiz.add_child(_rodape)
 	_marca = ColorRect.new()
 	_marca.color = UiHelpers.COR_TEXTO
 	_marca.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_marca)
+	_raiz.add_child(_marca)
 	_criar_botao(Item.VOLTAR, TIPO_BOTAO, ICONE_FECHAR)
 	_criar_botao(Item.SETA_ESQ, TIPO_BOTAO, ICONE_SETA_ESQ)
 	_criar_botao(Item.SETA_DIR, TIPO_BOTAO, ICONE_SETA_DIR)
 	for item: int in ITENS_ESCOPO:
 		_criar_botao(item, TIPO_ABA)
 	_criar_botao(Item.TENTAR, TIPO_BOTAO)
-	add_child(_lista)
+	_raiz.add_child(_lista)
 	if _layout_aplicado:
 		_posicionar()
 	_atualizar_visual()
@@ -298,19 +305,49 @@ func abrir(modo_id: String = "", escopo: String = ESCOPO_PADRAO) -> void:
 	_lista.cancelar_arrasto()
 	_pressionado = -1
 	_foco = Item.VOLTAR
+	_parar_tweens()
 	visible = true
 	_pedir()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberta`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-# Fecha a tela e cancela o pedido em voo: a resposta tardia nao altera nada.
-func fechar() -> void:
+# Fecha a tela e cancela o pedido em voo: a resposta tardia nao altera nada. O conteudo apaga em `sai_tela.ms` e so depois
+# a tela some; `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	_geracao = _geracao + 1
 	entrada_suspensa = false
+	var estava_visivel := visible
 	_aberta = false
 	_toques.clear()
 	_lista.cancelar_arrasto()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberta:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 # Fixa se o ranking esta ligado (Stage e testes); sem isso `abrir` le o autoload `RankingService`.
@@ -872,9 +909,9 @@ func _criar_botao(item: int, tipo: String, icone: String = "") -> void:
 	var moldura: Panel = null
 	if item == Item.VOLTAR or item == Item.TENTAR:
 		moldura = _novo_panel(UiHelpers.estilo_botao("foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 	var painel := _novo_panel(_estilo_painel(tipo, "normal"))
-	add_child(painel)
+	_raiz.add_child(painel)
 	var rotulo: Label = null
 	var icone_no: TextureRect = null
 	if icone != "":

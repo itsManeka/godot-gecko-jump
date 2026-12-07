@@ -72,7 +72,8 @@ func _nova(duplo: Duplo, altura: float = 640.0, util: float = 0.0, enviado: bool
 
 func _abrir(t: RankingTela, modo: String = "classico") -> void:
 	t.abrir(modo, "all")
-	await wait_process_frames(2)
+	# Espera a entrada (`entra_tela`, 180 ms = 108 quadros a 600 fps, f752 T6): as medidas sao as do layout em repouso
+	await wait_process_frames(140)
 
 
 func _acao(nome: String) -> InputEventAction:

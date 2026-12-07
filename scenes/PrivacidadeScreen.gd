@@ -3,8 +3,8 @@ extends CanvasLayer
 
 # Subtela Privacidade das Opcoes (f752 T3, `privacidade.yaml` da esteira): placa 328x492 centrada na altura visivel com
 # titulo (`titulo_placa`), "Apelido: <nome>" (`placa_esq`), Definir apelido e Ver politica (`botao` 288x52), aviso de 2
-# linhas (`placa_sec`), Apagar meus dados (`botao` 288x52) e Voltar (`cta` 288x72), sobre o fundo COR_VEU. Layout estatico;
-# o movimento (`entra_tela`/`aperta`) e da T6.
+# linhas (`placa_sec`), Apagar meus dados (`botao` 288x52) e Voltar (`cta` 288x72), sobre o fundo COR_VEU. Movimento (f752 T6):
+# o conteudo mora em `_raiz` (`entra_tela`/`sai_tela`, veu parado) e os botoes fazem `aperta`/`solta`.
 # Montada por codigo (a Stage a instancia e injeta o layout: `aplicar_layout`). `process_mode = ALWAYS`: recebe entrada com
 # a arvore pausada. Todo toque/clique e consumido e o fundo nao fecha nada. Botao aciona ao soltar com o dedo dentro do
 # retangulo; Esc/P (acao `pause`) = Voltar. Texto sem acento.
@@ -68,6 +68,8 @@ var ambiente: String = ""
 var _ranking_injetado: bool = false
 var _texto_apelido: String = TEXTO_APELIDO_VAZIO
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _painel: Panel
 var _titulo: Label
 var _apelido_texto: Label
@@ -102,25 +104,30 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = _novo_panel(UiHelpers.estilo_painel())
-	add_child(_painel)
+	_raiz.add_child(_painel)
 	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	_apelido_texto = UiHelpers.novo_label_placa(_texto_apelido, "placa_esq")
-	add_child(_apelido_texto)
+	_raiz.add_child(_apelido_texto)
 	for i in NOMES.size():
 		var cta := i == Item.VOLTAR
 		var moldura := _novo_panel(UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		var painel := _novo_panel(UiHelpers.estilo_cta("normal") if cta else UiHelpers.estilo_botao("normal"))
-		add_child(painel)
+		_raiz.add_child(painel)
 		var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], TAMANHO_CTA if cta else TAMANHO_TEXTO)
 		painel.add_child(rotulo)
 		_botao_paineis.append(painel)
 		_botao_rotulos.append(rotulo)
 	_aviso = UiHelpers.novo_label_placa(TEXTO_AVISO, "placa_sec")
-	add_child(_aviso)
+	_raiz.add_child(_aviso)
 	if _layout_aplicado:
 		_posicionar()
 	_atualizar_visual()
@@ -266,8 +273,11 @@ func abrir(foco: int = Item.APELIDO) -> void:
 	_toques.clear()
 	_pressionado = -1
 	_foco = foco if item_habilitado(foco) else _proximo_foco(foco, 1)
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberta`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
 # Devolve o foco a um item habilitado (a Stage o usa ao fechar o dialogo de apelido).
@@ -277,12 +287,40 @@ func focar(item: int) -> void:
 		_atualizar_visual()
 
 
-func fechar() -> void:
+# Fecha na hora (entrada, foco e toque param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
+# `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	entrada_suspensa = false
+	var estava_visivel := visible
 	_aberta = false
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberta:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 func _posicionar() -> void:

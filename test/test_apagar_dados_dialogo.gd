@@ -300,6 +300,8 @@ func test_c1276_resposta_de_sucesso_depois_do_cancelar_nao_reabre_o_dialogo() ->
 	duplo.liberado.emit()
 	await _esperar()
 	assert_false(d.esta_aberta(), "C1276: a resposta atrasada nao reabre o dialogo")
+	# A saida apaga o dialogo em `sai_tela.ms` (f752 T6): depois dela ele esta escondido
+	await wait_process_frames(100)
 	assert_false(d.visible, "C1276: o dialogo segue escondido")
 	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.APAGANDO, "C1276: a resposta atrasada nao muda o estado")
 	assert_eq(_fechamentos.size(), 1, "C1276: so o fechamento do Cancelar, nenhum outro fechado")

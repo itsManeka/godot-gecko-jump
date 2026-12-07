@@ -56,6 +56,11 @@ const ICONES: Array[String] = ["", "trofeu", "casa"]
 const TODOS: Array[int] = [Botao.JOGAR_DE_NOVO, Botao.VER_RANKING, Botao.MENU]
 
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
+# Pop do numero (`pop` do movimento) em curso e a posicao de repouso do numero no layout (ao que o pop sempre volta)
+var _pop_tween: Tween = null
+var _numero_repouso: Vector2 = Vector2.ZERO
 var _painel: Panel
 var _titulo: Label
 var _pontos: Label
@@ -96,20 +101,25 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
-	add_child(_painel)
+	_raiz.add_child(_painel)
 	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
-	add_child(_titulo)
+	_raiz.add_child(_titulo)
 	_pontos = UiHelpers.novo_label_placa(TEXTO_PONTOS, "placa_sec")
-	add_child(_pontos)
+	_raiz.add_child(_pontos)
 	_numero = UiHelpers.novo_label_placa("0", "numero_placa")
-	add_child(_numero)
+	_raiz.add_child(_numero)
 	for i in RESUMO_LINHAS:
 		var linha := UiHelpers.novo_label_placa("", "placa" if i == 0 else "placa_sec")
-		add_child(linha)
+		_raiz.add_child(linha)
 		_linhas.append(linha)
 	var quadros := UiHelpers.kit().icone_texturas(ICONE_RECORDE)
 	for i in 2:
@@ -121,20 +131,20 @@ func _ready() -> void:
 		icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icone.size = Vector2(ICONE_RECORDE_LADO, ICONE_RECORDE_LADO)
 		icone.visible = _recorde_novo
-		add_child(icone)
+		_raiz.add_child(icone)
 		_icones_recorde.append(icone)
 	for b in TODOS:
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
 		moldura.add_theme_stylebox_override("panel", _estilo(b, "foco"))
-		add_child(moldura)
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		var painel := Panel.new()
 		painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		painel.focus_mode = Control.FOCUS_NONE
 		painel.add_theme_stylebox_override("panel", _estilo(b, "normal"))
-		add_child(painel)
+		_raiz.add_child(painel)
 		_paineis.append(painel)
 		var rotulo := UiHelpers.novo_rotulo_botao(
 			TEXTOS[b],
@@ -209,7 +219,9 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_fundo.size = visible_size
 	_centrar(_titulo, _rect_titulo)
 	_centrar(_pontos, _rect_rotulo_pontos)
+	_parar_pop()
 	_centrar(_numero, _rect_pontos)
+	_numero_repouso = _numero.position
 	for i in RESUMO_LINHAS:
 		_centrar(_linhas[i], rect_resumo_linha(i))
 	# Icones de recorde: centrados na vertical no numero, x relativo ao centro (48 e 256 numa largura de 360)
@@ -305,7 +317,10 @@ func definir_resumo(linhas: Array[String]) -> void:
 # `texto` = pontuacao ja formatada como o HUD ("1.240"); vai sozinha no numero (o rotulo "Pontos" e outro no).
 func definir_pontos(texto: String) -> void:
 	if _numero != null:
+		var mudou := _numero.text != texto
 		_numero.text = texto
+		if mudou and _aberto:
+			_pop_numero()
 
 
 # Recorde novo (mesmo predicado de `Stage._disparar_recorde`): mostra os 2 icones `recorde` ao lado do numero. Nao move nada.
@@ -321,15 +336,68 @@ func abrir() -> void:
 	_foco = _primeiro_visivel()
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberto`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
+	_pop_numero()
 
 
-func fechar() -> void:
+# Fecha na hora (entrada, foco e toque param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
+# `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
+	var estava_visivel := visible
 	_aberto = false
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	_parar_pop()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberto:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+# Pop do numero de pontos: sempre parte do repouso do layout (pop em curso e encerrado antes) e termina nele; so move a
+# posicao do `Label` (nunca `rect_pontos()`, que e o retangulo do layout).
+func _pop_numero() -> void:
+	_parar_pop()
+	var mov := UiHelpers.movimento()
+	if _numero == null or not mov.pronto():
+		return
+	_pop_tween = mov.pop(_numero)
+	if _pop_tween != null:
+		_pop_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+
+
+func _parar_pop() -> void:
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	_pop_tween = null
+	if _numero != null:
+		_numero.position = _numero_repouso
 
 
 # A Stage injeta `regra.permite_reiniciar_pela_pausa()`; reaplica o layout (o bloco muda de altura e fica centrado).

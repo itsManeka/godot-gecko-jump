@@ -711,7 +711,9 @@ func test_c1121b_painel_das_opcoes_texturizado_envolve_o_bloco_com_as_margens_9_
 		assert_eq(o.rect_painel(), esperado, "painel = placa 328 de largura em x 16, na altura do bloco (modo %d)" % modo)
 		for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 			assert_true(o.rect_painel().encloses(r), "painel contem %s" % str(r))
-		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
+		# O conteudo (placa inclusive) mora em `_raiz` (f752 T6), que fica acima do veu
+		assert_eq(painel.get_parent(), o._raiz, "painel dentro da raiz do conteudo")
+		assert_lt(o._fundo.get_index(), o._raiz.get_index(), "painel acima do fundo")
 		assert_lt(painel.get_index(), o._titulo.get_index(), "painel atras do conteudo")
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 
