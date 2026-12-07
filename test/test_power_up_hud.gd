@@ -119,7 +119,7 @@ func test_expirar_oculta_a_faixa_e_carga_so_aparece_com_carga() -> void:
 	assert_true(hud.carga_visivel(), "com carga o '+' aparece")
 	assert_true(hud.pastilha_carga_visivel(), "com carga a pastilha da carga aparece")
 	assert_false(hud.pastilha_visivel(), "a carga nao acende a pastilha do temporizado")
-	assert_eq(hud.rect_carga(), Rect2(284.0, 140.0, 32.0, 32.0), "icone da carga centrado na pastilha da carga")
+	assert_eq(hud.rect_carga(), Rect2(284.0, 72.0, 32.0, 32.0), "so a carga: icone centrado na pastilha no slot da ativa")
 	assert_false(hud.icone_visivel(), "a carga nao acende o icone do temporizado")
 	_estado().consumir_carga()
 	hud.atualizar()
@@ -143,7 +143,7 @@ func test_retangulos_iguais_em_640_e_800_e_seguem_o_topo_da_safe_area() -> void:
 	assert_eq(em_640[1], Rect2(258.0, 66.0, 32.0, 32.0), "icone do yaml")
 	assert_eq(em_640[2], Rect2(260.0, 104.0, 80.0, 8.0), "barra do yaml")
 	assert_eq(em_640[3], Rect2(292.0, 68.0, 48.0, 28.0), "segundos do yaml")
-	assert_eq(em_640[4], Rect2(284.0, 140.0, 32.0, 32.0), "carga centrada na segunda pastilha")
+	assert_eq(em_640[4], Rect2(284.0, 72.0, 32.0, 32.0), "sem ativo: carga centrada na pastilha no slot da ativa")
 	# safe area com topo em 48: tudo desce junto (y = yaml + s_top)
 	_stage.call("apply_layout", Vector2(360.0, 800.0), Rect2(0.0, 48.0, 360.0, 752.0))
 	assert_eq(hud.rect_faixa().position.y, 112.0, "pastilha y = 64 + s_top")
@@ -206,8 +206,8 @@ func test_card_do_tutorial_aberto_oculta_a_faixa_e_ao_fechar_volta() -> void:
 	assert_true(hud.carga_visivel(), "card fechado: carga volta")
 
 
-# C562/C927: forma por tipo distinta na fonte unica (plataforma e carga); o icone da pastilha ativa e o `relogio` do
-# kit (8 quadros) e nenhum comando de desenho do HUD usa cor de plataforma (a barra vem das pecas do kit)
+# C562/C927: forma por tipo distinta na fonte unica (plataforma e carga); o icone da pastilha ativa e o idle do item do
+# tipo (pocao/relogio, T1 f773) e nenhum comando de desenho do HUD usa cor de plataforma (a barra vem das pecas do kit)
 func test_forma_do_icone_distinta_por_tipo_e_desenho_nunca_usa_cor_de_plataforma() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
@@ -487,6 +487,7 @@ func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_card_aberto_esconde
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_stage.call("apply_layout", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_estado().coletar(FakeA.new())
 	var ativa: Rect2 = hud.rect_pastilha()
 	var carga: Rect2 = hud.rect_pastilha_carga()
 	var relogio: Rect2 = hud.rect_relogio()
@@ -497,9 +498,9 @@ func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_card_aberto_esconde
 	assert_eq(carga.position.x, ativa.position.x, "mesma coluna da direita")
 	assert_true(hud.rect_pastilha_carga().encloses(hud.rect_carga()), "icone da carga dentro da sua pastilha")
 	_stage.call("_on_Play_button_down")
-	_estado().coletar(FakeA.new())
 	_estado().coletar(FakeCarga.new())
 	hud.atualizar()
+	assert_true(hud.pastilha_carga_visivel(), "fixture: pastilha da carga visivel")
 	assert_true(hud.pastilha_visivel(), "fixture: pastilha ativa visivel")
 	assert_true(hud.pastilha_carga_visivel(), "fixture: pastilha da carga visivel")
 	var card: TutorialCard = _stage.get("tutorial_card") as TutorialCard
@@ -545,12 +546,138 @@ func test_c1656_todos_os_rect_do_layout_do_yaml_inalterados() -> void:
 	hud.avancar_carga(0.2)
 	assert_eq(hud.rect_pastilha(), Rect2(252.0, 64.0, 96.0, 60.0), "pastilha ativa")
 	assert_eq(hud.rect_faixa(), Rect2(252.0, 64.0, 96.0, 60.0), "alias da pastilha ativa")
-	assert_eq(hud.rect_pastilha_carga(), Rect2(252.0, 132.0, 96.0, 48.0), "pastilha da carga")
+	assert_eq(hud.rect_pastilha_carga(), Rect2(252.0, 64.0, 96.0, 48.0), "pastilha da carga sem ativo: slot da ativa")
 	assert_eq(hud.rect_icone(), Rect2(258.0, 66.0, 32.0, 32.0), "icone")
 	assert_eq(hud.rect_barra(), Rect2(260.0, 104.0, 80.0, 8.0), "barra")
 	assert_eq(hud.rect_segundos(), Rect2(292.0, 68.0, 48.0, 28.0), "segundos")
-	assert_eq(hud.rect_carga(), Rect2(284.0, 140.0, 32.0, 32.0), "carga")
+	assert_eq(hud.rect_carga(), Rect2(284.0, 72.0, 32.0, 32.0), "carga sem ativo")
 	assert_eq(hud.rect_relogio(), Rect2(8.0, 64.0, 80.0, 32.0), "relogio m:ss")
+
+
+func _pontos_rect() -> Rect2:
+	var p: Control = _stage.get_node("CanvasLayer/Pontos") as Control
+	return Rect2(p.offset_left, p.offset_top, p.offset_right - p.offset_left, p.offset_bottom - p.offset_top)
+
+
+# Rects dos elementos visiveis do HUD de power-up mais pausa e pontos (so os que existem na combinacao)
+func _rects_visiveis(hud: PowerUpHud, ativo: bool, carga: bool) -> Array[Rect2]:
+	var rects: Array[Rect2] = [_stage.pause_botao.rect_botao(), _pontos_rect(), hud.rect_relogio()]
+	if ativo:
+		rects.append(hud.rect_pastilha())
+	if carga:
+		rects.append(hud.rect_pastilha_carga())
+		rects.append(hud.rect_carga())
+	return rects
+
+
+# C1807 [mutacao]: nas 4 combinacoes os rects nao se sobrepoem em 360x640 e 360x800
+func test_c1807_quatro_combinacoes_sem_sobreposicao_em_640_e_800() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	for altura in [640.0, 800.0]:
+		_stage.call("apply_layout", Vector2(360.0, altura), Rect2(0.0, 0.0, 360.0, altura))
+		for combo: Array in [[false, false], [true, false], [false, true], [true, true]]:
+			var ativo: bool = combo[0]
+			var carga: bool = combo[1]
+			_estado().tick(DURACAO + 1.0)
+			_estado().consumir_carga()
+			if ativo:
+				_estado().coletar(FakeA.new())
+			if carga:
+				_estado().coletar(FakeCarga.new())
+			hud.atualizar()
+			var rects: Array[Rect2] = _rects_visiveis(hud, ativo, carga)
+			for i in rects.size():
+				for j in range(i + 1, rects.size()):
+					# o icone da carga fica dentro da propria pastilha (ultimo rect contra o penultimo)
+					if carga and i == rects.size() - 2 and j == rects.size() - 1:
+						continue
+					assert_false(
+						rects[i].intersects(rects[j]),
+						"ativo=%s carga=%s h=%d: %s x %s se sobrepoem" % [ativo, carga, int(altura), rects[i], rects[j]]
+					)
+
+
+# C1808 [mutacao]: com ambos ativos a pastilha da carga fica abaixo da ativa, sem sobrepor, e o icone da carga segue
+# centrado na pastilha da carga
+func test_c1808_com_ambos_a_carga_fica_abaixo_da_ativa_e_o_icone_centrado() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	for altura in [640.0, 800.0]:
+		_stage.call("apply_layout", Vector2(360.0, altura), Rect2(0.0, 0.0, 360.0, altura))
+		_estado().coletar(FakeA.new())
+		_estado().coletar(FakeCarga.new())
+		hud.atualizar()
+		var pastilha: Rect2 = hud.rect_pastilha_carga()
+		assert_false(hud.rect_pastilha().intersects(pastilha), "h=%d: a carga nao cobre a ativa" % int(altura))
+		assert_eq(
+			pastilha.position.y, hud.rect_pastilha().end.y + PowerUpHud.PASTILHA_VAO, "h=%d: a carga abaixo da ativa, com o vao" % int(altura)
+		)
+		assert_eq(hud.rect_carga().get_center(), pastilha.get_center(), "h=%d: o icone da carga centrado na pastilha" % int(altura))
+		_estado().tick(DURACAO + 1.0)
+		_estado().consumir_carga()
+
+
+# C1809 [mutacao]: so coracao = a pastilha da carga no y da ativa (x252,y64), sem vao; com temporizado volta abaixo; ao
+# expirar sobe no mesmo frame
+func test_c1809_so_coracao_ocupa_o_slot_da_ativa_e_sobe_ao_expirar() -> void:
+	_stage = await _novo_stage()
+	var hud := _hud()
+	_stage.call("apply_layout", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	_estado().coletar(FakeCarga.new())
+	hud.atualizar()
+	assert_eq(hud.rect_pastilha_carga().position, Vector2(252.0, 64.0), "so coracao: slot da ativa, sem vao")
+	assert_eq(hud._pastilha_carga.position, Vector2(252.0, 64.0), "o no da pastilha esta no slot da ativa")
+	_estado().coletar(FakeA.new())
+	hud.atualizar()
+	var abaixo: float = 64.0 + PowerUpHud.PASTILHA_H + PowerUpHud.PASTILHA_VAO
+	assert_eq(hud.rect_pastilha_carga().position.y, abaixo, "com temporizado: abaixo da ativa")
+	assert_eq(hud._pastilha_carga.position.y, abaixo, "o no desce no mesmo frame")
+	_estado().tick(DURACAO + 1.0)
+	hud.atualizar()
+	assert_eq(hud.rect_pastilha_carga().position.y, 64.0, "temporizado expirou: sobe no mesmo frame")
+	assert_eq(hud._pastilha_carga.position.y, 64.0, "o no sobe no mesmo frame")
+	assert_eq(hud._carga.position, hud.rect_carga().position, "o icone da carga acompanha")
+
+
+# C1810 [mutacao]: sem ativo e sem carga nenhuma pastilha visivel; a posicao muda so com o estado do ativo, nao com o tempo
+func test_c1810_sem_ativo_e_sem_carga_nada_visivel_e_posicao_nao_depende_do_tempo() -> void:
+	var hud := _hud_solto()
+	hud.atualizar()
+	assert_false(hud.pastilha_visivel(), "sem ativo: pastilha ativa oculta")
+	assert_false(hud.pastilha_carga_visivel(), "sem carga: pastilha da carga oculta")
+	var carga := PowerUp.new()
+	carga.nome = &"segunda_chance"
+	carga.duracao = 0.0
+	hud.estado.coletar(carga)
+	hud.atualizar()
+	var antes: Rect2 = hud.rect_pastilha_carga()
+	hud.avancar_carga(0.5)
+	hud.avancar_icone(0.5)
+	hud.atualizar()
+	assert_eq(hud.rect_pastilha_carga(), antes, "o tempo nao move a pastilha da carga")
+	_coletar(hud, &"camaleao")
+	hud.atualizar()
+	assert_ne(hud.rect_pastilha_carga(), antes, "o estado do ativo move a pastilha da carga")
+
+
+# C1814 [mutacao]: a pastilha ativa e a barra/icone dentro dela ficam inalterados com a carga presente ou nao
+func test_c1814_pastilha_ativa_inalterada_com_ou_sem_carga() -> void:
+	var hud := _hud_solto()
+	_coletar(hud, &"camaleao")
+	hud.atualizar()
+	var carga := PowerUp.new()
+	carga.nome = &"segunda_chance"
+	carga.duracao = 0.0
+	for com_carga in [false, true]:
+		if com_carga:
+			hud.estado.coletar(carga)
+			hud.atualizar()
+		assert_eq(hud.rect_pastilha(), Rect2(252.0, 64.0, 96.0, 60.0), "pastilha ativa carga=%s" % com_carga)
+		assert_eq(hud.rect_icone(), Rect2(258.0, 66.0, 32.0, 32.0), "icone carga=%s" % com_carga)
+		assert_eq(hud.rect_barra(), Rect2(260.0, 104.0, 80.0, 8.0), "barra carga=%s" % com_carga)
+		assert_true(hud.rect_pastilha().encloses(hud.rect_icone()), "icone dentro da pastilha carga=%s" % com_carga)
+		assert_true(hud.rect_pastilha().encloses(hud.rect_barra()), "barra dentro da pastilha carga=%s" % com_carga)
 
 
 # C1806 (preserva C1657): a carga nunca mostra o desenho do ativo e a pastilha ativa nunca o do coracao

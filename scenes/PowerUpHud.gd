@@ -5,8 +5,8 @@ extends CanvasLayer
 # retrato: somam `safe.position.y`. Power-up ativo = pastilha `botao_hud` 96x60 (sem toque) com o icone `relogio` do
 # item do power-up ativo (clipe `idle` de PowerUpDesenho: pocao/relogio; anima pela troca de quadro nas duracoes do
 # clipe, sem escala), os segundos "Ns" (estilo `texto`, a direita) e a barra
-# `trilho` + `cheio` 80x8 (esvazia pela direita). Carga guardada (Segunda chance) = segunda pastilha empilhada logo
-# abaixo, com o sprite da fonte unica PowerUpDesenho. Relogio `m:ss` do modo Tempo = canto esquerdo, abaixo da pausa,
+# `trilho` + `cheio` 80x8 (esvazia pela direita). Carga guardada (Segunda chance) = segunda pastilha: logo abaixo da
+# ativa quando ha temporizado; sozinha ocupa o slot da ativa (x252,y64). Sprite da fonte unica PowerUpDesenho. Relogio `m:ss` do modo Tempo = canto esquerdo, abaixo da pausa,
 # fora das pastilhas e da coluna do meio. Cada elemento some quando o seu estado some; com o card do tutorial aberto
 # tudo fica oculto. Cores vem das pecas do kit, nunca cor de plataforma.
 
@@ -15,7 +15,7 @@ const PASTILHA_X: float = 252.0
 const PASTILHA_Y: float = 64.0
 const PASTILHA_W: float = 96.0
 const PASTILHA_H: float = 60.0
-# Vao entre as pastilhas empilhadas e altura da pastilha da carga
+# Vao entre as pastilhas empilhadas (so com ativo + carga) e altura da pastilha da carga
 const PASTILHA_VAO: float = 8.0
 const PASTILHA_CARGA_H: float = 48.0
 # Elementos da pastilha ativa
@@ -171,9 +171,17 @@ func rect_faixa() -> Rect2:
 	return rect_pastilha()
 
 
-# Pastilha da carga guardada: empilhada logo abaixo da ativa, mesma coluna
+# Pastilha da carga guardada, mesma coluna da ativa: com temporizado ativo fica logo abaixo dela; sem ativo ocupa o slot
+# da ativa (x252,y64), sem vao. A posicao depende so do estado do ativo, nunca do tempo.
 func rect_pastilha_carga() -> Rect2:
-	return Rect2(PASTILHA_X, _y0 + PASTILHA_Y + PASTILHA_H + PASTILHA_VAO, PASTILHA_W, PASTILHA_CARGA_H)
+	var y: float = _y0 + PASTILHA_Y
+	if _tem_ativo():
+		y += PASTILHA_H + PASTILHA_VAO
+	return Rect2(PASTILHA_X, y, PASTILHA_W, PASTILHA_CARGA_H)
+
+
+func _tem_ativo() -> bool:
+	return estado != null and estado.ativo() != null
 
 
 func rect_icone() -> Rect2:
@@ -373,6 +381,9 @@ func atualizar() -> void:
 	_segundos.visible = mostra_ativo
 	_pastilha_carga.visible = mostra_carga
 	_carga.visible = mostra_carga
+	# A carga sobe/desce no mesmo frame em que o ativo aparece/expira
+	_pastilha_carga.position = rect_pastilha_carga().position
+	_carga.position = rect_carga().position
 	if mostra_ativo:
 		_sincronizar_tipo_icone()
 		_atualizar_barra()
