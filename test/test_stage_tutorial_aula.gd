@@ -17,6 +17,7 @@ func before_each() -> void:
 	Global.usar_options_store(OptionsStore.new(TEST_PATH))
 	Global.set_modo_jogo(GameModes.ID_CLASSICO, false)
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	Global.toque_detectado = false
 	Global.platforms = []
 	TutorialFlag.limpar_espelho_mecanicas()
@@ -27,6 +28,7 @@ func after_each() -> void:
 	Global.iniciado = false
 	Global.usar_options_store(_opcoes_anteriores)
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	Global.toque_detectado = false
 	Global.platforms = []
 	TutorialFlag.limpar_espelho_mecanicas()
@@ -51,6 +53,7 @@ func _liberar(stage: Node) -> void:
 	stage.free()
 	Global.iniciado = false
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	Global.platforms = []
 	TutorialFlag.limpar_espelho_mecanicas()
 
@@ -284,6 +287,79 @@ func test_c1782_dica_durante_a_aula_fica_suprimida_e_nao_gasta_a_flag() -> void:
 	assert_true((stage._runners_dica["racha"] as TutorialRunner).aberto(), "depois da aula a dica dispara no proximo encontro")
 	_emitir(stage, [&"saiu_da_que_racha"])
 	assert_eq(_valor_no_cfg("dica_racha"), true, "agora a dica gasta a flag")
+
+
+# T6.corr1 #1 (D7): plataforma que racha a vista, em Global.platforms, com a varredura da Stage como unica fonte do evento
+func _preparar_racha_a_vista(stage: Node) -> Array[StringName]:
+	(stage.get_node("ScrollLevel") as Node).set_physics_process(false)
+	var pl: Platform = load("res://scenes/Platform.tscn").instantiate()
+	pl.definir_modificadores([PlatformCrumble.new()], null)
+	add_child_autofree(pl)
+	var forma := RectangleShape2D.new()
+	forma.size = Vector2(120.0, 20.0)
+	pl.shape.shape = forma
+	pl.shape.position = Vector2.ZERO
+	pl.global_position = Vector2(180.0, 90.0)
+	Global.platforms = [pl]
+	stage._a_vista_emitidos.clear()
+	var vistos: Array[StringName] = []
+	stage.tutorial_eventos.evento.connect(func(nome: StringName) -> void: vistos.append(nome))
+	return vistos
+
+
+func test_d7_dica_suprimida_na_aula_volta_pela_varredura_apos_a_aula_na_mesma_partida() -> void:
+	var stage := await _novo_stage()
+	stage.dicas_gravam_flag = true
+	stage._on_Play_button_down()
+	var vistos := _preparar_racha_a_vista(stage)
+	stage._observar_plataformas_a_vista()
+	assert_eq(vistos.count(&"racha_a_vista"), 1, "controle: a varredura emitiu racha_a_vista durante a aula")
+	assert_false((stage._runners_dica["racha"] as TutorialRunner).aberto(), "aula ativa: a dica ficou suprimida")
+	assert_null(_valor_no_cfg("dica_racha"), "a dica suprimida nao gastou a flag")
+	_emitir(stage, AULA_ATE_SUBIR)
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	assert_false(stage.aula_ativa, "controle: a aula acabou")
+	stage._observar_plataformas_a_vista()
+	assert_eq(vistos.count(&"racha_a_vista"), 2, "apos a aula a varredura reemite racha_a_vista (trava limpa)")
+	assert_true((stage._runners_dica["racha"] as TutorialRunner).aberto(), "apos a aula a dica racha abre na mesma partida")
+	_emitir(stage, [&"saiu_da_que_racha"])
+	assert_eq(_valor_no_cfg("dica_racha"), true, "a dica concluida depois da aula grava a flag")
+
+
+func test_d7_aula_abandonada_nao_limpa_a_trava_do_a_vista() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	var vistos := _preparar_racha_a_vista(stage)
+	stage._observar_plataformas_a_vista()
+	_emitir(stage, [&"andou", &"pulou"])
+	assert_true(stage.aula_ativa, "controle: a aula segue em curso (nao concluiu)")
+	stage._observar_plataformas_a_vista()
+	assert_eq(vistos.count(&"racha_a_vista"), 1, "aula nao concluida: a varredura nao reemite racha_a_vista")
+	assert_true(stage._a_vista_emitidos.has(&"racha_a_vista"), "a trava por tipo segue ligada")
+
+
+# T6.corr1 #2: o seam tem flag propria; so `aplicar_modo_tutorial` a liga e nada a desliga no processo
+func test_seam_forcado_visto_liga_so_pela_flag_propria_e_nao_por_marcar_com_escrita_falha() -> void:
+	Global.usar_options_store(OptionsStore.new("user://naoexiste_tutorial/x.cfg"))
+	var stage := await _novo_stage()
+	stage.dicas_gravam_flag = true
+	stage.tutorial_flag.marcar()
+	assert_true(Global.tutorial_visto_espelho, "controle: marcar() ligou o espelho com a escrita falhando")
+	assert_false(Global.tutorial_forcado_visto, "marcar() nao liga a flag do seam")
+	stage._on_Play_button_down()
+	assert_false(stage.aula_ativa, "visto pelo espelho: a aula nao abre")
+	_emitir(stage, [&"racha_a_vista"])
+	assert_true(stage.tutorial_runner_ativo(), "escrita que falhou nao e seam: a dica continua disparando")
+
+
+func test_seam_forcado_visto_nenhum_evento_desliga_a_flag_no_processo() -> void:
+	Global.aplicar_modo_tutorial("visto", true)
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_perder(stage)
+	stage.tutorial_flag.marcar()
+	stage.tutorial_flag.marcar_mecanica("racha")
+	assert_true(Global.tutorial_forcado_visto, "partida, derrota e marcar() nao desligam a flag do seam")
 
 
 func test_c1783_ver_tutorial_reabre_a_aula_mesmo_com_visto() -> void:

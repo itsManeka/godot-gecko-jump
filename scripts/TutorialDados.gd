@@ -13,10 +13,26 @@ const CAMPOS_PASSO: Array[String] = ["id", "quando", "conclui"]
 
 ## Carrega `res://assets/tutorial/<nome>.json` e valida. Arquivo ausente ou invalido devolve erro (nao vazio).
 static func carregar(nome: String) -> Dictionary:
+	if not nome_valido(nome):
+		return _erro("nome de tutorial invalido (so a-z, 0-9 e _): %s" % nome)
 	var caminho := CAMINHO_BASE + nome + ".json"
 	if not FileAccess.file_exists(caminho):
 		return _erro("arquivo do tutorial ausente: %s" % caminho)
 	return ler_texto(FileAccess.get_file_as_string(caminho), caminho)
+
+
+## Allowlist do nome do arquivo: nao vazio e so `a-z`, `0-9` e `_` (checagem por caractere; sem separador de caminho,
+## sem `..`, sem prefixo `res://`, sem unicode).
+static func nome_valido(nome: String) -> bool:
+	if nome.is_empty():
+		return false
+	for i in nome.length():
+		var c: int = nome.unicode_at(i)
+		var minuscula: bool = c >= 97 and c <= 122
+		var digito: bool = c >= 48 and c <= 57
+		if not (minuscula or digito or c == 95):
+			return false
+	return true
 
 
 ## Parseia o texto do JSON e valida o resultado. Texto que nao parseia (ou e `null`) devolve erro; `origem` so entra na
@@ -48,6 +64,8 @@ static func validar(dados: Variant) -> Dictionary:
 		for campo: String in CAMPOS_PASSO:
 			if not (passo as Dictionary).has(campo):
 				return _erro("passo %d: campo obrigatorio ausente: %s" % [i, campo])
+			if typeof((passo as Dictionary)[campo]) != TYPE_STRING:
+				return _erro("passo %d: campo %s nao e texto" % [i, campo])
 	return {"ok": true, "dados": d}
 
 

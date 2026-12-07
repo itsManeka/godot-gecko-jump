@@ -13,6 +13,7 @@ func before_each() -> void:
 	_opcoes_anteriores = Global.opcoes
 	Global.usar_options_store(OptionsStore.new(TEST_PATH))
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	Global.toque_detectado = false
 	Global.platforms = []
 	Global.iniciado = false
@@ -22,6 +23,7 @@ func after_each() -> void:
 	get_tree().paused = false
 	Global.usar_options_store(_opcoes_anteriores)
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	Global.toque_detectado = false
 	Global.platforms = []
 	Global.iniciado = false

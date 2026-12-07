@@ -83,6 +83,90 @@ func test_json_sem_objeto_e_campo_obrigatorio_ausente_devolvem_erro() -> void:
 	assert_true(str(sem_nome["erro"]).contains("nome"), "mensagem nomeia nome")
 
 
+# T2.corr1 #4: allowlist do nome (a-z, 0-9, _) dentro de `carregar`, antes de montar o caminho
+func _assert_nome_recusado(nome: String) -> void:
+	var r := TutorialDados.carregar(nome)
+	assert_false(r["ok"], "nome adversarial recusado: ok false")
+	assert_true(str(r["erro"]).contains("nome de tutorial invalido"), "o erro e o da allowlist, nao de arquivo ausente")
+
+
+func test_nome_com_traversal_que_existiria_sem_a_guarda_e_recusado() -> void:
+	_assert_nome_recusado("../tutorial/primeira_partida")
+
+
+func test_nome_com_traversal_simples_e_recusado() -> void:
+	_assert_nome_recusado("../primeira_partida")
+
+
+func test_nome_com_subpasta_e_recusado() -> void:
+	_assert_nome_recusado("sub/dica")
+
+
+func test_nome_com_barra_invertida_e_recusado() -> void:
+	_assert_nome_recusado("sub\\dica")
+
+
+func test_nome_com_prefixo_res_e_recusado() -> void:
+	_assert_nome_recusado("res://x")
+
+
+func test_nome_com_letra_de_unidade_e_recusado() -> void:
+	_assert_nome_recusado("C:dica")
+
+
+func test_nome_com_maiuscula_e_recusado() -> void:
+	_assert_nome_recusado("Primeira_Partida")
+
+
+func test_nome_vazio_e_recusado() -> void:
+	_assert_nome_recusado("")
+
+
+func test_nome_com_quebra_de_linha_final_e_recusado() -> void:
+	_assert_nome_recusado("primeira_partida\n")
+
+
+func test_nome_com_espaco_e_recusado() -> void:
+	_assert_nome_recusado("dica racha")
+
+
+func test_nome_com_unicode_e_recusado() -> void:
+	_assert_nome_recusado("dicá")
+
+
+func test_os_4_nomes_reais_passam_a_allowlist_e_carregam() -> void:
+	for nome: String in NOMES:
+		assert_true(TutorialDados.nome_valido(nome), "%s passa a allowlist" % nome)
+		var r := TutorialDados.carregar(nome)
+		assert_true(r["ok"], "%s segue carregando: %s" % [nome, str(r.get("erro", ""))])
+
+
+# T2.corr1 #5: id/quando/conclui de cada passo tem de ser texto
+func _passo_com(campo: String, valor: Variant) -> Dictionary:
+	var passo := {"id": "a", "quando": "b", "conclui": "c"}
+	passo[campo] = valor
+	return TutorialDados.validar({"nome": "x", "tipo": "dica", "passos": [passo]})
+
+
+func _assert_campo_nao_texto(campo: String) -> void:
+	for valor: Variant in [1, null, ["x"]]:
+		var r := _passo_com(campo, valor)
+		assert_false(r["ok"], "%s com %s: ok false" % [campo, str(valor)])
+		assert_true(str(r["erro"]).contains(campo), "%s com %s: a mensagem nomeia o campo" % [campo, str(valor)])
+
+
+func test_passo_com_id_que_nao_e_texto_devolve_erro() -> void:
+	_assert_campo_nao_texto("id")
+
+
+func test_passo_com_quando_que_nao_e_texto_devolve_erro() -> void:
+	_assert_campo_nao_texto("quando")
+
+
+func test_passo_com_conclui_que_nao_e_texto_devolve_erro() -> void:
+	_assert_campo_nao_texto("conclui")
+
+
 # C1745 [mutacao]: os 4 arquivos de res://assets/tutorial/ tem os mesmos bytes dos da esteira (valor vem do arquivo da esteira)
 func test_arquivos_copiados_sao_identicos_aos_da_esteira() -> void:
 	var pasta := _pasta_esteira()

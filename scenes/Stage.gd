@@ -195,6 +195,8 @@ const TOPO_A_VISTA_Y: float = 0.0
 # f753 T5: `pontuou_3` sai no 3o pouso seguido com o scroll andando; a queda zera a sequencia
 const POUSOS_PARA_PONTUOU_3: int = 3
 var _pousos_seguidos: int = 0
+# f753 T5: os 4 tipos de `*_a_vista` (a varredura para quando todos ja foram emitidos)
+const EVENTOS_A_VISTA: Array[StringName] = [&"power_up_a_vista", &"racha_a_vista", &"muda_cor_a_vista", &"pisca_a_vista"]
 # f753 T5: eventos `*_a_vista` ja emitidos nesta partida (so a 1a plataforma de cada tipo emite, 1x)
 var _a_vista_emitidos: Dictionary = {}
 # f753 T6: runner da aula (`primeira_partida`, guiado) e das dicas por mecanica (`dica_<mecanica>`), ADR 0019. Sem UI: so
@@ -807,13 +809,10 @@ func tutorial_runner_ativo() -> bool:
 			return true
 	return false
 
-# f753 T6: `?tutorial=visto` (smoke debug) liga so o espelho em memoria, sem gravar o `.cfg`; espelho ligado SEM a flag
-# gravada = seam (aula e dicas desligadas). Quem concluiu a aula tem os dois e continua recebendo as dicas.
+# f753 T6: `?tutorial=visto` (smoke debug) liga `Global.tutorial_forcado_visto` (flag propria do seam, alem do espelho),
+# sem gravar o `.cfg`: aula e dicas desligadas. Escrita de `marcar()` que falha liga so o espelho: dicas seguem.
 func _tutorial_forcado_visto() -> bool:
-	if not Global.tutorial_visto_espelho:
-		return false
-	var gravado: Variant = Global.opcoes.load_value(TutorialFlag.SECTION, TutorialFlag.KEY, false)
-	return not (typeof(gravado) == TYPE_BOOL and gravado)
+	return Global.tutorial_forcado_visto
 
 # f753 T6 (D9): a aula so abre em Classico e Puro (no Zen o mundo ja e parado; Tempo e Diario tem relogio/tentativa)
 func _modo_com_aula() -> bool:
@@ -889,6 +888,8 @@ func _avancar_aula() -> void:
 		_restaurar_regra_do_modo()
 		_runner_aula = null
 		aula_ativa = false
+		# Dica que chegou a vista durante a aula foi suprimida (D7): libera o `*_a_vista` para reemitir apos a aula
+		_a_vista_emitidos.clear()
 		tutorial_flag.marcar()  # aula concluida
 		_republicar_estado()
 		return
@@ -906,7 +907,7 @@ func _restaurar_regra_do_modo() -> void:
 # plataforma de cada tipo cujo topo chega a y >= TOPO_A_VISTA_Y; so em partida em curso e sem input (acao:false). A trava
 # por tipo (`_a_vista_emitidos`) cobre "1x por plataforma": rolar a mesma plataforma pela borda de novo nao repete.
 func _observar_plataformas_a_vista() -> void:
-	if not started or _partida_perdida() or _a_vista_emitidos.size() >= 4:
+	if not started or _partida_perdida() or _a_vista_emitidos.size() >= EVENTOS_A_VISTA.size():
 		return
 	for item in Global.platforms:
 		if not is_instance_valid(item):

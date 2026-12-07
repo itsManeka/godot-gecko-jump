@@ -206,11 +206,17 @@ var modos_teste_habilitado: bool = false
 # gravacao em disco falhar. Publico de proposito (seam de teste: before_each reseta).
 var tutorial_visto_espelho: bool = false
 
-# Tutorial forcado como visto (so smoke debug via `?tutorial=visto`): liga so o espelho em memoria, nunca grava o
-# `.cfg`. Nunca liga em release.
+# Seam `?tutorial=visto` (so smoke debug): a Stage desliga aula e dicas por esta flag propria, e nao pelo espelho (o
+# espelho tambem liga em `TutorialFlag.marcar()`, mesmo com a escrita falhando). Ligada so por `aplicar_modo_tutorial`;
+# nenhum evento a desliga no processo. Publico de proposito (seam de teste: before_each reseta).
+var tutorial_forcado_visto: bool = false
+
+# Tutorial forcado como visto (so smoke debug via `?tutorial=visto`): liga a flag do seam e o espelho em memoria (o card
+# nao reaparece), nunca grava o `.cfg`. Nunca liga em release.
 func aplicar_modo_tutorial(raw: Variant, is_debug: bool) -> void:
 	if ModoTutorialVisto.decide(raw, is_debug):
 		tutorial_visto_espelho = true
+		tutorial_forcado_visto = true
 
 # Inicializa o gerador de números aleatórios e liga o recorde salvo ao ScoreKeeper
 func _ready():
