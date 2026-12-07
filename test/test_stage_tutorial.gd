@@ -116,12 +116,15 @@ func test_c205_pouso_inicial_com_fisica_real_mantem_card_aberto() -> void:
 	assert_false(_visto_no_cfg(), "gecko parado na plataforma de partida: flag nao gravada")
 
 
-func test_c206_derrota_com_card_aberto_nao_grava_e_stage_seguinte_abre() -> void:
+func test_c206_queda_na_aula_reposiciona_nao_grava_e_stage_seguinte_abre() -> void:
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
 	assert_true(stage.tutorial_card.esta_aberto())
 	_perder(stage)
-	assert_false(_visto_no_cfg(), "derrota nao grava a flag no cfg")
+	# f753 T6 (D8): a 1a partida e a aula, que usa a regra do Zen: cair com o card aberto reposiciona, nao derrota
+	assert_ne(stage.ultimo_estado["state"], GameState.STATE_LOST, "aula Zen: a queda nao derrota")
+	assert_true(stage.tutorial_card.esta_aberto(), "a partida segue, o card segue aberto")
+	assert_false(_visto_no_cfg(), "a queda nao grava a flag no cfg")
 	assert_false(Global.tutorial_visto_espelho, "derrota nao liga o espelho")
 	remove_child(stage)
 	stage.free()
@@ -155,6 +158,9 @@ func test_c208_card_oculto_no_menu_e_na_derrota() -> void:
 	stage._on_Play_button_down()
 	assert_true(stage.tutorial_card.visible)
 	_perder(stage)
+	# f753 T6 (D8): na aula (regra do Zen) a queda reposiciona; a derrota vem do fim da partida por outro caminho
+	assert_true(stage.tutorial_card.visible, "aula Zen: a queda reposiciona e o card segue visivel")
+	stage._encerrar_partida(stage.player)
 	assert_false(stage.tutorial_card.visible, "oculto na animacao de derrota")
 	assert_false(stage.tutorial_card.esta_aberto())
 

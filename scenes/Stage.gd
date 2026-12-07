@@ -197,6 +197,20 @@ const POUSOS_PARA_PONTUOU_3: int = 3
 var _pousos_seguidos: int = 0
 # f753 T5: eventos `*_a_vista` ja emitidos nesta partida (so a 1a plataforma de cada tipo emite, 1x)
 var _a_vista_emitidos: Dictionary = {}
+# f753 T6: runner da aula (`primeira_partida`, guiado) e das dicas por mecanica (`dica_<mecanica>`), ADR 0019. Sem UI: so
+# consomem o barramento; o `TutorialCard` antigo segue por cima ate a f754.
+const AULA_NOME: String = "primeira_partida"
+const PASSO_SUBIR: String = "subir"
+const MECANICAS_COM_DICA: Array[String] = ["racha", "power_up", "borda"]
+# f753 T6: dica concluida grava `tutorial/dica_<mecanica>` so com a chave ligada (default false ate a f754: sem
+# apresentacao a dica gastaria a flag invisivel)
+var dicas_gravam_flag: bool = false
+var _runner_aula: TutorialRunner = null
+var _runners_dica: Dictionary = {}
+# Regra do modo guardada enquanto a aula usa a do Zen (null = a regra vigente e a do modo)
+var _regra_do_modo: GameModeRule = null
+# "Ver tutorial" das Opcoes pede a aula na proxima partida, mesmo com `tutorial/visto` gravado
+var _aula_reaberta: bool = false
 
 # f751 T7: y de repouso do `Pontos` (o do ultimo layout) e o pop em curso (null = nenhum)
 var _pontos_y_repouso: float = 0.0
@@ -370,6 +384,7 @@ func _ready():
 	add_child(efeitos)
 	player.efeitos = efeitos
 	player.tutorial_eventos = tutorial_eventos
+	tutorial_eventos.evento.connect(_on_tutorial_evento)
 	# f748 T10: camada propria do `recorde`, acima do overlay de derrota (veu e placa); coordenada de tela
 	camada_recorde = CanvasLayer.new()
 	camada_recorde.name = "CamadaRecorde"
@@ -783,6 +798,110 @@ func _emitir_tutorial(nome: StringName) -> void:
 	if tutorial_eventos != null:
 		tutorial_eventos.emitir(nome)
 
+# f753 T6: ha passo ativo da aula ou de alguma dica (o runner nao tem UI; a ponte dos smokes segue o TutorialCard)
+func tutorial_runner_ativo() -> bool:
+	if _runner_aula != null and _runner_aula.aberto():
+		return true
+	for mecanica in _runners_dica:
+		if (_runners_dica[mecanica] as TutorialRunner).aberto():
+			return true
+	return false
+
+# f753 T6: `?tutorial=visto` (smoke debug) liga so o espelho em memoria, sem gravar o `.cfg`; espelho ligado SEM a flag
+# gravada = seam (aula e dicas desligadas). Quem concluiu a aula tem os dois e continua recebendo as dicas.
+func _tutorial_forcado_visto() -> bool:
+	if not Global.tutorial_visto_espelho:
+		return false
+	var gravado: Variant = Global.opcoes.load_value(TutorialFlag.SECTION, TutorialFlag.KEY, false)
+	return not (typeof(gravado) == TYPE_BOOL and gravado)
+
+# f753 T6 (D9): a aula so abre em Classico e Puro (no Zen o mundo ja e parado; Tempo e Diario tem relogio/tentativa)
+func _modo_com_aula() -> bool:
+	var modo: StringName = Global.get_modo_jogo()
+	return modo == GameModes.ID_CLASSICO or modo == GameModes.ID_PURO
+
+func _deve_abrir_aula() -> bool:
+	if tutorial_flag.visto() and not _aula_reaberta:
+		return false
+	return _modo_com_aula()
+
+# f753 T6: no inicio efetivo da partida decide aula e dicas. `aula_ativa` setado antes (seam de teste) vale como esta.
+func _preparar_tutorial_da_partida() -> void:
+	var forcado: bool = _tutorial_forcado_visto()
+	if not forcado and not aula_ativa:
+		aula_ativa = _deve_abrir_aula()
+	_aula_reaberta = false
+	if aula_ativa:
+		_iniciar_aula()
+	_runners_dica.clear()
+	if not forcado:
+		_iniciar_dicas()
+
+func _runner_de(nome: String) -> TutorialRunner:
+	var carregado: Dictionary = TutorialDados.carregar(nome)
+	if not bool(carregado["ok"]):
+		push_warning(str(carregado["erro"]))
+		return null
+	var runner := TutorialRunner.new()
+	var configurado: Dictionary = runner.configurar(carregado["dados"])
+	if not bool(configurado["ok"]):
+		push_warning(str(configurado["erro"]))
+		return null
+	return runner
+
+# Aula: a regra efetiva e a do Zen (cair reposiciona, mundo parado, sem recorde) ate o passo `subir`
+func _iniciar_aula() -> void:
+	_runner_aula = _runner_de(AULA_NOME)
+	if _runner_aula == null:
+		aula_ativa = false
+		return
+	if regra is ZenRule:
+		return
+	_regra_do_modo = regra
+	regra = ZenRule.new()
+	_aplicar_fator_scroll_forcado()
+
+func _iniciar_dicas() -> void:
+	for mecanica in MECANICAS_COM_DICA:
+		if tutorial_flag.visto_mecanica(mecanica):
+			continue
+		var runner: TutorialRunner = _runner_de("dica_" + mecanica)
+		if runner != null:
+			_runners_dica[mecanica] = runner
+
+func _on_tutorial_evento(nome: StringName) -> void:
+	if _runner_aula != null:
+		_runner_aula.consumir(nome)
+		_avancar_aula()
+		return  # dica suprimida durante a aula (D7): nao consome o evento nem gasta a flag
+	for mecanica in _runners_dica.keys():
+		var runner := _runners_dica[mecanica] as TutorialRunner
+		runner.consumir(nome)
+		if not runner.concluido():
+			continue
+		_runners_dica.erase(mecanica)
+		if dicas_gravam_flag:
+			tutorial_flag.marcar_mecanica(String(mecanica))
+
+# Aula concluida (`pontuou_3` no ultimo passo) grava `visto`; no passo `subir` a regra volta a do modo (D5)
+func _avancar_aula() -> void:
+	if _runner_aula.concluido():
+		_restaurar_regra_do_modo()
+		_runner_aula = null
+		aula_ativa = false
+		tutorial_flag.marcar()  # aula concluida
+		_republicar_estado()
+		return
+	if str(_runner_aula.passo_ativo().get("id", "")) == PASSO_SUBIR:
+		_restaurar_regra_do_modo()
+
+func _restaurar_regra_do_modo() -> void:
+	if _regra_do_modo == null:
+		return
+	regra = _regra_do_modo
+	_regra_do_modo = null
+	_aplicar_fator_scroll_forcado()
+
 # f753 T5: varre Global.platforms e emite `power_up_a_vista`/`racha_a_vista`/`muda_cor_a_vista`/`pisca_a_vista` na 1a
 # plataforma de cada tipo cujo topo chega a y >= TOPO_A_VISTA_Y; so em partida em curso e sem input (acao:false). A trava
 # por tipo (`_a_vista_emitidos`) cobre "1x por plataforma": rolar a mesma plataforma pela borda de novo nao repete.
@@ -1186,6 +1305,9 @@ func _on_dados_apagados() -> void:
 # Ver tutorial: Opcoes some, o card da 1a partida (se aberto) fica oculto e o card reaberto assume a entrada. A origem
 # (pausa x menu) e a flag `tutorial/visto` nao mudam.
 func _abrir_tutorial_revisao() -> void:
+	# f753 T6: a aula reabre na proxima partida (so no menu: com a partida em curso nao ha o que reabrir)
+	if not started:
+		_aula_reaberta = true
 	options_screen.fechar()
 	_card_partida_escondido = tutorial_card.esta_aberto()
 	_atualizar_card_partida()
@@ -1818,6 +1940,7 @@ func _on_Play_button_down():
 	_mostrar_menu(false)
 	player.visible = true
 	Global.set_iniciado(true)
+	_preparar_tutorial_da_partida()
 	if aula_ativa:
 		_emitir_tutorial(&"aula_comeca")
 	_abrir_tutorial()
