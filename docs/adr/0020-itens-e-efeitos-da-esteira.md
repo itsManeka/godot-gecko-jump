@@ -1,6 +1,6 @@
 # 0020 — Itens animados e efeitos one-shot da esteira
 
-- **Status:** proposto
+- **Status:** aceito
 - **Data:** 2026-12-06
 - **Decisores:** itsManeka + Claude
 

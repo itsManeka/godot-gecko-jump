@@ -245,7 +245,7 @@ func test_t6_corr1_tecla_segurada_na_decolagem_nao_reaplica_impulso_nem_audio() 
 		await get_tree().physics_frame
 	Input.action_release("jump")
 	assert_eq(espia.tocou, 1, "tecla segurada na decolagem: jumpaudio tocado 1x")
-	assert_eq(player.velocity.y, -420.0, "impulso 1x: JUMP_POWER (-500) + 4 ticks de gravidade (20); reimpulso daria -440")
+	assert_eq(player.velocity.y, -440.0, "impulso 1x: JUMP_POWER (-520) + 4 ticks de gravidade (20); reimpulso daria -460")
 
 
 func test_t6_corr1_pousar_e_pular_de_novo_toca_audio_e_impulsiona_de_novo() -> void:
@@ -275,4 +275,4 @@ func test_t6_corr1_pousar_e_pular_de_novo_toca_audio_e_impulsiona_de_novo() -> v
 	await get_tree().physics_frame
 	Input.action_release("jump")
 	assert_eq(espia.tocou, 2, "pulo novo apos pousar: 2 audios no total")
-	assert_eq(player.velocity.y, -480.0, "pulo novo apos pousar: impulso aplicado (-500 + 1 tick de gravidade)")
+	assert_eq(player.velocity.y, -500.0, "pulo novo apos pousar: impulso aplicado (-520 + 1 tick de gravidade)")

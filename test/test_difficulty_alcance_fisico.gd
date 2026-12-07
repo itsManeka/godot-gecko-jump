@@ -84,6 +84,16 @@ func _tempo_de_voo(scroll: float) -> float:
 	return -1.0
 
 
+func test_t6_corr2_apice_do_pulo_sem_scroll_tem_folga_sobre_o_espacamento() -> void:
+	var apice: float = _subida()[0]
+	assert_gte(
+		apice,
+		InitialRows.ESPACAMENTO + MARGEM_VERTICAL,
+		"apice %.1f px sem scroll deve ter folga de %.0f px sobre o espacamento %.0f (pouso na linha de cima)"
+		% [apice, MARGEM_VERTICAL, InitialRows.ESPACAMENTO]
+	)
+
+
 func test_vertical_apice_mais_scroll_cobre_espacamento_por_estagio_e_teto() -> void:
 	var subida := _subida()
 	var apice: float = subida[0]

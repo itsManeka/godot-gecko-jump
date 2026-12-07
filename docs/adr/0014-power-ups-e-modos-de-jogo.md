@@ -152,5 +152,5 @@ Esta emenda registra a arte dos power-ups; o restante do ADR segue valendo.
   - Desacelera: cronometro com asas lisas.
   - Segunda chance: coracao sem rosto.
 - **Icone flutuante.** Sobre a plataforma, so o desenho do icone flutua (sobe e desce suave); a area de coleta e o
-  icone do HUD ficam parados.
+  icone do HUD ficam parados. Revisado pelo ADR 0020: a flutuacao saiu; o `idle` de 8 quadros do item ja move o icone.
 - **Arte provisoria.** O icone 16x16 citado em "O que ficou aberto" foi substituido pelos icones finais `32x32`.

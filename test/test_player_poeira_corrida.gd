@@ -67,7 +67,7 @@ func test_andar_gera_1_poeira_por_passo_do_json_e_nao_1_por_frame() -> void:
 	for i in range(CICLOS * n):
 		_tick(i % n)
 	assert_eq(_disparos, CICLOS * passos.size(), "poeiras = passos por ciclo do JSON x ciclos (nao 1 por frame)")
-	assert_eq(Array(_p.QUADROS_DE_APOIO_WALK), passos, "o codigo usa os mesmos quadros de apoio do JSON")
+	assert_eq(Array(_p.quadros_de_apoio_walk), passos, "o codigo usa os mesmos quadros de apoio do JSON")
 
 
 func test_varios_ticks_no_mesmo_quadro_de_apoio_geram_1_so() -> void:
@@ -97,6 +97,26 @@ func test_parado_no_ar_ou_lose_gera_zero_poeira() -> void:
 	_p.sprite.play(&"walk")
 	_tick(apoio)
 	assert_eq(_disparos, 0, "partida acabada (end) = 0 poeira mesmo com walk")
+
+
+func test_json_inexistente_devolve_lista_vazia_e_andar_gera_zero_poeira() -> void:
+	var quadros: Array[int] = _p._ler_quadros_de_apoio_walk("user://nao_existe_gecko.json")
+	assert_eq(quadros.size(), 0, "arquivo inexistente = lista vazia de quadros de apoio")
+	_p.quadros_de_apoio_walk = quadros
+	var n := _n_quadros_walk()
+	for i in range(CICLOS * n):
+		_tick(i % n)
+	assert_eq(_disparos, 0, "sem quadros de apoio, andar no walk gera 0 poeira")
+
+
+func test_json_valido_sem_eventos_no_walk_devolve_lista_vazia() -> void:
+	var caminho := "user://gecko_sem_eventos_teste.json"
+	var arquivo := FileAccess.open(caminho, FileAccess.WRITE)
+	arquivo.store_string('{"spritekiln": {"animations": {"walk": {"directions": {"e": {}}}}}}')
+	arquivo.close()
+	var quadros: Array[int] = _p._ler_quadros_de_apoio_walk(caminho)
+	DirAccess.remove_absolute(caminho)
+	assert_eq(quadros.size(), 0, "JSON valido sem events no walk = lista vazia")
 
 
 func test_sem_container_de_efeitos_nao_quebra_nem_dispara() -> void:

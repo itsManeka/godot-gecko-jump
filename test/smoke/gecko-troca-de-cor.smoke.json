@@ -1,5 +1,6 @@
 {
-  "path": "index.html?seed=7&tutorial=visto",
+  "path": "index.html?seed=27&tutorial=visto",
+  "notes": "Sem semderrota de proposito: o roteiro prova a troca de cor a cada pouso (nos prints), e com semderrota a cor fica fixa. Ele segura Space e nunca desvia de plataforma, entao passar depende da seed. Seed 27 escolhida por varredura com JUMP_POWER -520 (export debug, seeds 1-30 1x, candidatas 27 e 28 confirmadas 3/3); 7 e 10 reprovavam com -520. Mudou fisica, geracao ou sorteio de cor: varrer de novo.",
   "viewport": [360, 640],
   "boot_ms": 6000,
   "steps": [

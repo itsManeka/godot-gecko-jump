@@ -118,8 +118,9 @@ func test_tempo_de_pulo_bate_com_simulacao_frame_a_frame() -> void:
 		assert_almost_eq(ReachableColors.tempo_de_pulo(scroll), esperado, TOLERANCIA_PULO, "scroll %s" % scroll)
 
 
-func test_tempo_de_pulo_sem_scroll_e_o_apice_do_pulo_e_diminui_com_o_scroll() -> void:
-	assert_almost_eq(ReachableColors.tempo_de_pulo(0.0), 25.0 / 60.0, TOLERANCIA_PULO, "apice = 25 ticks")
+func test_tempo_de_pulo_sem_scroll_e_o_tempo_de_subir_ate_a_linha_e_diminui_com_o_scroll() -> void:
+	# JUMP_POWER -520: o apice (26 ticks, 108 px) passa da linha de cima (100 px), que o gecko cruza no tick 19
+	assert_almost_eq(ReachableColors.tempo_de_pulo(0.0), 19.0 / 60.0, TOLERANCIA_PULO, "sobe ate a linha em 19 ticks")
 	assert_lt(ReachableColors.tempo_de_pulo(180.0), ReachableColors.tempo_de_pulo(0.0), "scroll maior chega antes")
 
 

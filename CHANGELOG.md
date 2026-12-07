@@ -17,7 +17,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - A nevoa da base virou uma nuvem opaca em duas faixas que deslizam em velocidades diferentes, na cor de cada cenario e trocando junto com ele.
 - Plataformas com arte nova da esteira de sprites, uma familia por cor (mel, grama, gelo e cogumelo): animacao parada em loop, pouso, 3 estagios de rachadura desenhados na propria plataforma, quebra no lugar dos pedacos voando e troca de cor animada (sai a familia antiga, entra a nova).
 - Azul do jogo mais escuro (`#166bd4`), igual ao gecko azul; a plataforma de gelo segue a mesma rampa.
+- Itens pocao, relogio e coracao animados na plataforma, no icone e no HUD; o gecko toca a animacao `power-up` ao pegar um item e `dano` ao reaparecer pela Segunda chance.
+
+### Added
+
+- Efeitos de pouso (poeira e brilho), de pulo (salto), de corrida (uma poeira por passo), de quebra de plataforma, de queda na nuvem (respingo) e de recorde na placa de derrota.
 
 ### Fixed
 
+- Pulo com a tecla segurada nao da mais 2 impulsos (o som do pulo tocava duplicado); o impulso subiu para manter a mesma altura do pulo.
 - Ranking online no export web: envio, apelido e leitura do placar nao falham mais com erro de descompressao (`result 8`) no navegador, no PC e no celular (addon ChumGames atualizado).

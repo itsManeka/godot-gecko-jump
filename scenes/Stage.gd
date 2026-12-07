@@ -1587,6 +1587,8 @@ func _coletar_power_up(tipo: StringName) -> void:
 	powerupcollectaudio.play()
 	# f748 T7: clipe powerup do gecko + brilho na posicao do item (o icone ja esta em `collect`; sem ele, a plataforma)
 	player.tocar_powerup()
+	if efeitos == null or not is_instance_valid(efeitos):
+		return
 	EfeitoOneShot.disparar(efeitos, "brilho", _posicao_do_item_coletado())
 
 
