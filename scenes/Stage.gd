@@ -1022,7 +1022,8 @@ func _aplicar_fator_scroll_forcado() -> void:
 # (o foco do menu segue a ordem visual Modo, Play, Opcoes)
 func _voltar_opcoes() -> void:
 	UiSfx.back()
-	options_screen.fechar()
+	# Origem pausa: o overlay entra no lugar das Opcoes, que saem na hora (sem sobrepor a saida animada); origem menu: sem tela entrando, saida animada
+	options_screen.fechar(not _opcoes_do_menu)
 	_republicar_estado()
 	if _opcoes_do_menu:
 		_opcoes_do_menu = false
@@ -1034,7 +1035,8 @@ func _voltar_opcoes() -> void:
 
 # Privacidade: Opcoes some e a subtela assume a entrada (a origem pausa x menu nao muda)
 func _abrir_privacidade() -> void:
-	options_screen.fechar()
+	# Privacidade toma o lugar das Opcoes: saem na hora, sem sobrepor a saida animada
+	options_screen.fechar(true)
 	privacidade_screen.definir_apelido(RankingService.apelido_local())
 	privacidade_screen.abrir()
 	_republicar_estado()
@@ -1042,7 +1044,8 @@ func _abrir_privacidade() -> void:
 # Voltar (ou Esc/P) da subtela: devolve Opcoes com foco em Privacidade
 func _voltar_privacidade() -> void:
 	UiSfx.back()
-	privacidade_screen.fechar()
+	# Opcoes retomam o lugar da Privacidade: sai na hora, sem sobrepor a saida animada
+	privacidade_screen.fechar(true)
 	options_screen.abrir(OptionsScreen.Item.PRIVACIDADE)
 	_republicar_estado()
 

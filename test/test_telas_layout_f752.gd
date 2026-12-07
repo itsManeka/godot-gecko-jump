@@ -296,6 +296,108 @@ func test_c1726_verificador_reprova_rect_fora_alvo_de_40_e_espaco_de_4() -> void
 	assert_eq(_contem(invertido, K_ESPACO), 1, "C1726: o espaco de 4 px do caso invertido e reprovado")
 
 
+# f752 T2 correcao 1: 360x640 com entalhe (safe area topo 40, base 12 = 588 util) e a placa real de 602 (com o Toque).
+const SAFE_ENTALHE: Rect2 = Rect2(0.0, 40.0, 360.0, 588.0)
+const VIS_640: Vector2 = Vector2(360.0, 640.0)
+
+
+func _opcoes_no_entalhe(modo: int) -> OptionsScreen:
+	Global.set_touch_mode(modo, false)
+	var o := OptionsScreen.new()
+	add_child_autofree(o)
+	o.aplicar_layout(VIS_640, SAFE_ENTALHE)
+	return o
+
+
+# Alvos das Opcoes na ordem de cima para baixo (so os que tem retangulo)
+func _alvos_opcoes(o: OptionsScreen) -> Array[Rect2]:
+	var todos: Array[Rect2] = [
+		o.rect_music(), o.rect_sfx(), o.rect_sensibilidade(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()
+	]
+	var alvos: Array[Rect2] = []
+	for r in todos:
+		if r.size != Vector2.ZERO:
+			alvos.append(r)
+	return alvos
+
+
+func _conferir_opcoes_no_entalhe(o: OptionsScreen, n_alvos: int, rotulo: String) -> void:
+	assert_true(SAFE_ENTALHE.encloses(o.rect_bloco()), "T2c1: %s: rect_bloco %s dentro da safe area %s" % [rotulo, o.rect_bloco(), SAFE_ENTALHE])
+	var alvos := _alvos_opcoes(o)
+	assert_eq(alvos.size(), n_alvos, "T2c1: %s: %d alvos com retangulo" % [rotulo, n_alvos])
+	for i in alvos.size():
+		assert_gte(alvos[i].size.y, ALVO_MIN, "T2c1: %s: alvo %d com 48 de altura no minimo (%s)" % [rotulo, i, alvos[i]])
+		assert_true(o.rect_bloco().encloses(alvos[i]), "T2c1: %s: alvo %d dentro da placa" % [rotulo, i])
+		if i > 0:
+			assert_gte(_separacao(alvos[i - 1], alvos[i]), ESPACO_MIN, "T2c1: %s: vao de 8 entre os alvos %d e %d" % [rotulo, i - 1, i])
+
+
+# T2c1 [mutacao] (C1686): modo A com Toque e Sensibilidade na safe area de 588; a placa de 602 compacta e cabe.
+func test_t2c1_opcoes_modo_a_com_entalhe_compacta_e_cabe_na_safe_area() -> void:
+	var o := _opcoes_no_entalhe(TouchMode.Modo.A)
+	assert_gt(o.rect_sensibilidade().size.y, 0.0, "T2c1: fixture: o modo A mostra a Sensibilidade")
+	assert_gt(o.rect_toque().size.y, 0.0, "T2c1: fixture: o item Toque esta presente")
+	_conferir_opcoes_no_entalhe(o, 7, "modo A")
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+
+
+# T2c1 [mutacao] (C1687): modo B (Sensibilidade oculta) com entalhe: recompoe sem buraco e cabe.
+func test_t2c1_opcoes_modo_b_com_entalhe_recompoe_sem_buraco_e_cabe() -> void:
+	var o := _opcoes_no_entalhe(TouchMode.Modo.B)
+	assert_eq(o.rect_sensibilidade(), Rect2(), "T2c1: fixture: o modo B oculta a Sensibilidade")
+	_conferir_opcoes_no_entalhe(o, 6, "modo B")
+	# Sem buraco: a placa de 526 (602 - 76) cabe nos 588 sem compactar; o Toque segue o slider de Efeitos com o vao do yaml (16)
+	assert_eq(o.rect_bloco().size.y, 526.0, "T2c1: modo B: placa de 526, sem o slot da Sensibilidade")
+	assert_eq(o.rect_toque().position.y, o.rect_sfx().end.y + 16.0, "T2c1: modo B: o Toque segue o slider de Efeitos sem buraco")
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+
+
+# T2c1 [mutacao]: modo B numa safe area de 500 (menor que a placa de 526): compacta (478) e cabe, com vao de 8 entre os alvos.
+func test_t2c1_opcoes_modo_b_em_safe_area_apertada_compacta_e_cabe() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var safe := Rect2(0.0, 40.0, 360.0, 500.0)
+	var o := OptionsScreen.new()
+	add_child_autofree(o)
+	o.aplicar_layout(VIS_640, safe)
+	assert_eq(o.rect_bloco().size.y, 478.0, "T2c1: modo B apertado: placa compactada de 478")
+	assert_true(safe.encloses(o.rect_bloco()), "T2c1: modo B apertado: rect_bloco %s dentro da safe area" % o.rect_bloco())
+	var alvos := _alvos_opcoes(o)
+	assert_eq(alvos.size(), 6, "T2c1: modo B apertado: 6 alvos")
+	for i in alvos.size():
+		assert_gte(alvos[i].size.y, ALVO_MIN, "T2c1: modo B apertado: alvo %d com 48 de altura no minimo" % i)
+		if i > 0:
+			assert_gte(_separacao(alvos[i - 1], alvos[i]), ESPACO_MIN, "T2c1: modo B apertado: vao de 8 entre os alvos %d e %d" % [i - 1, i])
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+
+
+# T2c1 [mutacao]: safe area que nem compactada comporta a placa: ela comeca no topo da safe area, nunca acima dele.
+func test_t2c1_safe_area_minuscula_nao_deixa_o_bloco_acima_do_topo() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	# A safe de 440 e menor que a placa (534 mesmo compactada): so o TOPO e garantido. A base da placa (100 + 534 = 634) passa
+	# da base da safe area (540) por desenho (nao ha onde encolher mais); por isso o teste afirma o topo e nao a base.
+	var safe := Rect2(0.0, 100.0, 360.0, 440.0)
+	var o := OptionsScreen.new()
+	add_child_autofree(o)
+	o.aplicar_layout(VIS_640, safe)
+	assert_gte(o.rect_bloco().position.y, safe.position.y, "T2c1: placa nao sobe acima do topo da safe area (%s)" % o.rect_bloco())
+	assert_eq(o.rect_bloco().position.y, safe.position.y, "T2c1: placa que nao cabe comeca no topo da safe area")
+
+
+# T2c1: sem entalhe a geometria nao muda (placa de 602 centrada; Toque 52 de altura, Voltar 72).
+func test_t2c1_sem_entalhe_a_geometria_de_hoje_nao_muda() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	for caso: Array in [[VIS_640, 19.0], [Vector2(360.0, 800.0), 99.0]]:
+		var vis: Vector2 = caso[0]
+		var topo: float = caso[1]
+		var o := OptionsScreen.new()
+		add_child_autofree(o)
+		o.aplicar_layout(vis, Rect2(Vector2.ZERO, vis))
+		assert_eq(o.rect_bloco(), Rect2(16.0, topo, 328.0, 602.0), "T2c1: %s placa de 602 centrada" % vis)
+		assert_eq(o.rect_toque(), Rect2(36.0, topo + 318.0, 288.0, 52.0), "T2c1: %s Toque 288x52" % vis)
+		assert_eq(o.rect_sfx().position.y, topo + 88.0 + 76.0 + 14.0, "T2c1: %s passo de slider 76" % vis)
+		assert_eq(o.rect_voltar(), Rect2(36.0, topo + 506.0, 288.0, 72.0), "T2c1: %s Voltar 288x72" % vis)
+
+
 # C1727 [mutacao]: constantes remedidas conferidas contra o yaml (valores escritos a mao a partir de `telas/ranking.yaml`,
 # `derrota.yaml` e `apelido.yaml`; nunca recalculados da implementacao).
 func test_c1727_constantes_remedidas_da_lista_do_ranking_da_derrota_e_do_campo_conferem_com_o_yaml() -> void:

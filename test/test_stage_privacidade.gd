@@ -87,6 +87,44 @@ func test_menu_opcoes_privacidade_voltar_devolve_opcoes_e_depois_o_menu_com_foco
 	assert_true(stage.opcoes_botao.tem_foco(),"foco no botao Opcoes do menu")
 
 
+func test_t6_corr1_opcoes_para_privacidade_oculta_as_opcoes_na_hora_sem_esperar_a_saida() -> void:
+	var stage := await _novo_stage_no_menu()
+	stage._abrir_opcoes_do_menu()
+	await wait_process_frames(2)
+	stage.options_screen.privacidade.emit()
+	assert_true(stage.privacidade_screen.visible, "T6.corr1: a Privacidade ja abriu")
+	assert_false(stage.options_screen.visible, "T6.corr1: Opcoes -> Privacidade: as Opcoes ja estao ocultas, sem esperar 120 ms")
+
+
+func test_t6_corr1_privacidade_para_opcoes_oculta_a_privacidade_na_hora_sem_esperar_a_saida() -> void:
+	var stage := await _novo_stage_no_menu()
+	stage._abrir_opcoes_do_menu()
+	stage.options_screen.privacidade.emit()
+	await wait_process_frames(2)
+	stage.privacidade_screen.voltar.emit()
+	assert_true(stage.options_screen.visible, "T6.corr1: as Opcoes reabriram")
+	assert_false(stage.privacidade_screen.visible, "T6.corr1: Privacidade -> Opcoes: a Privacidade ja esta oculta, sem esperar 120 ms")
+
+
+func test_t6_corr1_fechar_as_opcoes_sozinha_pelo_menu_ainda_roda_a_saida_animada() -> void:
+	var stage := await _novo_stage_no_menu()
+	stage._abrir_opcoes_do_menu()
+	await wait_process_frames(2)
+	stage.options_screen.voltar.emit()
+	assert_true(stage.options_screen.visible, "T6.corr1: voltar ao menu: as Opcoes seguem visiveis durante a saida animada")
+	await wait_process_frames(100)
+	assert_false(stage.options_screen.visible, "T6.corr1: a saida animada termina com as Opcoes fechadas")
+
+
+func test_t6_corr1_voltar_das_opcoes_abertas_pela_pausa_oculta_as_opcoes_na_hora_e_mostra_o_overlay() -> void:
+	var stage := await _novo_stage_pausado()
+	stage.pause_overlay.opcoes.emit()
+	await get_tree().process_frame
+	stage.options_screen.voltar.emit()
+	assert_false(stage.options_screen.visible, "T6.corr1: Opcoes da pausa -> voltar: as Opcoes ja estao ocultas, sem esperar 120 ms")
+	assert_true(stage.pause_overlay.visible, "T6.corr1: o overlay de pausa esta visivel")
+
+
 func test_pausa_opcoes_privacidade_voltar_devolve_o_overlay_ainda_pausado_e_continuar_retoma() -> void:
 	var stage := await _novo_stage_pausado()
 	stage.pause_overlay.opcoes.emit()

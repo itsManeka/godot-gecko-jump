@@ -211,7 +211,10 @@ func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 	var pausa: PauseOverlay = stage.pause_overlay
 	pausa.definir_permite_sair(true)
 	pausa.definir_permite_reiniciar(true)
+	# Dialogo de apelido (Salvar e OK dividem o retangulo): `ranking-foco` o toca com o Ranking aberto do menu
+	var apelido := ApelidoDialogo.new()
 	var rects: Dictionary = {
+		"apelido_salvar": apelido.rect_salvar(),
 		"sfx": opcoes.rect_sfx(),
 		"voltar": opcoes.rect_voltar(),
 		"ver_tutorial": opcoes.rect_ver_tutorial(),
@@ -227,6 +230,7 @@ func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 	}
 	pausa.definir_permite_reiniciar(false)
 	rects["pausa_sair_de_3"] = pausa.rect_sair()
+	apelido.free()
 	Global.set_touch_mode(modo_antes, false)
 	return rects
 
@@ -437,7 +441,7 @@ func test_cada_retangulo_de_overlay_recebe_clique_de_roteiro_no_viewport_de_menu
 	# Nenhum roteiro de 720x1280 clica em overlay hoje: so o 360x640 exige click de roteiro no retangulo
 	for vp in [Vector2i(360, 640)]:
 		var rects: Dictionary = _rects_de_overlay(vp)
-		assert_eq(rects.size(), 13, "%dx%d: 13 entradas de overlay" % [vp.x, vp.y])
+		assert_eq(rects.size(), 14, "%dx%d: 14 entradas de overlay" % [vp.x, vp.y])
 		var cliques: Array[Vector2] = []
 		for nome_roteiro in _nomes_dos_smokes():
 			var spec: Dictionary = _spec(nome_roteiro)

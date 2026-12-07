@@ -18,6 +18,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Plataformas com arte nova da esteira de sprites, uma familia por cor (mel, grama, gelo e cogumelo): animacao parada em loop, pouso, 3 estagios de rachadura desenhados na propria plataforma, quebra no lugar dos pedacos voando e troca de cor animada (sai a familia antiga, entra a nova).
 - Azul do jogo mais escuro (`#166bd4`), igual ao gecko azul; a plataforma de gelo segue a mesma rampa.
 - Itens pocao, relogio e coracao animados na plataforma, no icone e no HUD; o gecko toca a animacao `power-up` ao pegar um item e `dano` ao reaparecer pela Segunda chance.
+- Opções, Privacidade, Apelido, Apagar dados, Fim de jogo e Ranking com as pecas e icones do kit de interface: sliders com trilho e puxador, campo do apelido com foco, pontos em destaque e marca de recorde novo na derrota, abas e linha do jogador destacada no ranking, que fecha pelo **X** no canto; textos com acento e alvos de toque de pelo menos 48 px, inclusive em tela com entalhe.
 
 ### Added
 

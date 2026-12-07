@@ -19,6 +19,8 @@ class Duplo:
 	var roteiro: Array = []
 	# Indices de chamada que esperam `liberar(indice)`.
 	var adiar: Array[int] = []
+	# Resposta de `get_my_rank`; null = sem posicao (`data` nulo).
+	var meu: ChumGamesClient.Result = null
 
 	func get_leaderboard(modo: String, escopo: String, limite: int) -> ChumGamesClient.Result:
 		var indice := chamadas.size()
@@ -32,6 +34,8 @@ class Duplo:
 
 	func get_my_rank(_modo: String, _escopo: String) -> ChumGamesClient.Result:
 		meu_rank_chamadas += 1
+		if meu != null:
+			return meu
 		var r := ChumGamesClient.Result.new()
 		r.ok = true
 		r.data = null
@@ -118,6 +122,24 @@ func test_c1344_resposta_de_pedido_antigo_e_ignorada_apos_trocar_o_modo() -> voi
 	await wait_process_frames(2)
 	assert_eq(t.estado_atual(), E.VAZIO, "resposta tardia de A (lista de 3) nao altera o estado de B")
 	assert_eq(((t.resultado_lista().data as Dictionary)["items"] as Array).size(), 0, "a lista continua a de B (0 itens)")
+
+
+func test_ui_accept_na_pilula_do_modo_e_no_op_e_ui_right_troca_o_modo() -> void:
+	var duplo := _duplo([_lista(3)])
+	var t := _nova(duplo)
+	await _abrir(t)
+	var modo_inicial := t.modo_id()
+	var pedidos := duplo.chamadas.size()
+	t.focar(RankingTela.Item.PILULA)
+	assert_eq(t.foco_atual(), RankingTela.Item.PILULA, "a pilula do modo esta com o foco")
+	t.tratar_evento(_acao("ui_accept"))
+	await wait_process_frames(2)
+	assert_eq(t.modo_id(), modo_inicial, "ui_accept na pilula nao troca o modo")
+	assert_eq(duplo.chamadas.size(), pedidos, "ui_accept na pilula nao faz pedido novo")
+	t.tratar_evento(_acao("ui_right"))
+	await wait_process_frames(2)
+	assert_ne(t.modo_id(), modo_inicial, "ui_right com a pilula focada troca o modo")
+	assert_eq(duplo.chamadas.size(), pedidos + 1, "a troca de modo por ui_right refaz o pedido")
 
 
 func test_c1345_fechar_com_pedido_em_voo_sai_na_hora_e_a_resposta_tardia_nao_altera_nada() -> void:
@@ -277,7 +299,8 @@ func test_c1354_apelido_emite_pedido_pause_volta_e_voltar_sempre_habilitado() ->
 	var I := RankingTela.Item
 	var apelidos: Array[int] = [0]
 	var voltas: Array[int] = [0]
-	var t := _nova(_duplo([_lista(3)]))
+	# Offline: o rodape mostra o rotulo do apelido (com posicao do jogador o item fica desligado, T5.corr1).
+	var t := _nova(_duplo([_falha("OFFLINE")]))
 	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
 	t.voltar.connect(func() -> void: voltas[0] += 1)
 	await _abrir(t)
@@ -305,7 +328,8 @@ func test_c1354_apelido_emite_pedido_pause_volta_e_voltar_sempre_habilitado() ->
 		var saidas: Array[int] = [0]
 		u.voltar.connect(func() -> void: saidas[0] += 1)
 		assert_true(u.item_habilitado(I.VOLTAR), "Voltar habilitado no estado %d" % u.estado_atual())
-		assert_true(u.item_habilitado(I.APELIDO), "apelido habilitado no estado %d" % u.estado_atual())
+		# Lista com `get_my_rank` nulo = sem posicao: o rodape mostra a posicao e o apelido fica desligado.
+		assert_eq(u.item_habilitado(I.APELIDO), u.estado_atual() != E.LISTA, "apelido habilitado so sem posicao no rodape (estado %d)" % u.estado_atual())
 		_tocar(u, I.VOLTAR)
 		assert_eq(saidas[0], 1, "toque em Voltar sai no estado %d" % u.estado_atual())
 
@@ -500,3 +524,122 @@ func test_c1718_textos_com_acento_alvos_de_48_com_vao_8_e_8_linhas_na_safe_area(
 		assert_eq(u.linhas_inteiras_visiveis(), 8, "C1718: 8 linhas visiveis (%d)" % int(altura))
 		assert_lte(u.rect_area_lista().end.y, altura, "C1718: as 8 linhas dentro da safe area (%d)" % int(altura))
 		assert_lte(u.rect_area_lista().end.y, u.rect_rodape().position.y, "C1718: as linhas terminam acima do rodape (%d)" % int(altura))
+
+
+# ---- f752 T5.corr1: apelido desligado com a posicao no rodape, pilula so rotulo, rodape cabe em 344 ----
+
+func _meu_rank(rank: int) -> ChumGamesClient.Result:
+	var r := ChumGamesClient.Result.new()
+	r.ok = true
+	r.data = {"rank": rank, "score": 1240, "nickname": "Eu", "scope": "all", "periodKey": ""}
+	return r
+
+
+func _duplo_com_meu(meu: ChumGamesClient.Result) -> Duplo:
+	var d := _duplo([_lista(20)])
+	d.meu = meu
+	return d
+
+
+# Toque no rodape (8..352, 596..624) e `ui_accept`: nada de apelido; o foco de teclado nunca chega ao item.
+func _apelido_nao_responde(t: RankingTela, apelidos: Array[int]) -> void:
+	var rodape := t.rect_rodape()
+	for x: float in [rodape.position.x + 4.0, rodape.get_center().x, rodape.end.x - 4.0]:
+		var pos := Vector2(x, rodape.get_center().y)
+		t.tratar_evento(_toque(true, pos))
+		t.tratar_evento(_toque(false, pos))
+	t.focar(RankingTela.Item.APELIDO)
+	t.tratar_evento(_acao("ui_accept"))
+	for _i in RankingTela.ORDEM_FOCO.size() + 1:
+		t.tratar_evento(_acao("ui_down"))
+		assert_ne(t.foco_atual(), RankingTela.Item.APELIDO, "T5.corr1: o foco de teclado nao alcanca o apelido desligado")
+	assert_eq(apelidos[0], 0, "T5.corr1: toque/accept no rodape com a posicao nao emite apelido_pedido")
+
+
+func test_t5_corr1_fora_do_top_o_apelido_fica_desligado_e_o_toque_no_rodape_nao_emite() -> void:
+	var apelidos: Array[int] = [0]
+	var t := _nova(_duplo_com_meu(_meu_rank(137)))
+	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
+	await _abrir(t)
+	assert_eq(t.estado_atual(), E.LISTA, "T5.corr1: lista na tela")
+	assert_eq(t.texto_rodape(), "#137 Você 1.240", "T5.corr1: o rodape mostra a posicao fora do top")
+	assert_false(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: FORA_DO_TOP desliga o apelido")
+	_apelido_nao_responde(t, apelidos)
+
+
+func test_t5_corr1_sem_posicao_o_apelido_fica_desligado_e_o_toque_no_rodape_nao_emite() -> void:
+	var apelidos: Array[int] = [0]
+	var t := _nova(_duplo_com_meu(null))
+	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
+	await _abrir(t)
+	assert_eq(t.estado_atual(), E.LISTA, "T5.corr1: lista na tela")
+	assert_eq(t.texto_rodape(), "Sem posição ainda", "T5.corr1: o rodape avisa a falta de posicao")
+	assert_false(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: SEM_POSICAO desliga o apelido")
+	_apelido_nao_responde(t, apelidos)
+
+
+func test_t5_corr1_dentro_do_top_o_apelido_segue_habilitado_e_o_toque_emite() -> void:
+	var apelidos: Array[int] = [0]
+	var t := _nova(_duplo_com_meu(_meu_rank(5)))
+	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
+	await _abrir(t)
+	assert_eq(t.estado_atual(), E.LISTA, "T5.corr1: lista na tela")
+	assert_eq(t.texto_rodape(), "Definir apelido", "T5.corr1: dentro do top o rodape e o rotulo do apelido")
+	assert_true(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: dentro do top o apelido segue habilitado")
+	var pos := t.rect_rodape().get_center()
+	t.tratar_evento(_toque(true, pos))
+	t.tratar_evento(_toque(false, pos))
+	assert_eq(apelidos[0], 1, "T5.corr1: o toque no rodape emite apelido_pedido")
+
+
+func test_t5_corr1_aviso_5_8_continua_desligando_o_apelido() -> void:
+	var apelidos: Array[int] = [0]
+	var t := _nova(_duplo_com_meu(_meu_rank(5)))
+	t.configurar_ja_enviado(true)
+	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
+	await _abrir(t, "diario")
+	assert_true(t.aviso_5_8_visivel(), "T5.corr1: aviso 5.8 visivel")
+	assert_false(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: o aviso 5.8 desliga o apelido")
+	_apelido_nao_responde(t, apelidos)
+
+
+func test_t5_corr1_pilula_nao_e_alvo_de_toque_e_as_setas_continuam_trocando_o_modo() -> void:
+	var I := RankingTela.Item
+	var duplo := _duplo([_lista(3)])
+	var t := _nova(duplo)
+	await _abrir(t)
+	var alvos: Array[int] = [I.VOLTAR, I.SETA_ESQ, I.SETA_DIR]
+	for a: int in alvos:
+		for b: int in alvos:
+			if b > a:
+				assert_gte(_vao(t.rect_item(a), t.rect_item(b)), 8.0, "T5.corr1: vao >= 8 entre os alvos do topo %d e %d" % [a, b])
+	var meio := Vector2(180, 96)
+	assert_true(t.rect_item(I.PILULA).has_point(meio), "T5.corr1: (180, 96) e o meio da pilula")
+	t.tratar_evento(_toque(true, meio))
+	assert_eq(t.estado_item(I.PILULA), "normal", "T5.corr1: o toque na pilula nao a aperta")
+	t.tratar_evento(_toque(false, meio))
+	await wait_process_frames(2)
+	assert_eq(t.modo_id(), "classico", "T5.corr1: o toque no meio da pilula nao troca o modo")
+	assert_eq(duplo.chamadas.size(), 1, "T5.corr1: o toque na pilula nao refaz o pedido")
+	_tocar(t, I.SETA_DIR)
+	await wait_process_frames(2)
+	assert_eq(t.modo_id(), "puro", "T5.corr1: a seta direita segue trocando o modo")
+	_tocar(t, I.SETA_ESQ)
+	await wait_process_frames(2)
+	assert_eq(t.modo_id(), "classico", "T5.corr1: a seta esquerda segue trocando o modo")
+
+
+func test_t5_corr1_todo_candidato_do_rodape_cabe_em_344() -> void:
+	var t := _nova(_duplo([_lista(3)]))
+	t.definir_apelido("WWWWWWWWWWW")
+	var textos: Array[String] = [
+		"Próximo envio: 99 min",
+		"#999 Você",
+		"#99999 Você",
+		"#99999",
+		"Sem posição ainda",
+		t.texto_item(RankingTela.Item.APELIDO),
+		RankingTelaDados.rotulo_botao_apelido(""),
+	]
+	for texto: String in textos:
+		assert_true(t._cabe_no_rodape(texto), "T5.corr1: '%s' cabe em 344 px na fonte atual" % texto)

@@ -435,9 +435,9 @@ func _linhas_mensagem() -> Array[String]:
 		Estado.SUCESSO:
 			return ["Apelido salvo!", ""]
 		Estado.RECUSADO:
-			return ["Apelido nao permitido.", "Escolha outro."]
+			return ["Apelido não permitido.", "Escolha outro."]
 		Estado.INVALIDO:
-			return ["Apelido invalido.", "Use letras e numeros."]
+			return ["Apelido inválido.", "Use letras e números."]
 		Estado.SEM_CONEXAO:
 			return ["Sem conexão.","Conecte e salve de novo."]
 		Estado.ERRO_SERVIDOR:

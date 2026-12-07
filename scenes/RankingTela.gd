@@ -445,8 +445,9 @@ func texto_mensagem_2() -> String:
 	return _mensagem(2)
 
 
-# Item aceita acao: escopos fora do Diario e do Zen, lista so com a lista, `Tentar de novo` so em 5.3/5.4, apelido fora do
-# Diario ja enviado (o rodape mostra o proximo envio); o resto sempre.
+# Item aceita acao: escopos fora do Diario e do Zen, lista so com a lista, `Tentar de novo` so em 5.3/5.4, apelido so quando o
+# rodape mostra o rotulo dele (nem o proximo envio do Diario ja enviado, nem a posicao do jogador); o resto sempre. A pilula do
+# modo e so rotulo e foco de teclado (`ui_left`/`ui_right`): nao e alvo de toque.
 func item_habilitado(item: int) -> bool:
 	if ITENS_ESCOPO.has(item):
 		return not _escopo_travado()
@@ -455,7 +456,7 @@ func item_habilitado(item: int) -> bool:
 	if item == Item.TENTAR:
 		return _estado == RankingTelaDados.Estado.OFFLINE or _estado == RankingTelaDados.Estado.ERRO
 	if item == Item.APELIDO:
-		return not aviso_5_8_visivel()
+		return not aviso_5_8_visivel() and _candidatos_posicao().is_empty()
 	return true
 
 
@@ -874,7 +875,7 @@ func _acionar(item: int) -> void:
 	elif item == Item.TENTAR:
 		UiSfx.click()
 		_pedir()
-	elif item == Item.PILULA or item == Item.SETA_DIR:
+	elif item == Item.SETA_DIR:
 		_trocar_modo(1)
 	elif item == Item.SETA_ESQ:
 		_trocar_modo(-1)
@@ -887,7 +888,6 @@ func _item_em(pos: Vector2) -> int:
 		Item.SETA_ESQ,
 		Item.SETA_DIR,
 		Item.VOLTAR,
-		Item.PILULA,
 		Item.ESC_GERAL,
 		Item.ESC_SEMANA,
 		Item.ESC_HOJE,

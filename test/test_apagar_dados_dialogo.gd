@@ -95,7 +95,7 @@ func test_c1270_rotulos_e_retangulos_exatos_do_yaml_sem_mudar_entre_passos() -> 
 	assert_eq(d.texto_primario(), "Continuar", "C1270: passo 1 primario")
 	assert_eq(d.texto_cancelar(), "Cancelar", "C1270: passo 1 cancelar")
 	_para_o_passo_2(d)
-	assert_eq(d.texto_linha1(), "Isso nao tem volta.", "C1270: passo 2 linha 1")
+	assert_eq(d.texto_linha1(), "Isso não tem volta.", "C1270: passo 2 linha 1")
 	assert_eq(d.texto_linha2(), "Seu recorde local fica.", "C1270: passo 2 linha 2")
 	assert_eq(d.texto_primario(), "Apagar mesmo", "C1270: passo 2 primario")
 	assert_eq(_retangulos(d), esperados, "C1270: nenhum retangulo muda no passo 2")

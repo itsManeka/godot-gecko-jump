@@ -129,7 +129,7 @@ func test_c1733_roteiros_novos_abrem_com_o_seam_esperam_o_estado_e_clicam_os_alv
 	var centros := _centros()
 	_confere_cliques("apelido", ["pausa_opcoes", "privacidade", "definir_apelido", "apelido_salvar", "apelido_ok"], centros)
 	_confere_cliques("apagar-dados", ["pausa_opcoes", "privacidade", "apagar_meus_dados", "apagar_primario", "apagar_primario", "apagar_primario"], centros)
-	_confere_cliques("ranking-foco", ["menu_ranking"], centros)
+	_confere_cliques("ranking-foco", ["menu_ranking", "apelido_salvar", "apelido_ok"], centros)
 	var passos_foco := _passos("ranking-foco")
 	assert_true((passos_foco[passos_foco.size() - 1] as Dictionary).has("shots"), "C1733: ranking-foco termina com a rajada do Ranking")
 	# Nenhum roteiro anterior passa a usar o parametro do seam

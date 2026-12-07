@@ -92,7 +92,7 @@ func test_c1312_alternar_teclado_preserva_texto_foco_mensagem_e_salvar() -> void
 		assert_eq(d.rect_painel(), PAINEL, "C1312: layout compacto (volta %d)" % volta)
 		assert_eq(d.campo().text, "Palavrao", "C1312: texto preservado aberto (volta %d)" % volta)
 		assert_eq(d.estado_atual(), ApelidoDialogo.Estado.RECUSADO, "C1312: Recusado preservado (volta %d)" % volta)
-		assert_eq(d.mensagem_linha1(), "Apelido nao permitido.", "C1312: mensagem preservada (volta %d)" % volta)
+		assert_eq(d.mensagem_linha1(), "Apelido não permitido.", "C1312: mensagem preservada (volta %d)" % volta)
 		assert_eq(d.foco_atual(), ApelidoDialogo.Item.CAMPO, "C1312: foco preservado aberto (volta %d)" % volta)
 		assert_false(d.item_habilitado(ApelidoDialogo.Item.SALVAR), "C1312: Salvar disabled aberto (volta %d)" % volta)
 		teclado.aberto = false

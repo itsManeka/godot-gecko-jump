@@ -71,12 +71,12 @@ use **Opções > Ver tutorial**.
 No menu inicial, o botão **Modo: <nome>** (logo acima do **Jogar**) abre a tela de modos. Cada modo tem uma ilustração
 própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
 
-O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as pílulas
-**Geral**, **Hoje** e **Semana** trocam o período (o Desafio diário mostra só **Hoje**; o Zen não tem ranking). A lista
-mostra o top 20 com a sua linha marcada como **Voce** e, se você estiver fora do top, a sua posição no rodapé. Sem rede, a
-tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, mostra a hora do próximo envio. O botão de apelido
-na tela troca o nome que aparece no ranking. Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; **Voltar**,
-`Esc` ou `P` fecham a tela.
+O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as abas
+**Geral**, **Semana** e **Hoje** trocam o período (o Desafio diário mostra só **Hoje**; o Zen não tem ranking). A lista
+mostra o top 20 com a sua linha destacada como **Você** e, se você estiver fora do top, a sua posição no rodapé. Sem rede, a
+tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, o rodapé mostra quanto falta para o próximo envio. Quando
+o rodapé mostra o apelido, tocá-lo troca o nome que aparece no ranking (o apelido também se troca em **Opções > Privacidade**).
+Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; o **X** no canto, `Esc` ou `P` fecham a tela.
 
 ## ⚡ Modos e Power-ups
 
@@ -202,8 +202,9 @@ com ele invalido, o ranking fica desligado e o jogo funciona normalmente. Testes
 ranking sozinhos. As regras e armadilhas do ranking estao em [`architecture/ranking-online.md`](architecture/ranking-online.md).
 
 Os roteiros `ranking`, `privacidade`, `derrota-ranking` e `derrota-ver-ranking` (em `test/smoke/`) provam que a tela de
-ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Como o smoke roda
-com o ranking desligado, ele **nao** exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
+ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Os roteiros
+`apelido`, `apagar-dados` e `ranking-foco` ligam o ranking so em build debug com `?ranking=falso` (nativo: `-- --ranking=falso`),
+que troca o backend por um falso em memoria, sem rede; em release o parametro e ignorado. Nenhum smoke exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
 desenvolvimento, fora de automacao: com `ranking_local.cfg` em `dev`, jogue no Godot (janela) e no export web servido por
 `localhost` (outro navegador ou perfil = outra conta anonima), bata recordes nos modos Classico e Puro e confira a tela de
 ranking, o apelido, a fila offline (cortar a rede, perder uma partida, religar), o Diario ja enviado e, na Privacidade,
@@ -412,11 +413,12 @@ active, the HUD shows the icon and a bar with the time left:
 **Puro**, **Zen** and **Desafio diario** have no power-ups.
 
 The **Ranking** button (below **Opcoes** on the start menu) opens the ranking screen: the arrows change the mode and the
-**Geral**, **Hoje** and **Semana** pills change the period (Desafio diario shows only **Hoje**; Zen has no ranking). The
-list shows the top 20 with your row marked as **Voce** and, if you are outside the top, your position in the footer. With
-no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario it shows the time of
-the next submission. The nickname button on the screen changes the name shown in the ranking. With the keyboard, `↓` from
-**Opcoes** leads to **Ranking**; **Voltar**, `Esc` or `P` close the screen.
+**Geral**, **Semana** and **Hoje** tabs change the period (Desafio diario shows only **Hoje**; Zen has no ranking). The
+list shows the top 20 with your row highlighted as **Você** and, if you are outside the top, your position in the footer. With
+no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario the footer shows how
+long until the next submission. When the footer shows your nickname, tapping it changes the name shown in the ranking (the
+nickname can also be changed in **Opcoes > Privacidade**). With the keyboard, `↓` from **Opcoes** leads to **Ranking**; the
+**X** in the corner, `Esc` or `P` close the screen.
 
 ### 🚀 How to Play
 
@@ -506,7 +508,9 @@ and the file carries the Firebase web key). Copy `ranking_local.cfg.example` to 
 
 The `ranking`, `privacidade`, `derrota-ranking` and `derrota-ver-ranking` smoke scripts (in `test/smoke/`) prove that the
 ranking screen, the Privacy subscreen and the defeat overlay open and do not freeze with the ranking unavailable. Since the
-smoke runs with the ranking off, it does **not** exercise the network or CORS. To check the real ranking, run against the
+smoke runs with the ranking off, it does **not** exercise the network or CORS. The `apelido`, `apagar-dados` and
+`ranking-foco` scripts turn the ranking on only in a debug build with `?ranking=falso` (native: `-- --ranking=falso`), which
+swaps the backend for an in-memory fake, with no network; release builds ignore the parameter. To check the real ranking, run against the
 development backend, outside automation: with `ranking_local.cfg` on `dev`, play in Godot (window) and in the web export
 served on `localhost` (another browser or profile = another anonymous account), set records in Classico and Puro and check
 the ranking screen, the nickname, the offline queue (cut the network, lose a match, reconnect), Desafio diario already

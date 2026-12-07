@@ -187,7 +187,7 @@ func test_c1361_sem_posicao_nao_tem_linha_em_foco_nem_aviso() -> void:
 	assert_eq(t.linhas_em_foco(), 0, "sem posicao: nenhuma linha em foco")
 	assert_eq(t.rect_area_lista().size.y, 384.0, "sem posicao a lista mantem as 8 linhas")
 	assert_eq(t.texto_rodape(), "Sem posição ainda", "sem posicao o rodape avisa")
-	assert_true(t.item_habilitado(I.APELIDO), "o alvo de apelido segue ativo fora do Diario enviado")
+	assert_false(t.item_habilitado(I.APELIDO), "sem posicao o rodape mostra o aviso: o alvo de apelido fica desligado (T5.corr1)")
 	for i in t.total_linhas():
 		assert_eq(t.estado_linha(i), "normal", "linha %d em estado normal" % i)
 
@@ -246,7 +246,7 @@ func test_c1363_arrasto_vertical_com_limiar_sem_inercia_e_foco_passa_no_limite()
 	assert_eq(t.foco_atual(), I.LISTA, "o foco fica na lista enquanto rola")
 	t.definir_deslocamento(9999.0)
 	t.tratar_evento(_acao("ui_down"))
-	assert_eq(t.foco_atual(), I.APELIDO, "no fim da lista ui_down passa o foco ao botao de apelido")
+	assert_eq(t.foco_atual(), I.VOLTAR, "no fim da lista ui_down pula o apelido desligado (posicao no rodape) e volta ao Voltar")
 	t.focar(I.LISTA)
 	t.definir_deslocamento(0.0)
 	t.tratar_evento(_acao("ui_up"))

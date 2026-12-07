@@ -260,7 +260,7 @@ func fechar(imediato: bool = false) -> void:
 func _textos(estado: int) -> Array[String]:
 	match estado:
 		Estado.CONFIRMACAO:
-			return ["Isso nao tem volta.", LINHA_RECORDE, "Apagar mesmo"]
+			return ["Isso não tem volta.", LINHA_RECORDE, "Apagar mesmo"]
 		Estado.APAGANDO:
 			return ["Apagando...", "Aguarde.", "Apagar mesmo"]
 		Estado.SUCESSO:

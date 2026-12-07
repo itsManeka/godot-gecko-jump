@@ -65,6 +65,15 @@ const BOTAO_PASSO: float = 60.0
 const CTA_ALTURA: float = 72.0
 const CTA_VAO_EXTRA: float = 8.0
 const PLACA_BASE: float = 24.0
+# Altura da placa: o yaml desenha 542 SEM o item Toque; a placa real tem o Toque (decisao P2 A da f752, +60) e mede 602 com os 3
+# sliders (modo A). Quando a safe area util e menor que a placa (aparelho com entalhe), `aplicar_layout` compacta os passos ate o
+# minimo de alvo 48 + vao 8 (medidas `*_COMPACTO`): 534 no modo A, 478 no modo B; sem entalhe a geometria acima nao muda.
+const SLIDER_PASSO_COMPACTO: float = 56.0
+# Passo compacto 56 + vao 14 = 70 = fim da area de toque do ultimo slider (14 + 48 = 62) + 8 ate o 1o botao
+const SLIDER_VAO_FIM_COMPACTO: float = 14.0
+const BOTAO_ALTURA_COMPACTO: float = 48.0
+const BOTAO_PASSO_COMPACTO: float = 56.0
+const CTA_VAO_EXTRA_COMPACTO: float = 0.0
 # Cursor = icone `puxador` 24x32 do kit, no repouso e arrastando (o `aperta` do movimento e a T6b)
 const CURSOR_NORMAL: Vector2 = Vector2(24.0, 32.0)
 const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
@@ -227,9 +236,13 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var altura := _calcular(0.0)
-	var y0 := s_top + (util - altura) / 2.0
-	_calcular(y0)
+	var altura := _calcular(0.0, false)
+	var compacto := altura > util
+	if compacto:
+		altura = _calcular(0.0, true)
+	# Nunca acima do topo da safe area (se nem compactada cabe, a placa comeca no topo e perde a base)
+	var y0 := maxf(s_top, s_top + (util - altura) / 2.0)
+	_calcular(y0, compacto)
 	_bloco = Rect2(PLACA_X, y0, PLACA_LARGURA, altura)
 	if _fundo == null:
 		return
@@ -278,8 +291,12 @@ static func _alinhar_no_retangulo(rotulo: Label, caixa: Rect2) -> void:
 
 
 # Preenche `_rects`/`_topos` da lista visivel com a placa comecando em `topo` e devolve a altura da placa (yaml: 542 sem o
-# Toque e sem o item escondido; cada slider visivel soma 76, o Toque 60).
-func _calcular(topo: float) -> float:
+# Toque e sem o item escondido; cada slider visivel soma 76, o Toque 60). `compacto` usa os passos minimos (alvo 48 + vao 8).
+func _calcular(topo: float, compacto: bool) -> float:
+	var passo_slider := SLIDER_PASSO_COMPACTO if compacto else SLIDER_PASSO
+	var vao_fim := SLIDER_VAO_FIM_COMPACTO if compacto else SLIDER_VAO_FIM
+	var botao_altura := BOTAO_ALTURA_COMPACTO if compacto else BOTAO_ALTURA
+	var cta_vao := CTA_VAO_EXTRA_COMPACTO if compacto else CTA_VAO_EXTRA
 	var y := topo + SLIDER_INICIO
 	var ultimo_slider := false
 	for i in TIPOS.size():
@@ -291,19 +308,19 @@ func _calcular(topo: float) -> float:
 		if TIPOS[i] == Tipo.SLIDER:
 			_topos[i] = y
 			_rects[i] = Rect2(AREA_X, y + AREA_DY, AREA_LARGURA, AREA_ALTURA)
-			y += SLIDER_PASSO
+			y += passo_slider
 			ultimo_slider = true
 			continue
 		if ultimo_slider:
-			y += SLIDER_VAO_FIM
+			y += vao_fim
 			ultimo_slider = false
 		if i == Item.VOLTAR:
-			y += CTA_VAO_EXTRA
+			y += cta_vao
 			_rects[i] = Rect2(BOTAO_X, y, BOTAO_LARGURA, CTA_ALTURA)
 			y += CTA_ALTURA
 		else:
-			_rects[i] = Rect2(BOTAO_X, y, BOTAO_LARGURA, BOTAO_ALTURA)
-			y += BOTAO_PASSO
+			_rects[i] = Rect2(BOTAO_X, y, BOTAO_LARGURA, botao_altura)
+			y += BOTAO_PASSO if not compacto else BOTAO_PASSO_COMPACTO
 	return y + PLACA_BASE - topo
 
 
