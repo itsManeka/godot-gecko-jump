@@ -1527,6 +1527,8 @@ func _abrir_derrota_overlay() -> void:
 	derrota_overlay.definir_permite_jogar_de_novo(regra.permite_reiniciar_pela_pausa())
 	derrota_overlay.definir_pontos(str(maxi(points, 0)))
 	_atualizar_resumo_do_overlay()
+	# f752 T4: os 2 icones `recorde` da placa seguem o mesmo predicado do efeito (`_recorde_novo_pendente`, consumido abaixo)
+	derrota_overlay.definir_recorde_novo(_recorde_novo_pendente)
 	derrota_overlay.abrir()
 	# f748 T10 corr1 (D2-A): o `recorde` sai com a placa aberta (sobre os pontos), nao na queda; consome o campo
 	if _recorde_novo_pendente:

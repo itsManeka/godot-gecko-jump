@@ -1,6 +1,6 @@
 extends GutTest
 
-# Overlay de derrota (DerrotaOverlay): retangulos do handoff 7.3 (valores literais da tabela, nao da formula do codigo),
+# Overlay de derrota (DerrotaOverlay): retangulos de `derrota.yaml` (f752 T4; valores literais, nao da formula do codigo),
 # foco e ordem, Diario sem `Jogar de novo`, toque (soltar dentro aciona, fundo consumido) e a acao `pause` = Menu.
 const ALTA := Vector2(360.0, 800.0)
 const PEQUENA := Vector2(360.0, 640.0)
@@ -55,49 +55,113 @@ func _tocar(o: DerrotaOverlay, r: Rect2) -> void:
 	o.tratar_evento(_toque(c, false))
 
 
-func test_c1397_altura_398_com_tres_botoes_e_314_no_diario() -> void:
+func test_c1701_placa_336x456_titulo_rotulo_e_numero_batem_com_o_yaml() -> void:
 	var o := _novo(PEQUENA)
-	assert_true(o.rect_painel() == Rect2(8, 105, 344, 430), "360x640 completo: painel (8,105,344,430), veio %s" % o.rect_painel())
-	assert_true(o.rect_conteudo() == Rect2(32, 121, 296, 398), "conteudo completo (32,121,296,398), veio %s" % o.rect_conteudo())
-	var diario := _novo(PEQUENA, false)
-	assert_true(diario.rect_painel() == Rect2(8, 147, 344, 346), "360x640 Diario: painel (8,147,344,346), veio %s" % diario.rect_painel())
-	assert_true(diario.rect_conteudo() == Rect2(32, 163, 296, 314), "conteudo Diario (32,163,296,314), veio %s" % diario.rect_conteudo())
+	assert_true(o.rect_painel() == Rect2(12, 92, 336, 456), "360x640: placa (12,92,336,456), veio %s" % o.rect_painel())
+	assert_true(o.rect_titulo() == Rect2(8, 108, 344, 48), "titulo (8,108,344,48), veio %s" % o.rect_titulo())
+	assert_true(o.rect_rotulo_pontos() == Rect2(8, 164, 344, 24), "rotulo Pontos y=164 h=24, veio %s" % o.rect_rotulo_pontos())
+	assert_true(o.rect_pontos() == Rect2(8, 188, 344, 64), "numero (8,188,344,64), veio %s" % o.rect_pontos())
 	var alta := _novo(ALTA)
-	assert_eq(alta.rect_conteudo().position.y, 201.0, "360x800 completo: y0 = 201")
-	assert_eq(alta.rect_conteudo().size.x, 296.0, "conteudo de 296 px")
-	assert_eq(alta.rect_conteudo().position.x, 32.0, "x = origem_x(296) = 32")
-	var alta_diario := _novo(ALTA, false)
-	assert_eq(alta_diario.rect_conteudo().position.y, 243.0, "360x800 Diario: y0 = 243")
+	assert_true(alta.rect_painel() == Rect2(12, 172, 336, 456), "360x800: placa (12,172,336,456), veio %s" % alta.rect_painel())
+	assert_eq(alta.rect_titulo().position.y, 188.0, "360x800: titulo em y=188")
+	assert_eq(alta.rect_rotulo_pontos().position.y, 244.0, "360x800: rotulo Pontos em y=244")
 
 
-func test_c1397_retangulos_dos_elementos_batem_com_a_tabela() -> void:
+func test_c1702_rect_pontos_e_o_numero_e_o_centro_acompanha_a_safe_area() -> void:
 	var o := _novo(PEQUENA)
-	assert_true(o.rect_titulo() == Rect2(32, 121, 296, 60), "titulo (32,121,296,60), veio %s" % o.rect_titulo())
-	assert_true(o.rect_pontos() == Rect2(32, 193, 296, 34), "pontos (32,193,296,34), veio %s" % o.rect_pontos())
-	assert_true(o.rect_resumo() == Rect2(32, 239, 296, 68), "resumo (32,239,296,68), veio %s" % o.rect_resumo())
-	assert_true(o.rect_jogar_de_novo() == Rect2(32, 319, 296, 72), "Jogar de novo (32,319,296,72), veio %s" % o.rect_jogar_de_novo())
-	assert_true(o.rect_ver_ranking() == Rect2(32, 403, 296, 52), "Ver ranking (32,403,296,52), veio %s" % o.rect_ver_ranking())
-	assert_true(o.rect_menu() == Rect2(32, 467, 296, 52), "Menu (32,467,296,52), veio %s" % o.rect_menu())
-	var d := _novo(PEQUENA, false)
-	assert_true(d.rect_titulo() == Rect2(32, 163, 296, 60), "Diario titulo (32,163,296,60), veio %s" % d.rect_titulo())
-	assert_true(d.rect_pontos() == Rect2(32, 235, 296, 34), "Diario pontos (32,235,296,34), veio %s" % d.rect_pontos())
-	assert_true(d.rect_resumo() == Rect2(32, 281, 296, 68), "Diario resumo (32,281,296,68), veio %s" % d.rect_resumo())
-	assert_true(d.rect_jogar_de_novo() == Rect2(), "Diario: Jogar de novo oculto, retangulo vazio")
-	assert_true(d.rect_ver_ranking() == Rect2(32, 361, 296, 52), "Diario Ver ranking (32,361,296,52), veio %s" % d.rect_ver_ranking())
-	assert_true(d.rect_menu() == Rect2(32, 425, 296, 52), "Diario Menu (32,425,296,52), veio %s" % d.rect_menu())
+	assert_true(o.rect_pontos() == Rect2(8, 188, 344, 64), "rect_pontos = retangulo do numero, veio %s" % o.rect_pontos())
+	assert_eq(o.rect_pontos().get_center(), Vector2(180, 220), "360x640: centro (180,220)")
+	assert_eq(_novo(ALTA).rect_pontos().get_center(), Vector2(180, 300), "360x800: centro (180,300)")
+	# safe area com posicao != (0,0): o centro segue o numero na tela (CanvasLayer), nao o da viewport
+	var com_safe := _novo(PEQUENA, true, Rect2(20, 60, 340, 540))
+	assert_eq(com_safe.rect_pontos().get_center(), Vector2(190, 230), "safe (20,60,340,540): centro (190,230)")
+	var numero: Label = com_safe._numero
+	var centro_no := Rect2(numero.position, numero.size).get_center()
+	assert_almost_eq(centro_no.x, com_safe.rect_pontos().get_center().x, 1.0, "o no do numero esta no x de rect_pontos")
+	assert_almost_eq(centro_no.y, com_safe.rect_pontos().get_center().y, 1.0, "o no do numero esta no y de rect_pontos")
 
 
-func test_c1398_linhas_de_34_px_e_folga_de_12_px_entre_blocos() -> void:
+func test_c1703_recorde_novo_mostra_2_icones_56x56_centrados_no_numero() -> void:
 	var o := _novo(PEQUENA)
-	assert_eq(o.rect_resumo_linha(0).size.y, 34.0, "linha 1 do resumo = 34 px")
-	assert_eq(o.rect_resumo_linha(1).size.y, 34.0, "linha 2 do resumo = 34 px")
-	assert_eq(o.rect_resumo_linha(1).position.y - o.rect_resumo_linha(0).position.y, 34.0, "linhas empilhadas")
-	var blocos: Array[Rect2] = [
-		o.rect_titulo(), o.rect_pontos(), o.rect_resumo(), o.rect_jogar_de_novo(), o.rect_ver_ranking(), o.rect_menu()
+	o.definir_recorde_novo(true)
+	assert_true(o.icones_recorde_visiveis(), "recorde novo: os 2 icones visiveis")
+	assert_true(o.rect_icone_recorde(0) == Rect2(48, 192, 56, 56), "icone esquerdo (48,192,56,56), veio %s" % o.rect_icone_recorde(0))
+	assert_true(o.rect_icone_recorde(1) == Rect2(256, 192, 56, 56), "icone direito (256,192,56,56), veio %s" % o.rect_icone_recorde(1))
+	for i in 2:
+		assert_eq(o.rect_icone_recorde(i).get_center().y, o.rect_pontos().get_center().y, "icone %d centrado na vertical no numero" % i)
+		assert_true(o.rect_pontos() == Rect2(8, 188, 344, 64), "icone %d nao entra no rect_pontos (continua o retangulo do numero)" % i)
+		assert_not_null((o._icones_recorde[i] as TextureRect).texture, "icone %d com o quadro 2 do kit" % i)
+
+
+func test_c1704_sem_recorde_novo_os_icones_somem_e_nada_se_move() -> void:
+	var o := _novo(PEQUENA)
+	assert_false(o._icones_recorde[0].visible or o._icones_recorde[1].visible, "sem recorde novo: icones ocultos")
+	var antes: Array[Rect2] = [
+		o.rect_painel(), o.rect_titulo(), o.rect_rotulo_pontos(), o.rect_pontos(), o.rect_resumo(),
+		o.rect_jogar_de_novo(), o.rect_ver_ranking(), o.rect_menu()
 	]
-	for i in range(1, blocos.size()):
-		var folga: float = (blocos[i] as Rect2).position.y - (blocos[i - 1] as Rect2).end.y
-		assert_eq(folga, 12.0, "folga entre o bloco %d e o anterior = 12 px (y = altura + 12)" % i)
+	o.definir_recorde_novo(true)
+	o.definir_recorde_novo(false)
+	assert_false(o.icones_recorde_visiveis(), "voltar a falso oculta os icones")
+	var depois: Array[Rect2] = [
+		o.rect_painel(), o.rect_titulo(), o.rect_rotulo_pontos(), o.rect_pontos(), o.rect_resumo(),
+		o.rect_jogar_de_novo(), o.rect_ver_ranking(), o.rect_menu()
+	]
+	for i in antes.size():
+		assert_true(antes[i] == depois[i], "retangulo %d igual com e sem recorde" % i)
+
+
+func test_c1705_pontos_e_numero_ficam_em_nos_separados() -> void:
+	var o := _novo(PEQUENA)
+	o.definir_pontos("1.240")
+	assert_eq(o._pontos.text, "Pontos", "o rotulo mostra so \"Pontos\"")
+	assert_eq(o._numero.text, "1.240", "o numero mostra so \"1.240\"")
+	for filho in o.get_children():
+		if filho is Label:
+			assert_false((filho as Label).text.contains("Pontos: "), "nenhum no contem \"Pontos: \", veio \"%s\"" % (filho as Label).text)
+
+
+func test_c1706_botoes_e_resumo_batem_com_o_yaml() -> void:
+	var o := _novo(PEQUENA)
+	assert_true(o.rect_jogar_de_novo() == Rect2(24, 328, 312, 72), "Jogar de novo cta (24,328,312,72), veio %s" % o.rect_jogar_de_novo())
+	assert_true(o.rect_ver_ranking() == Rect2(24, 416, 312, 52), "Ver ranking (24,416,312,52), veio %s" % o.rect_ver_ranking())
+	assert_true(o.rect_menu() == Rect2(24, 476, 312, 52), "Menu (24,476,312,52), veio %s" % o.rect_menu())
+	assert_eq(o.rect_resumo_linha(0).position.y, 258.0, "resumo linha 1 em y=258")
+	assert_eq(o.rect_resumo_linha(1).position.y, 286.0, "resumo linha 2 em y=286")
+	assert_eq(o._linhas[0].label_settings.font_size, UiHelpers.kit().tamanho_fonte("placa"), "linha 1 no estilo placa")
+	assert_eq(o._linhas[1].label_settings.font_size, UiHelpers.kit().tamanho_fonte("placa_sec"), "linha 2 no estilo placa_sec")
+	assert_null(o._icones[DerrotaOverlay.Botao.JOGAR_DE_NOVO], "o CTA nao leva icone")
+	assert_not_null(o._icones[DerrotaOverlay.Botao.VER_RANKING].texture, "Ver ranking com o icone trofeu")
+	assert_not_null(o._icones[DerrotaOverlay.Botao.MENU].texture, "Menu com o icone casa")
+	assert_eq(o._icones[DerrotaOverlay.Botao.VER_RANKING].texture, UiHelpers.kit().icone_texturas("trofeu")[0], "a textura e a do trofeu")
+	assert_eq(o._icones[DerrotaOverlay.Botao.MENU].texture, UiHelpers.kit().icone_texturas("casa")[0], "a textura e a da casa")
+	var alta := _novo(ALTA)
+	assert_true(alta.rect_jogar_de_novo() == Rect2(24, 408, 312, 72), "360x800: Jogar de novo em y=408, veio %s" % alta.rect_jogar_de_novo())
+
+
+func test_c1707_diario_2_botoes_bloco_recentrado_dentro_da_safe_area() -> void:
+	for tamanho: Vector2 in [PEQUENA, ALTA]:
+		for safe: Rect2 in [Rect2(Vector2.ZERO, tamanho), Rect2(20, 60, 340, tamanho.y - 100)]:
+			var d := _novo(tamanho, false, safe)
+			assert_true(d.rect_jogar_de_novo() == Rect2(), "Diario %s: Jogar de novo oculto" % tamanho)
+			assert_true(d.rect_ver_ranking().size.y > 0.0 and d.rect_menu().size.y > 0.0, "Diario %s: 2 botoes" % tamanho)
+			assert_eq(d.rect_painel().size, Vector2(336, 368), "Diario %s: placa 336x368" % tamanho)
+			assert_true(safe.encloses(d.rect_painel()), "Diario %s com safe %s: placa dentro da safe area, veio %s" % [tamanho, safe, d.rect_painel()])
+			assert_eq(d.rect_painel().get_center().y, safe.get_center().y, "Diario %s: bloco centrado na vertical da safe" % tamanho)
+			assert_eq(d.rect_menu().position.y - d.rect_ver_ranking().end.y, 8.0, "Diario: vao de 8 entre os 2 botoes")
+			assert_eq(d.rect_painel().end.y - d.rect_menu().end.y, 20.0, "Diario: margem de base de 20")
+			var completo := _novo(tamanho, true, safe)
+			assert_true(safe.encloses(completo.rect_painel()), "completo %s com safe %s: placa dentro da safe area" % [tamanho, safe])
+
+
+func test_c1398_vaos_16_apos_o_cta_8_entre_botoes_e_14_apos_o_resumo() -> void:
+	var o := _novo(PEQUENA)
+	assert_eq(o.rect_resumo_linha(0).size.y, 28.0, "linha 1 do resumo = 28 px")
+	assert_eq(o.rect_resumo_linha(1).size.y, 28.0, "linha 2 do resumo = 28 px")
+	assert_eq(o.rect_resumo_linha(1).position.y - o.rect_resumo_linha(0).position.y, 28.0, "linhas empilhadas")
+	assert_eq(o.rect_jogar_de_novo().position.y - o.rect_resumo().end.y, 14.0, "vao resumo -> CTA = 14 px")
+	assert_eq(o.rect_ver_ranking().position.y - o.rect_jogar_de_novo().end.y, 16.0, "vao CTA -> Ver ranking = 16 px")
+	assert_eq(o.rect_menu().position.y - o.rect_ver_ranking().end.y, 8.0, "vao entre os botoes comuns = 8 px")
 	assert_eq(o.rect_resumo_linha(1).end.y, o.rect_resumo().end.y, "as 2 linhas fecham o resumo")
 
 
@@ -206,8 +270,8 @@ func test_c1399_toque_no_fundo_fora_do_painel_nao_emite_e_e_consumido() -> void:
 
 func test_c1399_botao_oculto_no_diario_nao_recebe_foco_nem_toque() -> void:
 	var o := _novo(PEQUENA, false)
-	# Onde ficaria o CTA no layout completo (319..391): no Diario esse ponto cai no resumo/Ver ranking, nunca em Jogar de novo
-	_tocar(o, Rect2(32, 319, 296, 72))
+	# Onde ficaria o CTA no layout completo (328..400): no Diario esse ponto cai no resumo/Ver ranking, nunca em Jogar de novo
+	_tocar(o, Rect2(24, 328, 312, 72))
 	assert_eq(_jogou, 0, "toque onde o CTA estaria nao aciona jogar_de_novo")
 	for i in 4:
 		o.tratar_evento(_acao("ui_down"))

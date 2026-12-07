@@ -232,11 +232,11 @@ func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 func test_c516_rotulo_do_toque_de_cada_nome_cabe_no_botao_e_na_tela() -> void:
 	var opcoes: OptionsScreen = add_child_autofree(OptionsScreen.new())
 	opcoes.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
-	assert_eq(opcoes.rect_toque().size.x, 224.0, "botao Toque tem 224 px de largura")
+	assert_eq(opcoes.rect_toque().size.x, 288.0, "botao Toque tem 288 px de largura")
 	assert_gt(TouchMode.NOMES.size(), 0, "ha pelo menos um nome de modo de toque")
 	for nome in TouchMode.NOMES:
 		var largura := UiHelpers.FONTE.get_string_size("> Toque: %s" % nome, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
-		assert_lte(largura, opcoes.rect_toque().size.x, "'> Toque: %s' cabe nos 224 px do botao" % nome)
+		assert_lte(largura, opcoes.rect_toque().size.x, "'> Toque: %s' cabe nos 288 px do botao" % nome)
 		assert_lte(largura, LARGURA_TELA, "'> Toque: %s' cabe nos 360 px da tela" % nome)
 
 
@@ -253,10 +253,10 @@ func test_c1517_rotulos_medidos_de_botao_cabem_em_224_px() -> void:
 		["> Reiniciar", pausa.rect_reiniciar(), UiHelpers.TAMANHO_TEXTO, 248.0],
 		["> Continuar", pausa.rect_continuar(), PauseOverlay.TAMANHO_CONTINUAR, 248.0],
 		["> Sair", pausa.rect_sair(), UiHelpers.TAMANHO_TEXTO, 248.0],
-		["> Ver tutorial", opcoes.rect_ver_tutorial(), UiHelpers.TAMANHO_TEXTO, 224.0]
+		["> Ver tutorial", opcoes.rect_ver_tutorial(), UiHelpers.TAMANHO_TEXTO, 288.0]
 	]
 	for nome in TouchMode.NOMES:
-		casos.append(["> Toque: %s" % nome, opcoes.rect_toque(), UiHelpers.TAMANHO_TEXTO, 224.0])
+		casos.append(["> Toque: %s" % nome, opcoes.rect_toque(), UiHelpers.TAMANHO_TEXTO, 288.0])
 	for caso in casos:
 		var largura := UiHelpers.FONTE.get_string_size(caso[0], HORIZONTAL_ALIGNMENT_LEFT, -1, caso[2]).x
 		assert_eq((caso[1] as Rect2).size.x, caso[3], "'%s': o botao tem %s px" % [caso[0], str(caso[3])])
@@ -291,7 +291,7 @@ func test_c474_bloco_das_opcoes_cabe_na_safe_area_com_e_sem_sensibilidade() -> v
 			var tamanho: Vector2 = caso[0]
 			var safe: Rect2 = caso[1]
 			o.aplicar_layout(tamanho, safe)
-			var altura := 602.0 if modo == TouchMode.Modo.A else 512.0
+			var altura := 602.0 if modo == TouchMode.Modo.A else 526.0
 			assert_almost_eq(o.rect_bloco().size.y, altura, 0.0001, "%s modo %d: bloco de %s px" % [str(tamanho), modo, str(altura)])
 			assert_true(safe.encloses(o.rect_bloco()), "%s modo %d: bloco inteiro dentro da safe area" % [str(tamanho), modo])
 			var rets: Array[Rect2] = [

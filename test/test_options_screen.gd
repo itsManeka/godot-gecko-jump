@@ -70,100 +70,185 @@ func _mudo(bus: String) -> bool:
 	return AudioServer.is_bus_mute(AudioServer.get_bus_index(bus))
 
 
-func test_c199_retangulos_batem_com_a_tabela_do_handoff_10_2_com_ver_tutorial() -> void:
-	var o := _nova()
-	assert_true(o.rect_music() == Rect2(16, 174, 328, 48), "360x640: Music x[16,344] y[174,222]")
-	assert_true(o.rect_sfx() == Rect2(16, 264, 328, 48), "360x640: SFX x[16,344] y[264,312]")
-	assert_true(o.rect_toque() == Rect2(68, 328, 224, 56), "360x640: Toque x[68,292] y[328,384]")
-	assert_true(o.rect_ver_tutorial() == Rect2(68, 392, 224, 56), "360x640: Ver tutorial x[68,292] y[392,448]")
-	assert_true(o.rect_privacidade() == Rect2(68, 456, 224, 56), "360x640: Privacidade x[68,292] y[456,512]")
-	assert_true(o.rect_voltar() == Rect2(68, 520, 224, 56), "360x640: Voltar x[68,292] y[520,576]")
+# Medidas do `opcoes.yaml` (placa y 50 em 360x640, ancora meio): todo y abaixo e relativo ao topo da placa (a placa muda de
+# altura com o Toque e a Sensibilidade e e centrada na safe area). Slot do Toque (botao 52 + vao 8) = 60, fora do yaml (P2 A).
+const SLOT_TOQUE := 60.0
+const YAML_PLACA_Y := 50.0
+const SLIDERS_PLACA_Y: Array[float] = [170.0 - YAML_PLACA_Y, 246.0 - YAML_PLACA_Y, 322.0 - YAML_PLACA_Y]
+const SLIDERS_ROTULO_Y: Array[float] = [138.0 - YAML_PLACA_Y, 214.0 - YAML_PLACA_Y, 290.0 - YAML_PLACA_Y]
 
 
-func test_c217_retangulos_de_ver_tutorial_e_voltar_em_640_e_em_800() -> void:
-	var o := _nova()
-	assert_true(o.rect_ver_tutorial() == Rect2(68, 392, 224, 56), "360x640: Ver tutorial y[392,448]")
-	assert_true(o.rect_voltar() == Rect2(68, 520, 224, 56), "360x640: Voltar y[520,576]")
-	var alta := _nova(Vector2(360.0, 800.0))
-	assert_true(alta.rect_toque() == Rect2(68, 408, 224, 56), "360x800: Toque y[408,464]")
-	assert_true(alta.rect_ver_tutorial() == Rect2(68, 472, 224, 56), "360x800: Ver tutorial y[472,528]")
-	assert_true(alta.rect_privacidade() == Rect2(68, 536, 224, 56), "360x800: Privacidade y[536,592]")
-	assert_true(alta.rect_voltar() == Rect2(68, 600, 224, 56), "360x800: Voltar y[600,656]")
-
-
-# C1257: Joy invisivel (B) em 360x640 safe cheia: retangulos medidos da secao 8.1 do handoff
-func test_c1257_modo_b_retangulos_de_privacidade_voltar_e_painel_da_8_1() -> void:
-	Global.set_touch_mode(TouchMode.Modo.B, false)
-	var o := _nova()
-	var priv := o.rect_privacidade()
-	var voltar := o.rect_voltar()
-	assert_eq(priv, Rect2(68, 456, 224, 56), "C1257: Privacidade 456-512 no modo B")
-	assert_eq(voltar, Rect2(68, 520, 224, 56), "C1257: Voltar 520-576 no modo B")
-	assert_eq(o.rect_painel().position.y, 48.0, "C1257: painel B comeca em 48")
-	assert_eq(o.rect_painel().end.y, 592.0, "C1257: painel B termina em 592 (base 16, simetrica ao topo)")
-	assert_true(Rect2(0.0, 0.0, 360.0, 640.0).encloses(o.rect_painel()), "C1257: painel dentro da safe area cheia")
-
-
-# C1258: Flick (A) em 360x640 safe cheia: folga de 4 px do handoff 8.1
-func test_c1258_modo_a_retangulos_de_privacidade_voltar_e_painel_da_8_1() -> void:
+# C1682 [mutacao]: trilho x 48 w 264 h 12 nos y do yaml (170, 246, 322 com a placa em 50); area de toque de 48 centrada nele
+func test_c1682_trilho_dos_3_sliders_e_area_de_toque_de_48_centrada_no_trilho() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
-	var safe := Rect2(0.0, 0.0, 360.0, 640.0)
-	var o := _nova(PEQUENA, safe)
-	var s_top := safe.position.y
-	var s_bottom := PEQUENA.y - safe.end.y
-	assert_lte(s_top + s_bottom, 4.0, "C1258: s_top + s_bottom <= 4 na safe cheia")
-	assert_eq(o.rect_privacidade(), Rect2(68, 501, 224, 56), "C1258: Privacidade 501-557 no modo A")
-	assert_eq(o.rect_voltar(), Rect2(68, 565, 224, 56), "C1258: Voltar 565-621 no modo A")
-	assert_eq(o.rect_painel().position.y, 3.0, "C1258: painel A comeca em 3")
-	assert_eq(o.rect_painel().end.y, 637.0, "C1258: painel A termina em 637 (base 16, simetrica ao topo)")
-	assert_true(safe.encloses(o.rect_painel()), "C1258: painel A dentro da safe area")
+	for tamanho in [PEQUENA, Vector2(360.0, 800.0)]:
+		var o := _nova(tamanho)
+		var p := o.rect_painel().position.y
+		var areas: Array[Rect2] = [o.rect_music(), o.rect_sfx(), o.rect_sensibilidade()]
+		for s in 3:
+			var trilha: Panel = o._trilhas[s]
+			assert_eq(trilha.position, Vector2(48.0, p + SLIDERS_PLACA_Y[s]), "C1682: trilho %d em x 48 e y da placa + %s (%s)" % [s, SLIDERS_PLACA_Y[s], str(tamanho)])
+			assert_eq(trilha.size, Vector2(264.0, 12.0), "C1682: trilho %d tem 264x12" % s)
+			var area := areas[s]
+			assert_eq(area.size.y, 48.0, "C1682: area de toque %d tem 48 de altura" % s)
+			assert_eq(area.position.y, trilha.position.y - 18.0, "C1682: area %d comeca 18 acima do trilho (centrada nele)" % s)
+			assert_eq(area.get_center().y, trilha.position.y + 6.0, "C1682: centro da area %d = centro do trilho" % s)
+			assert_lte(area.position.x, 48.0, "C1682: area %d cobre a borda esquerda do trilho" % s)
+			assert_gte(area.end.x, 312.0, "C1682: area %d cobre a borda direita do trilho" % s)
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 
 
-# C1259: o bloco Privacidade cresce 64 px (56 de botao + 8 de ESPACO_ANTES); painel B de 546 centrado (32 px por lado)
-func test_c1259_bloco_privacidade_cresce_64_px_e_painel_b_tem_546() -> void:
-	Global.set_touch_mode(TouchMode.Modo.B, false)
-	var o := _nova()
-	assert_eq(OptionsScreen.BOTAO_ALTURA + OptionsScreen.ESPACO_ANTES[OptionsScreen.Item.PRIVACIDADE], 64.0, "C1259: bloco Privacidade = 56 + 8 = 64")
-	assert_eq(o.rect_voltar().position.y - o.rect_privacidade().position.y, 64.0, "C1259: Privacidade.y -> Voltar.y = 64")
-	assert_eq(o.rect_painel().size.y, 544.0, "C1259: altura do painel B = 544 (512 + 16 + 16)")
-	assert_eq(o.rect_bloco().size.y, 512.0, "C1259: bloco B = 448 + 64")
-	assert_eq(o.rect_ver_tutorial().position.y, 392.0, "C1259: Ver tutorial 452 -> 420 de centro (y 392)")
-	assert_eq(o.rect_voltar().get_center().y, 548.0, "C1259: Voltar 516 -> 548 de centro")
-	assert_eq(o.rect_ver_tutorial().get_center().y, 420.0, "C1259: Ver tutorial centro em 420")
-
-
-# C832: OptionsScreen e seu painel cabem em 640 nas duas alturas de bloco (512 sem Sensibilidade, 602 com ela); com entalhe so o B
-func test_c832_bloco_de_512_sem_sensibilidade_e_602_com_ela_cabe_em_640_e_o_b_na_safe_area() -> void:
-	var tela := Rect2(0.0, 0.0, 360.0, 640.0)
-	Global.set_touch_mode(TouchMode.Modo.B, false)
-	var b := _nova()
-	assert_eq(b.rect_bloco().size.y, 512.0, "C832: bloco sem Sensibilidade = 512")
-	assert_true(tela.encloses(b.rect_bloco()), "C832: bloco de 512 dentro de 360x640")
-	var safe := Rect2(0, 40, 360, 588)
-	var com_safe := _nova(PEQUENA, safe)
-	assert_true(safe.encloses(com_safe.rect_bloco()), "C832: bloco de 512 dentro da safe area com entalhe")
-	assert_true(safe.encloses(com_safe.rect_voltar()), "C832: Voltar com 512 dentro da safe area com entalhe")
+# C1683 [mutacao]: rotulo `placa_esq` (x 36, 180x24) e valor `placa` (x 220, 104x24, a direita) nos y do yaml; valor com `%`
+func test_c1683_rotulo_e_valor_de_cada_slider_nos_y_do_yaml_com_porcentagem() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
-	var a := _nova()
-	assert_eq(a.rect_bloco().size.y, 602.0, "C832: bloco com Sensibilidade = 602")
-	assert_true(tela.encloses(a.rect_bloco()), "C832: bloco de 602 dentro de 360x640")
-	assert_true(tela.encloses(a.rect_voltar()), "C832: Voltar com 602 dentro de 360x640")
-	assert_true(tela.encloses(a.rect_painel()), "C832: painel com 602 dentro de 360x640")
+	Global.set_volume_music(0.7, false)
+	Global.set_volume_sfx(1.0, false)
+	Global.set_touch_sensibilidade(OptionsScreen.sensibilidade_do_valor(40), false)
+	var o := _nova()
+	var p := o.rect_painel().position.y
+	var textos: Array[String] = ["70%", "100%", "40%"]
+	for s in 3:
+		var nome: Label = o._nomes[s]
+		var valor: Label = o._valores_lbl[s]
+		assert_eq(o.rect_rotulo(s), Rect2(36.0, p + SLIDERS_ROTULO_Y[s], 180.0, 24.0), "C1683: caixa do rotulo %d = x 36, y da placa + %s, 180x24" % [s, SLIDERS_ROTULO_Y[s]])
+		assert_eq(o.rect_valor(s), Rect2(220.0, p + SLIDERS_ROTULO_Y[s], 104.0, 24.0), "C1683: caixa do valor %d = x 220, mesmo y do rotulo, 104x24" % s)
+		# O no do Label tem a altura da linha (27, nao encolhe a 24) e fica centrado na caixa, na mesma largura
+		for par: Array in [[nome, o.rect_rotulo(s)], [valor, o.rect_valor(s)]]:
+			var no: Label = par[0]
+			var caixa: Rect2 = par[1]
+			assert_eq(no.position.x, caixa.position.x, "C1683: no %d no x da caixa" % s)
+			assert_eq(no.size.x, caixa.size.x, "C1683: no %d na largura da caixa" % s)
+			assert_almost_eq(no.position.y + no.size.y / 2.0, caixa.get_center().y, 1.0, "C1683: no %d centrado na caixa" % s)
+		assert_eq(valor.horizontal_alignment, HORIZONTAL_ALIGNMENT_RIGHT, "C1683: valor %d alinhado a direita" % s)
+		assert_eq(nome.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "C1683: rotulo %d alinhado a esquerda" % s)
+		assert_eq(valor.text, textos[s], "C1683: valor %d exibido com o %%" % s)
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 
 
-func test_c200_com_safe_area_todos_os_retangulos_ficam_dentro() -> void:
+# C1684 [mutacao]: valor 0 = `cheio` oculto; 100 = 264 (trilho todo); 50 = 132, com o `puxador` na ponta do `cheio` recuado 12 px
+func test_c1684_cheio_oculto_em_0_trilho_todo_em_100_e_metade_em_50_com_puxador_na_ponta() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	Global.set_volume_music(0.0, false)
+	Global.set_volume_sfx(1.0, false)
+	Global.set_touch_sensibilidade(TouchTuning.SENSIBILIDADE_PADRAO, false)
+	var o := _nova()
+	assert_eq(o.valor_slider(OptionsScreen.Item.SENSIBILIDADE), 50, "C1684: sensibilidade no padrao vale 50")
+	assert_false((o._preenchimentos[0] as Panel).visible, "C1684: valor 0 oculta o cheio")
+	assert_eq((o._preenchimentos[0] as Panel).size.x, 0.0, "C1684: valor 0 = cheio de largura 0")
+	assert_true((o._preenchimentos[1] as Panel).visible, "C1684: valor 100 mostra o cheio")
+	assert_eq((o._preenchimentos[1] as Panel).size.x, 264.0, "C1684: valor 100 = cheio de 264 (trilho todo)")
+	assert_eq((o._preenchimentos[2] as Panel).size.x, 132.0, "C1684: valor 50 = cheio de 132")
+	for s in 3:
+		var fill: Panel = o._preenchimentos[s]
+		var cursor: Panel = o._cursores[s]
+		assert_eq(fill.position.x, 48.0, "C1684: cheio %d comeca no x do trilho" % s)
+		assert_eq(cursor.size, Vector2(24.0, 32.0), "C1684: puxador %d 24x32" % s)
+		assert_eq(cursor.position.x + 12.0, fill.position.x + fill.size.x, "C1684: puxador %d centrado na ponta do cheio (recuado 12 px)" % s)
+	assert_eq((o._cursores[0] as Panel).position.x, 36.0, "C1684: puxador em 0 vai a x 36 (12 px antes do trilho)")
+	assert_eq((o._cursores[1] as Panel).position.x + 24.0, 324.0, "C1684: puxador em 100 termina em x 324 (12 px depois do trilho)")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# C1685 [mutacao]: botoes 288x52 em x 36 (yaml: Ver tutorial 368, Privacidade 428 com a placa em 50), Voltar `cta` 288x72 (yaml 496)
+# e placa 328 de largura em x 16; sem o Toque a placa teria 542 (a P2 A soma o slot dele)
+func test_c1685_botoes_288x52_voltar_cta_288x72_e_placa_328_do_yaml_mais_o_slot_do_toque() -> void:
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var o := _nova()
+	var painel := o.rect_painel()
+	var p := painel.position.y
+	assert_eq(painel.position.x, 16.0, "C1685: placa em x 16")
+	assert_eq(painel.size.x, 328.0, "C1685: placa com 328 de largura")
+	assert_eq(painel.size.y - SLOT_TOQUE, 542.0, "C1685: placa do yaml (542) + slot do Toque")
+	assert_eq(o.rect_ver_tutorial(), Rect2(36.0, p + (368.0 - YAML_PLACA_Y) + SLOT_TOQUE, 288.0, 52.0), "C1685: Ver tutorial 288x52 em x 36")
+	assert_eq(o.rect_privacidade(), Rect2(36.0, p + (428.0 - YAML_PLACA_Y) + SLOT_TOQUE, 288.0, 52.0), "C1685: Privacidade 288x52 em x 36")
+	assert_eq(o.rect_voltar(), Rect2(36.0, p + (496.0 - YAML_PLACA_Y) + SLOT_TOQUE, 288.0, 72.0), "C1685: Voltar cta 288x72 em x 36")
+	var kit := UiHelpers.kit()
+	assert_eq(_textura_do(o._botao_paineis[OptionsScreen.Item.VOLTAR]), kit.textura_peca("cta"), "C1685: Voltar usa a peca cta")
+	assert_eq(_textura_do(o._botao_paineis[OptionsScreen.Item.VER_TUTORIAL]), kit.textura_peca("botao"), "C1685: Ver tutorial usa a peca botao")
+	assert_eq(_textura_do(o._botao_paineis[OptionsScreen.Item.PRIVACIDADE]), kit.textura_peca("botao"), "C1685: Privacidade usa a peca botao")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# C1686 [mutacao]: Toque (P2 A) entre o ultimo slider e Ver tutorial; a placa cresce e fica dentro da safe area em 640 e 800
+func test_c1686_toque_entre_o_ultimo_slider_e_ver_tutorial_e_bloco_dentro_da_safe_area() -> void:
+	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
+		Global.set_touch_mode(modo, false)
+		for tamanho in [PEQUENA, Vector2(360.0, 800.0)]:
+			var safe := Rect2(Vector2.ZERO, tamanho)
+			var o := _nova(tamanho)
+			var ultimo: Rect2 = o.rect_sensibilidade() if modo == TouchMode.Modo.A else o.rect_sfx()
+			var toque := o.rect_toque()
+			assert_eq(toque.size, Vector2(288.0, 52.0), "C1686: Toque 288x52 (modo %d)" % modo)
+			assert_eq(toque.position.x, 36.0, "C1686: Toque em x 36")
+			assert_gt(toque.position.y, ultimo.end.y, "C1686: Toque abaixo do ultimo slider (modo %d, %s)" % [modo, str(tamanho)])
+			assert_eq(o.rect_ver_tutorial().position.y - toque.position.y, 60.0, "C1686: Ver tutorial 60 px abaixo do Toque")
+			var com_toque := o.rect_bloco().size.y
+			assert_eq(o.rect_painel(), o.rect_bloco(), "C1686: o bloco e a placa")
+			assert_true(safe.encloses(o.rect_bloco()), "C1686: bloco %s dentro da safe area %s (modo %d)" % [str(o.rect_bloco()), str(safe), modo])
+			assert_true(o.rect_bloco().encloses(toque), "C1686: placa contem o Toque")
+			assert_eq(com_toque, 602.0 if modo == TouchMode.Modo.A else 526.0, "C1686: placa de 602 (A) ou 526 (B) com o Toque")
+	Global.set_touch_mode(TouchMode.Modo.A, false)
+	var o2 := _nova()
+	var texto_antes := o2.texto_toque()
+	_tocar_seletor(o2)
+	assert_eq(Global.get_touch_mode(), TouchMode.Modo.B, "C1686: o Toque alterna Flick -> Joy como no baseline")
+	assert_ne(o2.texto_toque(), texto_antes, "C1686: o rotulo muda com a alternancia")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# C1687 [mutacao]: Sensibilidade oculta em B (sem buraco, bloco dentro da safe area) e visivel em A
+func test_c1687_sensibilidade_oculta_no_modo_b_recompoe_o_bloco_sem_buraco() -> void:
+	for tamanho in [PEQUENA, Vector2(360.0, 800.0)]:
+		var safe := Rect2(Vector2.ZERO, tamanho)
+		Global.set_touch_mode(TouchMode.Modo.B, false)
+		var b := _nova(tamanho)
+		var pb := b.rect_painel().position.y
+		assert_false(b.item_visivel(OptionsScreen.Item.SENSIBILIDADE), "C1687: Sensibilidade oculta no modo B")
+		assert_eq(b.rect_sensibilidade(), Rect2(), "C1687: oculta nao tem area de toque")
+		assert_eq(b.rect_bloco().size.y, 526.0, "C1687: placa B = 602 - 76")
+		assert_eq(b.rect_toque().position.y, pb + 88.0 + 2.0 * 76.0 + 2.0, "C1687: Toque logo abaixo do 2o slider (sem buraco)")
+		assert_true(safe.encloses(b.rect_bloco()), "C1687: bloco B dentro da safe area (%s)" % str(tamanho))
+		Global.set_touch_mode(TouchMode.Modo.A, false)
+		var a := _nova(tamanho)
+		var pa := a.rect_painel().position.y
+		assert_true(a.item_visivel(OptionsScreen.Item.SENSIBILIDADE), "C1687: Sensibilidade visivel no modo A")
+		assert_eq(a.rect_sensibilidade().get_center().y, pa + 272.0 + 6.0, "C1687: Sensibilidade no 3o grupo")
+		assert_eq(a.rect_bloco().size.y, 602.0, "C1687: placa A = 602")
+		assert_true(safe.encloses(a.rect_bloco()), "C1687: bloco A dentro da safe area (%s)" % str(tamanho))
+	var entalhe := Rect2(0.0, 40.0, 360.0, 588.0)
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+	assert_true(entalhe.encloses(_nova(PEQUENA, entalhe).rect_bloco()), "C1687: bloco B dentro da safe area com entalhe")
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+# C1689: texto "Opções" com acento; alvos >= 48 com margem lateral >= 8 em 640 e 800, nos dois modos
+func test_c1689_titulo_com_acento_e_alvos_com_48_de_altura_e_margem_lateral_de_8() -> void:
+	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
+		Global.set_touch_mode(modo, false)
+		for tamanho in [PEQUENA, Vector2(360.0, 800.0)]:
+			var o := _nova(tamanho)
+			assert_eq((o._titulo as Label).text, "Opções", "C1689: titulo com acento")
+			var rets: Array[Rect2] = [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]
+			if modo == TouchMode.Modo.A:
+				rets.append(o.rect_sensibilidade())
+			for r in rets:
+				assert_gte(r.size.y, 48.0, "C1689: alvo %s com >= 48 de altura" % str(r))
+				assert_gte(r.position.x, 8.0, "C1689: alvo %s com margem esquerda >= 8" % str(r))
+				assert_lte(r.end.x, tamanho.x - 8.0, "C1689: alvo %s com margem direita >= 8" % str(r))
+	Global.set_touch_mode(TouchMode.Modo.B, false)
+
+
+func test_c200_com_safe_area_todos_os_retangulos_ficam_dentro_da_placa_centrada() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
 	var safe := Rect2(0, 40, 360, 588)
 	var o := _nova(PEQUENA, safe)
-	assert_true(o.rect_music() == Rect2(16, 188, 328, 48), "s_top 40 / s_bottom 12: Music y[188,236]")
-	assert_true(o.rect_sfx() == Rect2(16, 278, 328, 48), "s_top 40 / s_bottom 12: SFX y[278,326]")
-	assert_true(o.rect_toque() == Rect2(68, 342, 224, 56), "s_top 40 / s_bottom 12: Toque y[342,398]")
-	assert_true(o.rect_ver_tutorial() == Rect2(68, 406, 224, 56), "s_top 40 / s_bottom 12: Ver tutorial y[406,462]")
-	assert_true(o.rect_privacidade() == Rect2(68, 470, 224, 56), "s_top 40 / s_bottom 12: Privacidade y[470,526]")
-	assert_true(o.rect_voltar() == Rect2(68, 534, 224, 56), "s_top 40 / s_bottom 12: Voltar y[534,590]")
+	# placa B de 526 centrada em 40 + (588 - 526) / 2 = 71
+	assert_eq(o.rect_painel(), Rect2(16, 71, 328, 526), "s_top 40 / s_bottom 12: placa B y[71,597]")
+	assert_eq(o.rect_toque(), Rect2(36, 71 + 242, 288, 52), "s_top 40 / s_bottom 12: Toque")
+	assert_eq(o.rect_voltar(), Rect2(36, 71 + 242 + 60 * 3 + 8, 288, 72), "s_top 40 / s_bottom 12: Voltar")
 	for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 		assert_true(safe.encloses(r), "retangulo %s dentro da safe area" % str(r))
+		assert_true(o.rect_painel().encloses(r), "retangulo %s dentro da placa" % str(r))
 
 
 func test_c201_arrasto_fora_da_area_mantem_valor_limitado_e_nao_perde_o_ponteiro() -> void:
@@ -172,9 +257,9 @@ func test_c201_arrasto_fora_da_area_mantem_valor_limitado_e_nao_perde_o_ponteiro
 	o.tratar_evento(_toque(Vector2(180, cy), true))
 	assert_eq(o.valor_slider(0), 50, "pressionar na trilha leva o cursor ao ponto tocado")
 	o.tratar_evento(_arrasto(Vector2(500, 10)))
-	assert_eq(o.valor_slider(0), 100, "fora da area em y e alem de 328 em x: limitado em 100")
+	assert_eq(o.valor_slider(0), 100, "fora da area em y e alem de 312 em x: limitado em 100")
 	o.tratar_evento(_arrasto(Vector2(-80, 800)))
-	assert_eq(o.valor_slider(0), 0, "fora da area em y e antes de 32 em x: limitado em 0")
+	assert_eq(o.valor_slider(0), 0, "fora da area em y e antes de 48 em x: limitado em 0")
 	o.tratar_evento(_arrasto(Vector2(180, 5)))
 	assert_eq(o.valor_slider(0), 50, "eixo vertical ignorado: so o x conta")
 	o.tratar_evento(_arrasto(Vector2(500, 10)))
@@ -455,6 +540,7 @@ func test_c411_ui_accept_cicla_e_reabrir_mostra_o_modo_salvo() -> void:
 
 
 func test_c412_bloco_de_5_itens_cabe_em_360x640_sem_sobrepor_voltar() -> void:
+	Global.set_touch_mode(TouchMode.Modo.B, false)
 	var tela := Rect2(0.0, 0.0, 360.0, 640.0)
 	var o := _nova()
 	assert_true(tela.encloses(o.rect_toque()), "Toque dentro de 360x640")
@@ -547,7 +633,7 @@ func test_puxador_desce_rotulo_desce_px_ao_arrastar_e_assenta_no_repouso_ao_solt
 	assert_eq(o._cursores[1].position.y, repouso_y, "puxador solto assenta exatamente no repouso")
 
 
-# C1523: trilho/`cheio` 16x8 do kit esticados a 296x12 nas Opcoes, `puxador` 24x32 como cursor, e o clique [20,270] do
+# C1523: trilho/`cheio` 16x8 do kit esticados a 264x12 nas Opcoes, `puxador` 24x32 como cursor, e o clique [20,241] do
 # `opcoes.smoke.json` cai dentro da area do slider SFX (retangulo medido, nao presumido)
 func test_c1523_trilho_e_cheio_esticados_a_296x12_puxador_24x32_e_clique_do_smoke_cai_no_slider() -> void:
 	var kit := UiHelpers.kit()
@@ -558,38 +644,43 @@ func test_c1523_trilho_e_cheio_esticados_a_296x12_puxador_24x32_e_clique_do_smok
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 	var o := _nova()
 	var trilha: Panel = o._trilhas[1]
-	assert_eq(trilha.size, Vector2(296.0, 12.0), "C1523: trilho esticado a 296x12")
+	assert_eq(trilha.size, Vector2(264.0, 12.0), "C1523: trilho esticado a 264x12")
 	assert_eq(_textura_do(trilha).get_size(), Vector2(16.0, 8.0), "C1523: textura do trilho 16x8")
 	assert_eq((o._preenchimentos[1] as Panel).size.y, 12.0, "C1523: cheio esticado a 12 de altura")
 	assert_eq(_textura_do(o._preenchimentos[1]).get_size(), Vector2(16.0, 8.0), "C1523: textura do cheio 16x8")
 	assert_eq(o._cursores[1].size, Vector2(24.0, 32.0), "C1523: puxador 24x32 como cursor")
 	var smoke := JSON.parse_string(FileAccess.get_file_as_string("res://test/smoke/opcoes.smoke.json")) as Dictionary
-	var clique := Vector2(20.0, 270.0)
+	var clique := Vector2(20.0, 241.0)
 	var achou := false
 	for passo: Dictionary in smoke["steps"]:
 		if passo.has("click") and Vector2(float(passo["click"][0]), float(passo["click"][1])) == clique:
 			achou = true
-	assert_true(achou, "C1523: o roteiro ainda clica em [20,270]")
-	assert_true(o.rect_sfx().has_point(clique), "C1523: [20,270] dentro da area do slider SFX %s" % str(o.rect_sfx()))
+	assert_true(achou, "C1523: o roteiro ainda clica em [20,241]")
+	assert_true(o.rect_sfx().has_point(clique), "C1523: [20,241] dentro da area do slider SFX %s" % str(o.rect_sfx()))
 
 
-# C1123: conteudo <= 224 com a Jersey medida por get_string_size; fundo = COR_FUNDO_TELA
-func test_c1123_conteudo_das_opcoes_cabe_em_224_e_fundo_usa_cor_fundo_tela() -> void:
+# C1123: conteudo cabe nos 288 dos botoes e nos 180 do rotulo do slider com a Jersey medida por get_string_size; fundo = COR_VEU
+func test_c1123_conteudo_das_opcoes_cabe_em_288_e_fundo_usa_cor_fundo_tela() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
 	var o := _nova()
 	assert_eq(o._fundo.color, UiHelpers.COR_VEU, "C1123: fundo usa COR_VEU (veu 0.7 do yaml)")
 	var titulo := UiHelpers.FONTE.get_string_size(OptionsScreen.TEXTO_TITULO, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TITULO).x
-	assert_lte(titulo, 224.0, "C1123: titulo cabe em 224")
-	var textos: Array[String] = ["100%", "mudo"]
+	assert_lte(titulo, 288.0, "C1123: titulo cabe em 288")
 	for nome in OptionsScreen.NOMES:
-		textos.append("> " + nome)
+		var largura_nome := UiHelpers.FONTE.get_string_size("> " + nome, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
+		assert_lte(largura_nome, 288.0, "C1123: '> %s' cabe em 288" % nome)
+	for s in 3:
+		var rotulo := (o._nomes[s] as Label).text
+		var largura := UiHelpers.FONTE.get_string_size("> " + rotulo, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
+		assert_lte(largura, 180.0, "C1123: rotulo '%s' do slider cabe nos 180 px dele" % rotulo)
+	for texto in ["100%", "mudo"]:
+		var largura_valor := UiHelpers.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
+		assert_lte(largura_valor, 104.0, "C1123: valor '%s' cabe nos 104 px dele" % texto)
 	for modo in TouchMode.NOMES:
-		textos.append("> Toque: %s" % modo)
-	for t in textos:
-		var largura := UiHelpers.FONTE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
-		assert_lte(largura, 224.0, "C1123: '%s' cabe em 224" % t)
+		var largura_toque := UiHelpers.FONTE.get_string_size("> Toque: %s" % modo, HORIZONTAL_ALIGNMENT_LEFT, -1, OptionsScreen.TAMANHO_TEXTO).x
+		assert_lte(largura_toque, 288.0, "C1123: '> Toque: %s' cabe em 288" % modo)
 	for r in [o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
-		assert_lte((r as Rect2).size.x, 224.0, "C1123: botao com no maximo 224 de largura")
+		assert_eq((r as Rect2).size.x, 288.0, "C1123: botao com 288 de largura")
 
 
 # C1534 [mutacao]: o nome visivel dos sliders e "Música" e "Efeitos"; o bus de audio segue chamado SFX/Music.
@@ -616,9 +707,8 @@ func test_c1121b_painel_das_opcoes_texturizado_envolve_o_bloco_com_as_margens_9_
 		assert_eq(estilo.texture, UiHelpers.kit().textura_peca("placa"), "textura do painel do kit (placa)")
 		assert_eq(painel.mouse_filter, Control.MOUSE_FILTER_IGNORE, "painel nao intercepta input")
 		var bloco := o.rect_bloco()
-		var conteudo := Rect2(32.0, bloco.position.y, 296.0, bloco.size.y)
-		var esperado := Rect2(conteudo.position - Vector2(24.0, 16.0), conteudo.size + Vector2(48.0, 32.0))
-		assert_eq(o.rect_painel(), esperado, "painel = conteudo + margens 24/24 (lados) e 16/16 (topo/base) (modo %d)" % modo)
+		var esperado := Rect2(16.0, bloco.position.y, 328.0, bloco.size.y)
+		assert_eq(o.rect_painel(), esperado, "painel = placa 328 de largura em x 16, na altura do bloco (modo %d)" % modo)
 		for r in [o.rect_music(), o.rect_sfx(), o.rect_toque(), o.rect_ver_tutorial(), o.rect_privacidade(), o.rect_voltar()]:
 			assert_true(o.rect_painel().encloses(r), "painel contem %s" % str(r))
 		assert_lt(o._fundo.get_index(), painel.get_index(), "painel acima do fundo")
@@ -633,7 +723,8 @@ func test_c1137_painel_das_opcoes_centrado_no_conteudo_e_cursor_em_100_com_folga
 		Global.set_touch_mode(modo, false)
 		var o := _nova()
 		var painel := o.rect_painel()
-		var conteudo := o.rect_conteudo()
+		# Coluna do texto e dos botoes do yaml: x 36..324 (o trilho recua 12 px para o puxador caber nela)
+		var conteudo := Rect2(36.0, painel.position.y, 288.0, painel.size.y)
 		var interna := painel.grow(-UiHelpers.PAINEL_BORDA)
 		var margem_esq := conteudo.position.x - interna.position.x
 		var margem_dir := interna.end.x - conteudo.end.x
@@ -655,8 +746,7 @@ func test_c1137_painel_das_opcoes_centrado_no_conteudo_e_cursor_em_100_com_folga
 
 # C1138: com Flick (A) e o slider de Sensibilidade visivel, o painel inteiro cabe na safe area em 360x640, sem e com entalhe
 func test_c1138_painel_das_opcoes_no_modo_a_cabe_na_safe_area_cheia() -> void:
-	# Com o botao Privacidade o painel do modo A tem 636 px: so cabe na safe cheia (folga de 4 px, handoff 8.1);
-	# o entalhe do modo A fica para o QA com safe area real (sequencia de reducao da 8.1 so quando medida).
+	# A placa do modo A tem 602 px: cabe na safe cheia; o entalhe do modo A fica para o QA com safe area real.
 	Global.set_touch_mode(TouchMode.Modo.A, false)
 	for safe in [Rect2(0.0, 0.0, 360.0, 640.0)]:
 		var o := _nova(PEQUENA, safe)

@@ -2,15 +2,16 @@ class_name SliderMath
 extends RefCounted
 
 # Matematica pura do slider de volume da tela de Opcoes (handoff 10.2 e 10.3), sem cena.
-# Valor inteiro de 0 a 100; a trilha vai de x = 32 a x = 328 (296 de largura; 32 + 296 + 32 = 360).
+# Valor inteiro de 0 a 100; a trilha vai de x = 48 a x = 312 (264 de largura; 48 + 264 + 48 = 360, `opcoes.yaml`). O puxador
+# (24 de largura) recua meia largura (12 px) em cada ponta: com ele a coluna fica em x 36..324, a do texto e dos botoes.
 
-const X_MIN: float = 32.0
-const LARGURA_TRILHA: float = 296.0
+const X_MIN: float = 48.0
+const LARGURA_TRILHA: float = 264.0
 const VALOR_MAX: int = 100
 const PASSO: int = 5
 
 
-# Posicao horizontal do dedo -> valor 0-100 (x limitado a [32, 328]).
+# Posicao horizontal do dedo -> valor 0-100 (x limitado a [48, 312]).
 static func valor_de_x(x: float) -> int:
 	return roundi(clampf((x - X_MIN) / LARGURA_TRILHA, 0.0, 1.0) * VALOR_MAX)
 
