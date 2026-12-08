@@ -596,7 +596,7 @@ func _acionar(item: int) -> void:
 		voltar.emit()
 
 
-# Alterna Flick <-> Joy invisivel (A <-> B): o Global grava no store e avisa (TouchControls cancela o gesto, TouchHint rearma a dica e o sinal
+# Alterna Flick <-> Joy invisivel (A <-> B): o Global grava no store e avisa (TouchControls cancela o gesto e o sinal
 # `touch_mode_changed` refaz o layout daqui, mostrando/ocultando a Sensibilidade).
 func _alternar_modo_toque() -> void:
 	var proximo := (int(Global.get_touch_mode()) + 1) % TouchMode.NOMES.size()

@@ -119,6 +119,8 @@ var ranking_ligado: bool = false
 # Seam de teste: objeto com `get_leaderboard(modo, escopo, limite)` e `get_my_rank(modo, escopo)` (corrotinas que
 # devolvem `ChumGamesClient.Result`); null = autoload `ChumGames`.
 var cliente: Object = null
+# Seam de teste: `Callable` sem argumentos que devolve os segundos Unix "de agora" (rodape do Diario); invalido = relogio do sistema.
+var relogio: Callable = Callable()
 
 var _ranking_injetado: bool = false
 var _modos: Array[GameMode] = []
@@ -523,7 +525,7 @@ func aviso_5_8_visivel() -> bool:
 func texto_rodape() -> String:
 	var proximo := ""
 	if aviso_5_8_visivel():
-		proximo = RankingTelaDados.texto_proximo_envio_em_min(int(Time.get_unix_time_from_system()))
+		proximo = RankingTelaDados.texto_proximo_envio_em_min(_agora_unix())
 	var candidatos := _candidatos_posicao()
 	if proximo != "":
 		var com_proximo: Array[String] = []
@@ -552,6 +554,13 @@ func _candidatos_posicao() -> Array[String]:
 		var voce := rank + " " + RankingTelaDados.TEXTO_VOCE
 		saida.append_array([voce + " " + pontos, voce, rank])
 	return saida
+
+
+# Segundos Unix do relogio injetado (`relogio`), ou o do sistema.
+func _agora_unix() -> int:
+	if relogio.is_valid():
+		return int(relogio.call())
+	return int(Time.get_unix_time_from_system())
 
 
 func _cabe_no_rodape(texto: String) -> bool:

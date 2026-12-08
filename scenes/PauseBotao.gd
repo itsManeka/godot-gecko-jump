@@ -2,7 +2,7 @@ class_name PauseBotao
 extends CanvasLayer
 
 # Botao de pausa por toque (handoff 7, 2x): 48x48 no canto superior esquerdo, peca `botao_hud` e `icone-pausa` do kit.
-# Montado por codigo; a Stage o instancia depois de touch_controls/touch_hint (ordem de `_input`), injeta `player`
+# Montado por codigo; a Stage o instancia depois de touch_controls (ordem de `_input`), injeta `player`
 # e o layout (`aplicar_layout`) e liga `pausar_pedido` ao PauseState. Visivel so em partida ativa (7.2): oculto,
 # nao desabilitado. Fora da cadeia de foco. Aciona ao soltar com o dedo dentro do retangulo (7.3).
 

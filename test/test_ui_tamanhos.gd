@@ -141,20 +141,19 @@ func test_c1104_import_da_jersey_mantem_cada_chave_pixel_perfeita() -> void:
 func test_c1105_consumidores_da_fonte_apontam_para_a_jersey() -> void:
 	var alvo := FONTE_CAMINHO
 	assert_eq(UiHelpers.FONTE.resource_path, alvo, "UiHelpers.FONTE")
-	for caminho in ["res://scenes/ModoBotao.gd", "res://scenes/OpcoesBotao.gd", "res://scenes/RankingBotao.gd", "res://scenes/TouchHint.gd"]:
+	for caminho in ["res://scenes/ModoBotao.gd", "res://scenes/OpcoesBotao.gd", "res://scenes/RankingBotao.gd"]:
 		var texto := FileAccess.get_file_as_string(caminho)
 		assert_true(texto.contains("preload(\"%s\")" % alvo), "%s precarrega a Jersey" % caminho)
 	assert_eq(ModoBotao.FONTE.resource_path, alvo, "ModoBotao.FONTE")
 	assert_eq(OpcoesBotao.FONTE.resource_path, alvo, "OpcoesBotao.FONTE")
 	assert_eq(RankingBotao.FONTE.resource_path, alvo, "RankingBotao.FONTE")
-	assert_eq(TouchHint.FONTE.resource_path, alvo, "TouchHint.FONTE")
 	assert_true(FileAccess.get_file_as_string(STAGE).contains("[ext_resource path=\"%s\" type=\"FontFile\"" % alvo), "Stage.tscn aponta para a Jersey")
 	var kit := UiKit.padrao()
 	assert_eq((kit.fonte("texto") as Font).resource_path, alvo, "a fonte do estilo `texto` do UiKit e a mesma Jersey")
 
 
 # C347: com a fonte em 16 o texto mais longo cabe e nenhum retangulo passa da viewport.
-func test_c347_tutorial_e_dica_cabem_na_viewport_180x320() -> void:
+func test_c347_tutorial_cabe_na_viewport_180x320() -> void:
 	var card: TutorialCard = add_child_autofree(TutorialCard.new())
 	card.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
 	var textos: Array[String] = ["Pise na cor dele.", "Pouso troca a cor.", "Setas e espaco", "diferente"]
@@ -165,18 +164,6 @@ func test_c347_tutorial_e_dica_cabem_na_viewport_180x320() -> void:
 	var tela := Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA)
 	assert_true(tela.encloses(card.rect_fundo()), "card dentro de 180x320")
 	assert_true(tela.encloses(card.rect_pular()), "botao Pular dentro de 180x320")
-	var hint: TouchHint = add_child_autofree(TouchHint.new())
-	hint.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
-	for lado in [TouchHint.Lado.ESQUERDA, TouchHint.Lado.DIREITA]:
-		var r := hint.rect_bloco(lado)
-		assert_true(tela.encloses(r), "bloco da dica %d dentro de 180x320" % lado)
-		for modo in [TouchMode.Modo.B]:
-			for t in TouchHint.textos_bloco(modo, lado):
-				assert_lte(TouchHint.largura_texto(t), r.size.x, "'%s' cabe no bloco" % t)
-	var centro := hint.rect_bloco(TouchHint.Lado.CENTRO)
-	assert_true(tela.encloses(centro), "bloco central da dica dentro de 180x320")
-	for t in TouchHint.textos_bloco(TouchMode.Modo.A, TouchHint.Lado.CENTRO):
-		assert_lte(TouchHint.largura_texto(t), centro.size.x, "'%s' cabe no bloco central" % t)
 
 
 # C348: botoes comportam o rotulo (fonte real) sem corte em 180x320.

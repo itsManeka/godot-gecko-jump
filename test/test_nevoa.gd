@@ -196,7 +196,6 @@ func test_c954_ordem_acima_do_fundo_e_abaixo_de_moldura_hud_e_pausa() -> void:
 		"power_up_hud": _stage.power_up_hud,
 		"pause_botao": _stage.pause_botao,
 		"hud": _stage.get_node("CanvasLayer"),
-		"touch_hint": _stage.touch_hint,
 		"tutorial_card": _stage.tutorial_card,
 		"pause_overlay": _stage.pause_overlay,
 	}

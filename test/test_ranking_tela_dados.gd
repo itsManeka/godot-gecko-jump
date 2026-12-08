@@ -358,10 +358,19 @@ func test_c1338_bias_entra_no_calculo_e_meia_noite_utc_projeta_o_proximo_dia() -
 
 func test_proximo_envio_em_minutos_arredonda_para_cima_e_nunca_zero() -> void:
 	# 1796126400 = meio-dia UTC (12h ate a meia-noite = 720 min); 1796169540 = 60 s antes da meia-noite; a meia-noite exata projeta o dia seguinte.
-	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796126400), "Próximo envio: 720 min", "12 h = 720 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796126400), "Próximo envio: 12h00", "12 h = 12h00")
 	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169540), "Próximo envio: 1 min", "60 s = 1 min")
 	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169541), "Próximo envio: 1 min", "59 s arredonda para 1 min")
-	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600), "Próximo envio: 1440 min", "meia-noite exata = 24 h")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600), "Próximo envio: 24h00", "meia-noite exata = 24 h")
+
+
+# C1874: o texto do proximo envio com o relogio injetado: ate 99 min em minutos, acima em `<h>h<mm>`. Instantes de
+# `1796169600` (meia-noite UTC) menos a falta desejada.
+func test_c1874_proximo_envio_em_horas_acima_de_99_min() -> void:
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 99 * 60), "Próximo envio: 99 min", "C1874: faltando 99 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 100 * 60), "Próximo envio: 1h40", "C1874: faltando 100 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 1420 * 60), "Próximo envio: 23h40", "C1874: faltando 1420 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 125 * 60), "Próximo envio: 2h05", "C1874: minutos com 2 digitos")
 
 
 func test_c1339_texto_tem_no_maximo_20_caracteres() -> void:

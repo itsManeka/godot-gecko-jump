@@ -134,3 +134,16 @@ func test_fixture_sem_conclui_falha_com_mensagem_e_runner_e_refcounted_sem_arvor
 	var obj: Object = runner
 	assert_true(obj is RefCounted, "e RefCounted")
 	assert_false(obj is Node, "nao e Node")
+
+
+# f754 T1 C1824: passo_ativo expoe nos, gestos e palco crus do JSON, sem depender de Control (runner RefCounted, sem cena)
+func test_passo_ativo_expoe_nos_gestos_e_palco_crus_sem_cena() -> void:
+	var runner := _runner("primeira_partida")
+	runner.consumir(&"aula_comeca")
+	var andar := runner.passo_ativo()
+	assert_eq((andar["nos"] as Array).size(), 4, "nos crus do andar: 4 pecas do JSON")
+	assert_eq((andar["gestos"] as Array)[0]["gesto"], "arrasta", "gestos crus: gesto arrasta do andar")
+	assert_eq((andar["palco"] as Array).size(), 2, "palco cru do andar: chao e gecko")
+	assert_eq((andar["palco"] as Array)[1]["variante"], "amarelo", "palco cru: variante do gecko")
+	var obj: Object = runner
+	assert_true(obj is RefCounted, "runner segue RefCounted, sem cena")

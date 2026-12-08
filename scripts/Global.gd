@@ -112,10 +112,9 @@ func partida_de_debug() -> bool:
 		or seed_forcada
 	)
 
-# Dica de toque (TouchHint): so em memoria (volta a cada recarga da pagina). A Stage e recriada a cada partida,
-# entao o estado "ja detectei toque" e "ja mostrei a dica" vive aqui.
+# Toque detectado: so em memoria (volta a cada recarga da pagina). A Stage e recriada a cada partida,
+# entao o estado "ja detectei toque" vive aqui (escolhe a variante do tutorial).
 var toque_detectado: bool = false
-var dica_toque_mostrada: bool = false
 
 # Dica de toque forcada (so smoke debug via `?dica=1`): liga toque_detectado sem dispositivo de toque. Nunca liga em release.
 func aplicar_modo_dica(raw: Variant, is_debug: bool) -> void:
@@ -267,7 +266,7 @@ func usar_options_store(store: OptionsStore) -> void:
 	)
 	touch_sensibilidade_changed.emit(_touch_sensibilidade)
 
-# Modo de toque (TouchMode): consultado por TouchControls/TouchHint; o sinal avisa a troca.
+# Modo de toque (TouchMode): consultado por TouchControls; o sinal avisa a troca.
 signal touch_mode_changed(modo: int)
 var _touch_mode: TouchMode.Modo = TouchMode.padrao()
 

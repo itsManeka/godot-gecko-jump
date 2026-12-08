@@ -16,7 +16,6 @@ func before_each() -> void:
 	Global.usar_options_store(OptionsStore.new(TEST_PATH))
 	Global.tutorial_visto_espelho = false
 	Global.toque_detectado = true
-	Global.dica_toque_mostrada = false
 	Global.platforms = []
 	Global.iniciado = false
 
@@ -27,7 +26,6 @@ func after_each() -> void:
 	Global.usar_options_store(_opcoes_anteriores)
 	Global.tutorial_visto_espelho = false
 	Global.toque_detectado = false
-	Global.dica_toque_mostrada = false
 	Global.platforms = []
 	Global.iniciado = false
 	_limpar()
@@ -147,7 +145,7 @@ func test_c221_flag_visto_identica_antes_e_depois_com_a_flag_gravada() -> void:
 	assert_eq(_flag_gravada(), antes, "reabrir e voltar nao muda a flag gravada")
 
 
-func test_c222_reabertura_consome_todo_toque_fora_do_botao_e_a_dica_nao_aparece() -> void:
+func test_c222_reabertura_consome_todo_toque_fora_do_botao() -> void:
 	var stage := await _stage_no_menu()
 	stage._abrir_opcoes_do_menu()
 	stage.options_screen.ver_tutorial.emit()
@@ -161,7 +159,6 @@ func test_c222_reabertura_consome_todo_toque_fora_do_botao_e_a_dica_nao_aparece(
 	await wait_frames(2)
 	assert_false(stage.started, "toque real na reabertura nao inicia a partida")
 	assert_false(stage.touch_controls.gesto_ativo(), "toque nao vira pulo nem andar")
-	assert_false(stage.touch_hint.esta_mostrando(), "a dica nao aparece")
 
 
 func test_c222_card_da_1a_partida_escondido_ao_reabrir_volta_ao_estado_ao_voltar() -> void:

@@ -1,0 +1,141 @@
+extends GutTest
+
+# f754 T1: TutorialPassoDados. Passos reais (primeira_partida e as 3 dicas) lidos via TutorialRunner.passo_ativo(),
+# e passos sinteticos para os erros (frase longa, gesto fora dos 3, campos omitidos). Valores esperados escritos aqui a
+# partir dos JSON em assets/tutorial/, nao lidos do modelo.
+
+
+func _sintetico(texto: String) -> Dictionary:
+	return {"id": "sint", "texto": texto, "alvo": null, "alvos": [], "nos": [], "gestos": [], "palco": []}
+
+
+func _dado_real(nome: String, eventos: Array) -> Dictionary:
+	var r := TutorialDados.carregar(nome)
+	assert_true(r["ok"], "%s carrega" % nome)
+	var runner := TutorialRunner.new()
+	assert_true(runner.configurar(r["dados"])["ok"], "%s configura" % nome)
+	for ev: StringName in eventos:
+		runner.consumir(ev)
+	var passo := TutorialPassoDados.de_passo(runner.passo_ativo())
+	assert_true(passo["ok"], "%s: passo ativo vira dado: %s" % [nome, str(passo.get("erro", ""))])
+	return passo.get("dado", {})
+
+
+# C1817
+func test_passo_andar_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca"])
+	assert_eq(d["frase"], "Arraste aqui", "frase do andar")
+	assert_eq(d["alvo"], null, "andar sem alvo")
+	assert_eq(d["gesto"], "arrasta", "gesto arrasta do andar")
+	assert_eq(d["alvos"], [], "andar sem alvos")
+	assert_eq(d["gesto_em"], [56.0, 440.0], "posicao do gesto arrasta vem do JSON (em)")
+	assert_eq(d["gesto_base"], 200.0, "base do gesto arrasta vem do JSON")
+	assert_eq(d["veu"]["cor"], "#fffdf5", "veu do andar: cor do JSON")
+	assert_eq(d["veu"]["opacidade"], 0.14, "veu do andar: opacidade 0.14 do JSON")
+	assert_eq(d["veu"]["w"], 180.0, "veu do andar: largura do JSON")
+
+
+# C1818
+func test_passo_pular_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou"])
+	assert_eq(d["frase"], "Toque aqui", "frase do pular")
+	assert_eq(d["alvo"], null, "pular sem alvo")
+	assert_eq(d["gesto"], "toque", "gesto toque do pular")
+	assert_eq(d["gesto_em"], [290.0, 440.0], "posicao do gesto toque vem do JSON (em)")
+	assert_eq(d["veu"]["x"], 180.0, "veu do pular fica na zona direita do JSON")
+
+
+# C1819
+func test_passo_cor_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou"])
+	assert_eq(d["frase"], "Pise na sua cor", "frase do cor")
+	assert_eq(d["alvo"], "certa", "alvo certa do cor")
+	assert_eq(d["gesto"], "nenhum", "cor sem gesto no JSON")
+	assert_eq(d["gesto_em"], [], "sem gesto: gesto_em vazio")
+	assert_eq(d["gesto_base"], null, "sem gesto: gesto_base null")
+	assert_eq(d["veu"], null, "cor nao tem no tipo veu: veu null")
+
+
+# C1820
+func test_passo_troca_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"pousou_na_cor"])
+	assert_eq(d["frase"], "Siga a cor nova", "frase do troca")
+	assert_eq(d["alvo"], "nova", "alvo nova do troca")
+	assert_eq(d["gesto"], "nenhum", "troca sem gesto no JSON")
+
+
+# C1821
+func test_passo_subir_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"])
+	assert_eq(d["frase"], "Suba sem cair", "frase do subir")
+	assert_eq(d["alvo"], "a", "alvo a do subir (primeiro da lista alvos)")
+	assert_eq(d["alvos"], ["a", "c", "e"], "alvos do subir: lista completa do JSON")
+	assert_eq(d["gesto"], "nenhum", "subir sem gesto no JSON")
+
+
+# C1822
+func test_dica_power_up_frase_e_alvo_sem_gesto() -> void:
+	var d := _dado_real("dica_power_up", [&"power_up_a_vista"])
+	assert_eq(d["frase"], "Pouse no item", "frase da dica power-up")
+	assert_eq(d["alvo"], "pocao", "alvo da dica power-up")
+	assert_eq(d["gesto"], "nenhum", "dica power-up sem gesto no JSON")
+
+
+# C1822
+func test_dica_racha_frase_e_alvo_sem_gesto() -> void:
+	var d := _dado_real("dica_racha", [&"racha_a_vista"])
+	assert_eq(d["frase"], "Pule, vai cair", "frase da dica racha")
+	assert_eq(d["alvo"], "racha", "alvo da dica racha")
+	assert_eq(d["gesto"], "nenhum", "dica racha sem gesto no JSON")
+
+
+# C1822
+func test_dica_borda_frase_e_alvo_sem_gesto() -> void:
+	var d := _dado_real("dica_borda", [&"perto_da_borda"])
+	assert_eq(d["frase"], "Saia pela borda", "frase da dica borda")
+	assert_eq(d["alvo"], "volta", "alvo da dica borda")
+	assert_eq(d["gesto"], "nenhum", "dica borda sem gesto no JSON")
+
+
+# C1815 [mutacao]
+func test_frase_com_5_palavras_e_erro_nomeado_e_4_passa() -> void:
+	var cinco := TutorialPassoDados.de_passo(_sintetico("um dois tres quatro cinco"))
+	assert_false(cinco["ok"], "5 palavras: ok false, nao aceita")
+	assert_false(cinco.has("dado"), "5 palavras: nenhum dado devolvido, nao trunca")
+	assert_true(str(cinco["erro"]).contains("5 palavras"), "erro nomeia a contagem de 5 palavras")
+	var quatro := TutorialPassoDados.de_passo(_sintetico("um dois tres quatro"))
+	assert_true(quatro["ok"], "4 palavras passa (borda)")
+	assert_eq(quatro["dado"]["frase"], "um dois tres quatro", "4 palavras chegam inteiras, sem truncar")
+
+
+# C1816 [mutacao]
+func test_gesto_fora_dos_3_nomes_e_erro_nomeado_sem_fallback() -> void:
+	var p := _sintetico("Toque aqui")
+	p["gestos"] = [{"gesto": "puxa", "em": [1, 2], "base": 3}]
+	var r := TutorialPassoDados.de_passo(p)
+	assert_false(r["ok"], "gesto puxa: ok false, sem fallback")
+	assert_false(r.has("dado"), "gesto puxa: nenhum dado devolvido (nao cai para toque)")
+	assert_true(str(r["erro"]).contains("puxa"), "erro nomeia o gesto")
+	assert_true(str(r["erro"]).contains("sint"), "erro nomeia o passo")
+
+
+# C1823 [mutacao]
+func test_passo_sem_gestos_nos_palco_da_gesto_nenhum_e_listas_vazias() -> void:
+	var r := TutorialPassoDados.de_passo({"id": "sint", "texto": "Toque aqui", "alvo": null})
+	assert_true(r["ok"], "campos omitidos nao sao erro")
+	var d: Dictionary = r["dado"]
+	assert_eq(d["gesto"], "nenhum", "sem gestos: gesto nenhum")
+	assert_eq(d["nos"], [], "nos omitido: lista vazia, nao null")
+	assert_eq(d["palco"], [], "palco omitido: lista vazia, nao null")
+	assert_eq(d["alvo"], null, "alvo null continua null")
+	assert_eq(d["alvos"], [], "alvos omitido: lista vazia")
+	assert_eq(d["veu"], null, "nos omitido: veu null, nao erro")
+
+
+# C1823
+func test_gesto_arrasta_esq_e_aceito_como_gesto_valido() -> void:
+	var p := _sintetico("Arraste aqui")
+	p["gestos"] = [{"gesto": "arrasta_esq", "em": [1, 2], "base": 3}]
+	var r := TutorialPassoDados.de_passo(p)
+	assert_true(r["ok"], "arrasta_esq e gesto valido")
+	assert_eq(r["dado"]["gesto"], "arrasta_esq", "gesto arrasta_esq preservado")

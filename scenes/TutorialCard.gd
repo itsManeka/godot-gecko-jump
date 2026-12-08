@@ -57,7 +57,7 @@ const TEXTO_TITULO: String = "Como jogar"
 const TEXTO_PULAR: String = "Pular"
 const TEXTO_VOLTAR: String = "Voltar"
 const TEXTO_REGRA: Array[String] = ["Pise na cor dele.", "Pouso troca a cor."]
-# Linhas de controle do toque por modo (coerentes com a dica da TouchHint); cada linha cabe em 296 px.
+# Linhas de controle do toque por modo; cada linha cabe em 296 px.
 # Sem a 1a linha: ela e sempre `TouchMode.rotulo(modo)` ("Toque: <nome>"), montada em `linhas_controle_toque`.
 const TEXTO_CONTROLE_TOQUE_A: Array[String] = ["Arraste anda, flick pula", "Sensibilidade: Opções"]
 const TEXTO_CONTROLE_TOQUE_B: Array[String] = ["Esquerda segura: anda", "Direita toca: pula"]

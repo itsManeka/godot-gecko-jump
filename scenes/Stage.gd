@@ -54,8 +54,6 @@ var camada_recorde: CanvasLayer = null
 var fundo_rng: RandomNumberGenerator = null
 # Camada de toque (filha da Stage, criada em _ready)
 var touch_controls: TouchControls = null
-# Dica visual das zonas de toque (filha da Stage, criada em _ready)
-var touch_hint: TouchHint = null
 # Botao de pausa por toque e overlay de pausa (filhos da Stage, criados em _ready)
 var pause_botao: PauseBotao = null
 # Card do tutorial da 1a partida (filho da Stage, criado em _ready) e a flag "ja visto" (store: Global.opcoes)
@@ -396,11 +394,6 @@ func _ready():
 	touch_controls = TouchControls.new()
 	touch_controls.player = player
 	add_child(touch_controls)
-	# Dica das zonas de toque (so desenho, abaixo do HUD); criada depois da camada de toque: recebe o toque antes
-	# dela e da Stage, entao o toque que inicia a partida nao conta como toque de jogo
-	touch_hint = TouchHint.new()
-	touch_hint.player = player
-	add_child(touch_hint)
 	# Moldura de subida de estagio (CanvasLayer 0: acima do jogo, abaixo do HUD layer 1 e da pausa layer 10); nasce apagada.
 	# Pausavel (herda o modo da Stage): pausar a arvore congela o pulso.
 	level_up_frame = LevelUpFrame.new()
@@ -408,11 +401,10 @@ func _ready():
 	level_up_frame.lenta = Global.moldura_lenta
 	add_child(level_up_frame)
 	dificuldade.estagio_mudou.connect(_on_estagio_mudou)
-	# Card do tutorial: depois da dica e antes do botao de pausa (abaixo dele no z-order). Fecha e grava a flag no
+	# Card do tutorial: depois da camada de toque e antes do botao de pausa (abaixo dele no z-order). Fecha e grava a flag no
 	# Pular ou no 1o ponto; derrota antes disso nao grava (o card some com a cena e volta na partida seguinte).
 	tutorial_flag = TutorialFlag.new(Global.opcoes)
 	tutorial_card = TutorialCard.new()
-	touch_hint.tutorial_card = tutorial_card
 	tutorial_card.pular.connect(_concluir_tutorial)
 	add_child(tutorial_card)
 	# Faixa de HUD da duracao do power-up (layer do HUD): so le o estado da partida e o card do tutorial
@@ -421,7 +413,7 @@ func _ready():
 	power_up_hud.tutorial_card = tutorial_card
 	power_up_hud.fonte_relogio = _relogio_para_hud
 	add_child(power_up_hud)
-	# Botao e overlay de pausa: filhos depois de touch_controls/touch_hint (o _input chega a eles antes). So o overlay
+	# Botao e overlay de pausa: filhos depois de touch_controls (o _input chega a eles antes). So o overlay
 	# e ALWAYS (retoma com a arvore pausada); a Stage segue pausavel.
 	pause_botao = PauseBotao.new()
 	pause_botao.player = player
@@ -547,8 +539,6 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	collision.shape = shape
 	collision.position = Vector2(visible_size.x / 2.0, visible_size.y + CHECK_THICKNESS / 2.0)
 	_layout_hud(visible_size, safe)
-	if touch_hint != null:
-		touch_hint.aplicar_layout(visible_size, safe)
 	if level_up_frame != null:
 		level_up_frame.aplicar_layout(visible_size, safe)
 	if tutorial_card != null:

@@ -376,7 +376,7 @@ func test_c1783_ver_tutorial_reabre_a_aula_mesmo_com_visto() -> void:
 	assert_false(sem_pedido.aula_ativa, "controle: sem Ver tutorial a aula vista nao abre")
 
 
-func test_c1784_card_e_hint_seguem_e_a_aula_nao_cria_controle_novo() -> void:
+func test_c1784_card_segue_e_a_aula_nao_cria_controle_novo() -> void:
 	# Baseline = a propria Stage no menu (a mesma arvore, sem partida): iniciar a aula nao pode somar nenhum Control
 	var stage := await _novo_stage()
 	var controles_base: int = _contar_controles(stage)
@@ -384,7 +384,6 @@ func test_c1784_card_e_hint_seguem_e_a_aula_nao_cria_controle_novo() -> void:
 	assert_true(stage.aula_ativa, "controle: a aula abriu")
 	assert_true(stage.tutorial_card.esta_aberto(), "TutorialCard segue aberto como hoje")
 	assert_true(stage.tutorial_card.visible, "TutorialCard segue visivel")
-	assert_not_null(stage.touch_hint, "TouchHint segue na Stage")
 	assert_eq(_contar_controles(stage), controles_base, "a aula nao criou nenhum Control alem do baseline")
 
 

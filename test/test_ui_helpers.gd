@@ -104,7 +104,7 @@ func test_c1536_veu_052018_a_07_nos_seis_overlays() -> void:
 	assert_eq(UiHelpers.COR_VEU, veu, "C1536: constante COR_VEU = #052018 a 0.7")
 
 
-# C1537 [mutacao]: COR_FAIXA (TouchHint, RankingLista, faixa do placar, tutorial) mantem o preto 0.6; faixa a 0.7 reprova
+# C1537 [mutacao]: COR_FAIXA (RankingLista, faixa do placar, tutorial) mantem o preto 0.6; faixa a 0.7 reprova
 func test_c1537_cor_faixa_mantem_preto_06_e_nao_e_o_veu() -> void:
 	assert_eq(UiHelpers.COR_FAIXA, Color(0.0, 0.0, 0.0, 0.6), "C1537: COR_FAIXA = preto 0.6 (valor atual)")
 	assert_ne(UiHelpers.COR_FAIXA, UiHelpers.COR_VEU, "C1537: faixa nao e o veu")

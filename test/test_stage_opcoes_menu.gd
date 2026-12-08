@@ -115,11 +115,10 @@ func test_toque_real_em_ver_tutorial_abre_o_tutorial_reaberto_sem_iniciar() -> v
 	assert_false(stage.started, "o toque em Ver tutorial nao inicia a partida")
 
 
-func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_rearma_so_a_dica() -> void:
+func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_nao_rearma_o_tutorial() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
 	var stage := await _novo_stage()
 	_abrir_pelo_botao(stage)
-	Global.dica_toque_mostrada = true
 	var centro: Vector2 = stage.options_screen.rect_toque().get_center()
 	await _toque_real(true, centro)
 	await _toque_real(false, centro)
@@ -127,7 +126,6 @@ func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_rearma_so_a_d
 	assert_false(Input.is_action_pressed("jump"), "o toque no seletor nao vaza ao jogo")
 	assert_true(stage.options_screen.esta_aberta(), "a tela segue aberta")
 	assert_eq(Global.get_touch_mode(), TouchMode.Modo.B, "o modo foi aplicado de imediato")
-	assert_false(Global.dica_toque_mostrada, "trocar o modo rearma a dica (Q8)")
 	assert_true(Global.tutorial_visto_espelho, "trocar o modo nao rearma o tutorial")
 
 
@@ -163,9 +161,6 @@ func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_o_play() -> void:
 	assert_false(r.intersects(play), "sem sobrepor o Play")
 	var card := Rect2(16.0, 548.0, 328.0, 84.0)
 	assert_false(r.intersects(card), "sem sobrepor o card do placar")
-	var hint: TouchHint = stage.touch_hint
-	# A dica de toque (so durante a partida) nunca coexiste com o botao Opcoes: no menu ela nao aparece
-	assert_false(hint.visible, "dica de toque oculta no menu, onde o botao Opcoes esta")
 	stage.apply_layout(VISIVEL, SAFE_COM_TOPO)
 	var rs: Rect2 = stage.opcoes_botao.rect_botao()
 	assert_eq(rs.position, Vector2(32.0, 332.0), "origem com s_top 40")

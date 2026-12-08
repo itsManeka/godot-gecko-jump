@@ -2,7 +2,7 @@ class_name Nevoa
 extends CanvasLayer
 
 # Nuvem da base (f619 T2/T6, refeita na f749 T4): CanvasLayer na mesma layer do Fundo (abaixo do mundo), criado pela Stage
-# logo depois dele (a ordem da arvore a poe acima do fundo); fica atras de plataformas, gecko, TouchHint, level_up_frame,
+# logo depois dele (a ordem da arvore a poe acima do fundo); fica atras de plataformas, gecko, level_up_frame,
 # HUD e pausa (decisao do dono no gate T5). So desenho, todo Control com mouse_filter IGNORE (o toque passa).
 # Faixas ancoradas em y = H e sobrepostas na mesma faixa de altura fixa (composicao da esteira, cena.py Base): cada faixa
 # e uma textura repetida na horizontal que desliza na propria velocidade; velocidade, altura e periodo vem do JSON da base

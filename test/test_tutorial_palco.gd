@@ -1,0 +1,147 @@
+extends GutTest
+
+# f754 T10: construtor de palco da aula (`TutorialPalco`). O caso feliz le o `primeira_partida.json` real; os casos de
+# erro usam palco sintetico montado a mao. Valores esperados (152, 204, ids, cores) escritos aqui, nao calculados.
+
+
+func _passo(id_passo: String) -> Dictionary:
+	var r := TutorialDados.carregar("primeira_partida")
+	assert_true(r["ok"], "primeira_partida carrega: %s" % str(r.get("erro", "")))
+	for passo: Dictionary in r["dados"]["passos"]:
+		if passo["id"] == id_passo:
+			return passo
+	fail_test("passo %s ausente de primeira_partida.json" % id_passo)
+	return {}
+
+
+func _montado(id_passo: String) -> Dictionary:
+	var m := TutorialPalco.montar(_passo(id_passo))
+	assert_true(m["ok"], "passo %s monta: %s" % [id_passo, str(m.get("erro", ""))])
+	return m
+
+
+func _ator(montado: Dictionary, id: String) -> Dictionary:
+	for ator: Dictionary in montado["atores"]:
+		if ator["id"] == id:
+			return ator
+	fail_test("ator %s ausente do palco montado" % id)
+	return {}
+
+
+func _plataforma(id: String, familia: String, x: float = 100.0, y: float = 400.0, w: float = 100.0) -> Dictionary:
+	return {"id": id, "plataforma": familia, "x": x, "y": y, "w": w}
+
+
+func _gecko(variante: String = "amarelo", sobre: String = "chao", dx: float = 0.0) -> Dictionary:
+	return {"id": "gecko", "personagem": true, "variante": variante, "sobre": sobre, "dx": dx}
+
+
+func _passo_com_palco(palco: Array) -> Dictionary:
+	return {"id": "sintetico", "palco": palco}
+
+
+# C1825 [mutacao]
+func test_familia_desconhecida_devolve_erro_nomeado_e_nao_cai_em_mel() -> void:
+	var r := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "pedra"), _gecko()]))
+	assert_false(r["ok"], "familia pedra: ok false (nao cai em mel)")
+	var erro := str(r["erro"])
+	assert_true(erro.contains("pedra"), "erro nomeia a familia: %s" % erro)
+	assert_true(erro.contains("chao"), "erro nomeia o id do ator: %s" % erro)
+	assert_true(erro.contains("sintetico"), "erro nomeia o passo: %s" % erro)
+
+
+# C1826 [mutacao]
+func test_gecko_sobre_id_inexistente_erro_e_sobre_valido_usa_x_mais_dx_e_topo() -> void:
+	var r := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "mel"), _gecko("amarelo", "fantasma", 0.0)]))
+	assert_false(r["ok"], "sobre inexistente: ok false")
+	assert_true(str(r["erro"]).contains("fantasma"), "erro nomeia o id inexistente: %s" % str(r["erro"]))
+	var andar := _ator(_montado("andar"), "gecko")
+	assert_eq(andar["x"], 152.0, "andar: x = 180 + (-28)")
+	assert_eq(andar["y"], 520.0, "andar: y = topo do chao")
+	var pular := _ator(_montado("pular"), "gecko")
+	assert_eq(pular["x"], 204.0, "pular: x = 180 + 24")
+	assert_eq(pular["y"], 520.0, "pular: y = topo do chao")
+
+
+# C1827 [mutacao]
+func test_familia_vira_cor_pelo_inverso_de_platform_visuais() -> void:
+	var esperado := {
+		"mel": Enums.COLOR.AMARELO, "gelo": Enums.COLOR.AZUL,
+		"cogumelo": Enums.COLOR.VERMELHO, "grama": Enums.COLOR.VERDE,
+	}
+	for familia: String in esperado:
+		assert_eq(TutorialPalco.cor_da_familia(familia), esperado[familia], "familia %s -> cor do enum" % familia)
+		var r := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", familia), _gecko()]))
+		assert_true(r["ok"], "familia %s monta" % familia)
+		assert_eq((r["atores"][0] as Dictionary)["cor"], esperado[familia], "descritor da familia %s leva a cor" % familia)
+	for cor: int in PlatformVisuais.FAMILIAS:
+		assert_eq(TutorialPalco.cor_da_familia(PlatformVisuais.FAMILIAS[cor]), cor, "inverso de PlatformVisuais cobre a cor %d" % cor)
+
+
+# C1828 [mutacao]
+func test_variante_do_gecko_vira_cor_e_desconhecida_devolve_erro() -> void:
+	var esperado := {"amarelo": Enums.COLOR.AMARELO, "verde": Enums.COLOR.VERDE, "azul": Enums.COLOR.AZUL}
+	for variante: String in esperado:
+		var r := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "mel"), _gecko(variante)]))
+		assert_true(r["ok"], "variante %s monta" % variante)
+		assert_eq((r["atores"][1] as Dictionary)["cor"], esperado[variante], "variante %s -> cor do enum" % variante)
+	var ruim := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "mel"), _gecko("roxo")]))
+	assert_false(ruim["ok"], "variante roxo: ok false, sem fallback")
+	assert_true(str(ruim["erro"]).contains("roxo"), "erro nomeia a variante: %s" % str(ruim["erro"]))
+
+
+# C1829 [mutacao]
+func test_alvo_por_id_do_palco_devolve_o_ator_certo() -> void:
+	var cor := _passo("cor")
+	var certa := TutorialPalco.ponto_do_passo(cor)
+	assert_true(certa["ok"], "alvo certa resolve")
+	assert_eq(certa["ponto"], Vector2(96.0, 420.0), "certa = (centro x, topo y) da plataforma certa")
+	var troca := TutorialPalco.ponto_do_passo(_passo("troca"))
+	assert_true(troca["ok"], "alvo nova resolve")
+	assert_eq(troca["ponto"], Vector2(264.0, 420.0), "nova = (centro x, topo y) da plataforma nova")
+	var subir := TutorialPalco.ponto_do_passo(_passo("subir"))
+	assert_true(subir["ok"], "alvo a resolve")
+	assert_eq(subir["ponto"], Vector2(150.0, 420.0), "a = plataforma a (nao b em 290,420 nem c em 90,320)")
+
+
+# C1830 [mutacao]
+func test_alvo_nulo_ou_fora_do_palco_devolve_sem_alvo_nomeado() -> void:
+	for id_passo: String in ["andar", "pular"]:
+		var r := TutorialPalco.ponto_do_passo(_passo(id_passo))
+		assert_false(r["ok"], "passo %s com alvo null: ok false" % id_passo)
+		assert_true(str(r["erro"]).contains("sem alvo"), "passo %s: erro nomeia 'sem alvo': %s" % [id_passo, str(r["erro"])])
+		assert_true(str(r["erro"]).contains("nao pede alvo"), "passo %s: alvo null e o caso 'nao pede alvo': %s" % [id_passo, str(r["erro"])])
+		assert_false(r.has("ponto"), "passo %s: nenhum ponto (nem (0,0))" % id_passo)
+	var fora := TutorialPalco.ponto_alvo(_montado("cor"), "inexistente")
+	assert_false(fora["ok"], "id fora do palco: ok false")
+	assert_true(str(fora["erro"]).contains("sem alvo"), "id fora: erro nomeia 'sem alvo': %s" % str(fora["erro"]))
+	assert_false(fora.has("ponto"), "id fora: nenhum ponto")
+
+
+# C1831 [mutacao]
+func test_palco_invalido_devolve_erro_e_palco_omitido_devolve_lista_vazia() -> void:
+	var duplicado := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "mel"), _plataforma("chao", "gelo"), _gecko()]))
+	assert_false(duplicado["ok"], "id duplicado: ok false")
+	assert_true(str(duplicado["erro"]).contains("duplicado"), "erro diz duplicado: %s" % str(duplicado["erro"]))
+	var sem_gecko := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "mel")]))
+	assert_false(sem_gecko["ok"], "0 gecko: ok false")
+	assert_true(str(sem_gecko["erro"]).contains("gecko"), "erro nomeia o gecko: %s" % str(sem_gecko["erro"]))
+	var outro := _gecko()
+	outro["id"] = "gecko2"
+	var dois := TutorialPalco.montar(_passo_com_palco([_plataforma("chao", "mel"), _gecko(), outro]))
+	assert_false(dois["ok"], "2 gecko: ok false")
+	assert_true(str(dois["erro"]).contains("gecko"), "erro nomeia o gecko: %s" % str(dois["erro"]))
+	var omitido := TutorialPalco.montar({"id": "sem_palco"})
+	assert_true(omitido["ok"], "palco omitido nao e erro")
+	assert_eq((omitido["atores"] as Array).size(), 0, "palco omitido = lista vazia")
+
+
+# C1832 [it]
+func test_os_5_passos_reais_montam_e_cada_chao_fica_com_o_topo_do_json() -> void:
+	var topo_chao := {"andar": 520.0, "pular": 520.0, "cor": 520.0, "troca": 520.0, "subir": 520.0}
+	for id_passo: String in topo_chao:
+		var m := _montado(id_passo)
+		var chao := _ator(m, "chao")
+		assert_eq(chao["y"], topo_chao[id_passo], "passo %s: chao com topo em y do JSON" % id_passo)
+		assert_eq(chao["tipo"], "plataforma", "passo %s: chao e plataforma" % id_passo)
+		assert_eq(_ator(m, "gecko")["tipo"], "gecko", "passo %s: tem o gecko" % id_passo)

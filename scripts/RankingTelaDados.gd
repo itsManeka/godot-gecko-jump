@@ -30,6 +30,8 @@ const PREFIXO_POSICAO: String = "#"
 const PREFIXO_PROXIMO_ENVIO: String = "Próximo envio: "
 const SEGUNDOS_DIA: int = 86400
 const SEGUNDOS_HORA: int = 3600
+# Acima disto o proximo envio do rodape sai em horas (`1h40`) em vez de minutos.
+const LIMITE_MINUTOS_PROXIMO_ENVIO: int = 99
 
 # Regra 4.1: acima de 11 caracteres vira os 8 primeiros + "..." (total 11).
 const APELIDO_LINHA_MAX: int = 11
@@ -175,10 +177,14 @@ static func texto_proximo_envio(utc_unix: int, bias_min: int) -> String:
 	return PREFIXO_PROXIMO_ENVIO + "%02d:%02d" % [horas, minutos]
 
 
-# Minutos ate o proximo envio do Diario (arredondado para cima), no rodape da tela: `Próximo envio: 2 min` (f752 T5).
+# Tempo ate o proximo envio do Diario (minutos arredondados para cima), no rodape da tela: ate 99 min `Próximo envio: 99 min`;
+# acima, em horas `Próximo envio: 1h40` (hora sem zero a esquerda, minutos com 2 digitos) para caber em 344 px com a posicao.
 static func texto_proximo_envio_em_min(utc_unix: int) -> String:
 	var falta := proximo_envio_utc(utc_unix) - utc_unix
-	return PREFIXO_PROXIMO_ENVIO + "%d min" % ceili(float(falta) / 60.0)
+	var minutos: int = ceili(float(falta) / 60.0)
+	if minutos <= LIMITE_MINUTOS_PROXIMO_ENVIO:
+		return PREFIXO_PROXIMO_ENVIO + "%d min" % minutos
+	return PREFIXO_PROXIMO_ENVIO + "%dh%02d" % [minutos / 60, minutos % 60]
 
 
 # Pontos com `.` de milhar (`1240` -> `1.240`).
