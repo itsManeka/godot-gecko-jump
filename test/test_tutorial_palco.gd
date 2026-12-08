@@ -136,13 +136,13 @@ func test_palco_invalido_devolve_erro_e_palco_omitido_devolve_lista_vazia() -> v
 	assert_eq((omitido["atores"] as Array).size(), 0, "palco omitido = lista vazia")
 
 
-# C1832 [it]: os 8 passos do JSON real montam e cada chao fica com o topo do JSON
-func test_os_8_passos_reais_montam_e_cada_chao_fica_com_o_topo_do_json() -> void:
+# C1832/C1914 [it]: os 10 passos do JSON real montam e cada chao fica com o topo do JSON
+func test_os_10_passos_reais_montam_e_cada_chao_fica_com_o_topo_do_json() -> void:
 	var topo_chao := {
-		"andar": 520.0, "pular": 520.0, "borda": 520.0, "cor": 520.0,
-		"troca": 520.0, "power_up": 520.0, "racha": 520.0, "subir": 520.0,
+		"andar": 520.0, "pular": 520.0, "borda": 520.0, "cor": 520.0, "troca": 520.0,
+		"power_up": 520.0, "racha": 520.0, "muda_cor": 520.0, "pisca": 520.0, "subir": 520.0,
 	}
-	assert_eq(topo_chao.size(), 8, "os 8 passos do JSON entram na conta")
+	assert_eq(topo_chao.size(), 10, "os 10 passos do JSON entram na conta")
 	for id_passo: String in topo_chao:
 		var m := _montado(id_passo)
 		var chao := _ator(m, "chao")
@@ -205,6 +205,48 @@ func test_passo_ensina_racha_marca_so_a_plataforma_do_alvo() -> void:
 		var ruim := TutorialPalco.montar(_passo_aula("racha", alvo, _palco_com_item()))
 		assert_false(ruim["ok"], "alvo %s nao e plataforma do palco: erro" % str(alvo))
 		assert_true(str(ruim["erro"]).contains("racha"), "erro nomeia a racha: %s" % str(ruim["erro"]))
+
+
+# C1897 [mutacao]: a `alvo` do passo muda_cor leva a sequencia [cor da familia, cor da variante do gecko]
+func test_C1897_passo_ensina_muda_cor_marca_a_alvo_com_a_sequencia_da_familia_para_a_cor_do_gecko() -> void:
+	var r := TutorialPalco.montar(_passo_aula("muda_cor", "certa", _palco_com_item()))
+	assert_true(r["ok"], "passo muda_cor monta: %s" % str(r.get("erro", "")))
+	var esperado: Array = [TutorialPalco.cor_da_familia("gelo"), TutorialPalco.cor_da_variante("azul")]
+	assert_eq(_ator(r, "certa").get("cicla", []), esperado, "C1897: cicla = [cor da familia, cor do gecko]")
+	assert_false(_ator(r, "certa").get("pisca", false), "C1897: muda_cor nao marca pisca")
+
+
+# C1898 [mutacao]
+func test_C1898_passo_ensina_pisca_marca_a_alvo_como_piscante_e_nao_cicla() -> void:
+	var r := TutorialPalco.montar(_passo_aula("pisca", "certa", _palco_com_item()))
+	assert_true(r["ok"], "passo pisca monta: %s" % str(r.get("erro", "")))
+	assert_true(_ator(r, "certa").get("pisca", false), "C1898: a alvo do passo pisca pisca")
+	assert_true(_ator(r, "certa").get("cicla", []).is_empty(), "C1898: pisca nao marca cicla")
+
+
+# C1899 [mutacao]
+func test_C1899_so_a_alvo_marca_e_passo_sem_muda_cor_ou_pisca_nunca_marca() -> void:
+	for ensina: String in ["muda_cor", "pisca"]:
+		var r := TutorialPalco.montar(_passo_aula(ensina, "certa", _palco_com_item()))
+		assert_true(_ator(r, "chao").get("cicla", []).is_empty(), "C1899: o chao nao cicla (%s)" % ensina)
+		assert_false(_ator(r, "chao").get("pisca", false), "C1899: o chao nao pisca (%s)" % ensina)
+	for ensina: String in ["racha", "power_up", "cor", ""]:
+		var outro := TutorialPalco.montar(_passo_aula(ensina, "certa", _palco_com_item()))
+		assert_true(outro["ok"], "passo %s monta" % ensina)
+		for id_ator: String in ["certa", "chao"]:
+			assert_true(_ator(outro, id_ator).get("cicla", []).is_empty(), "C1899: passo '%s' nunca marca cicla (%s)" % [ensina, id_ator])
+			assert_false(_ator(outro, id_ator).get("pisca", false), "C1899: passo '%s' nunca marca pisca (%s)" % [ensina, id_ator])
+
+
+# C1900 [mutacao]
+func test_C1900_alvo_ausente_ou_nao_plataforma_em_muda_cor_e_pisca_e_erro_nomeado_com_o_passo() -> void:
+	for ensina: String in ["muda_cor", "pisca"]:
+		for alvo: Variant in ["pocao", "fantasma", null]:
+			var ruim := TutorialPalco.montar(_passo_aula(ensina, alvo, _palco_com_item()))
+			assert_false(ruim["ok"], "C1900: alvo %s do %s nao e plataforma: erro" % [str(alvo), ensina])
+			assert_true(str(ruim.get("erro", "")).contains(ensina), "C1900: erro nomeia o passo %s: %s" % [ensina, str(ruim.get("erro", ""))])
+			assert_true(str(ruim.get("erro", "")).contains("sintetico"), "C1900: erro traz o id do passo: %s" % str(ruim.get("erro", "")))
+			assert_false(ruim.has("atores"), "C1900: nenhum ator devolvido (nao cria ator solto)")
 
 
 # C1884 [mutacao]

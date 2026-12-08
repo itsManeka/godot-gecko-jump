@@ -62,6 +62,9 @@ static func montar(passo: Dictionary) -> Dictionary:
 	if not bool(resolvido["ok"]):
 		return resolvido
 	gecko.merge(resolvido["ator"], true)
+	var ensinado := _marcar_muda_cor_e_pisca(id_passo, passo, atores, int(gecko["cor"]))
+	if not bool(ensinado["ok"]):
+		return ensinado
 	return {"ok": true, "atores": atores}
 
 
@@ -170,6 +173,24 @@ static func _marcar_racha(id_passo: String, passo: Dictionary, atores: Array[Dic
 				ator["racha"] = true
 				return {"ok": true}
 	return _erro("passo %s: alvo da racha nao e plataforma do palco: %s" % [id_passo, str(alvo)])
+
+
+## Passo `ensina: muda_cor`: a plataforma de `alvo` ganha `cicla` = `[cor da familia, cor do gecko]` (a ultima cor fica);
+## `ensina: pisca`: ganha `pisca: true`. Outro passo nunca marca; sem `alvo` plataforma do palco = erro nomeado.
+static func _marcar_muda_cor_e_pisca(id_passo: String, passo: Dictionary, atores: Array[Dictionary], cor_gecko: int) -> Dictionary:
+	var ensina := str(passo.get("ensina", ""))
+	if ensina != "muda_cor" and ensina != "pisca":
+		return {"ok": true}
+	var alvo: Variant = passo.get("alvo", null)
+	if alvo != null:
+		for ator in atores:
+			if ator["id"] == str(alvo) and ator["tipo"] == TIPO_PLATAFORMA:
+				if ensina == "muda_cor":
+					ator["cicla"] = [int(ator["cor"]), cor_gecko]
+				else:
+					ator["pisca"] = true
+				return {"ok": true}
+	return _erro("passo %s: alvo do %s nao e plataforma do palco: %s" % [id_passo, ensina, str(alvo)])
 
 
 static func _gecko(id_passo: String, ator: Dictionary, atores: Array[Dictionary]) -> Dictionary:

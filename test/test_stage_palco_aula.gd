@@ -785,3 +785,278 @@ func test_C1890_andar_alem_de_x_360_cruza_a_borda_e_reaparece_sobre_a_volta_sem_
 	assert_true(_p.actual_platform == volta, "C1890: a plataforma sob o gecko e a `volta`")
 	assert_almost_eq(_p.global_position.y, _p._y_no_topo(volta), 2.0, "C1890: no topo da `volta`")
 	assert_eq(_eventos.count(&"cruzou_a_borda"), 1, "C1890: cruzou 1x so")
+
+
+# --- f777 T1: plataforma que muda de cor e que pisca no palco (palco sintetico; o JSON real e de 10 passos desde a f777 T5) ---
+
+const PASSO_DELTA := 0.125
+
+
+func _gecko_azul(sobre: String) -> Dictionary:
+	return {"id": "gecko", "personagem": true, "variante": "azul", "sobre": sobre, "dx": 0.0}
+
+
+# chao (180, 520) + certa (150, 420), ambas mel; o gecko nasce no chao
+func _palco_certa(gecko: Dictionary) -> Array:
+	return [_plat("chao", "mel", 180.0, 520.0, 120.0), _plat("certa", "mel", 150.0, 420.0, 104.0), gecko]
+
+
+func _passos(plataforma: Platform, n: int) -> void:
+	for i in n:
+		plataforma._physics_process(PASSO_DELTA)
+
+
+# Fase fixa 2.0 s: visivel por 1.0 s (8 passos de 0.125 s), some por 1.2 s e volta no 18o passo
+func _provar_some_e_volta(certa: Platform, rotulo: String) -> void:
+	assert_false(certa.esta_pisca_oculta(), "%s: nasce visivel" % rotulo)
+	assert_false(certa.shape.disabled, "%s: nasce solida" % rotulo)
+	_passos(certa, 7)
+	assert_false(certa.esta_pisca_oculta(), "%s: ainda visivel antes de 1 s" % rotulo)
+	_passos(certa, 1)
+	assert_true(certa.esta_pisca_oculta(), "%s: some em ate ~1 s da fase fixa" % rotulo)
+	assert_true(certa.shape.disabled, "%s: invisivel = sem colisao (o gecko atravessa)" % rotulo)
+	_passos(certa, 9)
+	assert_true(certa.esta_pisca_oculta(), "%s: segue invisivel nos 1.2 s" % rotulo)
+	_passos(certa, 1)
+	assert_false(certa.esta_pisca_oculta(), "%s: volta no ciclo" % rotulo)
+	assert_false(certa.shape.disabled, "%s: volta solida" % rotulo)
+
+
+# C1897 [mutacao]
+func test_C1897_alvo_do_muda_cor_troca_para_a_cor_do_gecko_apos_o_periodo_e_fica() -> void:
+	await _spawn_aula()
+	_montar_passo("muda_cor", "certa", _palco_certa(_gecko_azul("chao")))
+	var certa := _no_palco(150.0, 420.0)
+	var cor_familia := TutorialPalco.cor_da_familia("mel")
+	var cor_gecko := TutorialPalco.cor_da_variante("azul")
+	assert_ne(cor_familia, cor_gecko, "fixture: familia e gecko de cores diferentes")
+	var ciclo := certa.obter_ciclo()
+	assert_not_null(ciclo, "C1897: a alvo nasce com PlatformColorCycle")
+	if ciclo == null:
+		return
+	var sequencia := ciclo.get_sequencia()
+	assert_eq(sequencia.size(), 2, "C1897: sequencia de 2 cores")
+	assert_eq(int(sequencia[0]), cor_familia, "C1897: 1a cor = a da familia")
+	assert_eq(int(sequencia[1]), cor_gecko, "C1897: 2a cor = a da variante do gecko")
+	assert_eq(int(certa.color), cor_familia, "C1897: nasce na cor da familia")
+	_passos(certa, 23)
+	assert_eq(int(certa.color), cor_familia, "C1897: antes do periodo a cor nao muda")
+	_passos(certa, 1)
+	assert_eq(int(certa.color), cor_gecko, "C1897: apos PERIODO_CICLO_PALCO_S a cor e a do gecko")
+	_passos(certa, 100)
+	assert_eq(int(certa.color), cor_gecko, "C1897: fica na cor do gecko (nao volta a ciclar)")
+
+
+# C1898 [mutacao]
+func test_C1898_alvo_do_pisca_nasce_visivel_some_e_volta_no_ciclo() -> void:
+	await _spawn_aula()
+	_montar_passo("pisca", "certa", _palco_certa(_geck("chao")))
+	var certa := _no_palco(150.0, 420.0)
+	assert_eq(int(certa.color), TutorialPalco.cor_da_variante("amarelo"), "fixture: alvo da cor do gecko (solida quando visivel)")
+	var pisca := certa.obter_pisca()
+	assert_not_null(pisca, "C1898: a alvo nasce com PlatformBlink")
+	if pisca == null:
+		return
+	assert_eq(pisca.get_fase(), _stage.FASE_PISCA_PALCO_S, "C1898: fase fixa")
+	_provar_some_e_volta(certa, "C1898")
+
+
+# C1899 [mutacao]
+func test_C1899_so_a_alvo_cicla_ou_pisca_e_passo_sem_a_marca_nunca() -> void:
+	await _spawn_aula()
+	_montar_passo("muda_cor", "certa", _palco_certa(_gecko_azul("chao")))
+	assert_null(_no_palco(180.0, 520.0).obter_ciclo(), "C1899: o chao do muda_cor nao cicla")
+	assert_null(_no_palco(180.0, 520.0).obter_pisca(), "C1899: o chao do muda_cor nao pisca")
+	assert_null(_no_palco(150.0, 420.0).obter_pisca(), "C1899: a alvo do muda_cor nao pisca")
+	_montar_passo("pisca", "certa", _palco_certa(_geck("chao")))
+	assert_null(_no_palco(180.0, 520.0).obter_ciclo(), "C1899: o chao do pisca nao cicla")
+	assert_null(_no_palco(180.0, 520.0).obter_pisca(), "C1899: o chao do pisca nao pisca")
+	assert_null(_no_palco(150.0, 420.0).obter_ciclo(), "C1899: a alvo do pisca nao cicla")
+	for ensina: String in ["racha", "power_up", "cor", "troca"]:
+		_montar_passo(ensina, "certa", _palco_certa(_geck("chao")))
+		for plataforma in Global.platforms:
+			assert_null(plataforma.obter_ciclo(), "C1899: passo %s nunca cicla" % ensina)
+			assert_null(plataforma.obter_pisca(), "C1899: passo %s nunca pisca" % ensina)
+
+
+# C1900 [mutacao]
+func test_C1900_alvo_invalido_em_muda_cor_e_pisca_devolve_erro_nomeado_sem_ator_solto() -> void:
+	for ensina: String in ["muda_cor", "pisca"]:
+		var montado := TutorialPalco.montar({"id": "sintetico", "ensina": ensina, "alvo": "fantasma", "palco": _palco_certa(_geck("chao"))})
+		assert_false(montado["ok"], "C1900: alvo ausente de %s = erro" % ensina)
+		assert_true(str(montado.get("erro", "")).contains("sintetico"), "C1900: erro com o id do passo: %s" % str(montado.get("erro", "")))
+		assert_true(str(montado.get("erro", "")).contains(ensina), "C1900: erro nomeia %s: %s" % [ensina, str(montado.get("erro", ""))])
+		assert_false(montado.has("atores"), "C1900: nenhum ator devolvido")
+
+
+# C1901 [mutacao]
+func test_C1901_relogio_do_pisca_corre_na_aula_com_regra_zen_sem_derrota_desligada() -> void:
+	await _spawn_aula()
+	assert_true(_stage.regra is ZenRule, "C1901: a aula roda na regra Zen")
+	assert_false(Global.sem_derrota, "C1901: Global.sem_derrota falso")
+	assert_true(Global.is_iniciado(), "C1901: partida iniciada")
+	_montar_passo("pisca", "certa", _palco_certa(_geck("chao")))
+	_provar_some_e_volta(_no_palco(150.0, 420.0), "C1901")
+
+
+# C1902 [mutacao]
+func test_C1902_modificadores_saem_com_o_palco_e_o_mundo_real_volta_sem_eles() -> void:
+	await _spawn_aula()
+	_mundo_antes = Global.platforms.duplicate()
+	_montar_passo("muda_cor", "certa", _palco_certa(_gecko_azul("chao")))
+	var ciclando := _no_palco(150.0, 420.0)
+	_montar_passo("pisca", "certa", _palco_certa(_geck("chao")))
+	var piscando := _no_palco(150.0, 420.0)
+	assert_not_null(piscando.obter_pisca(), "fixture: o palco do pisca tem a piscante")
+	await get_tree().process_frame
+	assert_false(is_instance_valid(ciclando), "C1902: o palco trocado libera a que ciclava")
+	_stage.restaurar_mundo()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	assert_false(is_instance_valid(piscando), "C1902: a plataforma do palco sai com ele (nao vaza)")
+	assert_eq(Global.platforms.size(), _mundo_antes.size(), "C1902: Global.platforms volta ao conjunto de antes")
+	for plataforma in _mundo_antes:
+		assert_true(Global.platforms.has(plataforma), "C1902: plataforma do mundo real de volta")
+	for plataforma in Global.platforms:
+		assert_null(plataforma.obter_ciclo(), "C1902: nenhuma plataforma do mundo com PlatformColorCycle")
+		assert_null(plataforma.obter_pisca(), "C1902: nenhuma plataforma do mundo com PlatformBlink")
+
+
+# C1903 [mutacao]
+func test_C1903_montagens_repetidas_sao_iguais_e_nao_consomem_a_rng_global() -> void:
+	await _spawn_aula()
+	var fases: Array[float] = []
+	var sequencias: Array[Array] = []
+	for i in 2:
+		_montar_passo("muda_cor", "certa", _palco_certa(_gecko_azul("chao")))
+		sequencias.append(Array(_no_palco(150.0, 420.0).obter_ciclo().get_sequencia()))
+		_montar_passo("pisca", "certa", _palco_certa(_geck("chao")))
+		fases.append(_no_palco(150.0, 420.0).obter_pisca().get_fase())
+	assert_eq(sequencias[0], sequencias[1], "C1903: mesma sequencia nas duas montagens")
+	assert_eq(sequencias[0].size(), 2, "C1903: sequencia fixa de 2 cores (sem sorteio)")
+	assert_eq(fases[0], fases[1], "C1903: mesma fase nas duas montagens")
+	assert_eq(fases[0], _stage.FASE_PISCA_PALCO_S, "C1903: fase = FASE_PISCA_PALCO_S")
+	_stage.restaurar_mundo()
+	seed(SEMENTE)
+	_montar_passo("racha", "certa", _palco_certa(_geck("chao")))
+	_stage.restaurar_mundo()
+	var esperado := randi()
+	seed(SEMENTE)
+	_montar_passo("muda_cor", "certa", _palco_certa(_gecko_azul("chao")))
+	_montar_passo("pisca", "certa", _palco_certa(_geck("chao")))
+	_stage.restaurar_mundo()
+	assert_eq(randi(), esperado, "C1903: montar e restaurar o palco nao consome a RNG global")
+
+
+# C1904 [it]
+func test_C1904_constantes_do_palco_batem_com_a_curva_de_dificuldade() -> void:
+	var curva: Resource = load("res://ressources/curva_dificuldade.tres")
+	var estagios: Array = curva.estagios
+	var estagio_final: Resource = estagios[estagios.size() - 1]
+	var stage_script: GDScript = load("res://scenes/Stage.gd")
+	assert_eq(stage_script.PERIODO_CICLO_PALCO_S, float(estagio_final.periodo_ciclo), "C1904: periodo do ciclo")
+	assert_eq(stage_script.DURACAO_VISIVEL_PALCO_S, float(estagio_final.duracao_visivel), "C1904: duracao visivel")
+	assert_eq(stage_script.DURACAO_INVISIVEL_PALCO_S, float(estagio_final.duracao_invisivel), "C1904: duracao invisivel")
+	assert_eq(stage_script.AVISO_PISCA_PALCO_S, float(estagio_final.aviso_pisca), "C1904: aviso do pisca")
+
+
+# f777 T2: palco do passo muda_cor/pisca (chao mel + alvo, gecko amarelo sobre o chao). A guarda do passo e armada como na
+# apresentacao (o palco sintetico nao passa pelo runner). Cada pouso sorteia a cor do gecko: a cor e reposta antes do pouso.
+func _armar_pouso_do_passo(id_passo: String) -> void:
+	_stage._armar_guarda_do_passo(id_passo)
+	_p.set("_guarda_reaparecimento", false)
+	_p.can_change_color = true
+
+
+# C1905 [mutacao]
+func test_C1905_pouso_na_alvo_da_cor_do_gecko_conclui_muda_cor_e_na_base_nao() -> void:
+	await _spawn_aula()
+	_montar_passo("muda_cor", "certa", [_plat("chao", "mel", 180.0, 520.0, 120.0), _plat("certa", "gelo", 150.0, 420.0, 104.0), _geck("chao")])
+	_stage._armar_guarda_do_passo("muda_cor")
+	var chao := _no_palco(180.0, 520.0)
+	var certa := _no_palco(150.0, 420.0)
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "fixture: gecko assentado no chao do palco")
+	# O relogio do ciclo troca a alvo para a cor do gecko (amarelo) em PERIODO_CICLO_PALCO_S
+	for i in 2500:
+		if int(certa.color) == int(Enums.COLOR.AMARELO):
+			break
+		await _ticks(1)
+	assert_eq(int(certa.color), int(Enums.COLOR.AMARELO), "fixture: a alvo trocou para a cor do gecko")
+	# Pouso de volta na plataforma de partida, de cor igual a do gecko: nao conclui
+	_p.set_color(Enums.COLOR.AMARELO)
+	_armar_pouso_do_passo("muda_cor")
+	await _ticks(3)
+	assert_eq(_p.actual_platform, chao, "fixture: pousou na base")
+	assert_false(_eventos.has(&"pousou_na_cor"), "C1905: pouso na plataforma de partida nao conclui muda_cor")
+	# Pouso na alvo ja trocada para a cor do gecko: conclui
+	_p.set_color(Enums.COLOR.AMARELO)
+	_p.global_position = Vector2(150.0, certa.topo_global() - 60.0)
+	_p.velocity = Vector2.ZERO
+	await _ticks(2)
+	assert_false(_p.is_on_floor(), "fixture: gecko no ar antes de cair na alvo")
+	_armar_pouso_do_passo("muda_cor")
+	for i in 300:
+		if _eventos.has(&"pousou_na_cor"):
+			break
+		await _ticks(1)
+	assert_true(_eventos.has(&"pousou_na_cor"), "C1905: pouso na alvo da cor do gecko conclui muda_cor")
+	assert_eq(_p.actual_platform, certa, "C1905: o pouso foi na alvo")
+
+
+# C1906 [mutacao]
+func test_C1906_pouso_na_alvo_visivel_conclui_pisca_e_de_volta_no_chao_nao() -> void:
+	await _spawn_aula()
+	_montar_passo("pisca", "certa", [_plat("chao", "mel", 180.0, 520.0, 120.0), _plat("certa", "mel", 150.0, 420.0, 104.0), _geck("chao")])
+	_stage._armar_guarda_do_passo("pisca")
+	var chao := _no_palco(180.0, 520.0)
+	var certa := _no_palco(150.0, 420.0)
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "fixture: gecko assentado no chao do palco")
+	# Pouso de volta no chao: nao conclui
+	_p.set_color(Enums.COLOR.AMARELO)
+	_armar_pouso_do_passo("pisca")
+	await _ticks(3)
+	assert_eq(_p.actual_platform, chao, "fixture: pousou no chao")
+	assert_false(_eventos.has(&"pousou_na_cor"), "C1906: pouso de volta no chao nao conclui pisca")
+	# Pouso na alvo visivel: conclui
+	assert_false(certa.esta_pisca_oculta(), "fixture: a alvo esta visivel no pouso")
+	_p.set_color(Enums.COLOR.AMARELO)
+	_p.global_position = Vector2(150.0, certa.topo_global() - 60.0)
+	_p.velocity = Vector2.ZERO
+	# Ja no ar antes de armar o pouso: o `is_on_floor` do quadro anterior (ainda no chao) pousaria de volta na base
+	await _ticks(2)
+	assert_false(_p.is_on_floor(), "fixture: gecko no ar antes de cair na alvo")
+	_armar_pouso_do_passo("pisca")
+	for i in 300:
+		if _eventos.has(&"pousou_na_cor"):
+			break
+		await _ticks(1)
+	assert_true(_eventos.has(&"pousou_na_cor"), "C1906: pouso na alvo visivel conclui pisca")
+	assert_eq(_p.actual_platform, certa, "C1906: o pouso foi na alvo")
+
+
+# C1907: queda fora do palco (o gecko atravessa a alvo de outra cor) reposiciona sobre a base do palco, sem derrota nem recorde,
+# e o passo segue (a alvo continua no palco e o passo nao remonta)
+func test_C1907_queda_fora_do_palco_reposiciona_na_base_sem_derrota_nem_recorde_e_o_passo_continua() -> void:
+	await _spawn_aula()
+	_montar_passo("muda_cor", "certa", [_plat("chao", "mel", 180.0, 520.0, 120.0), _plat("certa", "gelo", 150.0, 420.0, 104.0), _geck("chao")])
+	_stage._armar_guarda_do_passo("muda_cor")
+	var chao := _no_palco(180.0, 520.0)
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "fixture: gecko assentado no chao do palco")
+	var pontos_antes: int = _stage.points
+	var recorde_antes: int = Global.get_best_score()
+	_p.jumping = false
+	_p.global_position = Vector2(270.0, 720.0)
+	_p.velocity = Vector2(0.0, 400.0)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_false(_p.is_end(), "C1907: sem derrota")
+	assert_eq(_stage.ultimo_estado["state"], GameState.STATE_PLAYING, "C1907: a partida segue playing")
+	assert_eq(_p.actual_platform, chao, "C1907: reposicionado sobre a base do palco")
+	assert_almost_eq(_p.global_position.y, _p._y_no_topo(chao), 0.01, "C1907: no topo da base")
+	assert_eq(_stage.points, pontos_antes, "C1907: a queda nao pontua")
+	assert_eq(Global.get_best_score(), recorde_antes, "C1907: sem recorde")
+	assert_false(_eventos.has(&"pousou_na_cor"), "C1907: a queda nao conclui o passo")
+	assert_true(_stage.palco_montado(), "C1907: o palco segue montado")
+	assert_not_null(_no_palco(150.0, 420.0), "C1907: a alvo segue no palco (o passo nao remonta)")

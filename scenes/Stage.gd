@@ -199,6 +199,10 @@ const DURACAO_CHECK_S: float = 0.8
 # Ids dos passos da aula que concluem em `pousou_na_cor` (`assets/tutorial/primeira_partida.json`)
 const PASSO_COR: String = "cor"
 const PASSO_TROCA: String = "troca"
+# f777 T2: passos que concluem em `pousou_na_cor` na plataforma-alvo; nesses, voltar a plataforma de partida (base do palco) nao conclui
+const PASSO_MUDA_COR: String = "muda_cor"
+const PASSO_PISCA: String = "pisca"
+const PASSOS_SEM_POUSO_NA_BASE: Array[String] = [PASSO_COR, PASSO_TROCA, PASSO_MUDA_COR, PASSO_PISCA]
 # Aula com apresentacao na tela (verdadeiro do 1o passo montado ate a conclusao, o Pular, a falha ou a derrota). Um
 # predicado so para zonas mortas, HUD de power-up e ponte: a pausa esconde a apresentacao mas a aula segue aberta.
 var _aula_aberta: bool = false
@@ -224,6 +228,13 @@ const PLATAFORMA_CENA: PackedScene = preload("res://scenes/Platform.tscn")
 const PALCO_NO: String = "PalcoAula"
 # f754 T24: atraso (s) da plataforma que racha do palco (`ui.yaml`: "cai 1 s depois do pouso"); o palco nao tem DifficultySnapshot
 const ATRASO_RACHA_PALCO_S: float = 1.0
+# f777 T1: plataforma que muda de cor / pisca no palco; valores do estagio final de `ressources/curva_dificuldade.tres`
+# (um teste os trava contra o `.tres`). A fase fixa do pisca (2.0 s) a deixa visivel por 1.0 s (aviso nos ultimos 0.6 s) antes de sumir.
+const PERIODO_CICLO_PALCO_S: float = 3.0
+const DURACAO_VISIVEL_PALCO_S: float = 3.0
+const DURACAO_INVISIVEL_PALCO_S: float = 1.2
+const AVISO_PISCA_PALCO_S: float = 0.6
+const FASE_PISCA_PALCO_S: float = 2.0
 # Mundo real suspenso = ha palco (a camera, a guarda de scroll do `pontuou_3` e os pontos da aula leem este flag)
 var _mundo_suspenso: bool = false
 var _palco: Node2D = null
@@ -960,11 +971,17 @@ func _apresentar_passo(passo: Dictionary) -> void:
 	_passo_da_aula = str(passo["id"])
 	# f754 T20 corr1 (09 #6): em `cor`/`troca` voltar a plataforma de partida (a base do palco, de cor igual a do gecko) nao e
 	# pousar na cor. Guarda na fonte do evento (o `Player`): o pouso em si (ponto, sorteio de cor, coleta) segue como era.
-	player.sem_pousou_na_cor_em = _palco_base if (_passo_da_aula == PASSO_COR or _passo_da_aula == PASSO_TROCA) else null
+	_armar_guarda_do_passo(_passo_da_aula)
 	_aula_aberta = true
 	_atualizar_aula_visivel()
 	_atualizar_zonas_mortas()
 	_republicar_estado()
+
+# f754 T20 corr1 (09 #6) + f777 T2: nos passos de `PASSOS_SEM_POUSO_NA_BASE` voltar a plataforma de partida (a base do palco, de cor
+# igual a do gecko) nao e pousar na cor. Guarda na fonte do evento (o `Player`): o pouso em si (ponto, sorteio de cor, coleta) segue
+# como era. Chamada pela apresentacao do passo e pelos testes do palco (o palco sintetico nao passa pelo runner).
+func _armar_guarda_do_passo(id_passo: String) -> void:
+	player.sem_pousou_na_cor_em = _palco_base if PASSOS_SEM_POUSO_NA_BASE.has(id_passo) else null
 
 func _montar_pecas(dado: Dictionary, palco: Dictionary, passo: Dictionary) -> bool:
 	var ponto: Dictionary = TutorialPalco.ponto_alvo(palco, passo.get("alvo"))
@@ -1107,6 +1124,18 @@ func _montar_plataforma(descritor: Dictionary, item: StringName = &"") -> Platfo
 		var racha := PlatformCrumble.new()
 		racha.atraso_fixo = ATRASO_RACHA_PALCO_S
 		plataforma.acrescentar_modificador(racha)
+	# f777 T1: muda de cor / pisca do palco, deterministicos (sequencia e fase fixas; rng local so para o `iniciar`, nunca o global)
+	var cicla: Array = descritor.get("cicla", [])
+	if not cicla.is_empty():
+		var ciclo := PlatformColorCycle.new()
+		ciclo.iniciar(int(cicla[0]), PERIODO_CICLO_PALCO_S, RandomNumberGenerator.new())
+		ciclo.definir_sequencia(cicla)
+		plataforma.acrescentar_modificador(ciclo)
+	if bool(descritor.get("pisca", false)):
+		var pisca := PlatformBlink.new()
+		pisca.iniciar(RandomNumberGenerator.new(), DURACAO_VISIVEL_PALCO_S, DURACAO_INVISIVEL_PALCO_S, AVISO_PISCA_PALCO_S)
+		pisca.definir_fase(FASE_PISCA_PALCO_S)
+		plataforma.acrescentar_modificador(pisca)
 	_palco.add_child(plataforma)
 	plataforma.set_largura(float(descritor["w"]))
 	plataforma.global_position = Vector2(float(descritor["x"]), float(descritor["y"]))
