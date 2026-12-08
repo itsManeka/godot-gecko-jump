@@ -1,0 +1,480 @@
+extends GutTest
+
+# f754 T20 (D5): palco da aula na Stage, isolado do gerador. `montar_palco`/`desmontar_palco`/`restaurar_mundo` (ainda sem a
+# aula ligada: T3). Cenarios C1865-C1873 do 05-test-plan. O palco vem do `primeira_partida.json` real (via TutorialPalco, T10).
+# Stage real em SubViewport 360x640 (molde do test_camera_follow_stage.gd), com o Player sem fisica salvo no C1873 (que
+# mede o pouso real).
+
+const STAGE := "res://scenes/Stage.tscn"
+const ALTURA := 640
+const SEMENTE := 4242
+# Scroll do mundo multiplicado para a retomada gerar varias linhas em poucos ticks (C1870)
+const FATOR_SCROLL := 20.0
+const TICKS_DE_SCROLL := 60
+
+var _sv: SubViewport
+var _stage: Node
+var _scroll: Node
+var _p: Node
+var _eventos: Array[StringName] = []
+var _cor_original: Enums.COLOR
+var _keeper_original: ScoreKeeper
+
+
+func before_each() -> void:
+	Global.tutorial_visto_espelho = true
+	Global.tutorial_forcado_visto = false
+	Global.platforms = []
+	Global.iniciado = false
+	_cor_original = Global.cor_gecko
+	_keeper_original = Global.pontuacao
+	Global.pontuacao = ScoreKeeper.new()
+	_eventos = []
+
+
+func after_each() -> void:
+	get_tree().paused = false
+	if is_instance_valid(_p):
+		_p.end = true
+	Global.platforms = []
+	Global.iniciado = false
+	Global.cor_gecko = _cor_original
+	Global.pontuacao = _keeper_original
+
+
+# Stage real com a regra (e a semente, se vier) injetadas antes do add_child; eventos do tutorial coletados em `_eventos`
+func _spawn(regra: GameModeRule, semente: Variant = null) -> void:
+	_sv = SubViewport.new()
+	_sv.size = Vector2i(360, ALTURA)
+	add_child_autofree(_sv)
+	_stage = load(STAGE).instantiate()
+	_stage.regra = regra
+	if semente != null:
+		_stage.semente_partida = semente
+	_sv.add_child(_stage)
+	_scroll = _stage.get_node("ScrollLevel")
+	_p = _stage.get_node("Node2D/Player")
+	_eventos = []
+	_stage.tutorial_eventos.evento.connect(func(nome: StringName) -> void: _eventos.append(nome))
+	await wait_process_frames(1)
+
+
+# Partida iniciada (o espelho do tutorial visto desliga a aula); Player sem fisica, salvo `com_fisica`
+func _iniciar(com_fisica: bool = false) -> void:
+	_stage._on_Play_button_down()
+	_p.set_physics_process(com_fisica)
+
+
+func _frame() -> void:
+	await get_tree().physics_frame
+	await get_tree().process_frame
+
+
+func _ticks(n: int) -> void:
+	for i in n:
+		await get_tree().physics_frame
+
+
+# Descritores do palco do passo, do JSON real
+func _atores(id_passo: String) -> Array:
+	var carregado := TutorialDados.carregar("primeira_partida")
+	assert_true(carregado["ok"], "primeira_partida carrega: %s" % str(carregado.get("erro", "")))
+	for passo: Dictionary in carregado["dados"]["passos"]:
+		if passo["id"] == id_passo:
+			var montado := TutorialPalco.montar(passo)
+			assert_true(montado["ok"], "passo %s monta: %s" % [id_passo, str(montado.get("erro", ""))])
+			return montado["atores"]
+	fail_test("passo %s ausente de primeira_partida.json" % id_passo)
+	return []
+
+
+func _montar(id_passo: String) -> void:
+	var resultado: Dictionary = _stage.montar_palco(_atores(id_passo))
+	assert_true(resultado["ok"], "montar_palco(%s): %s" % [id_passo, str(resultado.get("erro", ""))])
+
+
+# Plataforma do palco (em Global.platforms) com o centro em `x` e o topo da colisao em `y`
+func _no_palco(x: float, y: float) -> Platform:
+	for plataforma in Global.platforms:
+		if is_instance_valid(plataforma) and absf(plataforma.global_position.x - x) < 0.01 and absf(plataforma.topo_global() - y) < 0.01:
+			return plataforma
+	return null
+
+
+# Pouso pelo caminho do sinal do Player: o ponto guarda a plataforma pisada
+func _pisar(plataforma: Platform) -> void:
+	_p.actual_platform = plataforma
+	_p.add_point.emit()
+
+
+func _no_espaco_de_fisica(plataforma: Platform) -> bool:
+	return PhysicsServer2D.body_get_space(plataforma.get_rid()).is_valid()
+
+
+# C1865
+func test_C1865_palco_substitui_as_plataformas_do_mundo_em_global_platforms() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	var mundo: Array = Global.platforms.duplicate()
+	assert_gt(mundo.size(), 0, "fixture: o mundo real tem plataformas antes do palco")
+	var atores := _atores("subir")
+	_montar("subir")
+	var do_palco: Array = atores.filter(func(a: Dictionary) -> bool: return a["tipo"] == TutorialPalco.TIPO_PLATAFORMA)
+	assert_eq(do_palco.size(), 7, "fixture: o passo subir tem 7 plataformas")
+	assert_eq(Global.platforms.size(), do_palco.size(), "C1865: Global.platforms tem so as plataformas do palco")
+	for plataforma in mundo:
+		assert_false(Global.platforms.has(plataforma), "C1865: plataforma do mundo real saiu de Global.platforms")
+	for ator: Dictionary in do_palco:
+		var plataforma := _no_palco(float(ator["x"]), float(ator["y"]))
+		assert_not_null(plataforma, "C1865: plataforma %s no centro e topo do JSON" % ator["id"])
+		if plataforma == null:
+			continue
+		assert_eq(int(plataforma.color), int(ator["cor"]), "C1865: cor da plataforma %s" % ator["id"])
+		var forma: RectangleShape2D = plataforma.shape.shape as RectangleShape2D
+		assert_eq(forma.size.x, float(ator["w"]), "C1865: largura da plataforma %s" % ator["id"])
+		assert_eq(plataforma.speed, 0, "C1865: plataforma %s parada" % ator["id"])
+
+
+# C1866
+func test_C1866_gecko_sobre_o_chao_com_a_cor_da_variante_e_novo_passo_libera_o_anterior() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	_p.set_color(Enums.COLOR.AMARELO)
+	_montar("troca")
+	var chao := _no_palco(96.0, 520.0)
+	assert_not_null(chao, "fixture: chao do passo troca")
+	assert_eq(_p.global_position.x, 106.0, "C1866: x do gecko = x do chao + dx do JSON")
+	assert_almost_eq(_p.global_position.y, _p._y_no_topo(chao), 0.01, "C1866: gecko no topo do chao")
+	assert_eq(_p.velocity, Vector2.ZERO, "C1866: velocidade zerada")
+	assert_eq(_p.actual_platform, chao, "C1866: o gecko esta sobre o chao")
+	assert_eq(int(_p.color), int(Enums.COLOR.VERDE), "C1866: cor da variante (verde)")
+	assert_eq(int(Global.cor_gecko), int(Enums.COLOR.VERDE), "C1866: Global.cor_gecko acompanha a variante")
+	assert_ne(int(chao.color), int(_p.color), "fixture: o chao (mel) tem cor diferente do gecko")
+	assert_false(chao.shape.disabled, "C1866: o chao segue solido sob o gecko de outra cor")
+
+	var anteriores: Array = Global.platforms.duplicate()
+	assert_eq(anteriores.size(), 3, "fixture: o passo troca tem 3 plataformas")
+	_montar("subir")
+	assert_eq(Global.platforms.size(), 7, "C1866: Global.platforms tem so as 7 do passo novo")
+	for antiga in anteriores:
+		assert_false(Global.platforms.has(antiga), "C1866: plataforma do passo anterior saiu de Global.platforms")
+	assert_eq(int(_p.color), int(Enums.COLOR.AZUL), "C1866: cor da variante do passo novo (azul)")
+	assert_eq(_p.global_position.x, 234.0, "C1866: x do gecko do passo novo = 264 - 30")
+	assert_eq(_p.velocity, Vector2.ZERO, "C1866: velocidade zerada no passo novo")
+	await wait_process_frames(2)
+	for antiga in anteriores:
+		assert_false(is_instance_valid(antiga), "C1866: plataforma do passo anterior liberada")
+
+
+# C1867
+func test_C1867_camera_nao_avanca_com_palco_montado() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	_montar("subir")
+	var topo := _no_palco(180.0, 220.0)
+	assert_not_null(topo, "fixture: plataforma e do palco subir")
+	_p.global_position = Vector2(180.0, _p._y_no_topo(topo))
+	_p.velocity = Vector2.ZERO
+	assert_lt(_p.global_position.y, CameraFollow.limite_y(float(ALTURA)), "fixture: gecko acima do limite da camera")
+	var gecko_antes: Vector2 = _p.global_position
+	var posicoes_antes: Array[Vector2] = []
+	for plataforma in Global.platforms:
+		posicoes_antes.append(plataforma.global_position)
+	var mundo_antes: float = _scroll.running_platforms.position.y
+	for i in 10:
+		await _frame()
+	assert_eq(_p.global_position, gecko_antes, "C1867: o gecko nao e empurrado pela camera")
+	for i in Global.platforms.size():
+		assert_eq(Global.platforms[i].global_position, posicoes_antes[i], "C1867: plataforma %d do palco no mesmo lugar" % i)
+	assert_eq(_scroll.running_platforms.position.y, mundo_antes, "C1867: o mundo suspenso nao sobe")
+
+
+# C1868
+func test_C1868_mundo_real_suspenso_nao_scrolla_nem_gera_linhas() -> void:
+	await _spawn(ClassicoRule.new())
+	_iniciar()
+	assert_gt(_p.scroll_efetivo(), 0.0, "fixture: o Classico scrolla")
+	# Logo abaixo do gatilho da proxima linha: 1 tick de scroll a criaria
+	_scroll.position_scrolled = InitialRows.ESPACAMENTO - 0.01
+	var mundo_plataforma: Platform = Global.platforms[0]
+	_montar("cor")
+	var scrolled_antes: float = _scroll.position_scrolled
+	var linhas_geradas_antes: int = _scroll._rows_spawned
+	var linhas_antes: int = _scroll.running_platforms.get_child_count()
+	var y_antes: float = _scroll.running_platforms.position.y
+	for i in 8:
+		await _frame()
+	await wait_process_frames(1)
+	assert_eq(_scroll.position_scrolled, scrolled_antes, "C1868: position_scrolled igual antes e depois")
+	assert_eq(_scroll._rows_spawned, linhas_geradas_antes, "C1868: _rows_spawned igual antes e depois")
+	assert_eq(_scroll.running_platforms.get_child_count(), linhas_antes, "C1868: nenhuma linha nasceu")
+	assert_eq(_scroll.running_platforms.position.y, y_antes, "C1868: o mundo nao andou")
+	assert_true(_scroll.esta_suspenso(), "C1868: ScrollLevel suspenso")
+	assert_false(_scroll.visible, "C1868: o mundo some atras do palco")
+	assert_false(_no_espaco_de_fisica(mundo_plataforma), "C1868: o corpo de uma plataforma do mundo saiu do espaco de fisica")
+
+
+# C1869
+func test_C1869_restaurar_mundo_devolve_o_mundo_como_estava() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	var mundo: Array = Global.platforms.duplicate()
+	var mundo_plataforma: Platform = mundo[0]
+	_p.global_position = Vector2(120.0, 300.0)
+	_p.velocity = Vector2(30.0, -50.0)
+	_p.set_color(Enums.COLOR.VERMELHO)
+	var posicao_antes: Vector2 = _p.global_position
+	var cor_antes: int = int(_p.color)
+	var pontos_antes: int = _stage.points
+	var texto_antes: String = _stage.pointslabel.text
+	_montar("troca")
+	var nova := _no_palco(264.0, 420.0)
+	for i in 3:
+		_pisar(nova)
+	assert_gt(_stage.points, pontos_antes, "fixture: a aula pontuou no palco")
+	assert_gt(_stage._pousos_seguidos, 0, "fixture: ha pousos seguidos contados no palco")
+	_stage.restaurar_mundo()
+	assert_false(_stage.palco_montado(), "C1869: sem palco montado")
+	assert_null(_stage.get_node_or_null("PalcoAula"), "C1869: o no do palco saiu da Stage")
+	assert_eq(Global.platforms.size(), mundo.size(), "C1869: Global.platforms = o conjunto de antes")
+	for plataforma in mundo:
+		assert_true(Global.platforms.has(plataforma), "C1869: plataforma do mundo de volta em Global.platforms")
+	assert_eq(_p.global_position, posicao_antes, "C1869: gecko na posicao da suspensao")
+	assert_eq(int(_p.color), cor_antes, "C1869: gecko na cor da suspensao")
+	assert_eq(int(Global.cor_gecko), cor_antes, "C1869: Global.cor_gecko da suspensao")
+	assert_eq(_p.velocity, Vector2.ZERO, "C1869: velocidade zerada")
+	assert_eq(_stage.points, pontos_antes, "C1869: os pontos da aula sumiram")
+	assert_eq(maxi(_stage.points, 0), 0, "C1869: pontos 0")
+	assert_eq(_stage.pointslabel.text, texto_antes, "C1869: placar como antes da aula")
+	assert_eq(_stage._pousos_seguidos, 0, "C1869: sequencia de pousos zerada")
+	assert_eq(Global.get_best_score(), 0, "C1869: a aula nao gravou recorde")
+	assert_false(_scroll.esta_suspenso(), "C1869: ScrollLevel religado")
+	assert_true(_scroll.visible, "C1869: o mundo volta a aparecer")
+	assert_true(_no_espaco_de_fisica(mundo_plataforma), "C1869: o corpo da plataforma do mundo voltou ao espaco de fisica")
+	await wait_process_frames(2)
+	assert_false(is_instance_valid(nova), "C1869: plataforma do palco liberada")
+	# Um pouso no mundo real pontua normalmente (o 1o e o ponto de partida, o 2o e o ponto real)
+	_pisar(mundo_plataforma)
+	assert_eq(_stage.points, 0, "C1869: 1o pouso no mundo real e o ponto de partida")
+	_pisar(mundo_plataforma)
+	assert_eq(_stage.points, 1, "C1869: 2o pouso no mundo real pontua")
+	assert_eq(_stage.pointslabel.text, "1", "C1869: placar do mundo real")
+
+
+# C1870: a mesma semente gera as mesmas linhas com e sem a aula montada e restaurada antes do scroll
+func test_C1870_semente_gera_as_mesmas_linhas_depois_de_aula_montada_e_restaurada() -> void:
+	var sem_aula := await _linhas_nascidas(false)
+	_sv.queue_free()
+	await wait_process_frames(2)
+	Global.iniciado = false
+	Global.platforms = []
+	var com_aula := await _linhas_nascidas(true)
+	var comuns := 0
+	var divergentes: Array = []
+	for indice in sem_aula:
+		if not com_aula.has(indice):
+			continue
+		comuns += 1
+		if com_aula[indice] != sem_aula[indice]:
+			divergentes.append(indice)
+	assert_eq(divergentes.size(), 0, "C1870: linhas com cores ou x diferentes depois da aula; indices divergentes: %s" % [divergentes])
+	assert_gte(comuns, 3, "C1870: ao menos 3 linhas nasceram nas duas geracoes (sem aula %d, com aula %d)" % [sem_aula.size(), com_aula.size()])
+
+
+# Linhas nascidas pelo scroll (indice do y local -> {tipo, plataformas}); com aula, monta e restaura o palco antes do scroll
+func _linhas_nascidas(com_aula: bool) -> Dictionary:
+	await _spawn(ClassicoRule.new(), SEMENTE)
+	_iniciar()
+	var resumos := {}
+	_scroll.running_platforms.child_entered_tree.connect(
+		func(linha: Node) -> void:
+			linha.ready.connect(func() -> void: resumos[RowSeed.indice_do_y(linha.position.y)] = _resumir(linha))
+	)
+	if com_aula:
+		_montar("cor")
+		for i in 5:
+			await _frame()
+		_stage.restaurar_mundo()
+	_scroll.fator_forcado = FATOR_SCROLL
+	for i in TICKS_DE_SCROLL:
+		await _frame()
+	await wait_process_frames(1)
+	return resumos
+
+
+# Resumo comparavel da linha no nascimento: tipo, quantidade de plataformas e, nas estaticas, x e cor (as moveis andam e seguem o gecko)
+func _resumir(linha: Node) -> Dictionary:
+	var estatica: bool = linha.platform_type == Enums.PLATFORM_TYPE.STATIC
+	var itens: Array = []
+	for filho in linha.get_children():
+		if filho is Platform:
+			# Linha movel anda desde o nascimento (o x depende do instante do tick): so a quantidade entra no resumo
+			var item := {}
+			if estatica:
+				item = {"x": filho.position.x, "cor": int(filho.color)}
+			itens.append(item)
+	return {"tipo": linha.platform_type, "plataformas": itens}
+
+
+# C1871
+func test_C1871_queda_com_palco_reposiciona_no_palco_sem_derrota_nem_recorde() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	# O mundo real tem uma ultima plataforma pisada (valida): a queda no palco nao pode voltar para ela
+	var mundo_plataforma: Platform = Global.platforms[0]
+	_pisar(mundo_plataforma)
+	_montar("troca")
+	var chao := _no_palco(96.0, 520.0)
+	var pontos_antes: int = _stage.points
+	var recorde_antes: int = Global.get_best_score()
+	_p.jumping = false
+	_p.global_position = Vector2(270.0, 720.0)
+	_p.velocity = Vector2(0.0, 400.0)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_false(_p.is_end(), "C1871: sem derrota")
+	assert_eq(_stage.ultimo_estado["state"], GameState.STATE_PLAYING, "C1871: a partida segue playing")
+	assert_eq(_p.actual_platform, chao, "C1871: o gecko voltou a plataforma do palco sob ele (nao a `nova` mais perto)")
+	assert_eq(_p.global_position.x, chao.global_position.x, "C1871: x da plataforma-alvo")
+	assert_almost_eq(_p.global_position.y, _p._y_no_topo(chao), 0.01, "C1871: no topo da plataforma-alvo")
+	assert_eq(_p.velocity, Vector2.ZERO, "C1871: velocidade zerada")
+	assert_eq(int(_p.color), int(Enums.COLOR.VERDE), "C1871: manteve a cor da variante (a base e mel)")
+	assert_false(chao.shape.disabled, "C1871: a base segue solida sob o gecko")
+	assert_eq(_stage.points, pontos_antes, "C1871: a queda nao pontua")
+	assert_eq(Global.get_best_score(), recorde_antes, "C1871: sem recorde")
+
+
+# C1872
+func test_C1872_tres_pousos_no_palco_emitem_pontuou_3_e_sem_palco_a_guarda_de_scroll_vale() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	_montar("subir")
+	var a := _no_palco(150.0, 420.0)
+	assert_not_null(a, "fixture: plataforma `a` do palco subir")
+	assert_almost_eq(_p.scroll_efetivo(), 0.0, 0.0001, "fixture: Zen, scroll_efetivo() == 0")
+	_pisar(a)
+	_pisar(a)
+	assert_false(_eventos.has(&"pontuou_3"), "C1872: 2 pousos ainda nao emitem")
+	_pisar(a)
+	assert_eq(_eventos.count(&"pontuou_3"), 1, "C1872: o 3o pouso no palco emite pontuou_3 com scroll_efetivo() == 0")
+
+	var mundo_plataforma: Platform = _stage._mundo_salvo["plataformas"][0]
+	_stage.restaurar_mundo()
+	_eventos.clear()
+	for i in 4:
+		_pisar(mundo_plataforma)
+	assert_false(_eventos.has(&"pontuou_3"), "C1872: sem palco, o Zen (scroll 0) nao conta pousos")
+
+
+# C1873
+func test_C1873_pouso_em_cor_diferente_reposiciona_no_chao_e_pouso_na_certa_emite() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar(true)
+	# O mundo real tem uma ultima plataforma pisada (valida): a queda no palco nao pode voltar para ela
+	_pisar(Global.platforms[0])
+	_montar("cor")
+	var chao := _no_palco(180.0, 520.0)
+	var certa := _no_palco(96.0, 420.0)
+	var errada := _no_palco(270.0, 420.0)
+	assert_eq(int(_p.color), int(Enums.COLOR.AMARELO), "fixture: gecko amarelo")
+	assert_false(certa.shape.disabled, "fixture: `certa` (mel) e solida para o gecko amarelo")
+	assert_true(errada.shape.disabled, "fixture: `errada` (gelo) e atravessavel para o gecko amarelo")
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "C1873: gecko assentado sobre o chao do palco")
+	assert_false(_eventos.has(&"pousou_na_cor"), "C1873: posicionar o gecko nao e pouso")
+
+	# Sobre a `errada`: o gecko atravessa, cai pela borda e volta ao chao do palco, sem `pousou_na_cor`
+	_p.global_position = Vector2(270.0, errada.topo_global() - 120.0)
+	_p.velocity = Vector2.ZERO
+	var voltou := await _ate_voltar_da_queda(600)
+	assert_true(voltou, "C1873: o gecko caiu pela borda e foi reposicionado")
+	assert_eq(_p.actual_platform, chao, "C1873: reposicionado sobre o chao do palco")
+	assert_almost_eq(_p.global_position.x, chao.global_position.x, 0.5, "C1873: no x do chao")
+	assert_false(_p.is_end(), "C1873: sem derrota")
+	assert_false(_eventos.has(&"pousou_na_cor"), "C1873: cor diferente nao emite pousou_na_cor")
+
+	# Sobre a `certa` (mesma cor): o pouso emite `pousou_na_cor` (a guarda do reaparecimento cai no pulo; aqui, direto)
+	_p.set("_guarda_reaparecimento", false)
+	_p.global_position = Vector2(96.0, certa.topo_global() - 60.0)
+	_p.velocity = Vector2.ZERO
+	for i in 300:
+		if _eventos.has(&"pousou_na_cor"):
+			break
+		await _ticks(1)
+	assert_true(_eventos.has(&"pousou_na_cor"), "C1873: pouso na `certa` emite pousou_na_cor")
+	assert_eq(_p.actual_platform, certa, "C1873: o pouso foi na `certa`")
+
+
+# Ticks ate o gecko passar da borda de baixo e ser reposicionado de volta acima dela (false = estourou o teto)
+func _ate_voltar_da_queda(teto: int) -> bool:
+	var passou_da_borda := false
+	for i in teto:
+		await _ticks(1)
+		if _p.global_position.y > float(ALTURA):
+			passou_da_borda = true
+		elif passou_da_borda and _p.global_position.y < float(ALTURA) - 40.0:
+			return true
+	return false
+
+
+# desmontar_palco: libera so o palco; o mundo segue suspenso e `restaurar_mundo` ainda o devolve
+func test_desmontar_palco_libera_o_palco_e_o_mundo_segue_suspenso_ate_restaurar() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	var mundo: Array = Global.platforms.duplicate()
+	_montar("cor")
+	var do_palco: Array = Global.platforms.duplicate()
+	assert_eq(do_palco.size(), 3, "fixture: o passo cor tem 3 plataformas")
+	_stage.desmontar_palco()
+	assert_null(_stage.get_node_or_null("PalcoAula"), "o no do palco saiu da Stage")
+	assert_eq(Global.platforms.size(), 0, "Global.platforms vazio: nem palco nem mundo")
+	assert_true(_stage.palco_montado(), "o mundo segue suspenso")
+	assert_true(_scroll.esta_suspenso(), "ScrollLevel segue suspenso")
+	await wait_process_frames(2)
+	for plataforma in do_palco:
+		assert_false(is_instance_valid(plataforma), "plataforma do palco liberada")
+	_stage.restaurar_mundo()
+	assert_eq(Global.platforms.size(), mundo.size(), "restaurar_mundo devolve o conjunto do mundo")
+	assert_false(_scroll.esta_suspenso(), "ScrollLevel religado")
+
+
+# A suspensao desliga o `screen_exited` dos notificadores do mundo (esconder o mundo faria o renderer libera-los) e a retomada
+# os religa todos. O renderer nao roda no GUT headless: o teste confere as ligacoes, nao o sinal do renderer.
+func test_suspender_desliga_screen_exited_do_mundo_e_retomar_religa() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	var notificadores: Array = _scroll.find_children("*", "VisibleOnScreenNotifier2D", true, false)
+	assert_gt(notificadores.size(), 0, "fixture: o mundo tem notificadores de tela")
+	var ligacoes_antes := 0
+	for notificador: VisibleOnScreenNotifier2D in notificadores:
+		ligacoes_antes += notificador.get_signal_connection_list("screen_exited").size()
+	assert_gt(ligacoes_antes, 0, "fixture: o mundo se libera ao sair da tela")
+	_montar("cor")
+	var durante := 0
+	for notificador: VisibleOnScreenNotifier2D in notificadores:
+		durante += notificador.get_signal_connection_list("screen_exited").size()
+	assert_eq(durante, 0, "suspenso: nenhum screen_exited ligado")
+	_stage.restaurar_mundo()
+	var depois := 0
+	for notificador: VisibleOnScreenNotifier2D in notificadores:
+		depois += notificador.get_signal_connection_list("screen_exited").size()
+	assert_eq(depois, ligacoes_antes, "retomado: as ligacoes de antes voltaram")
+
+
+# Descritores sem gecko ou sem plataforma sob ele: erro, nada muda (mundo, palco e Global.platforms)
+func test_montar_palco_com_descritores_invalidos_devolve_erro_e_nao_suspende() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar()
+	var mundo: Array = Global.platforms.duplicate()
+	var sem_gecko: Dictionary = _stage.montar_palco([{"id": "chao", "tipo": "plataforma", "cor": 1, "x": 180.0, "y": 520.0, "w": 120.0}])
+	assert_false(sem_gecko["ok"], "sem gecko: erro")
+	var sem_base: Dictionary = _stage.montar_palco([
+		{"id": "chao", "tipo": "plataforma", "cor": 1, "x": 180.0, "y": 520.0, "w": 120.0},
+		{"id": "gecko", "tipo": "gecko", "cor": 1, "x": 20.0, "y": 300.0},
+	])
+	assert_false(sem_base["ok"], "gecko sem plataforma sob ele: erro")
+	assert_eq(_stage.montar_palco([])["ok"], false, "lista vazia: erro")
+	assert_false(_stage.palco_montado(), "nenhum erro suspende o mundo")
+	assert_eq(Global.platforms.size(), mundo.size(), "Global.platforms intacto")
+	assert_false(_scroll.esta_suspenso(), "ScrollLevel intacto")
+	_stage.restaurar_mundo()
+	assert_eq(Global.platforms.size(), mundo.size(), "restaurar sem palco nao faz nada")

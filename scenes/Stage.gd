@@ -212,6 +212,20 @@ var _regra_do_modo: GameModeRule = null
 # "Ver tutorial" das Opcoes pede a aula na proxima partida, mesmo com `tutorial/visto` gravado
 var _aula_reaberta: bool = false
 
+# f754 T20 (D5): palco da aula, isolado do gerador. `montar_palco` suspende o mundo real (ScrollLevel + Global.platforms),
+# instancia as plataformas dos descritores de `TutorialPalco` num no proprio (`PalcoAula`, filho da Stage) e posiciona o
+# gecko; `restaurar_mundo` devolve tudo como estava. A aula so liga isto na T3.
+const PLATAFORMA_CENA: PackedScene = preload("res://scenes/Platform.tscn")
+const PALCO_NO: String = "PalcoAula"
+# Mundo real suspenso = ha palco (a camera, a guarda de scroll do `pontuou_3` e os pontos da aula leem este flag)
+var _mundo_suspenso: bool = false
+var _palco: Node2D = null
+# Plataforma sob o gecko no palco (alvo da queda) e a cor da variante dele (a queda nao troca a cor por a da base)
+var _palco_base: Platform = null
+var _palco_cor_gecko: int = -1
+# Estado do mundo no instante da suspensao (plataformas, gecko, pontos, ultima plataforma pisada)
+var _mundo_salvo: Dictionary = {}
+
 # f751 T7: y de repouso do `Pontos` (o do ultimo layout) e o pop em curso (null = nenhum)
 var _pontos_y_repouso: float = 0.0
 var _pop_pontos_tween: Tween = null
@@ -893,6 +907,146 @@ func _restaurar_regra_do_modo() -> void:
 	_regra_do_modo = null
 	_aplicar_fator_scroll_forcado()
 
+# f754 T20: ha palco montado (mundo real suspenso)
+func palco_montado() -> bool:
+	return _mundo_suspenso
+
+# f754 T20 (D5): monta o palco de um passo a partir dos descritores de `TutorialPalco.montar(passo)["atores"]`. Na 1a vez
+# suspende o mundo real (guarda o estado dele); numa chamada com palco ja montado libera o palco anterior e monta o novo,
+# sem tocar o mundo guardado. Devolve `{"ok": true}` ou `{"ok": false, "erro": ...}` (descritores sem gecko, sem
+# plataforma sob ele ou sem player: nada muda). A aula nao pontua nem grava recorde: os pontos voltam em `restaurar_mundo`.
+func montar_palco(descritores: Array) -> Dictionary:
+	var gecko: Dictionary = {}
+	for descritor in descritores:
+		if descritor is Dictionary and descritor.get("tipo") == TutorialPalco.TIPO_GECKO:
+			gecko = descritor
+	if gecko.is_empty():
+		return {"ok": false, "erro": "Stage.montar_palco: descritores sem gecko"}
+	var indice_base: int = _indice_da_base(descritores, gecko)
+	if indice_base < 0:
+		return {"ok": false, "erro": "Stage.montar_palco: nenhuma plataforma sob o gecko"}
+	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
+	if not _mundo_suspenso:
+		_suspender_mundo(scroll_level)
+	else:
+		_liberar_palco()
+	# Cada palco comeca a contar os pousos do zero (os 3 do `subir` nao herdam o do `cor` nem o do `troca`)
+	_pousos_seguidos = 0
+	_palco = Node2D.new()
+	_palco.name = PALCO_NO
+	add_child(_palco)
+	# Atras do gecko (o container dele e o irmao seguinte): as plataformas do palco nao cobrem o personagem
+	move_child(_palco, player.get_parent().get_index())
+	var plataformas: Array[Platform] = []
+	for descritor in descritores:
+		if descritor is Dictionary and descritor.get("tipo") == TutorialPalco.TIPO_PLATAFORMA:
+			plataformas.append(_montar_plataforma(descritor))
+	_palco_base = plataformas[indice_base]
+	_palco_cor_gecko = int(gecko["cor"])
+	_posicionar_gecko_no_palco(float(gecko["x"]))
+	return {"ok": true}
+
+# Indice (entre as plataformas, na ordem dos descritores) da que esta sob o gecko: mesmo topo e x dentro da largura; -1 sem
+func _indice_da_base(descritores: Array, gecko: Dictionary) -> int:
+	var indice: int = -1
+	for descritor in descritores:
+		if not (descritor is Dictionary and descritor.get("tipo") == TutorialPalco.TIPO_PLATAFORMA):
+			continue
+		indice += 1
+		var mesmo_topo: bool = is_equal_approx(float(descritor["y"]), float(gecko["y"]))
+		var dentro: bool = absf(float(descritor["x"]) - float(gecko["x"])) <= float(descritor["w"]) / 2.0
+		if mesmo_topo and dentro:
+			return indice
+	return -1
+
+# Suspende o mundo real: guarda o que a aula nao pode alterar e tira as plataformas dele de Global.platforms
+func _suspender_mundo(scroll_level: ScrollLevel) -> void:
+	_mundo_salvo = {
+		"plataformas": Global.platforms,
+		"posicao": player.global_position,
+		"cor": int(player.color),
+		"plataforma_do_gecko": player.actual_platform,
+		"pode_trocar_cor": player.can_change_color,
+		"no_chao": player.on_ground,
+		"pulando": player.jumping,
+		"guarda_reaparecimento": player._guarda_reaparecimento,
+		"pontos": points,
+		"texto_pontos": pointslabel.text,
+		"ultima_plataforma": _ultima_plataforma,
+	}
+	Global.platforms = []
+	if scroll_level != null:
+		scroll_level.suspender()
+	_mundo_suspenso = true
+
+# Instancia uma plataforma do palco (velocidade 0, cor e largura do descritor) com o TOPO da colisao em `y` e o centro em `x`
+func _montar_plataforma(descritor: Dictionary) -> Platform:
+	var plataforma: Platform = PLATAFORMA_CENA.instantiate()
+	plataforma.set_color(int(descritor["cor"]))
+	_palco.add_child(plataforma)
+	plataforma.set_largura(float(descritor["w"]))
+	plataforma.global_position = Vector2(float(descritor["x"]), float(descritor["y"]))
+	plataforma.global_position.y += float(descritor["y"]) - plataforma.topo_global()
+	return plataforma
+
+# Gecko sobre a base do palco com a cor da variante e velocidade 0. E teleporte, nao pouso (`reaparecer_sobre`: sem ponto, sem
+# `pousou_na_cor`); a base fica solida mesmo com cor diferente da do gecko (a plataforma do pouso nunca e reavaliada).
+func _posicionar_gecko_no_palco(x: float) -> void:
+	player.reaparecer_sobre(_palco_base, _palco_cor_gecko)
+	player.global_position = Vector2(x, player.global_position.y)
+	_palco_base.shape.disabled = false
+	_publicar_estado(GameState.STATE_PLAYING, true)
+
+# Libera as plataformas do palco (e o no dele); o mundo real segue como esta
+func _liberar_palco() -> void:
+	player.actual_platform = null
+	_palco_base = null
+	if _palco != null and is_instance_valid(_palco):
+		# remove_child dispara o _exit_tree das plataformas na hora: saem de Global.platforms sem esperar o queue_free
+		remove_child(_palco)
+		_palco.queue_free()
+	_palco = null
+
+# Libera so o palco (o mundo real continua suspenso ate `restaurar_mundo`)
+func desmontar_palco() -> void:
+	_liberar_palco()
+
+# f754 T20: fim da aula (conclusao ou Pular): libera o palco e religa o mundo real exatamente como estava na suspensao,
+# com o gecko de volta na posicao e cor dela (velocidade 0), os pontos do instante e a sequencia de pousos zerada.
+func restaurar_mundo() -> void:
+	if not _mundo_suspenso:
+		return
+	_liberar_palco()
+	var plataformas: Array = []
+	for plataforma in _mundo_salvo["plataformas"]:
+		if is_instance_valid(plataforma):
+			plataformas.append(plataforma)
+	Global.platforms = plataformas
+	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
+	if scroll_level != null:
+		scroll_level.retomar()
+	_mundo_suspenso = false
+	_restaurar_gecko()
+	points = int(_mundo_salvo["pontos"])
+	pointslabel.text = str(_mundo_salvo["texto_pontos"])
+	_ultima_plataforma = _mundo_salvo["ultima_plataforma"] if is_instance_valid(_mundo_salvo["ultima_plataforma"]) else null
+	_pousos_seguidos = 0
+	_a_vista_emitidos.clear()
+	_mundo_salvo = {}
+	_republicar_estado()
+
+# Gecko como no instante da suspensao: posicao, cor (reavalia a colisao das plataformas do mundo), plataforma e estado de chao
+func _restaurar_gecko() -> void:
+	var plataforma: Variant = _mundo_salvo["plataforma_do_gecko"]
+	player.actual_platform = plataforma if is_instance_valid(plataforma) else null
+	player.velocity = Vector2.ZERO
+	player.global_position = _mundo_salvo["posicao"]
+	player.set_color(int(_mundo_salvo["cor"]))
+	player.can_change_color = bool(_mundo_salvo["pode_trocar_cor"])
+	player.on_ground = bool(_mundo_salvo["no_chao"])
+	player.jumping = bool(_mundo_salvo["pulando"])
+	player._guarda_reaparecimento = bool(_mundo_salvo["guarda_reaparecimento"])
+
 # f753 T5: varre Global.platforms e emite `power_up_a_vista`/`racha_a_vista`/`muda_cor_a_vista`/`pisca_a_vista` na 1a
 # plataforma de cada tipo cujo topo chega a y >= TOPO_A_VISTA_Y; so em partida em curso e sem input (acao:false). A trava
 # por tipo (`_a_vista_emitidos`) cobre "1x por plataforma": rolar a mesma plataforma pela borda de novo nao repete.
@@ -947,7 +1101,8 @@ func _on_plataforma_colapsou(plataforma: Platform) -> void:
 # A guarda de partida iniciada e a do proprio ScrollLevel (a mesma do scroll da curva); sem ScrollLevel (Stage
 # isolada em teste) ou antes do primeiro apply_layout nao ha o que avancar.
 func _avancar_camera() -> void:
-	if _limite_camera <= 0.0:
+	# f754 T20: com palco montado o mundo esta suspenso e a camera nao o empurra (o topo de `subir.e` esta acima do limite)
+	if _limite_camera <= 0.0 or _mundo_suspenso:
 		return
 	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
 	if scroll_level == null:
@@ -1406,6 +1561,9 @@ func _y_da_base() -> float:
 # ainda ou com a ultima ja liberada (D3), cai na escolha da Segunda chance (SegundaChanceAlvo) com a cor da escolhida.
 # Sem candidata, vale a plataforma solida mais proxima; sem plataforma alguma nao ha o que fazer (o gecko segue caindo).
 func _reposicionar_na_ultima_plataforma(body) -> void:
+	# f754 T20: com palco montado o alvo e uma plataforma do palco (nunca do mundo suspenso)
+	if _mundo_suspenso and _reposicionar_no_palco(body):
+		return
 	var alvo: Platform = null
 	var cor: int = -1
 	if is_instance_valid(_ultima_plataforma):
@@ -1435,6 +1593,22 @@ func _reposicionar_na_ultima_plataforma(body) -> void:
 			cor = int(entradas[indice]["cor"])
 	body.reaparecer_sobre(alvo, cor)
 	_publicar_estado(GameState.STATE_PLAYING, true)
+
+
+# f754 T20: queda no palco (regra Zen) leva o gecko a ultima plataforma do palco que ele pisou ou, sem pouso ainda, a base
+# dele. Sobre a base ele mantem a cor da variante (a base pode ser de outra cor, como o `troca`) e ela segue solida.
+func _reposicionar_no_palco(body) -> bool:
+	var alvo: Platform = _palco_base
+	if is_instance_valid(_ultima_plataforma) and _ultima_plataforma.get_parent() == _palco:
+		alvo = _ultima_plataforma as Platform
+	if not is_instance_valid(alvo):
+		return false
+	var cor: int = _palco_cor_gecko if alvo == _palco_base else int(alvo.color)
+	body.reaparecer_sobre(alvo, cor)
+	if alvo == _palco_base:
+		alvo.shape.disabled = false
+	_publicar_estado(GameState.STATE_PLAYING, true)
+	return true
 
 
 # f527 correcao 2: indice da entrada solida (nem desmoronada, nem desmoronando, nem invisivel por piscar) acima da
@@ -1748,7 +1922,8 @@ func _on_player_add_point():
 
 # f753 T5: conta o pouso so com o scroll andando (mundo parado da aula nao conta); o 3o seguido emite `pontuou_3`
 func _contar_pouso_seguido() -> void:
-	if player.scroll_efetivo() <= 0.0:
+	# f754 T20: o palco e estatico, entao o pouso nele conta mesmo com o scroll em 0; sem palco a guarda segue valendo
+	if player.scroll_efetivo() <= 0.0 and not _mundo_suspenso:
 		return
 	_pousos_seguidos += 1
 	if _pousos_seguidos == POUSOS_PARA_PONTUOU_3:
@@ -1885,9 +2060,11 @@ func add_point():
 	else:
 		# Pontos efetivos de 1 ponto bruto pela regra do modo (Classico: 1)
 		points += regra.pontuar(1)
-	if primeiro_ponto and ultimo_estado.get("state", "") != GameState.STATE_LOST:
+	# f754 T20: os pontos da aula (palco) nao fecham o card nem entram na curva de dificuldade; `restaurar_mundo` devolve os do mundo
+	if primeiro_ponto and not _mundo_suspenso and ultimo_estado.get("state", "") != GameState.STATE_LOST:
 		_concluir_tutorial()
-	dificuldade.set_pontos(points)
+	if not _mundo_suspenso:
+		dificuldade.set_pontos(points)
 	var texto_pontos := str(points)
 	var pontos_mudou: bool = pointslabel.text != texto_pontos
 	pointslabel.text = texto_pontos
