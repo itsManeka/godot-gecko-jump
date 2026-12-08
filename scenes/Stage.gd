@@ -1731,7 +1731,7 @@ func _alvo_solido_do_palco() -> Platform:
 
 
 func _palco_solido(plataforma: Platform) -> bool:
-	return not plataforma.desmoronada and not plataforma.esta_desmoronando()
+	return not plataforma.desmoronada and not plataforma.esta_desmoronando() and not plataforma.esta_pisca_oculta()
 
 
 # f527 correcao 2: indice da entrada solida (nem desmoronada, nem desmoronando, nem invisivel por piscar) acima da

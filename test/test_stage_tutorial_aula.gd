@@ -504,6 +504,99 @@ func test_C1913_aula_por_eventos_reais_racha_muda_cor_pisca_subir_e_evento_de_ou
 	assert_false(stage.palco_montado(), "C1913: o mundo e restaurado")
 
 
+# f777 T6: abre a aula no passo `id_passo` pelos eventos reais de AULA_ATE_SUBIR (cada passo conclui pelo evento da lista)
+func _abrir_no_passo(id_passo: String) -> Node:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	var i := 0
+	while stage._runner_aula.passo_ativo()["id"] != id_passo and i < AULA_ATE_SUBIR.size():
+		_emitir(stage, [AULA_ATE_SUBIR[i]])
+		i += 1
+	assert_eq(stage._runner_aula.passo_ativo()["id"], id_passo, "fixture: aula aberta no passo %s" % id_passo)
+	return stage
+
+
+# Marca `aponta` na `alvo`: visivel, centrado no x dela e acima do topo
+func _aponta_sobre(stage: Node, alvo: Platform, rotulo: String) -> void:
+	var aponta: TextureRect = stage.tutorial_aula.aponta
+	assert_true(aponta.visible, "%s: o aponta esta visivel" % rotulo)
+	assert_almost_eq(aponta.position.x + aponta.size.x / 2.0, alvo.global_position.x, 1.0, "%s: o aponta esta centrado na alvo" % rotulo)
+	assert_lt(aponta.position.y + aponta.size.y, alvo.topo_global(), "%s: o aponta fica acima da alvo" % rotulo)
+
+
+func _passos_da(plataforma: Platform, n: int) -> void:
+	for i in n:
+		plataforma._physics_process(0.125)
+
+
+# C1915 [mutacao]: o passo muda_cor aberto por eventos reais (JSON real): a `alvo` cicla para a cor do gecko apos o periodo, frase e
+# `aponta` na `alvo`, o pouso conclui e mostra o `check`
+func test_C1915_passo_muda_cor_aberto_por_eventos_reais_alvo_cicla_para_a_cor_do_gecko_e_o_pouso_conclui() -> void:
+	var stage := await _abrir_no_passo("muda_cor")
+	assert_eq(_frase(stage), "Espere a cor", "C1915: a frase e a do muda_cor")
+	var ciclam := _plataformas_que_ciclam()
+	assert_eq(ciclam.size(), 1, "C1915: o palco tem 1 plataforma que muda de cor (a alvo)")
+	var alvo: Platform = ciclam[0]
+	var cor_familia: int = TutorialPalco.cor_da_familia("cogumelo")
+	var cor_gecko: int = int(stage.player.color)
+	assert_eq(cor_gecko, int(Enums.COLOR.AZUL), "fixture: gecko azul no muda_cor")
+	assert_ne(cor_familia, cor_gecko, "fixture: a familia da alvo tem cor diferente da do gecko")
+	assert_eq(alvo.obter_ciclo().get_sequencia(), [cor_familia, cor_gecko] as Array[int], "C1915: sequencia [cor da familia, cor do gecko]")
+	assert_eq(int(alvo.color), cor_familia, "C1915: a alvo nasce na cor da familia")
+	_aponta_sobre(stage, alvo, "C1915")
+	_passos_da(alvo, 23)
+	assert_eq(int(alvo.color), cor_familia, "C1915: antes do periodo a cor nao muda")
+	_passos_da(alvo, 1)
+	assert_eq(int(alvo.color), cor_gecko, "C1915: apos o periodo a alvo esta na cor do gecko")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
+	assert_true(stage.tutorial_aula.check.visible, "C1915: o pouso conclui o passo e mostra o check")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "pisca", "C1915: depois do check o passo e o pisca")
+
+
+# C1916 [mutacao]: o passo pisca aberto por eventos reais (JSON real): a `alvo` some e volta com o relogio, frase e `aponta` na `alvo`,
+# o pouso conclui e mostra o `check`
+func test_C1916_passo_pisca_aberto_por_eventos_reais_alvo_some_e_volta_e_o_pouso_conclui() -> void:
+	var stage := await _abrir_no_passo("pisca")
+	assert_eq(_frase(stage), "Pule ao voltar", "C1916: a frase e a do pisca")
+	var piscam := _plataformas_que_piscam()
+	assert_eq(piscam.size(), 1, "C1916: o palco tem 1 plataforma que pisca (a alvo)")
+	var alvo: Platform = piscam[0]
+	assert_eq(int(alvo.color), int(stage.player.color), "fixture: a alvo tem a cor do gecko (solida quando visivel)")
+	_aponta_sobre(stage, alvo, "C1916")
+	assert_false(alvo.esta_pisca_oculta(), "C1916: a alvo nasce visivel")
+	assert_false(alvo.shape.disabled, "C1916: a alvo nasce solida")
+	_passos_da(alvo, 7)
+	assert_false(alvo.esta_pisca_oculta(), "C1916: ainda visivel antes de 1 s")
+	_passos_da(alvo, 1)
+	assert_true(alvo.esta_pisca_oculta(), "C1916: a alvo some com o relogio")
+	assert_true(alvo.shape.disabled, "C1916: invisivel = sem colisao")
+	_passos_da(alvo, 10)
+	assert_false(alvo.esta_pisca_oculta(), "C1916: a alvo volta no ciclo")
+	assert_false(alvo.shape.disabled, "C1916: volta solida")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
+	assert_true(stage.tutorial_aula.check.visible, "C1916: o pouso conclui o passo e mostra o check")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "C1916: depois do check o passo e o subir")
+
+
+# Achado da T2: queda com a `alvo` do pisca invisivel reposiciona o gecko sobre plataforma solida (a base), nunca sobre a invisivel
+func test_queda_com_a_alvo_do_pisca_invisivel_reposiciona_sobre_plataforma_solida() -> void:
+	var stage := await _abrir_no_passo("pisca")
+	var alvo: Platform = _plataformas_que_piscam()[0]
+	var chao: Platform = stage._palco_base
+	assert_ne(alvo, chao, "fixture: a alvo nao e a base do palco")
+	stage._ultima_plataforma = alvo
+	_passos_da(alvo, 8)
+	assert_true(alvo.esta_pisca_oculta(), "fixture: a alvo do pisca esta invisivel")
+	stage.player.jumping = false
+	stage.player.global_position = Vector2(alvo.global_position.x, 720.0)
+	stage._on_CheckPlayer_body_exited(stage.player)
+	assert_ne(stage.ultimo_estado["state"], GameState.STATE_LOST, "queda no palco nao derrota")
+	assert_same(stage.player.actual_platform, chao, "o gecko e reposto sobre a plataforma solida (a base), nao sobre a invisivel")
+	assert_false(stage.player.actual_platform.esta_pisca_oculta(), "a plataforma-alvo da queda esta visivel")
+
+
 # C1843 [mutacao]: Pular conclui a aula, grava tutorial/visto e a aula nao reabre na partida seguinte
 func test_c1843_pular_conclui_a_aula_grava_visto_e_nao_reabre() -> void:
 	var stage := await _novo_stage()
