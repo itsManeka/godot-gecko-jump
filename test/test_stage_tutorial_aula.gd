@@ -234,7 +234,8 @@ func test_c1778_dica_concluida_grava_flag_com_a_chave_ligada_e_sobrevive_a_reabe
 func test_c1779_sem_a_chave_dica_concluida_nao_grava_nem_reabre_na_mesma_partida() -> void:
 	_semear("visto", true)
 	var stage := await _novo_stage()
-	assert_false(stage.dicas_gravam_flag, "padrao: dicas nao gravam flag")
+	assert_true(stage.dicas_gravam_flag, "padrao (D4, f754 T4): dicas gravam a flag")
+	stage.dicas_gravam_flag = false
 	stage._on_Play_button_down()
 	_emitir(stage, [&"racha_a_vista"])
 	assert_true(stage.tutorial_runner_ativo(), "controle: a dica abriu")
