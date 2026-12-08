@@ -1,6 +1,6 @@
 extends GutTest
 
-# f753 T3: TutorialRunner puro, alimentado pelos 4 JSON reais via TutorialDados.
+# f753 T3: TutorialRunner puro, alimentado pelo JSON real via TutorialDados.
 
 
 func _runner(nome: String) -> TutorialRunner:
@@ -53,48 +53,6 @@ func test_evento_desconhecido_e_passo_anterior_externo_nao_mudam_estado() -> voi
 	assert_false(runner.concluido(), "nao concluiu")
 
 
-# C1749
-func test_dica_racha_ativa_em_racha_a_vista_e_conclui_em_saiu_da_que_racha() -> void:
-	var runner := _runner("dica_racha")
-	runner.consumir(&"racha_a_vista")
-	assert_eq(_id(runner), "racha", "ativa em racha_a_vista")
-	runner.consumir(&"saiu_da_que_racha")
-	assert_true(runner.concluido(), "conclui em saiu_da_que_racha")
-	assert_false(runner.aberto(), "fechada ao concluir")
-
-
-# C1750
-func test_dica_power_up_ativa_em_power_up_a_vista_e_conclui_em_pegou_power_up() -> void:
-	var runner := _runner("dica_power_up")
-	runner.consumir(&"power_up_a_vista")
-	assert_eq(_id(runner), "power_up", "ativa em power_up_a_vista")
-	runner.consumir(&"pegou_power_up")
-	assert_true(runner.concluido(), "conclui em pegou_power_up")
-
-
-# C1751
-func test_dica_borda_ativa_em_perto_da_borda_e_conclui_em_cruzou_a_borda() -> void:
-	var runner := _runner("dica_borda")
-	runner.consumir(&"perto_da_borda")
-	assert_eq(_id(runner), "borda", "ativa em perto_da_borda")
-	runner.consumir(&"cruzou_a_borda")
-	assert_true(runner.concluido(), "conclui em cruzou_a_borda")
-
-
-# C1752 [mutacao]
-func test_dica_concluida_nao_reativa_e_conclui_antes_do_quando_nao_ativa() -> void:
-	var runner := _runner("dica_racha")
-	runner.consumir(&"saiu_da_que_racha")
-	assert_false(runner.aberto(), "conclui antes do quando: nao ativa")
-	assert_false(runner.concluido(), "conclui antes do quando: nao conclui")
-	runner.consumir(&"racha_a_vista")
-	runner.consumir(&"saiu_da_que_racha")
-	assert_true(runner.concluido(), "ciclo normal conclui")
-	runner.consumir(&"racha_a_vista")
-	assert_false(runner.aberto(), "2o quando nao reativa a dica concluida")
-	assert_eq(_id(runner), "", "nenhum passo ativo depois de concluida")
-
-
 # C1753 [mutacao]
 func test_passo_ativo_expoe_id_texto_alvo_e_alvos_do_json() -> void:
 	var runner := _runner("primeira_partida")
@@ -125,7 +83,7 @@ func test_passo_ativo_expoe_id_texto_alvo_e_alvos_do_json() -> void:
 # C1754
 func test_fixture_sem_conclui_falha_com_mensagem_e_runner_e_refcounted_sem_arvore() -> void:
 	var runner := TutorialRunner.new()
-	var r := runner.configurar({"nome": "x", "tipo": "dica", "passos": [{"id": "a", "quando": "b"}]})
+	var r := runner.configurar({"nome": "x", "tipo": "guiado", "passos": [{"id": "a", "quando": "b"}]})
 	assert_false(r["ok"], "sem conclui: ok false")
 	assert_true(str(r["erro"]).contains("conclui"), "mensagem nomeia conclui")
 	assert_true(runner.erro().contains("conclui"), "erro() guarda a mensagem")

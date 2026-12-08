@@ -2,7 +2,7 @@ extends GutTest
 
 # f753 T2: roteiros do tutorial copiados da esteira para `res://assets/tutorial/` e carregados por `TutorialDados`.
 # Os valores esperados (passos, quando/conclui) estao escritos aqui a partir dos JSON da esteira, nao lidos do carregador.
-const NOMES: Array[String] = ["primeira_partida", "dica_racha", "dica_power_up", "dica_borda"]
+const NOMES: Array[String] = ["primeira_partida"]
 
 
 func _pasta_esteira() -> String:
@@ -31,34 +31,16 @@ func test_primeira_partida_e_guiado_com_5_passos() -> void:
 		assert_eq(passo.get("conclui"), conclui_esperados[i], "passo %d: conclui" % i)
 
 
-# C1741: dica_racha e dica com 1 passo racha_a_vista -> saiu_da_que_racha
-func test_dica_racha_tem_1_passo_racha_a_vista_para_saiu_da_que_racha() -> void:
-	var d := _carregado("dica_racha")
-	assert_eq(d.get("tipo"), "dica", "tipo dica")
-	var passos: Array = d.get("passos", [])
-	assert_eq(passos.size(), 1, "1 passo")
-	assert_eq((passos[0] as Dictionary).get("quando"), "racha_a_vista", "quando")
-	assert_eq((passos[0] as Dictionary).get("conclui"), "saiu_da_que_racha", "conclui")
-
-
-# C1742: dica_power_up e dica com 1 passo power_up_a_vista -> pegou_power_up
-func test_dica_power_up_tem_1_passo_power_up_a_vista_para_pegou_power_up() -> void:
-	var d := _carregado("dica_power_up")
-	assert_eq(d.get("tipo"), "dica", "tipo dica")
-	var passos: Array = d.get("passos", [])
-	assert_eq(passos.size(), 1, "1 passo")
-	assert_eq((passos[0] as Dictionary).get("quando"), "power_up_a_vista", "quando")
-	assert_eq((passos[0] as Dictionary).get("conclui"), "pegou_power_up", "conclui")
-
-
-# C1743: dica_borda e dica com 1 passo perto_da_borda -> cruzou_a_borda
-func test_dica_borda_tem_1_passo_perto_da_borda_para_cruzou_a_borda() -> void:
-	var d := _carregado("dica_borda")
-	assert_eq(d.get("tipo"), "dica", "tipo dica")
-	var passos: Array = d.get("passos", [])
-	assert_eq(passos.size(), 1, "1 passo")
-	assert_eq((passos[0] as Dictionary).get("quando"), "perto_da_borda", "quando")
-	assert_eq((passos[0] as Dictionary).get("conclui"), "cruzou_a_borda", "conclui")
+# C1879: `tipo: dica` deixou de existir (so a aula guiada): erro nomeado; `primeira_partida` segue valida
+func test_tipo_dica_vira_erro_nomeado_e_primeira_partida_segue_valida() -> void:
+	var dica := TutorialDados.validar(
+		{"nome": "x", "tipo": "dica", "passos": [{"id": "a", "quando": "b", "conclui": "c"}]}
+	)
+	assert_false(dica["ok"], "tipo dica: ok false")
+	assert_true(str(dica["erro"]).contains("esperado guiado"), "mensagem nomeia o tipo esperado: %s" % str(dica["erro"]))
+	assert_true(str(dica["erro"]).contains("dica"), "mensagem cita o tipo recusado")
+	var aula := TutorialDados.carregar("primeira_partida")
+	assert_true(aula["ok"], "primeira_partida segue valida: %s" % str(aula.get("erro", "")))
 
 
 # C1744 [mutacao]: JSON sem objeto (ou nulo) devolve erro (nao dicionario vazio); campo obrigatorio ausente nomeia o campo.
@@ -71,14 +53,14 @@ func test_json_sem_objeto_e_campo_obrigatorio_ausente_devolvem_erro() -> void:
 	assert_false(lista["ok"], "JSON que nao e objeto: ok false")
 	assert_true(str(lista["erro"]).contains("objeto"), "mensagem diz que nao e objeto")
 	var sem_conclui := TutorialDados.validar({
-		"nome": "x", "tipo": "dica", "passos": [{"id": "a", "quando": "b"}],
+		"nome": "x", "tipo": "guiado", "passos": [{"id": "a", "quando": "b"}],
 	})
 	assert_false(sem_conclui["ok"], "passo sem conclui: ok false")
 	assert_true(str(sem_conclui["erro"]).contains("conclui"), "mensagem nomeia conclui")
-	var sem_passos := TutorialDados.validar({"nome": "x", "tipo": "dica"})
+	var sem_passos := TutorialDados.validar({"nome": "x", "tipo": "guiado"})
 	assert_false(sem_passos["ok"], "sem passos: ok false")
 	assert_true(str(sem_passos["erro"]).contains("passos"), "mensagem nomeia passos")
-	var sem_nome := TutorialDados.validar({"tipo": "dica", "passos": [{"id": "a", "quando": "b", "conclui": "c"}]})
+	var sem_nome := TutorialDados.validar({"tipo": "guiado", "passos": [{"id": "a", "quando": "b", "conclui": "c"}]})
 	assert_false(sem_nome["ok"], "sem nome: ok false")
 	assert_true(str(sem_nome["erro"]).contains("nome"), "mensagem nomeia nome")
 
@@ -134,7 +116,7 @@ func test_nome_com_unicode_e_recusado() -> void:
 	_assert_nome_recusado("dicá")
 
 
-func test_os_4_nomes_reais_passam_a_allowlist_e_carregam() -> void:
+func test_os_nomes_reais_passam_a_allowlist_e_carregam() -> void:
 	for nome: String in NOMES:
 		assert_true(TutorialDados.nome_valido(nome), "%s passa a allowlist" % nome)
 		var r := TutorialDados.carregar(nome)
@@ -145,7 +127,7 @@ func test_os_4_nomes_reais_passam_a_allowlist_e_carregam() -> void:
 func _passo_com(campo: String, valor: Variant) -> Dictionary:
 	var passo := {"id": "a", "quando": "b", "conclui": "c"}
 	passo[campo] = valor
-	return TutorialDados.validar({"nome": "x", "tipo": "dica", "passos": [passo]})
+	return TutorialDados.validar({"nome": "x", "tipo": "guiado", "passos": [passo]})
 
 
 func _assert_campo_nao_texto(campo: String) -> void:
@@ -167,7 +149,7 @@ func test_passo_com_conclui_que_nao_e_texto_devolve_erro() -> void:
 	_assert_campo_nao_texto("conclui")
 
 
-# C1745 [mutacao]: os 4 arquivos de res://assets/tutorial/ tem os mesmos bytes dos da esteira (valor vem do arquivo da esteira)
+# C1745 [mutacao]: os arquivos de res://assets/tutorial/ tem os mesmos bytes dos da esteira (valor vem do arquivo da esteira)
 func test_arquivos_copiados_sao_identicos_aos_da_esteira() -> void:
 	var pasta := _pasta_esteira()
 	if not DirAccess.dir_exists_absolute(pasta):

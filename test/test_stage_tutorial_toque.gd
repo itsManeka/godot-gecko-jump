@@ -19,7 +19,6 @@ func before_each() -> void:
 	Global.toque_detectado = true
 	Global.platforms = []
 	Global.iniciado = false
-	TutorialFlag.limpar_espelho_mecanicas()
 
 
 func after_each() -> void:
@@ -33,7 +32,6 @@ func after_each() -> void:
 	Global.platforms = []
 	Global.iniciado = false
 	Global.cor_gecko = _cor_original
-	TutorialFlag.limpar_espelho_mecanicas()
 	_limpar()
 
 

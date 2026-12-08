@@ -1,14 +1,13 @@
 extends GutTest
 
-# f753 T5: eventos de plataforma e de Stage pelo barramento TutorialEventos (ADR 0019).
-#   Stage:  aula_comeca, pontuou_3 e os *_a_vista (power_up, racha, muda_cor, pisca): varredura de Global.platforms.
-#   Player: perto_da_borda, cruzou_a_borda e saiu_da_que_racha.
+# f753 T5: eventos de Stage e de Player pelo barramento TutorialEventos (ADR 0019).
+#   Stage:  aula_comeca e pontuou_3.
+#   Player: cruzou_a_borda e saiu_da_que_racha.
 # Cada evento sai 1x na condicao e 0x fora dela. Nada aqui depende de tempo_de_pulo/janela de cor (f769): o pouso e o da
-# fisica e a cor so e lida como valida. Os `*_a_vista` e o `perto_da_borda` (acao:false) saem sem nenhum input.
+# fisica e a cor so e lida como valida.
 const STAGE := "res://scenes/Stage.tscn"
 const PLAYER := "res://scenes/Player.tscn"
 const PLATAFORMA := "res://scenes/Platform.tscn"
-const PLAYER_SCRIPT := preload("res://scenes/Player.gd")
 const TICK := 1.0 / 60.0
 const Y_BAIXO := 200.0
 
@@ -61,42 +60,6 @@ func _spawn_stage() -> void:
 	await wait_process_frames(1)
 	Global.platforms = []
 	_ouvir(_stage.tutorial_eventos)
-
-
-# Plataforma na arvore do teste com os modificadores/power-up pedidos e o topo da colisao em `topo_y` (y global).
-func _plataforma_com_topo(topo_y: float, modificadores: Array = [], tipo: StringName = &"") -> Platform:
-	var pl: Platform = load(PLATAFORMA).instantiate()
-	if not modificadores.is_empty():
-		pl.definir_modificadores(modificadores, null)
-	add_child_autofree(pl)
-	if tipo != &"":
-		pl.definir_power_up(tipo)
-	# Colisao de 120x20 centrada no corpo: a folga do topo (-10) e exata em float, entao o topo cai exatamente em `topo_y`
-	var forma := RectangleShape2D.new()
-	forma.size = Vector2(120.0, 20.0)
-	pl.shape.shape = forma
-	pl.shape.position = Vector2.ZERO
-	_mover_topo(pl, topo_y)
-	return pl
-
-
-func _mover_topo(pl: Platform, topo_y: float) -> void:
-	pl.global_position = Vector2(180.0, topo_y + 10.0)
-	assert_eq(pl.topo_global(), topo_y, "controle: o topo ficou exatamente em y = %s" % topo_y)
-
-
-# Modificador de piscar ativo (3,0 s visivel / 1,2 s invisivel / 0,6 s de aviso, fase sorteada com semente fixa)
-func _pisca_ativo() -> PlatformBlink:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 7
-	var pisca := PlatformBlink.new()
-	pisca.iniciar(rng, 3.0, 1.2, 0.6)
-	return pisca
-
-
-func _varrer() -> void:
-	_stage.started = true
-	_stage._observar_plataformas_a_vista()
 
 
 func test_topo_global_e_o_topo_da_colisao() -> void:
@@ -160,117 +123,6 @@ func test_pontuou_3_zera_a_contagem_quando_o_gecko_cai_antes_do_3o() -> void:
 	assert_eq(_contar(&"pontuou_3"), 1, "3 pousos seguidos depois da queda: 1 pontuou_3")
 
 
-func test_power_up_a_vista_emite_1x_na_1a_plataforma_com_power_up_a_vista() -> void:
-	await _spawn_stage()
-	var primeira := _plataforma_com_topo(-100.0, [], &"desacelerar")
-	var segunda := _plataforma_com_topo(-300.0, [], &"desacelerar")
-	_varrer()
-	assert_eq(_contar(&"power_up_a_vista"), 0, "ambas acima da area: 0 power_up_a_vista")
-	_mover_topo(primeira, 50.0)
-	_varrer()
-	assert_eq(_contar(&"power_up_a_vista"), 1, "a 1a entrou na area: 1 power_up_a_vista")
-	_mover_topo(segunda, 120.0)
-	_varrer()
-	assert_eq(_contar(&"power_up_a_vista"), 1, "a 2a plataforma da partida nao repete")
-
-
-func test_power_up_a_vista_nao_emite_para_plataforma_sem_power_up() -> void:
-	await _spawn_stage()
-	_plataforma_com_topo(100.0)
-	_varrer()
-	assert_eq(_contar(&"power_up_a_vista"), 0, "plataforma sem power-up a vista: 0 power_up_a_vista")
-
-
-func test_racha_a_vista_emite_1x_na_1a_plataforma_rachada_a_vista() -> void:
-	await _spawn_stage()
-	var normal := _plataforma_com_topo(100.0)
-	assert_false(normal.e_que_racha(), "controle: plataforma normal nao racha")
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 0, "plataforma normal a vista: 0 racha_a_vista")
-	var primeira := _plataforma_com_topo(80.0, [PlatformCrumble.new()])
-	assert_true(primeira.e_que_racha(), "controle: o modificador de desmoronamento marca a plataforma")
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 1, "1a rachada a vista: 1 racha_a_vista")
-	_plataforma_com_topo(60.0, [PlatformCrumble.new()])
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 1, "2a rachada da mesma partida: 0 novos")
-
-
-func test_muda_cor_a_vista_emite_1x_mesmo_sem_consumidor() -> void:
-	await _spawn_stage()
-	_plataforma_com_topo(100.0, [PlatformColorCycle.new()])
-	_varrer()
-	assert_eq(_contar(&"muda_cor_a_vista"), 1, "plataforma que muda de cor a vista: 1 muda_cor_a_vista")
-	_plataforma_com_topo(70.0, [PlatformColorCycle.new()])
-	_varrer()
-	assert_eq(_contar(&"muda_cor_a_vista"), 1, "so a 1a do tipo")
-
-
-func test_pisca_a_vista_emite_1x_mesmo_sem_consumidor() -> void:
-	await _spawn_stage()
-	_plataforma_com_topo(100.0, [_pisca_ativo()])
-	_varrer()
-	assert_eq(_contar(&"pisca_a_vista"), 1, "plataforma que pisca a vista: 1 pisca_a_vista")
-	_plataforma_com_topo(70.0, [_pisca_ativo()])
-	_varrer()
-	assert_eq(_contar(&"pisca_a_vista"), 1, "so a 1a do tipo")
-
-
-func test_pisca_a_vista_nao_emite_para_piscante_neutralizada() -> void:
-	await _spawn_stage()
-	var inerte := PlatformBlink.new()
-	assert_false(inerte.esta_ativo(), "controle: piscante sem iniciar e inerte (sempre visivel)")
-	_plataforma_com_topo(100.0, [inerte])
-	_varrer()
-	assert_eq(_contar(&"pisca_a_vista"), 0, "piscante inerte a vista: 0 pisca_a_vista")
-	_plataforma_com_topo(80.0, [_pisca_ativo()])
-	_varrer()
-	assert_eq(_contar(&"pisca_a_vista"), 1, "a piscante ativa seguinte ainda emite 1x")
-
-
-func test_a_vista_e_topo_com_y_maior_ou_igual_a_zero_sem_nenhum_input() -> void:
-	await _spawn_stage()
-	for acao in ["ui_right", "ui_left", "jump"]:
-		assert_false(Input.is_action_pressed(acao), "controle: sem input (%s)" % acao)
-	var pl := _plataforma_com_topo(-1.0, [PlatformCrumble.new()])
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 0, "topo em y = -1 (acima da area): 0 racha_a_vista")
-	_mover_topo(pl, 0.0)
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 1, "topo em y = 0: 1 racha_a_vista, sem input")
-
-
-# A varredura roda sozinha no _physics_process da Stage com a partida em curso (nenhuma chamada direta, nenhum input)
-func test_a_vista_chega_pelo_physics_process_da_stage_sem_input() -> void:
-	await _spawn_stage()
-	_plataforma_com_topo(100.0, [PlatformCrumble.new()])
-	_stage._on_Play_button_down()
-	await wait_physics_frames(3)
-	assert_eq(_contar(&"racha_a_vista"), 1, "partida em curso: a Stage varre sozinha e emite 1 racha_a_vista")
-
-
-func test_a_vista_nao_repete_ao_rolar_a_mesma_plataforma_pela_borda_de_novo() -> void:
-	await _spawn_stage()
-	var pl := _plataforma_com_topo(100.0, [PlatformCrumble.new()], &"desacelerar")
-	_varrer()
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 1, "varreduras repetidas com a plataforma a vista: 1 racha_a_vista")
-	assert_eq(_contar(&"power_up_a_vista"), 1, "varreduras repetidas: 1 power_up_a_vista")
-	_mover_topo(pl, -50.0)
-	_varrer()
-	_mover_topo(pl, 100.0)
-	_varrer()
-	assert_eq(_contar(&"racha_a_vista"), 1, "saiu pela borda de cima e voltou: nenhum racha_a_vista novo")
-	assert_eq(_contar(&"power_up_a_vista"), 1, "saiu pela borda de cima e voltou: nenhum power_up_a_vista novo")
-
-
-func test_a_vista_nao_emite_fora_de_partida_em_curso() -> void:
-	await _spawn_stage()
-	_plataforma_com_topo(100.0, [PlatformCrumble.new()])
-	_stage._observar_plataformas_a_vista()
-	assert_eq(_contar(&"racha_a_vista"), 0, "no menu (partida nao iniciada): 0 racha_a_vista")
-
-
 # --- Player --------------------------------------------------------------------------------------------------------
 
 
@@ -291,36 +143,6 @@ func _tick_em_x(x: float) -> void:
 	_p._physics_process(TICK)
 
 
-func test_perto_da_borda_emite_1x_com_o_centro_a_menos_de_48_px_de_uma_lateral() -> void:
-	assert_eq(PLAYER_SCRIPT.MARGEM_PERTO_BORDA_PX, 48.0, "D3: margem de perto_da_borda = 48 px")
-	_spawn_jogador_quieto()
-	_tick_em_x(180.0)
-	assert_eq(_contar(&"perto_da_borda"), 0, "no meio da area: 0 perto_da_borda")
-	_tick_em_x(47.5)
-	assert_eq(_contar(&"perto_da_borda"), 1, "a 47,5 px da lateral esquerda: 1 perto_da_borda, sem input")
-	_tick_em_x(PlayArea.LARGURA - 47.5)
-	_tick_em_x(PlayArea.LARGURA - 47.5)
-	assert_eq(_contar(&"perto_da_borda"), 1, "ficar perto (e ir de uma faixa a outra) nao repete enquanto permanece perto")
-
-
-func test_perto_da_borda_nao_emite_a_48_px_ou_mais() -> void:
-	_spawn_jogador_quieto()
-	_tick_em_x(48.0)
-	assert_eq(_contar(&"perto_da_borda"), 0, "a exatamente 48 px da esquerda: 0")
-	_tick_em_x(PlayArea.LARGURA - 48.0)
-	assert_eq(_contar(&"perto_da_borda"), 0, "a exatamente 48 px da direita: 0")
-	_tick_em_x(PlayArea.LARGURA - 47.5)
-	assert_eq(_contar(&"perto_da_borda"), 1, "a 47,5 px da direita: 1")
-
-
-func test_perto_da_borda_volta_a_emitir_depois_de_sair_da_faixa() -> void:
-	_spawn_jogador_quieto()
-	_tick_em_x(20.0)
-	_tick_em_x(200.0)
-	_tick_em_x(20.0)
-	assert_eq(_contar(&"perto_da_borda"), 2, "saiu da faixa e voltou: 2 perto_da_borda")
-
-
 func test_cruzou_a_borda_emite_1x_ao_atravessar_para_o_lado_oposto() -> void:
 	_spawn_jogador_quieto()
 	_tick_em_x(PlayArea.LARGURA + 1.0)
@@ -336,10 +158,9 @@ func test_cruzou_a_borda_nao_emite_ao_so_chegar_perto() -> void:
 	_tick_em_x(5.0)
 	_tick_em_x(0.0)
 	assert_eq(_contar(&"cruzou_a_borda"), 0, "chegar perto (ate a linha, sem atravessar): 0 cruzou_a_borda")
-	assert_gt(_contar(&"perto_da_borda"), 0, "controle: estava perto")
 
 
-func test_sem_barramento_nao_emite_nem_quebra_perto_e_cruzou() -> void:
+func test_sem_barramento_nao_emite_nem_quebra_cruzou() -> void:
 	Global.iniciado = true
 	_p = add_child_autofree(load(PLAYER).instantiate())
 	_p.set_physics_process(false)

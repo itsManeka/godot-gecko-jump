@@ -1,12 +1,12 @@
 class_name TutorialDados
 extends RefCounted
 ## Carregador dos roteiros do tutorial (f753 T2). Le `res://assets/tutorial/<nome>.json`, copia sem edicao dos
-## JSON da esteira (`export/tutorial/`), e valida o schema minimo: `nome`, `tipo` (`guiado` ou `dica`) e `passos`
+## JSON da esteira (`export/tutorial/`), e valida o schema minimo: `nome`, `tipo` (`guiado`) e `passos`
 ## nao vazio; por passo, `id`, `quando` e `conclui`. Devolve `{"ok": true, "dados": Dictionary}` ou
 ## `{"ok": false, "erro": String}` com a mensagem nomeando o campo. Sem cena, sem `Global`.
 
 const CAMINHO_BASE := "res://assets/tutorial/"
-const TIPOS: Array[String] = ["guiado", "dica"]
+const TIPOS: Array[String] = ["guiado"]
 const CAMPOS_TOPO: Array[String] = ["nome", "tipo", "passos"]
 const CAMPOS_PASSO: Array[String] = ["id", "quando", "conclui"]
 
@@ -53,7 +53,7 @@ static func validar(dados: Variant) -> Dictionary:
 		if not d.has(campo):
 			return _erro("campo obrigatorio ausente: %s" % campo)
 	if not TIPOS.has(str(d["tipo"])):
-		return _erro("tipo desconhecido: %s (esperado guiado ou dica)" % str(d["tipo"]))
+		return _erro("tipo desconhecido: %s (esperado guiado)" % str(d["tipo"]))
 	if not (d["passos"] is Array) or (d["passos"] as Array).is_empty():
 		return _erro("campo passos vazio ou nao e lista")
 	var passos := d["passos"] as Array

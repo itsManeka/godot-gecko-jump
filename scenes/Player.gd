@@ -18,9 +18,6 @@ const LIMITE_POEIRA_CORRIDA := 4    # poeiras de corrida vivas ao mesmo tempo (o
 # EPSILON_ANDOU absorve o erro de ponto flutuante da soma de varios ticks (9 ticks de 1/60 s dao 23,999...).
 const LIMIAR_ANDOU_PX := 24.0
 const EPSILON_ANDOU := 0.001
-# f753 T5 (D3): `perto_da_borda` com o centro a menos de MARGEM_PERTO_BORDA_PX de uma lateral da area de jogo (so a posicao,
-# sem input); sai 1x ao entrar na faixa e so volta a sair depois de o gecko deixar a faixa.
-const MARGEM_PERTO_BORDA_PX := 48.0
 
 # Cor atual do jogador (definida no editor)
 @export var color: Enums.COLOR = Enums.COR_INICIAL
@@ -55,7 +52,6 @@ var tutorial_eventos: TutorialEventos = null
 # igual a do gecko); a Stage a arma ao montar o passo e a solta ao liberar o palco. null = todo pouso emite.
 var sem_pousou_na_cor_em: Platform = null
 var _andou_acumulado: float = 0.0  # f753 T4: px percorridos por comando do jogador desde o ultimo `andou`
-var _perto_da_borda: bool = false  # f753 T5: o centro esta na faixa de MARGEM_PERTO_BORDA_PX de uma lateral (evita repetir `perto_da_borda`)
 var _pisou_na_rachada: bool = false  # f753 T5: pousou numa plataforma que ja comecou a rachar e ainda nao saiu dela
 var _rachada_pisada: Platform = null  # f753 T5: a plataforma rachada do pouso (pode ser liberada: checar is_instance_valid)
 
@@ -204,17 +200,6 @@ func _physics_process(delta):
 	position.x = wrap_x(position.x, PlayArea.LARGURA)
 	if position.x != x_antes_do_wrap:
 		_emitir_tutorial(&"cruzou_a_borda")
-	_observar_perto_da_borda()
-
-# f753 T5: `perto_da_borda` (acao:false, so a posicao) sai 1x na entrada da faixa lateral; o wrap leva o gecko a faixa do
-# lado oposto sem sair dela, entao o cruzamento nao repete o evento
-func _observar_perto_da_borda() -> void:
-	var perto: bool = (
-		position.x < MARGEM_PERTO_BORDA_PX or position.x > PlayArea.LARGURA - MARGEM_PERTO_BORDA_PX
-	)
-	if perto and not _perto_da_borda:
-		_emitir_tutorial(&"perto_da_borda")
-	_perto_da_borda = perto
 
 # f753 T5: `saiu_da_que_racha` so depois de pisar numa plataforma que racha e deixar de estar nela (pulo, queda ou
 # plataforma liberada); sair de plataforma normal, ou sem nunca ter pisado na rachada, nao emite

@@ -9,9 +9,6 @@ const ROTEIROS: Array[String] = [
 	"camaleao",
 	"camera-cruza-limite",
 	"desacelera",
-	"dica-borda",
-	"dica-power-up",
-	"dica-racha",
 	"dica-toque",
 	"estagio",
 	"estagio-alto",
@@ -47,9 +44,6 @@ const ROTEIROS_MODOS: Array[String] = ["modos", "modo-puro", "modo-tempo", "modo
 const ROTEIROS_SEMDERROTA: Array[String] = [
 	"camaleao",
 	"desacelera",
-	"dica-borda",
-	"dica-power-up",
-	"dica-racha",
 	"dica-toque",
 	"retrato-pontua-1080x2772",
 	"estagio",
@@ -108,6 +102,28 @@ func _checar_roteiro_com_seed(nome: String) -> void:
 	var caminho: String = str(spec.get("path", ""))
 	assert_true(caminho.begins_with("index.html?"), "o path deve ser index.html com query string")
 	assert_true("seed=" in caminho, "o path deve carregar seed=")
+
+
+func _arquivos_com_sufixo(pasta: String, sufixo: String) -> Array[String]:
+	var achados: Array[String] = []
+	for nome in DirAccess.get_files_at(pasta):
+		if nome.ends_with(sufixo):
+			achados.append(nome)
+	achados.sort()
+	return achados
+
+
+# C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
+# nome de ROTEIROS tem o seu arquivo
+func test_c1881_so_primeira_partida_em_assets_tutorial_e_sem_smokes_de_dica_em_partida() -> void:
+	assert_eq(_arquivos_com_sufixo("res://assets/tutorial/", ".json"), ["primeira_partida.json"], "assets/tutorial: so a aula")
+	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
+	for removido in ["dica-borda", "dica-power-up", "dica-racha"]:
+		assert_false(smokes.has(removido + ".smoke.json"), "C1881: o roteiro %s foi removido" % removido)
+		assert_false(ROTEIROS.has(removido), "C1881: %s fora de ROTEIROS" % removido)
+		assert_false(ROTEIROS_SEMDERROTA.has(removido), "C1881: %s fora de ROTEIROS_SEMDERROTA" % removido)
+	for nome in ROTEIROS:
+		assert_true(smokes.has(nome + ".smoke.json"), "C1881: o roteiro %s de ROTEIROS existe em test/smoke" % nome)
 
 
 func test_gecko_parseia_e_tem_seed() -> void:

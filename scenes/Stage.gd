@@ -60,9 +60,6 @@ var pause_botao: PauseBotao = null
 # "ja visto" (store: Global.opcoes)
 var camada_aula: CanvasLayer = null
 var tutorial_aula: TutorialAula = null
-# f754 T4: apresentacao da dica por mecanica (mesma peca da aula, so `aponta` no alvo do mundo real e a frase; sem palco, sem
-# Pular, sem veu). Mostra uma dica por vez: a 1a aberta na ordem de MECANICAS_COM_DICA
-var tutorial_dica: TutorialAula = null
 var tutorial_flag: TutorialFlag = null
 # Callable() -> bool que substitui DisplayServer.is_touchscreen_available() na decisao de abrir a aula e na variante da
 # reabertura (teste)
@@ -190,19 +187,12 @@ var _posicao_espera: bool = false
 var tutorial_eventos: TutorialEventos = TutorialEventos.new()
 # f753 T5: partida em modo aula (a T6 liga ao abrir a aula); so ela emite `aula_comeca` ao iniciar
 var aula_ativa: bool = false
-# f753 T5 (D4): "a vista" = topo da plataforma com y >= 0 na area de jogo 360x640 (a faixa de HUD nao conta)
-const TOPO_A_VISTA_Y: float = 0.0
 # f753 T5: `pontuou_3` sai no 3o pouso seguido com o scroll andando; a queda zera a sequencia
 const POUSOS_PARA_PONTUOU_3: int = 3
 var _pousos_seguidos: int = 0
-# f753 T5: os 4 tipos de `*_a_vista` (a varredura para quando todos ja foram emitidos)
-const EVENTOS_A_VISTA: Array[StringName] = [&"power_up_a_vista", &"racha_a_vista", &"muda_cor_a_vista", &"pisca_a_vista"]
-# f753 T5: eventos `*_a_vista` ja emitidos nesta partida (so a 1a plataforma de cada tipo emite, 1x)
-var _a_vista_emitidos: Dictionary = {}
-# f753 T6: runner da aula (`primeira_partida`, guiado) e das dicas por mecanica (`dica_<mecanica>`), ADR 0019. Os runners
-# consomem o barramento; a apresentacao da aula (f754 T3) e `tutorial_aula`, a das dicas (T4) e `tutorial_dica`.
+# f753 T6: runner da aula (`primeira_partida`, guiado), ADR 0019. O runner consome o barramento; a apresentacao da aula
+# (f754 T3) e `tutorial_aula`.
 const AULA_NOME: String = "primeira_partida"
-const MECANICAS_COM_DICA: Array[String] = ["racha", "power_up", "borda"]
 # f754 T3: tempo (s) em que o `check` fica sobre o gecko ao concluir um passo, antes de trocar o palco e as pecas pelas do
 # passo seguinte (a Stage conta pelo `_process`: a pausa congela)
 const DURACAO_CHECK_S: float = 0.8
@@ -217,16 +207,7 @@ var _passo_da_aula: String = ""
 var _check_restante: float = 0.0
 # f754 T3 corr1: o ultimo passo concluiu e o `check` dele esta na tela; so quando o relogio vence a aula fecha (visto + mundo)
 var _aula_concluindo: bool = false
-# f753 T6 / f754 T4 (D4): dica concluida grava `tutorial/dica_<mecanica>` (a dica tem apresentacao: a flag nao se gasta
-# invisivel); falso so em teste que prova a ausencia da gravacao
-var dicas_gravam_flag: bool = true
 var _runner_aula: TutorialRunner = null
-var _runners_dica: Dictionary = {}
-# Mecanica da dica na tela ("" = nenhuma) e a folga do `aponta` do alvo de cada uma: power-up aponta acima do icone (sobre a
-# plataforma), borda aponta a lateral oposta do gecko
-var _dica_apresentada: String = ""
-const DICA_ALVO_POWER_UP_SOBE: float = 24.0
-const DICA_ALVO_BORDA_MARGEM: float = 24.0
 # Regra do modo guardada enquanto a aula usa a do Zen (null = a regra vigente e a do modo)
 var _regra_do_modo: GameModeRule = null
 # "Ver tutorial" das Opcoes pede a aula nesta partida, mesmo com `tutorial/visto` gravado, em qualquer modo e sem touchscreen
@@ -459,9 +440,6 @@ func _ready():
 	tutorial_aula.visible = false
 	tutorial_aula.pular_pressionado.connect(_pular_aula)
 	camada_aula.add_child(tutorial_aula)
-	tutorial_dica = TutorialAula.new()
-	tutorial_dica.visible = false
-	camada_aula.add_child(tutorial_dica)
 	add_child(camada_aula)
 	# Faixa de HUD da duracao do power-up (layer do HUD): so le o estado da partida e se a aula esta aberta
 	power_up_hud = PowerUpHud.new()
@@ -594,7 +572,6 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	if level_up_frame != null:
 		level_up_frame.aplicar_layout(visible_size, safe)
 	_remontar_pecas_da_aula()
-	_remontar_dica()
 	if power_up_hud != null:
 		power_up_hud.aplicar_layout(visible_size, safe)
 	if pause_botao != null:
@@ -786,8 +763,6 @@ func _process(delta):
 func _physics_process(delta: float) -> void:
 	# Camera do topo antes de tudo: depois do Player (process_physics_priority = 1) e antes de publicar player.y na ponte
 	_avancar_camera()
-	_observar_plataformas_a_vista()
-	_acompanhar_alvo_da_dica()
 	# f754 T3: com o palco da aula montado a partida de verdade nao corre (dificuldade, power-up e relogio da partida param):
 	# a partida normal comeca limpa depois da aula
 	if not _mundo_suspenso:
@@ -850,17 +825,12 @@ func _emitir_tutorial(nome: StringName) -> void:
 func aula_aberta() -> bool:
 	return _aula_aberta
 
-# f753 T6: ha passo ativo da aula ou de alguma dica (a ponte dos smokes segue `aula_aberta`, so da aula)
+# f753 T6: ha passo ativo da aula (a ponte dos smokes segue `aula_aberta`)
 func tutorial_runner_ativo() -> bool:
-	if _runner_aula != null and _runner_aula.aberto():
-		return true
-	for mecanica in _runners_dica:
-		if (_runners_dica[mecanica] as TutorialRunner).aberto():
-			return true
-	return false
+	return _runner_aula != null and _runner_aula.aberto()
 
 # f753 T6: `?tutorial=visto` (smoke debug) liga `Global.tutorial_forcado_visto` (flag propria do seam, alem do espelho),
-# sem gravar o `.cfg`: aula e dicas desligadas. Escrita de `marcar()` que falha liga so o espelho: dicas seguem.
+# sem gravar o `.cfg`: a aula fica desligada.
 func _tutorial_forcado_visto() -> bool:
 	return Global.tutorial_forcado_visto
 
@@ -870,7 +840,7 @@ func _modo_com_aula() -> bool:
 	return modo == GameModes.ID_CLASSICO or modo == GameModes.ID_PURO
 
 # f754 T3 (D2 b): so a aula de toque existe; sem touchscreen e sem `?dica=1` (Global.toque_detectado) ela nao abre e `visto`
-# nao grava (o teclado e da f776). As dicas nao dependem disto.
+# nao grava (o teclado e da f776).
 func _aula_com_toque() -> bool:
 	return Global.toque_detectado or _tem_touchscreen()
 
@@ -882,7 +852,7 @@ func _deve_abrir_aula() -> bool:
 		return false
 	return _modo_com_aula() and _aula_com_toque()
 
-# f753 T6: no inicio efetivo da partida decide aula e dicas. `aula_ativa` setado antes (seam de teste) vale como esta.
+# f753 T6: no inicio efetivo da partida decide a aula.`aula_ativa` setado antes (seam de teste) vale como esta.
 func _preparar_tutorial_da_partida() -> void:
 	var forcado: bool = _tutorial_forcado_visto()
 	if not forcado and not aula_ativa:
@@ -890,10 +860,6 @@ func _preparar_tutorial_da_partida() -> void:
 	_aula_reaberta = false
 	if aula_ativa:
 		_iniciar_aula()
-	_runners_dica.clear()
-	if not forcado:
-		_iniciar_dicas()
-	_sincronizar_dica()
 
 func _runner_de(nome: String) -> TutorialRunner:
 	var carregado: Dictionary = TutorialDados.carregar(nome)
@@ -919,14 +885,6 @@ func _iniciar_aula() -> void:
 	regra = ZenRule.new()
 	_aplicar_fator_scroll_forcado()
 
-func _iniciar_dicas() -> void:
-	for mecanica in MECANICAS_COM_DICA:
-		if tutorial_flag.visto_mecanica(mecanica):
-			continue
-		var runner: TutorialRunner = _runner_de("dica_" + mecanica)
-		if runner != null:
-			_runners_dica[mecanica] = runner
-
 func _on_tutorial_evento(nome: StringName) -> void:
 	if _runner_aula != null:
 		# Passo concluido com o `check` na tela: o runner ja esta no passo seguinte, mas o palco ainda e o do anterior, e um 2o
@@ -935,94 +893,6 @@ func _on_tutorial_evento(nome: StringName) -> void:
 			return
 		_runner_aula.consumir(nome)
 		_avancar_aula()
-		return  # dica suprimida durante a aula (D7): nao consome o evento nem gasta a flag
-	for mecanica in _runners_dica.keys():
-		var runner := _runners_dica[mecanica] as TutorialRunner
-		runner.consumir(nome)
-		if not runner.concluido():
-			continue
-		_runners_dica.erase(mecanica)
-		if dicas_gravam_flag:
-			tutorial_flag.marcar_mecanica(String(mecanica))
-	_sincronizar_dica()
-
-# f754 T4: a apresentacao segue o runner de dica aberto (1a mecanica aberta na ordem de MECANICAS_COM_DICA). Abre a dica no
-# `quando`, fecha no `conclui`; o jogo nao para (sem pausa, sem palco, sem mexer em tempo/scroll/gravidade).
-func _sincronizar_dica() -> void:
-	var mecanica: String = ""
-	for candidata in MECANICAS_COM_DICA:
-		if _runners_dica.has(candidata) and (_runners_dica[candidata] as TutorialRunner).aberto():
-			mecanica = candidata
-			break
-	if mecanica == _dica_apresentada:
-		return
-	_dica_apresentada = mecanica
-	if mecanica == "" or not _montar_dica():
-		_dica_apresentada = ""
-		tutorial_dica.visible = false
-		return
-	_atualizar_dica_visivel()
-
-# Monta frase e `aponta` da dica apresentada (dado do passo ativo do runner dela). Dado invalido: aviso e a dica fica sem
-# apresentacao (o runner segue valendo para a flag).
-func _montar_dica() -> bool:
-	var passo: Dictionary = (_runners_dica[_dica_apresentada] as TutorialRunner).passo_ativo()
-	var dado: Dictionary = TutorialPassoDados.de_passo(passo)
-	if not bool(dado["ok"]):
-		push_warning(str(dado["erro"]))
-		return false
-	var alvo: Variant = _ponto_alvo_da_dica(_dica_apresentada)
-	if not tutorial_dica.montar(dado["dado"], alvo, _tamanho_visivel, safe_area):
-		push_warning(tutorial_dica.erro)
-		return false
-	return true
-
-# Layout novo com a dica na tela: refaz as pecas (a animacao do `aponta` recomeca)
-func _remontar_dica() -> void:
-	if _dica_apresentada == "" or tutorial_dica == null:
-		return
-	if not _montar_dica():
-		_dica_apresentada = ""
-		tutorial_dica.visible = false
-		return
-	_atualizar_dica_visivel()
-
-# Alvo da dica no mundo real (topo-centro da plataforma do power-up/racha; borda: a lateral oposta, na altura do gecko), ou
-# null sem alvo a vista (o `aponta` some)
-func _ponto_alvo_da_dica(mecanica: String) -> Variant:
-	if mecanica == "borda":
-		var oposta_x: float = _tamanho_visivel.x - DICA_ALVO_BORDA_MARGEM
-		if player.global_position.x >= _tamanho_visivel.x / 2.0:
-			oposta_x = DICA_ALVO_BORDA_MARGEM
-		return Vector2(oposta_x, player.global_position.y)
-	for item in Global.platforms:
-		if not is_instance_valid(item):
-			continue
-		var plataforma: Platform = item as Platform
-		if plataforma == null:
-			continue
-		var topo: float = plataforma.topo_global()
-		if topo < TOPO_A_VISTA_Y or topo > _tamanho_visivel.y:
-			continue
-		if mecanica == "power_up" and plataforma.tipo_power_up != &"":
-			return Vector2(plataforma.global_position.x, topo - DICA_ALVO_POWER_UP_SOBE)
-		if mecanica == "racha" and plataforma.e_que_racha():
-			return Vector2(plataforma.global_position.x, topo)
-	return null
-
-# A plataforma do alvo anda com o scroll: o `aponta` a acompanha a cada quadro de fisica
-func _acompanhar_alvo_da_dica() -> void:
-	if _dica_apresentada == "":
-		return
-	tutorial_dica.atualizar_alvo(_ponto_alvo_da_dica(_dica_apresentada))
-
-# A dica so aparece com a partida em curso e sem pausa; a pausa a congela em repouso
-func _atualizar_dica_visivel() -> void:
-	if tutorial_dica == null:
-		return
-	var coberta: bool = pause_state != null and pause_state.esta_pausado()
-	tutorial_dica.visible = _dica_apresentada != "" and _partida_ativa() and not coberta
-	tutorial_dica.congelar(coberta)
 
 # f754 T3: o passo ativo do runner mudou. O 1o (`aula_comeca`) monta palco e pecas; ao concluir um passo o `check` aparece
 # sobre o gecko e a troca para o passo seguinte espera `DURACAO_CHECK_S` (`avancar_check`). Aula concluida (`pontuou_3` no
@@ -1122,7 +992,6 @@ func _pular_aula() -> void:
 	_encerrar_aula(true)
 
 # Fim da aula (conclusao, Pular ou falha de dado): apresentacao fora, mundo e regra do modo de volta, runner solto.
-# Dica que chegou a vista durante a aula foi suprimida (D7): `restaurar_mundo` limpa o `*_a_vista` para reemitir apos a aula.
 func _encerrar_aula(gravar: bool) -> void:
 	_aula_aberta = false
 	_aula_concluindo = false
@@ -1134,7 +1003,6 @@ func _encerrar_aula(gravar: bool) -> void:
 	_restaurar_regra_do_modo()
 	_runner_aula = null
 	aula_ativa = false
-	_a_vista_emitidos.clear()
 	if gravar:
 		tutorial_flag.marcar()  # aula concluida
 	_atualizar_zonas_mortas()
@@ -1142,7 +1010,6 @@ func _encerrar_aula(gravar: bool) -> void:
 
 # A apresentacao so aparece com a aula aberta e sem pausa; a pausa a congela em repouso
 func _atualizar_aula_visivel() -> void:
-	_atualizar_dica_visivel()
 	if tutorial_aula == null:
 		return
 	var coberta: bool = pause_state != null and pause_state.esta_pausado()
@@ -1281,7 +1148,6 @@ func restaurar_mundo() -> void:
 	pointslabel.text = str(_mundo_salvo["texto_pontos"])
 	_ultima_plataforma = _mundo_salvo["ultima_plataforma"] if is_instance_valid(_mundo_salvo["ultima_plataforma"]) else null
 	_pousos_seguidos = 0
-	_a_vista_emitidos.clear()
 	_mundo_salvo = {}
 	_republicar_estado()
 
@@ -1296,39 +1162,6 @@ func _restaurar_gecko() -> void:
 	player.on_ground = bool(_mundo_salvo["no_chao"])
 	player.jumping = bool(_mundo_salvo["pulando"])
 	player._guarda_reaparecimento = bool(_mundo_salvo["guarda_reaparecimento"])
-
-# f753 T5: varre Global.platforms e emite `power_up_a_vista`/`racha_a_vista`/`muda_cor_a_vista`/`pisca_a_vista` na 1a
-# plataforma de cada tipo cujo topo chega a y >= TOPO_A_VISTA_Y; so em partida em curso e sem input (acao:false). A trava
-# por tipo (`_a_vista_emitidos`) cobre "1x por plataforma": rolar a mesma plataforma pela borda de novo nao repete.
-func _observar_plataformas_a_vista() -> void:
-	if not started or _partida_perdida() or _a_vista_emitidos.size() >= EVENTOS_A_VISTA.size():
-		return
-	for item in Global.platforms:
-		if not is_instance_valid(item):
-			continue
-		var plataforma: Platform = item as Platform
-		if plataforma == null or plataforma.topo_global() < TOPO_A_VISTA_Y:
-			continue
-		for nome in _eventos_a_vista_da(plataforma):
-			if _a_vista_emitidos.has(nome):
-				continue
-			_a_vista_emitidos[nome] = true
-			_emitir_tutorial(nome)
-
-# f753 T5: eventos `*_a_vista` que a plataforma carrega (uma plataforma pode ter mais de um tipo)
-func _eventos_a_vista_da(plataforma: Platform) -> Array[StringName]:
-	var nomes: Array[StringName] = []
-	if plataforma.tipo_power_up != &"":
-		nomes.append(&"power_up_a_vista")
-	if plataforma.e_que_racha():
-		nomes.append(&"racha_a_vista")
-	if plataforma.obter_ciclo() != null:
-		nomes.append(&"muda_cor_a_vista")
-	# Piscante neutralizada pelo gerador (inerte: sempre visivel e solida) nao pisca, entao nao e "pisca a vista"
-	var pisca: PlatformBlink = plataforma.obter_pisca()
-	if pisca != null and pisca.esta_ativo():
-		nomes.append(&"pisca_a_vista")
-	return nomes
 
 # f562 T5 (D5): liga o sinal `colapsou` da plataforma no momento em que ela entra em Global.platforms (o gerador as
 # cria fora do Stage.gd); idempotente.
@@ -1416,8 +1249,6 @@ func _tem_touchscreen() -> bool:
 
 # Aula fora de partida ativa (animacao de derrota) some; nao grava a flag nem mexe no mundo (a Stage recarrega)
 func _sincronizar_tutorial() -> void:
-	if _dica_apresentada != "" and not _partida_ativa():
-		tutorial_dica.visible = false
 	if _aula_aberta and not _partida_ativa():
 		_aula_aberta = false
 		_aula_concluindo = false

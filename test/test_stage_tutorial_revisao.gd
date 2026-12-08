@@ -29,7 +29,6 @@ func before_each() -> void:
 	Global.platforms = []
 	Global.aula_ao_nascer = false
 	Global.iniciar_ao_nascer = false
-	TutorialFlag.limpar_espelho_mecanicas()
 
 
 func after_each() -> void:
@@ -44,7 +43,6 @@ func after_each() -> void:
 	Global.toque_detectado = false
 	Global.platforms = []
 	Global.cor_gecko = _cor_original
-	TutorialFlag.limpar_espelho_mecanicas()
 	_limpar()
 
 

@@ -275,7 +275,7 @@ func _definicao_gesto(gesto: String, cfg: Dictionary) -> Dictionary:
 func _montar_aponta(alvo: Variant, cfg: Dictionary) -> bool:
 	aponta.visible = false
 	if not (alvo is Vector2):
-		# Sem alvo agora: o `aponta` fica invisivel mas montado, para `atualizar_alvo` o mostrar quando o alvo aparecer
+		# Sem alvo agora: o `aponta` fica invisivel mas montado
 		_aponta_def = {}
 		if (cfg["aponta"] as Dictionary).is_empty():
 			return true
@@ -297,15 +297,6 @@ func _montar_aponta(alvo: Variant, cfg: Dictionary) -> bool:
 	aponta.visible = _alvo is Vector2
 	_pose_aponta()
 	return true
-
-
-## Leva o `aponta` a um alvo que anda (plataforma do mundo real) sem remontar: a animacao segue. `null` o esconde.
-func atualizar_alvo(alvo: Variant) -> void:
-	if _aponta_def.is_empty():
-		return
-	_alvo = alvo if alvo is Vector2 else null
-	aponta.visible = _alvo is Vector2
-	_pose_aponta()
 
 
 func _montar_check(cfg: Dictionary) -> bool:

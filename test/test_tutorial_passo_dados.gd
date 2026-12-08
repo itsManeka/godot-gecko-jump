@@ -1,6 +1,6 @@
 extends GutTest
 
-# f754 T1: TutorialPassoDados. Passos reais (primeira_partida e as 3 dicas) lidos via TutorialRunner.passo_ativo(),
+# f754 T1: TutorialPassoDados. Passos reais (primeira_partida) lidos via TutorialRunner.passo_ativo(),
 # e passos sinteticos para os erros (frase longa, gesto fora dos 3, campos omitidos). Valores esperados escritos aqui a
 # partir dos JSON em assets/tutorial/, nao lidos do modelo.
 
@@ -71,30 +71,6 @@ func test_passo_subir_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> vo
 	assert_eq(d["alvo"], "a", "alvo a do subir (primeiro da lista alvos)")
 	assert_eq(d["alvos"], ["a", "c", "e"], "alvos do subir: lista completa do JSON")
 	assert_eq(d["gesto"], "nenhum", "subir sem gesto no JSON")
-
-
-# C1822
-func test_dica_power_up_frase_e_alvo_sem_gesto() -> void:
-	var d := _dado_real("dica_power_up", [&"power_up_a_vista"])
-	assert_eq(d["frase"], "Pouse no item", "frase da dica power-up")
-	assert_eq(d["alvo"], "pocao", "alvo da dica power-up")
-	assert_eq(d["gesto"], "nenhum", "dica power-up sem gesto no JSON")
-
-
-# C1822
-func test_dica_racha_frase_e_alvo_sem_gesto() -> void:
-	var d := _dado_real("dica_racha", [&"racha_a_vista"])
-	assert_eq(d["frase"], "Pule, vai cair", "frase da dica racha")
-	assert_eq(d["alvo"], "racha", "alvo da dica racha")
-	assert_eq(d["gesto"], "nenhum", "dica racha sem gesto no JSON")
-
-
-# C1822
-func test_dica_borda_frase_e_alvo_sem_gesto() -> void:
-	var d := _dado_real("dica_borda", [&"perto_da_borda"])
-	assert_eq(d["frase"], "Saia pela borda", "frase da dica borda")
-	assert_eq(d["alvo"], "volta", "alvo da dica borda")
-	assert_eq(d["gesto"], "nenhum", "dica borda sem gesto no JSON")
 
 
 # C1815 [mutacao]
