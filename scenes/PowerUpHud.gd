@@ -116,6 +116,8 @@ func _init() -> void:
 	_segundos.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_segundos.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_relogio = UiHelpers.novo_label("", UiHelpers.TAMANHO_TEXTO, 2)
+	if kit.ok and kit.label_settings(ESTILO_SEGUNDOS) != null:
+		_relogio.label_settings = kit.label_settings(ESTILO_SEGUNDOS)
 	_relogio.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	# Ordem de desenho: pastilhas atras, conteudo na frente
 	for no in [_pastilha, _pastilha_carga, _trilho, _cheio, _icone, _carga, _segundos, _relogio]:

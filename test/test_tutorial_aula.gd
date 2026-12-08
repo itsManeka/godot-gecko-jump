@@ -203,7 +203,8 @@ func _caixa_da_frase(dado: Dictionary) -> Dictionary:
 
 
 # T2.corr1 (09 #5): contorno da frase = `contorno` do kit em px POR LADO (como o storyboard da esteira). O `outline_size` do
-# Godot e 1/4 disso, entao o crescimento medido do glifo no TextServer (2 lados) deve ser 2 x 2 px.
+# Godot e 1/4 disso; o kit (`UiKit.label_settings`) ja multiplica, entao a frase herda e o crescimento medido do glifo no
+# TextServer (2 lados) deve ser 2 x 2 px.
 func test_corr1_frase_tem_o_contorno_do_kit_em_px_por_lado_como_o_storyboard() -> void:
 	var aula := _nova(_dado_passo("andar"))
 	var ls := aula.frase.label_settings
@@ -215,7 +216,8 @@ func test_corr1_frase_tem_o_contorno_do_kit_em_px_por_lado_como_o_storyboard() -
 	assert_eq(com_contorno.x - sem_contorno.x, 4.0, "contorno da frase: 2 px por lado (nome.contorno do ui.json)")
 	assert_eq(com_contorno.y - sem_contorno.y, 4.0, "contorno da frase: 2 px por lado na altura tambem")
 	var outros := UiHelpers.kit().label_settings("nome")
-	assert_eq(outros.outline_size, 2, "o kit segue com o outline_size dele: so a frase da aula corrige")
+	assert_eq(outros.outline_size, 8, "o kit inteiro da contorno x 4 no outline_size (T2.corr2)")
+	assert_eq(ls.outline_size, outros.outline_size, "a frase usa o mesmo outline_size do kit")
 
 
 # T2.corr1 (09 #5): a linha da frase fica com o centro das maiusculas no centro da caixa do JSON (storyboard), nao no topo dela

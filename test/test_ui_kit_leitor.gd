@@ -207,10 +207,32 @@ func test_c1510_estilo_rotulo_traz_cor_sombra_e_cor_contorno_do_json() -> void:
 	assert_not_null(ls.font, "rotulo: fonte Jersey carregada")
 	assert_eq(_kit.cor_desligado("rotulo"), Color.html("#e4e8ee"), "rotulo: cor_desligado")
 	var texto := _kit.label_settings("texto")
-	assert_eq(texto.outline_size, 2, "texto: contorno 2")
+	assert_eq(texto.outline_size, 2 * UiKit.OUTLINE_POR_PX, "texto: contorno 2 px por lado x fator do stroker")
 	assert_eq(texto.outline_color, Color.html("#052018"), "texto: cor_contorno")
 	assert_eq(_kit.alinha("placa_esq"), "esq", "alinha lido do JSON")
 	assert_null(_kit.label_settings("estilo_que_nao_existe"), "estilo desconhecido = null")
+
+
+# T2.corr2 (09 #7): `contorno` do ui.json e px POR LADO; o `outline_size` do kit faz o glifo crescer 2 x contorno (2 lados)
+# no TextServer, em TODO estilo com contorno (a lista vem do proprio JSON do kit)
+func test_corr2_todo_estilo_com_contorno_cresce_o_glifo_2_x_contorno_px() -> void:
+	var dados: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PASTA_KIT + "ui.json"))
+	var estilos := dados["estilos"] as Dictionary
+	var servidor := TextServerManager.get_primary_interface()
+	var com_contorno: Array[String] = []
+	for nome: String in estilos:
+		if int((estilos[nome] as Dictionary).get("contorno", 0)) > 0:
+			com_contorno.append(nome)
+	assert_gt(com_contorno.size(), 0, "o ui.json tem estilo com contorno")
+	for nome in com_contorno:
+		var contorno := int((estilos[nome] as Dictionary)["contorno"])
+		var ls := _kit.label_settings(nome)
+		var rid: RID = ls.font.get_rids()[0]
+		var glifo: int = servidor.font_get_glyph_index(rid, ls.font_size, ord("H"), 0)
+		var sem: Vector2 = servidor.font_get_glyph_size(rid, Vector2i(ls.font_size, 0), glifo)
+		var com: Vector2 = servidor.font_get_glyph_size(rid, Vector2i(ls.font_size, ls.outline_size), glifo)
+		assert_eq(com.x - sem.x, 2.0 * contorno, "%s: glifo cresce 2 x contorno (%d) px na largura" % [nome, contorno])
+		assert_eq(com.y - sem.y, 2.0 * contorno, "%s: glifo cresce 2 x contorno (%d) px na altura" % [nome, contorno])
 
 
 func test_c1511_rotulo_desce_por_peca_e_movimento_cru() -> void:

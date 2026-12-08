@@ -140,6 +140,22 @@ func test_c698_aula_do_tutorial_oculta_o_relogio_e_fechar_mostra_sem_zerar_o_tex
 	assert_eq(_hud().texto_relogio(), "0:42", "C698: o texto nao foi zerado")
 
 
+func test_relogio_usa_o_estilo_texto_do_kit_com_o_mesmo_contorno_dos_segundos() -> void:
+	var hud: PowerUpHud = PowerUpHud.new()
+	add_child_autofree(hud)
+	var esperado: LabelSettings = UiKit.padrao().label_settings("texto")
+	var obtido: LabelSettings = hud._relogio.label_settings
+	assert_not_null(obtido, "o relogio recebe o LabelSettings do kit")
+	if obtido == null:
+		return
+	assert_gt(esperado.outline_size, 0, "fixture: o estilo texto tem contorno")
+	assert_eq(obtido.outline_size, esperado.outline_size, "mesmo contorno do estilo texto")
+	assert_eq(obtido.font, esperado.font, "mesma fonte do estilo texto")
+	assert_eq(obtido.font_color, esperado.font_color, "mesma cor do estilo texto")
+	assert_eq(obtido.outline_size, hud._segundos.label_settings.outline_size, "mesmo contorno dos segundos")
+	assert_eq(hud._relogio.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "relogio segue alinhado a esquerda")
+
+
 func test_c699_rect_relogio_nas_medidas_do_handoff_nas_duas_alturas() -> void:
 	var hud: PowerUpHud = PowerUpHud.new()
 	add_child_autofree(hud)

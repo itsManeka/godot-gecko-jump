@@ -174,7 +174,7 @@ func test_c1521_rotulo_do_botao_tem_cor_e_sombra_do_estilo_rotulo_e_o_cta_usa_ro
 	var cta: Label = autofree(UiHelpers.novo_rotulo_botao("Play", UiHelpers.TAMANHO_BOTAO))
 	var estilo_cta := (dados["estilos"] as Dictionary)["rotulo_cta"] as Dictionary
 	assert_eq(cta.label_settings.font_size, 54, "rotulo do CTA = escala 2 (rotulo_cta)")
-	assert_eq(cta.label_settings.outline_size, int(estilo_cta["contorno"]), "CTA: contorno do rotulo_cta")
+	assert_eq(cta.label_settings.outline_size, int(estilo_cta["contorno"]) * UiKit.OUTLINE_POR_PX, "CTA: contorno do rotulo_cta")
 	assert_eq(cta.label_settings.shadow_offset, Vector2(0.0, float(estilo_cta["sombra"])), "CTA: sombra do rotulo_cta")
 	assert_eq(cta.label_settings.outline_color, Color.html(String(estilo_cta["cor_contorno"])), "CTA: cor do contorno do rotulo_cta")
 

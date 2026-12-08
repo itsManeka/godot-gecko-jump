@@ -17,6 +17,8 @@ const CHAVES_PECA: Array[String] = ["largura", "altura", "folga", "rotulo_desce"
 const CHAVES_ESTILO: Array[String] = ["fonte", "escala", "cor"]
 const CHAVES_FONTE: Array[String] = ["arquivo", "nativo"]
 const CHAVES_ICONE: Array[String] = ["largura", "altura", "quadros"]
+## `outline_size` do Godot por px de `contorno` por lado do JSON (o stroker do FreeType usa 1/4 do valor).
+const OUTLINE_POR_PX: int = 4
 
 static var _padrao: UiKit = null
 
@@ -266,7 +268,9 @@ func alinha(nome: String) -> String:
 
 
 ## LabelSettings do estilo. `contorno` vira outline com `cor_contorno`; `sombra` vira deslocamento de sombra para
-## baixo (sem blur: `shadow_size` 0) na mesma `cor_contorno`.
+## baixo (sem blur: `shadow_size` 0) na mesma `cor_contorno`. `contorno` do JSON e a espessura em px POR LADO (como o
+## storyboard da esteira); o `outline_size` do Godot desenha 1/4 dele (stroker do FreeType, medido no TextServer), entao
+## o valor vai multiplicado por `OUTLINE_POR_PX`.
 func label_settings(nome: String) -> LabelSettings:
 	if not tem_estilo_texto(nome):
 		return null
@@ -276,7 +280,7 @@ func label_settings(nome: String) -> LabelSettings:
 	ls.font_size = tamanho_fonte(nome)
 	ls.font_color = Color.html(String(estilo["cor"]))
 	var cor_contorno := Color.html(String(estilo.get("cor_contorno", "#000000")))
-	ls.outline_size = int(estilo.get("contorno", 0))
+	ls.outline_size = int(estilo.get("contorno", 0)) * OUTLINE_POR_PX
 	ls.outline_color = cor_contorno
 	var sombra := int(estilo.get("sombra", 0))
 	if sombra > 0:
