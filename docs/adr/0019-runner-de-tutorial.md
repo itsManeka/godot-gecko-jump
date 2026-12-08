@@ -1,8 +1,13 @@
 # 0019 — Runner de tutorial guiado por dados e eventos
 
-- **Status:** aceito
+- **Status:** aceito; dicas dentro da partida (`tipo` `dica`, flags por mecanica, eventos `*_a_vista` e `perto_da_borda`) superadas por [0021](0021-dicas-viram-passos-da-aula.md)
 - **Data:** 2026-12-03
 - **Decisores:** itsManeka + Claude
+
+> **Nota (2026-12-08):** a parte de dicas em partida deste ADR foi superada pelo [0021](0021-dicas-viram-passos-da-aula.md):
+> power-up, racha e borda viram passos da aula `primeira_partida`, e nao ha mais dica dentro da partida. O texto abaixo
+> e o historico da decisao; o que vale hoje esta no 0021. Sobre a aula, o runner puro, os eventos e a regra do Zen
+> continuam validos.
 
 ## Contexto
 
