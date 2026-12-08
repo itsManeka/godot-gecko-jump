@@ -23,7 +23,7 @@ nunca aqui.
 - OpcoesBotao / OptionsScreen: volumes, modo de toque, sensibilidade do modo Flick (A) com ele ativo, Ver tutorial,
   Privacidade -> PrivacidadeScreen / ApagarDadosDialogo.
 - TutorialAula: pecas visuais da aula (veu da zona, frase, `dedo`, `aponta` sobre o alvo, `check`, botao Pular), montadas
-  por codigo sobre a partida parada; a aula de 8 passos e o unico tutorial (ADR 0021). Reabre pelo "Ver tutorial" das opcoes.
+  por codigo sobre a partida parada; a aula de 10 passos e o unico tutorial (ADR 0021). Reabre pelo "Ver tutorial" das opcoes.
 - LevelUpFrame: vinheta branca nas 4 bordas da safe area que pulsa na subida de estagio.
 - ModoBotao / ModosScreen: botao `Modo: <rotulo>` acima do Play e tela de modos em carrossel; so com o jogo nao iniciado.
 - RankingBotao / RankingTela: botao Ranking no slot do menu e tela de ranking; so com o jogo nao iniciado.

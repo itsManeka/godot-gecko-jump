@@ -196,13 +196,9 @@ const AULA_NOME: String = "primeira_partida"
 # f754 T3: tempo (s) em que o `check` fica sobre o gecko ao concluir um passo, antes de trocar o palco e as pecas pelas do
 # passo seguinte (a Stage conta pelo `_process`: a pausa congela)
 const DURACAO_CHECK_S: float = 0.8
-# Ids dos passos da aula que concluem em `pousou_na_cor` (`assets/tutorial/primeira_partida.json`)
-const PASSO_COR: String = "cor"
-const PASSO_TROCA: String = "troca"
-# f777 T2: passos que concluem em `pousou_na_cor` na plataforma-alvo; nesses, voltar a plataforma de partida (base do palco) nao conclui
-const PASSO_MUDA_COR: String = "muda_cor"
-const PASSO_PISCA: String = "pisca"
-const PASSOS_SEM_POUSO_NA_BASE: Array[String] = [PASSO_COR, PASSO_TROCA, PASSO_MUDA_COR, PASSO_PISCA]
+# Ids dos passos da aula (`assets/tutorial/primeira_partida.json`) que concluem em `pousou_na_cor` na plataforma-alvo;
+# nesses, voltar a plataforma de partida (base do palco) nao conclui
+const PASSOS_SEM_POUSO_NA_BASE: Array[String] = ["cor", "troca", "muda_cor", "pisca"]
 # Aula com apresentacao na tela (verdadeiro do 1o passo montado ate a conclusao, o Pular, a falha ou a derrota). Um
 # predicado so para zonas mortas, HUD de power-up e ponte: a pausa esconde a apresentacao mas a aula segue aberta.
 var _aula_aberta: bool = false
