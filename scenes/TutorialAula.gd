@@ -21,6 +21,8 @@ const ESTILO_PULAR: String = "rotulo"
 ## So quando o passo nao traz o no de texto da frase (os do JSON da esteira trazem).
 const FRASE_Y_PADRAO: float = 84.0
 const FRASE_ALTURA_PADRAO: float = 40.0
+## `outline_size` do Godot por px de contorno por lado do kit (o stroker do FreeType usa 1/4 do valor).
+const OUTLINE_POR_PX: int = 4
 
 static var _config_padrao: Dictionary = {}
 
@@ -170,6 +172,9 @@ func _montar_frase(dado: Dictionary) -> bool:
 		frase.visible = false
 		return _falha("estilo de texto inexistente no kit: %s" % estilo)
 	var ls := kit.label_settings(estilo)
+	# `contorno` do kit e a espessura por lado em px; o `outline_size` do Godot desenha 1/4 dela (medido no TextServer), e o
+	# storyboard da esteira desenha `contorno` px por lado. So a frase da aula corrige (o `LabelSettings` e uma copia nova).
+	ls.outline_size *= OUTLINE_POR_PX
 	frase.text = texto
 	frase.label_settings = ls
 	frase.add_theme_font_size_override("font_size", kit.tamanho_fonte(estilo))
@@ -177,6 +182,10 @@ func _montar_frase(dado: Dictionary) -> bool:
 	var r := Rect2(_area.position.x, _y_json(FRASE_Y_PADRAO), _area.size.x, FRASE_ALTURA_PADRAO)
 	if not no.is_empty():
 		r = Rect2(float(no["x"]), _y_json(float(no["y"])), float(no["w"]), float(no["h"]))
+	# O Label nao fica menor que a propria linha: com a caixa do JSON mais baixa que ela o texto sairia no topo e desceria
+	# (a linha 54 px na caixa de 40). Como o storyboard, a linha fica centrada na caixa do JSON (a caixa cresce para os dois lados).
+	var altura := maxf(r.size.y, frase.get_minimum_size().y)
+	r = Rect2(r.position.x, r.position.y - floorf((altura - r.size.y) / 2.0), r.size.x, altura)
 	r = _dentro(r, _area)
 	frase.position = r.position
 	frase.size = r.size

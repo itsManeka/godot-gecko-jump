@@ -168,7 +168,9 @@ func test_layout_cabe_em_360x640_e_nos_retratos_do_safe() -> void:
 					assert_true(area.encloses(rs[nome] as Rect2), "%s dentro do safe: %s %s" % [nome, rs[nome], onde])
 				# y do JSON (Pular 8, frase 84) desce o recorte do safe (entalhe), nao fica colado no topo dele
 				assert_eq((rs["pular"] as Rect2).position.y, 8.0 + area.position.y, "pular desce o recuo do safe: %s" % onde)
-				assert_eq((rs["frase"] as Rect2).position.y, 84.0 + area.position.y, "frase desce o recuo do safe: %s" % onde)
+				# a caixa do JSON (y 84, h 40) cresce igual para cima e para baixo quando a linha e mais alta que ela (corr1 #5)
+				var frase_r := rs["frase"] as Rect2
+				assert_eq(frase_r.position.y + floorf((frase_r.size.y - 40.0) / 2.0), 84.0 + area.position.y, "frase desce o recuo do safe: %s" % onde)
 	var longa := ""
 	for p: Variant in passos:
 		var frase := String((p as Dictionary)["texto"])
@@ -180,6 +182,58 @@ func test_layout_cabe_em_360x640_e_nos_retratos_do_safe() -> void:
 	var aula_longa := _nova(dado_longo, Vector2(96, 420))
 	assert_true(aula_longa.frase.get_minimum_size().x <= 360.0, "frase de 4 palavras nao passa da largura 360")
 	assert_true(aula_longa.frase.get_minimum_size().x <= aula_longa.frase.size.x, "frase cabe na caixa do JSON")
+
+
+# C1877 [mutacao]: o `check` do passo N some ao montar o passo N+1 (`montar` esconde o `check`)
+func test_c1877_montar_o_passo_seguinte_esconde_o_check_do_anterior() -> void:
+	var aula := _nova(_dado_passo("andar"), Vector2(96, 420))
+	aula.mostrar_check(Vector2(180, 500))
+	assert_true(aula.check.visible, "fixture: o check do passo andar esta na tela")
+	assert_true(aula.montar(_dado_passo("pular"), SEM_ALVO), "montar o passo seguinte: %s" % aula.erro)
+	assert_false(aula.check.visible, "C1877: montar o passo N+1 esconde o check do passo N")
+	assert_false(aula.rects().has("check"), "C1877: o check fora dos retangulos visiveis")
+
+
+func _caixa_da_frase(dado: Dictionary) -> Dictionary:
+	for no: Variant in (dado["nos"] as Array):
+		if (no as Dictionary).get("tipo") == "texto":
+			return no as Dictionary
+	fail_test("passo sem no de texto")
+	return {}
+
+
+# T2.corr1 (09 #5): contorno da frase = `contorno` do kit em px POR LADO (como o storyboard da esteira). O `outline_size` do
+# Godot e 1/4 disso, entao o crescimento medido do glifo no TextServer (2 lados) deve ser 2 x 2 px.
+func test_corr1_frase_tem_o_contorno_do_kit_em_px_por_lado_como_o_storyboard() -> void:
+	var aula := _nova(_dado_passo("andar"))
+	var ls := aula.frase.label_settings
+	var servidor := TextServerManager.get_primary_interface()
+	var rid: RID = ls.font.get_rids()[0]
+	var glifo: int = servidor.font_get_glyph_index(rid, ls.font_size, ord("H"), 0)
+	var sem_contorno: Vector2 = servidor.font_get_glyph_size(rid, Vector2i(ls.font_size, 0), glifo)
+	var com_contorno: Vector2 = servidor.font_get_glyph_size(rid, Vector2i(ls.font_size, ls.outline_size), glifo)
+	assert_eq(com_contorno.x - sem_contorno.x, 4.0, "contorno da frase: 2 px por lado (nome.contorno do ui.json)")
+	assert_eq(com_contorno.y - sem_contorno.y, 4.0, "contorno da frase: 2 px por lado na altura tambem")
+	var outros := UiHelpers.kit().label_settings("nome")
+	assert_eq(outros.outline_size, 2, "o kit segue com o outline_size dele: so a frase da aula corrige")
+
+
+# T2.corr1 (09 #5): a linha da frase fica com o centro das maiusculas no centro da caixa do JSON (storyboard), nao no topo dela
+func test_corr1_frase_centra_as_maiusculas_na_caixa_do_json() -> void:
+	var dado := _dado_passo("andar")
+	var caixa := _caixa_da_frase(dado)
+	var aula := _nova(dado)
+	var ls := aula.frase.label_settings
+	var servidor := TextServerManager.get_primary_interface()
+	var rid: RID = ls.font.get_rids()[0]
+	var glifo: int = servidor.font_get_glyph_index(rid, ls.font_size, ord("H"), 0)
+	var tamanho: Vector2 = servidor.font_get_glyph_size(rid, Vector2i(ls.font_size, 0), glifo)
+	var deslocamento: Vector2 = servidor.font_get_glyph_offset(rid, Vector2i(ls.font_size, 0), glifo)
+	var topo_da_linha: float = aula.frase.position.y + (aula.frase.size.y - aula.frase.get_minimum_size().y) / 2.0
+	var base: float = topo_da_linha + ls.font.get_ascent(ls.font_size)
+	var centro_maiuscula: float = base + deslocamento.y + tamanho.y / 2.0
+	var centro_caixa: float = float(caixa["y"]) + float(caixa["h"]) / 2.0
+	assert_almost_eq(centro_maiuscula, centro_caixa, 1.5, "maiusculas centradas na caixa do JSON (y %s h %s)" % [caixa["y"], caixa["h"]])
 
 
 # C1841 [mutacao]

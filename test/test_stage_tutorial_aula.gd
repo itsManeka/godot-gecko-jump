@@ -148,6 +148,7 @@ func test_c1776_concluir_a_aula_grava_visto() -> void:
 	_emitir(stage, AULA_ATE_SUBIR)
 	assert_null(_valor_no_cfg("visto"), "antes do ultimo passo concluir nada foi gravado")
 	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
 	assert_eq(_valor_no_cfg("visto"), true, "pontuou_3 conclui a aula e grava tutorial/visto")
 	assert_false(stage.aula_ativa, "aula encerrada")
 	assert_false(stage.tutorial_runner_ativo(), "sem passo ativo depois da aula")
@@ -209,7 +210,7 @@ func test_c1778_dica_concluida_grava_flag_com_a_chave_ligada_e_sobrevive_a_reabe
 	stage.dicas_gravam_flag = true
 	stage._on_Play_button_down()
 	_emitir(stage, AULA_ATE_SUBIR)
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	_emitir(stage, [&"pontuou_3"])
 	_emitir(stage, [&"racha_a_vista"])
 	assert_true(stage.tutorial_runner_ativo(), "controle: dica racha ativa depois da aula")
 	_emitir(stage, [&"saiu_da_que_racha"])
@@ -291,7 +292,7 @@ func test_c1782_dica_durante_a_aula_fica_suprimida_e_nao_gasta_a_flag() -> void:
 	assert_false(dica.aberto(), "aula ativa: a dica nao abre")
 	assert_false(dica.concluido(), "aula ativa: a dica nao conclui")
 	_emitir(stage, AULA_ATE_SUBIR)
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	_emitir(stage, [&"pontuou_3"])
 	assert_false(stage.aula_ativa, "controle: a aula acabou")
 	_emitir(stage, [&"racha_a_vista"])
 	assert_true((stage._runners_dica["racha"] as TutorialRunner).aberto(), "depois da aula a dica dispara no proximo encontro")
@@ -328,7 +329,7 @@ func test_d7_dica_suprimida_na_aula_volta_pela_varredura_apos_a_aula_na_mesma_pa
 	assert_false((stage._runners_dica["racha"] as TutorialRunner).aberto(), "aula ativa: a dica ficou suprimida")
 	assert_null(_valor_no_cfg("dica_racha"), "a dica suprimida nao gastou a flag")
 	_emitir(stage, AULA_ATE_SUBIR)
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	_emitir(stage, [&"pontuou_3"])
 	assert_false(stage.aula_ativa, "controle: a aula acabou")
 	# O fim da aula devolve o mundo real a Global.platforms: a plataforma que racha volta a ser a unica a vista
 	Global.platforms = [_plataforma_racha]
@@ -456,6 +457,7 @@ func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_
 		frase_anterior = _frase(stage)
 		gecko_anterior = stage.player.global_position.x
 	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
 	assert_false(stage.aula_aberta(), "C1842: pontuou_3 conclui a aula")
 	assert_false(stage.palco_montado(), "C1842: o palco sai ao concluir")
 
@@ -564,6 +566,131 @@ func test_c1849_regra_zen_vale_a_aula_inteira_e_volta_a_do_modo_ao_concluir() ->
 	assert_true(stage.regra is ZenRule, "C1849: a regra segue Zen no passo subir")
 	_emitir(stage, [&"pontuou_3"])
 	assert_same(stage.regra, regra_do_modo, "C1849: concluir devolve a regra do modo")
+
+
+# C1876 [mutacao] (09 #1): o ultimo passo mostra o `check` e so depois da janela dele grava `visto` e devolve o mundo
+func test_c1876_ultimo_passo_mostra_o_check_e_so_depois_grava_visto_e_restaura_o_mundo() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, AULA_ATE_SUBIR)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "fixture: no ultimo passo")
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	assert_true(stage.tutorial_aula.check.visible, "C1876: o check do ultimo passo aparece")
+	assert_true(stage.aula_aberta(), "C1876: a aula segue aberta durante a janela do check")
+	assert_true(stage.palco_montado(), "C1876: o palco segue montado durante a janela do check")
+	assert_null(_valor_no_cfg("visto"), "C1876: visto nao grava antes de a janela do check acabar")
+	stage.avancar_check(stage.DURACAO_CHECK_S / 2.0)
+	assert_true(stage.aula_aberta(), "C1876: meia janela: a aula ainda esta aberta")
+	assert_null(_valor_no_cfg("visto"), "C1876: meia janela: visto ainda nao gravou")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_false(stage.aula_aberta(), "C1876: vencida a janela a aula fecha")
+	assert_false(stage.palco_montado(), "C1876: vencida a janela o mundo volta")
+	assert_eq(_valor_no_cfg("visto"), true, "C1876: vencida a janela grava tutorial/visto")
+	assert_false(stage.tutorial_aula.check.visible, "C1876: o check some ao fechar")
+
+
+# C1876 (borda a): Pular dentro da janela do `check` final fecha a aula, grava `visto` e devolve o mundo uma vez so
+func test_c1876_pular_dentro_da_janela_do_check_final_fecha_uma_vez_so() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, AULA_ATE_SUBIR)
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	assert_true(stage.tutorial_aula.check.visible, "fixture: janela do check final aberta")
+	stage.tutorial_aula.pular_pressionado.emit()
+	assert_false(stage.aula_aberta(), "C1876: Pular na janela fecha a aula")
+	assert_false(stage.palco_montado(), "C1876: Pular na janela devolve o mundo")
+	assert_eq(_valor_no_cfg("visto"), true, "C1876: Pular na janela grava tutorial/visto")
+	assert_eq(stage._check_restante, 0.0, "C1876: a janela do check acaba junto com a aula")
+	var plataformas_do_mundo: Array = Global.platforms.duplicate()
+	var pontos: int = stage.points
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(Global.platforms, plataformas_do_mundo, "C1876: o relogio vencido depois do Pular nao mexe no mundo de novo")
+	assert_eq(stage.points, pontos, "C1876: o relogio vencido depois do Pular nao mexe nos pontos de novo")
+	assert_false(stage._aula_concluindo, "C1876: a conclusao pendente morreu com o Pular")
+	assert_false(stage.aula_ativa, "C1876: a aula nao volta a ficar ativa")
+
+
+# C1876 (borda b): evento durante a janela do `check` final nao reabre nem avanca nada
+func test_c1876_evento_durante_a_janela_do_check_final_e_ignorado() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, AULA_ATE_SUBIR)
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	var restante: float = stage._check_restante
+	assert_gt(restante, 0.0, "fixture: janela do check final aberta")
+	var frase_antes: String = _frase(stage)
+	for evento: StringName in [&"pontuou_3", &"andou", &"pulou", &"pousou_na_cor"]:
+		stage.tutorial_eventos.emitir(evento)
+	assert_true(stage.aula_aberta(), "C1876: evento na janela nao fecha a aula antes da hora")
+	assert_eq(stage._check_restante, restante, "C1876: evento na janela nao mexe no relogio do check")
+	assert_eq(_frase(stage), frase_antes, "C1876: evento na janela nao troca a frase")
+	assert_null(_valor_no_cfg("visto"), "C1876: evento na janela nao grava visto")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_false(stage.aula_aberta(), "C1876: a janela vence e a aula fecha")
+	assert_eq(_valor_no_cfg("visto"), true, "C1876: grava visto ao vencer")
+
+
+# Gecko assentado no chao do palco, pousos armados (o `reaparecer_sobre` do palco segura o 1o pouso com a guarda)
+func _armar_pouso(stage: Node) -> void:
+	await wait_physics_frames(6)
+	stage.player._guarda_reaparecimento = false
+	stage.player.can_change_color = true
+
+
+# Plataforma do palco (diferente do chao) da cor do gecko: a "outra da cor" (cor `certa` do passo cor / verde do troca)
+func _outra_da_cor(stage: Node, chao: Platform) -> Platform:
+	for item in Global.platforms:
+		var plataforma := item as Platform
+		if is_instance_valid(plataforma) and plataforma != chao and int(plataforma.color) == int(stage.player.color):
+			return plataforma
+	return null
+
+
+# C1878 [mutacao] (09 #6): em `cor`/`troca` o pouso de volta na plataforma de partida nao conclui o passo; em outra da cor, sim
+func _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage: Node, id_passo: String, id_seguinte: String) -> void:
+	var eventos: Array[StringName] = []
+	stage.tutorial_eventos.evento.connect(func(nome: StringName) -> void: eventos.append(nome))
+	assert_eq(stage._runner_aula.passo_ativo()["id"], id_passo, "fixture: passo %s" % id_passo)
+	var chao: Platform = stage._palco_base
+	var cor_do_gecko: int = int(stage.player.color)
+	await _armar_pouso(stage)
+	var pontos: int = stage.points
+	await wait_physics_frames(3)
+	assert_gt(stage.points, pontos, "fixture: o pouso de volta no chao foi registrado (ponto)")
+	assert_eq(eventos.count(&"pousou_na_cor"), 0, "C1878: %s: pouso de volta no chao nao emite pousou_na_cor" % id_passo)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], id_passo, "C1878: %s: pouso de volta no chao nao conclui o passo" % id_passo)
+	assert_false(stage.tutorial_aula.check.visible, "C1878: %s: sem check depois do pouso no chao" % id_passo)
+	# Outra plataforma da cor do gecko (nao precisa ser o alvo da seta): o pouso conclui
+	stage.player.set_color(cor_do_gecko)
+	var outra := _outra_da_cor(stage, chao)
+	assert_not_null(outra, "fixture: o palco de %s tem outra plataforma da cor do gecko" % id_passo)
+	stage.player.global_position = Vector2(outra.global_position.x, outra.topo_global() - 60.0)
+	stage.player.velocity = Vector2.ZERO
+	stage.player.can_change_color = false
+	for i in 300:
+		if eventos.has(&"pousou_na_cor"):
+			break
+		await wait_physics_frames(1)
+	assert_true(eventos.has(&"pousou_na_cor"), "C1878: %s: pouso em outra plataforma da cor emite pousou_na_cor" % id_passo)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], id_seguinte, "C1878: %s: pouso em outra da cor conclui o passo" % id_passo)
+	assert_true(stage.tutorial_aula.check.visible, "C1878: %s: o check aparece ao concluir" % id_passo)
+
+
+func test_c1878_passo_cor_pouso_de_volta_no_chao_nao_conclui_e_pouso_em_outra_da_cor_conclui() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, [&"andou", &"pulou"])
+	await _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage, "cor", "troca")
+
+
+# C1878 (borda a): `troca` (gecko verde sobre o chao mel): de volta no chao nao conclui, na verde conclui
+func test_c1878_passo_troca_gecko_verde_de_volta_no_chao_nao_conclui_e_na_verde_conclui() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, [&"andou", &"pulou", &"pousou_na_cor"])
+	assert_eq(int(stage.player.color), int(Enums.COLOR.VERDE), "fixture: gecko verde no passo troca")
+	assert_ne(int(stage._palco_base.color), int(Enums.COLOR.VERDE), "fixture: o chao do passo troca nao e verde")
+	await _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage, "troca", "subir")
 
 
 func test_c1849_pular_devolve_a_regra_do_modo() -> void:

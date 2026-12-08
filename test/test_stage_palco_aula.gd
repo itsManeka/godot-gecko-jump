@@ -404,6 +404,22 @@ func test_C1873_pouso_em_cor_diferente_reposiciona_no_chao_e_pouso_na_certa_emit
 	assert_eq(_p.actual_platform, certa, "C1873: o pouso foi na `certa`")
 
 
+# C1878 (borda b): fora da aula (palco sem o Pular/guarda da aula armada) o pouso na mesma plataforma segue emitindo `pousou_na_cor`
+func test_C1878_fora_da_aula_pouso_no_chao_do_palco_segue_emitindo_pousou_na_cor() -> void:
+	await _spawn(ZenRule.new())
+	_iniciar(true)
+	_montar("cor")
+	var chao := _no_palco(180.0, 520.0)
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "fixture: gecko assentado sobre o chao do palco")
+	assert_eq(_p.actual_platform, chao, "fixture: a plataforma do gecko e o chao")
+	assert_null(_p.sem_pousou_na_cor_em, "fixture: sem aula a guarda do pouso nao esta armada")
+	_p.set("_guarda_reaparecimento", false)
+	_p.can_change_color = true
+	await _ticks(3)
+	assert_true(_eventos.has(&"pousou_na_cor"), "C1878: fora da aula o pouso na mesma plataforma emite pousou_na_cor")
+
+
 # Ticks ate o gecko passar da borda de baixo e ser reposicionado de volta acima dela (false = estourou o teto)
 func _ate_voltar_da_queda(teto: int) -> bool:
 	var passou_da_borda := false

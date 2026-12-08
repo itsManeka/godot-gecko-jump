@@ -51,6 +51,9 @@ var _poeiras_corrida: Array = []     # f748 T11: poeiras de corrida disparadas (
 var fator_scroll_forcado: float = 1.0
 # f753 T4: barramento dos eventos do tutorial (injetado pela Stage, ADR 0019); null = cena isolada, nao emite
 var tutorial_eventos: TutorialEventos = null
+# f754 T20 corr1: plataforma em que o pouso NAO emite `pousou_na_cor` (a de partida do passo `cor`/`troca` da aula, de cor
+# igual a do gecko); a Stage a arma ao montar o passo e a solta ao liberar o palco. null = todo pouso emite.
+var sem_pousou_na_cor_em: Platform = null
 var _andou_acumulado: float = 0.0  # f753 T4: px percorridos por comando do jogador desde o ultimo `andou`
 var _perto_da_borda: bool = false  # f753 T5: o centro esta na faixa de MARGEM_PERTO_BORDA_PX de uma lateral (evita repetir `perto_da_borda`)
 var _pisou_na_rachada: bool = false  # f753 T5: pousou numa plataforma que ja comecou a rachar e ainda nao saiu dela
@@ -136,7 +139,8 @@ func _physics_process(delta):
 				_emitir_tutorial(&"pegou_power_up")
 		change_color_random()
 		emit_signal("add_point")
-		_emitir_tutorial(&"pousou_na_cor")
+		if sem_pousou_na_cor_em == null or actual_platform != sem_pousou_na_cor_em:
+			_emitir_tutorial(&"pousou_na_cor")
 	
 	# Processa movimento horizontal
 	if Input.is_action_pressed("ui_right"):

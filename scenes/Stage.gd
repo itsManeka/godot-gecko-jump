@@ -208,12 +208,17 @@ const MECANICAS_COM_DICA: Array[String] = ["racha", "power_up", "borda"]
 # f754 T3: tempo (s) em que o `check` fica sobre o gecko ao concluir um passo, antes de trocar o palco e as pecas pelas do
 # passo seguinte (a Stage conta pelo `_process`: a pausa congela)
 const DURACAO_CHECK_S: float = 0.8
+# Ids dos passos da aula que concluem em `pousou_na_cor` (`assets/tutorial/primeira_partida.json`)
+const PASSO_COR: String = "cor"
+const PASSO_TROCA: String = "troca"
 # Aula com apresentacao na tela (verdadeiro do 1o passo montado ate a conclusao, o Pular, a falha ou a derrota). Um
 # predicado so para zonas mortas, HUD de power-up e ponte: a pausa esconde a apresentacao mas a aula segue aberta.
 var _aula_aberta: bool = false
 # Id do passo montado na tela (palco e pecas) e o relogio restante do `check` (> 0 = passo concluido, troca pendente)
 var _passo_da_aula: String = ""
 var _check_restante: float = 0.0
+# f754 T3 corr1: o ultimo passo concluiu e o `check` dele esta na tela; so quando o relogio vence a aula fecha (visto + mundo)
+var _aula_concluindo: bool = false
 # f753 T6 / f754 T4 (D4): dica concluida grava `tutorial/dica_<mecanica>` (a dica tem apresentacao: a flag nao se gasta
 # invisivel); falso so em teste que prova a ausencia da gravacao
 var dicas_gravam_flag: bool = true
@@ -1017,7 +1022,12 @@ func _atualizar_dica_visivel() -> void:
 # ultimo passo) grava `visto` e devolve o mundo; a regra do Zen vale da abertura ate a conclusao (D5: sem a volta do modo).
 func _avancar_aula() -> void:
 	if _runner_aula.concluido():
-		_encerrar_aula(true)
+		# Ultimo passo: o `check` aparece e a aula so fecha (visto + mundo) quando o relogio dele vence (`avancar_check`)
+		if _passo_da_aula == "":
+			_encerrar_aula(true)
+			return
+		_aula_concluindo = true
+		_mostrar_check_do_passo()
 		return
 	var passo: Dictionary = _runner_aula.passo_ativo()
 	if passo.is_empty():
@@ -1042,6 +1052,9 @@ func avancar_check(delta: float) -> void:
 	if _check_restante > 0.0:
 		return
 	_check_restante = 0.0
+	if _aula_concluindo:
+		_encerrar_aula(true)
+		return
 	if _runner_aula == null or _runner_aula.passo_ativo().is_empty():
 		tutorial_aula.esconder_check()
 		return
@@ -1066,6 +1079,9 @@ func _apresentar_passo(passo: Dictionary) -> void:
 		_abortar_aula(tutorial_aula.erro)
 		return
 	_passo_da_aula = str(passo["id"])
+	# f754 T20 corr1 (09 #6): em `cor`/`troca` voltar a plataforma de partida (a base do palco, de cor igual a do gecko) nao e
+	# pousar na cor. Guarda na fonte do evento (o `Player`): o pouso em si (ponto, sorteio de cor, coleta) segue como era.
+	player.sem_pousou_na_cor_em = _palco_base if (_passo_da_aula == PASSO_COR or _passo_da_aula == PASSO_TROCA) else null
 	_aula_aberta = true
 	_atualizar_aula_visivel()
 	_atualizar_zonas_mortas()
@@ -1102,6 +1118,7 @@ func _pular_aula() -> void:
 # Dica que chegou a vista durante a aula foi suprimida (D7): `restaurar_mundo` limpa o `*_a_vista` para reemitir apos a aula.
 func _encerrar_aula(gravar: bool) -> void:
 	_aula_aberta = false
+	_aula_concluindo = false
 	_check_restante = 0.0
 	_passo_da_aula = ""
 	tutorial_aula.esconder_check()
@@ -1226,6 +1243,7 @@ func _posicionar_gecko_no_palco(x: float) -> void:
 # Libera as plataformas do palco (e o no dele); o mundo real segue como esta
 func _liberar_palco() -> void:
 	player.actual_platform = null
+	player.sem_pousou_na_cor_em = null
 	_palco_base = null
 	if _palco != null and is_instance_valid(_palco):
 		# remove_child dispara o _exit_tree das plataformas na hora: saem de Global.platforms sem esperar o queue_free
@@ -1397,6 +1415,7 @@ func _sincronizar_tutorial() -> void:
 		tutorial_dica.visible = false
 	if _aula_aberta and not _partida_ativa():
 		_aula_aberta = false
+		_aula_concluindo = false
 		_check_restante = 0.0
 		tutorial_aula.esconder_check()
 		tutorial_aula.visible = false
