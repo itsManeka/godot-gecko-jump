@@ -141,7 +141,7 @@ func test_C776_segunda_tentativa_play_nao_inicia_sem_tutorial_e_sem_partida_inic
 	stage._on_Play_button_down()
 	assert_false(stage.started, "C776: 2a tentativa no mesmo dia: o Play nao inicia")
 	assert_eq(_inicios, 0, "C776: nenhum evento partida_iniciada")
-	assert_false(stage.tutorial_card.esta_aberto(), "C776: sem tutorial")
+	assert_false(stage.aula_aberta(), "C776: sem tutorial")
 	assert_true(stage.playbutton.disabled, "C776: o Play aparece desabilitado")
 	assert_eq(stage.texto_play(), "Já jogado hoje", "C776: com o texto do dia")
 	_liberar(stage)

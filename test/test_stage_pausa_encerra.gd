@@ -247,7 +247,7 @@ func test_c1159_flag_e_consumida_uma_vez_e_a_stage_seguinte_nasce_no_menu() -> v
 	var iniciada: bool = primeira.started
 	var estado := String(primeira.ultimo_estado.get("state", ""))
 	var flag_depois := Global.iniciar_ao_nascer
-	var tutorial_aberto: bool = primeira.tutorial_card.esta_aberto()
+	var tutorial_aberto: bool = primeira.aula_aberta()
 	var iniciado_global := Global.is_iniciado()
 	_liberar(primeira)
 	assert_true(iniciada, "C1159: a Stage com a flag nasce com a partida iniciada")

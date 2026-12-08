@@ -1,24 +1,29 @@
 extends GutTest
 
-# f753 T6: a Stage liga o runner da aula (`primeira_partida`) e das dicas ao barramento de eventos (ADR 0019). A aula usa a
-# regra do Zen ate o passo `subir`; flags gravadas em `user://` de um arquivo temporario (Global.opcoes trocado por teste e
-# restaurado depois). Os eventos de jogo entram pelo barramento da Stage (`tutorial_eventos.emitir`), sem depender de fisica.
+# f753 T6 / f754 T3: a Stage liga o runner da aula (`primeira_partida`) e das dicas ao barramento de eventos (ADR 0019) e
+# apresenta a aula (palco + pecas). A aula usa a regra do Zen do inicio ate a conclusao ou o Pular; flags gravadas em
+# `user://` de um arquivo temporario (Global.opcoes trocado por teste e restaurado depois). Os eventos de jogo entram pelo
+# barramento da Stage (`tutorial_eventos.emitir`), sem depender de fisica; `Global.toque_detectado` forcado por teste (a aula
+# so abre com toque, D2 b) e o `check` de cada passo avancado pelo relogio da Stage (`avancar_check`).
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const TEST_PATH := "user://test_stage_tutorial_aula.cfg"
 const AULA_ATE_SUBIR: Array[StringName] = [&"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"]
 
 var _opcoes_anteriores: OptionsStore = null
+var _cor_original: Enums.COLOR
+var _plataforma_racha: Platform = null
 
 
 func before_each() -> void:
 	_limpar()
 	Global.iniciado = false
 	_opcoes_anteriores = Global.opcoes
+	_cor_original = Global.cor_gecko
 	Global.usar_options_store(OptionsStore.new(TEST_PATH))
 	Global.set_modo_jogo(GameModes.ID_CLASSICO, false)
 	Global.tutorial_visto_espelho = false
 	Global.tutorial_forcado_visto = false
-	Global.toque_detectado = false
+	Global.toque_detectado = true
 	Global.platforms = []
 	TutorialFlag.limpar_espelho_mecanicas()
 
@@ -31,6 +36,7 @@ func after_each() -> void:
 	Global.tutorial_forcado_visto = false
 	Global.toque_detectado = false
 	Global.platforms = []
+	Global.cor_gecko = _cor_original
 	TutorialFlag.limpar_espelho_mecanicas()
 	_limpar()
 
@@ -89,16 +95,15 @@ func _perder(stage: Node) -> void:
 	stage._on_CheckPlayer_body_exited(player)
 
 
+# Cada evento entra e o relogio da Stage vence o `check` pendente (a troca de palco), como o jogo real entre dois eventos
 func _emitir(stage: Node, eventos: Array[StringName]) -> void:
 	for evento in eventos:
 		stage.tutorial_eventos.emitir(evento)
+		stage.avancar_check(stage.DURACAO_CHECK_S)
 
 
-func _contar_controles(no: Node) -> int:
-	var total: int = 1 if no is Control else 0
-	for filho in no.get_children():
-		total += _contar_controles(filho)
-	return total
+func _frase(stage: Node) -> String:
+	return (stage.tutorial_aula as TutorialAula).frase.text
 
 
 func test_c1774_aula_cair_reposiciona_sem_derrota_sem_game_over_e_sem_recorde() -> void:
@@ -116,21 +121,25 @@ func test_c1774_aula_cair_reposiciona_sem_derrota_sem_game_over_e_sem_recorde() 
 	assert_eq(Global.get_last_score(), ultima_antes, "sem ultima pontuacao gravada")
 
 
-func test_c1775_mundo_parado_ate_subir_e_depois_a_regra_do_modo_volta() -> void:
+func test_c1775_mundo_parado_ate_o_fim_da_aula_e_depois_a_regra_do_modo_volta() -> void:
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
 	var scroll_level: ScrollLevel = stage.get_node("ScrollLevel") as ScrollLevel
 	assert_eq(stage.player.fator_scroll_forcado, 0.0, "aula: mundo parado no Player")
 	assert_eq(scroll_level.fator_forcado, 0.0, "aula: mundo parado no ScrollLevel")
-	_emitir(stage, [&"andou", &"pulou", &"pousou_na_cor"])
-	assert_eq(stage.player.fator_scroll_forcado, 0.0, "antes do passo subir o mundo segue parado")
-	stage.tutorial_eventos.emitir(&"pousou_na_cor")
+	_emitir(stage, AULA_ATE_SUBIR)
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "controle: o passo subir ativou")
-	assert_false(stage.regra is ZenRule, "no passo subir a regra volta a do modo")
+	assert_true(stage.regra is ZenRule, "no passo subir a regra segue a do Zen (D5)")
+	assert_eq(stage.player.fator_scroll_forcado, 0.0, "no passo subir o mundo segue parado no Player")
+	assert_eq(scroll_level.fator_forcado, 0.0, "no passo subir o mundo segue parado no ScrollLevel")
+	_perder(stage)
+	assert_ne(stage.ultimo_estado["state"], GameState.STATE_LOST, "no passo subir cair reposiciona (Zen)")
+	_emitir(stage, [&"pontuou_3"])
+	assert_false(stage.regra is ZenRule, "concluida a aula a regra volta a do modo")
 	assert_eq(stage.player.fator_scroll_forcado, 1.0, "a tela desce (fator do Classico) no Player")
 	assert_eq(scroll_level.fator_forcado, 1.0, "a tela desce (fator do Classico) no ScrollLevel")
 	_perder(stage)
-	assert_eq(stage.ultimo_estado["state"], GameState.STATE_LOST, "no passo subir cair e derrota de verdade")
+	assert_eq(stage.ultimo_estado["state"], GameState.STATE_LOST, "depois da aula cair e derrota de verdade")
 
 
 func test_c1776_concluir_a_aula_grava_visto() -> void:
@@ -300,6 +309,7 @@ func _preparar_racha_a_vista(stage: Node) -> Array[StringName]:
 	pl.shape.shape = forma
 	pl.shape.position = Vector2.ZERO
 	pl.global_position = Vector2(180.0, 90.0)
+	_plataforma_racha = pl
 	Global.platforms = [pl]
 	stage._a_vista_emitidos.clear()
 	var vistos: Array[StringName] = []
@@ -319,6 +329,8 @@ func test_d7_dica_suprimida_na_aula_volta_pela_varredura_apos_a_aula_na_mesma_pa
 	_emitir(stage, AULA_ATE_SUBIR)
 	stage.tutorial_eventos.emitir(&"pontuou_3")
 	assert_false(stage.aula_ativa, "controle: a aula acabou")
+	# O fim da aula devolve o mundo real a Global.platforms: a plataforma que racha volta a ser a unica a vista
+	Global.platforms = [_plataforma_racha]
 	stage._observar_plataformas_a_vista()
 	assert_eq(vistos.count(&"racha_a_vista"), 2, "apos a aula a varredura reemite racha_a_vista (trava limpa)")
 	assert_true((stage._runners_dica["racha"] as TutorialRunner).aberto(), "apos a aula a dica racha abre na mesma partida")
@@ -376,18 +388,18 @@ func test_c1783_ver_tutorial_reabre_a_aula_mesmo_com_visto() -> void:
 	assert_false(sem_pedido.aula_ativa, "controle: sem Ver tutorial a aula vista nao abre")
 
 
-func test_c1784_card_segue_e_a_aula_nao_cria_controle_novo() -> void:
-	# Baseline = a propria Stage no menu (a mesma arvore, sem partida): iniciar a aula nao pode somar nenhum Control
+func test_c1784_a_aula_abre_a_apresentacao_na_camada_do_hud_e_so_o_pular_recebe_toque() -> void:
 	var stage := await _novo_stage()
-	var controles_base: int = _contar_controles(stage)
+	assert_false(stage.tutorial_aula.visible, "no menu a apresentacao esta oculta")
 	stage._on_Play_button_down()
 	assert_true(stage.aula_ativa, "controle: a aula abriu")
-	assert_true(stage.tutorial_card.esta_aberto(), "TutorialCard segue aberto como hoje")
-	assert_true(stage.tutorial_card.visible, "TutorialCard segue visivel")
-	assert_eq(_contar_controles(stage), controles_base, "a aula nao criou nenhum Control alem do baseline")
+	assert_true(stage.tutorial_aula.visible, "a apresentacao da aula esta visivel")
+	assert_eq(stage.tutorial_aula.get_parent(), stage.camada_aula, "a apresentacao vive na camada do HUD")
+	assert_eq(stage.tutorial_aula.mouse_filter, Control.MOUSE_FILTER_IGNORE, "a raiz da aula nao rouba toque do jogo")
+	assert_eq(stage.tutorial_aula.pular.mouse_filter, Control.MOUSE_FILTER_STOP, "so o Pular recebe toque")
 
 
-func test_c1786_runner_ativo_com_passo_ativo_e_a_ponte_segue_o_card() -> void:
+func test_c1786_runner_ativo_com_passo_ativo_e_a_ponte_segue_a_aula_aberta() -> void:
 	_semear("visto", true)
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
@@ -395,7 +407,7 @@ func test_c1786_runner_ativo_com_passo_ativo_e_a_ponte_segue_o_card() -> void:
 	_emitir(stage, [&"racha_a_vista"])
 	assert_true(stage.tutorial_runner_ativo(), "dica com passo ativo: true")
 	stage._republicar_estado()
-	assert_eq(stage.ultimo_estado["tutorial"], "fechado", "a ponte segue o card (fechado), nao o runner")
+	assert_eq(stage.ultimo_estado["tutorial"], "fechado", "a ponte segue a aula (fechada), nao a dica")
 	_emitir(stage, [&"saiu_da_que_racha"])
 	assert_false(stage.tutorial_runner_ativo(), "dica concluida: false")
 	_liberar(stage)
@@ -403,7 +415,161 @@ func test_c1786_runner_ativo_com_passo_ativo_e_a_ponte_segue_o_card() -> void:
 	var aula := await _novo_stage()
 	aula._on_Play_button_down()
 	assert_true(aula.tutorial_runner_ativo(), "aula com passo ativo: true")
-	assert_eq(aula.ultimo_estado["tutorial"], "aberto", "a ponte espelha o card aberto")
-	aula.tutorial_card.pular.emit()
-	assert_true(aula.tutorial_runner_ativo(), "Pular fecha o card, a aula segue")
-	assert_eq(aula.ultimo_estado["tutorial"], "fechado", "a ponte espelha o card fechado")
+	assert_eq(aula.ultimo_estado["tutorial"], "aberto", "a ponte espelha a aula aberta")
+	aula.tutorial_aula.pular_pressionado.emit()
+	assert_false(aula.tutorial_runner_ativo(), "Pular conclui a aula: sem passo ativo")
+	assert_eq(aula.ultimo_estado["tutorial"], "fechado", "a ponte espelha a aula fechada")
+
+
+# C1842 [mutacao]: a aula abre na 1a partida com `user://` limpo, monta o palco do passo ativo (T20/T10) e avanca com os
+# eventos reais; ao concluir um passo o palco so troca depois do `check`; evento fora de ordem nao avanca
+func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_o_check() -> void:
+	var stage := await _novo_stage()
+	assert_false(FileAccess.file_exists(TEST_PATH), "fixture: user:// limpo")
+	stage._on_Play_button_down()
+	assert_true(stage.aula_aberta(), "C1842: a aula abre na 1a partida")
+	assert_true(stage.palco_montado(), "C1842: o palco do passo ativo esta montado")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "andar", "C1842: abre no passo andar")
+	assert_eq(_frase(stage), "Arraste aqui", "C1842: a frase e a do passo andar")
+	assert_eq(stage.player.global_position.x, 152.0, "C1842: o gecko esta no palco de andar (chao 180 - 28)")
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "andar", "C1842: evento fora de ordem nao avanca")
+	assert_eq(_frase(stage), "Arraste aqui", "C1842: evento fora de ordem nao troca a frase")
+	var passos: Array[Dictionary] = [
+		{"evento": &"andou", "frase": "Toque aqui", "gecko_x": 204.0, "plataformas": 1},
+		{"evento": &"pulou", "frase": "Pise na sua cor", "gecko_x": 204.0, "plataformas": 3},
+		{"evento": &"pousou_na_cor", "frase": "Siga a cor nova", "gecko_x": 106.0, "plataformas": 3},
+		{"evento": &"pousou_na_cor", "frase": "Suba sem cair", "gecko_x": 234.0, "plataformas": 7},
+	]
+	var frase_anterior: String = _frase(stage)
+	var gecko_anterior: float = stage.player.global_position.x
+	for passo: Dictionary in passos:
+		stage.tutorial_eventos.emitir(passo["evento"])
+		assert_true(stage.tutorial_aula.check.visible, "C1842: %s: o check aparece ao concluir o passo" % passo["evento"])
+		assert_eq(_frase(stage), frase_anterior, "C1842: %s: a frase so troca depois do check" % passo["evento"])
+		assert_eq(stage.player.global_position.x, gecko_anterior, "C1842: %s: o palco so troca depois do check" % passo["evento"])
+		stage.avancar_check(stage.DURACAO_CHECK_S)
+		assert_eq(_frase(stage), passo["frase"], "C1842: %s: frase do passo seguinte" % passo["evento"])
+		assert_eq(stage.player.global_position.x, passo["gecko_x"], "C1842: %s: gecko no palco do passo seguinte" % passo["evento"])
+		assert_eq(Global.platforms.size(), passo["plataformas"], "C1842: %s: plataformas do palco do passo seguinte" % passo["evento"])
+		frase_anterior = _frase(stage)
+		gecko_anterior = stage.player.global_position.x
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	assert_false(stage.aula_aberta(), "C1842: pontuou_3 conclui a aula")
+	assert_false(stage.palco_montado(), "C1842: o palco sai ao concluir")
+
+
+# C1842: com o `check` na tela os eventos esperam a troca (um 2o `pousou_na_cor` nao pula o passo `troca`)
+func test_c1842_evento_durante_o_check_nao_pula_o_passo() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, [&"andou", &"pulou"])
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "cor", "fixture: passo cor")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "troca", "fixture: passo troca (check pendente)")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "troca", "C1842: 2o pouso durante o check nao conclui o passo troca")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(_frase(stage), "Siga a cor nova", "C1842: apos o check o palco e o do passo troca")
+
+
+# C1843 [mutacao]: Pular conclui a aula, grava tutorial/visto e a aula nao reabre na partida seguinte
+func test_c1843_pular_conclui_a_aula_grava_visto_e_nao_reabre() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	assert_true(stage.aula_aberta(), "fixture: aula aberta")
+	assert_null(_valor_no_cfg("visto"), "fixture: nada gravado antes do Pular")
+	stage.tutorial_aula.pular_pressionado.emit()
+	assert_eq(_valor_no_cfg("visto"), true, "C1843: Pular grava tutorial/visto")
+	assert_false(stage.aula_aberta(), "C1843: Pular fecha a aula")
+	assert_false(stage.aula_ativa, "C1843: a aula nao segue ativa")
+	assert_null(stage._runner_aula, "C1843: o runner da aula e solto")
+	assert_false(stage.palco_montado(), "C1843: o palco sai e o mundo volta")
+	assert_false(stage.tutorial_aula.visible, "C1843: a apresentacao some")
+	_liberar(stage)
+	var nova := await _novo_stage()
+	nova._on_Play_button_down()
+	assert_false(nova.aula_aberta(), "C1843: a aula nao reabre na partida seguinte")
+	assert_false(nova.aula_ativa, "C1843: a aula nao fica ativa na partida seguinte")
+
+
+# C1844 [mutacao]: `?tutorial=visto` ou `visto` ja gravado: a aula nao abre e nenhum runner de aula fica ativo
+func test_c1844_com_visto_gravado_ou_seam_a_aula_nao_abre_e_nao_ha_runner_ativo() -> void:
+	_semear("visto", true)
+	var gravado := await _novo_stage()
+	gravado._on_Play_button_down()
+	assert_true(gravado.started, "fixture: a partida iniciou")
+	assert_false(gravado.aula_aberta(), "C1844: visto gravado: a aula nao abre")
+	assert_null(gravado._runner_aula, "C1844: visto gravado: sem runner da aula")
+	assert_false(gravado.tutorial_runner_ativo(), "C1844: visto gravado: nenhum runner ativo")
+	_liberar(gravado)
+	_limpar()
+	Global.aplicar_modo_tutorial("visto", true)
+	var forcado := await _novo_stage()
+	forcado._on_Play_button_down()
+	assert_true(forcado.started, "fixture: a partida iniciou")
+	assert_false(forcado.aula_aberta(), "C1844: ?tutorial=visto: a aula nao abre")
+	assert_null(forcado._runner_aula, "C1844: ?tutorial=visto: sem runner da aula")
+	assert_false(forcado.tutorial_runner_ativo(), "C1844: ?tutorial=visto: nenhum runner ativo")
+
+
+# C1845 [mutacao] (D2 b): sem touchscreen e sem `?dica=1` a aula nao abre e `visto` nao grava; as dicas seguem funcionando
+func test_c1845_sem_touch_a_aula_nao_abre_visto_nao_grava_e_as_dicas_seguem() -> void:
+	Global.toque_detectado = false
+	var stage := await _novo_stage()
+	stage.touchscreen_disponivel = func() -> bool: return false
+	stage._on_Play_button_down()
+	assert_true(stage.started, "fixture: a partida iniciou")
+	assert_false(stage.aula_aberta(), "C1845: sem toque a aula nao abre")
+	assert_false(stage.aula_ativa, "C1845: sem toque a aula nao fica ativa")
+	assert_false(stage.palco_montado(), "C1845: sem toque nao ha palco")
+	assert_null(_valor_no_cfg("visto"), "C1845: sem toque visto nao grava")
+	_emitir(stage, [&"racha_a_vista"])
+	assert_true(stage.tutorial_runner_ativo(), "C1845: a dica da mecanica segue abrindo sem a aula")
+	_liberar(stage)
+	Global.toque_detectado = false
+	var com_touchscreen := await _novo_stage()
+	com_touchscreen.touchscreen_disponivel = func() -> bool: return true
+	com_touchscreen._on_Play_button_down()
+	assert_true(com_touchscreen.aula_aberta(), "controle: com touchscreen a aula abre")
+
+
+# C1846 [mutacao]: o `check` aparece sobre o gecko ao concluir cada passo e some ao entrar no seguinte
+func test_c1846_check_aparece_sobre_o_gecko_ao_concluir_cada_passo_e_some_no_seguinte() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	var check: TextureRect = stage.tutorial_aula.check
+	assert_false(check.visible, "fixture: sem check no 1o passo")
+	for evento: StringName in [&"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"]:
+		stage.tutorial_eventos.emitir(evento)
+		assert_true(check.visible, "C1846: %s: o check aparece ao concluir o passo" % evento)
+		var centro_x: float = check.position.x + check.size.x / 2.0
+		assert_almost_eq(centro_x, stage.player.global_position.x, 1.0, "C1846: %s: o check esta centrado no gecko" % evento)
+		assert_lt(check.position.y + check.size.y, stage.player.global_position.y, "C1846: %s: o check fica acima do gecko" % evento)
+		stage.avancar_check(stage.DURACAO_CHECK_S)
+		assert_false(check.visible, "C1846: %s: o check some ao entrar no passo seguinte" % evento)
+
+
+# C1849 [mutacao]: a regra Zen vale a aula inteira (inclui o passo `subir`) e volta a do modo ao concluir ou Pular
+func test_c1849_regra_zen_vale_a_aula_inteira_e_volta_a_do_modo_ao_concluir() -> void:
+	var stage := await _novo_stage()
+	var regra_do_modo: GameModeRule = stage.regra
+	stage._on_Play_button_down()
+	assert_true(stage.regra is ZenRule, "C1849: a aula abre na regra Zen")
+	for evento: StringName in AULA_ATE_SUBIR:
+		_emitir(stage, [evento])
+		assert_true(stage.regra is ZenRule, "C1849: %s: a regra segue Zen em todos os passos" % evento)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "fixture: no passo subir")
+	assert_true(stage.regra is ZenRule, "C1849: a regra segue Zen no passo subir")
+	_emitir(stage, [&"pontuou_3"])
+	assert_same(stage.regra, regra_do_modo, "C1849: concluir devolve a regra do modo")
+
+
+func test_c1849_pular_devolve_a_regra_do_modo() -> void:
+	var stage := await _novo_stage()
+	var regra_do_modo: GameModeRule = stage.regra
+	stage._on_Play_button_down()
+	assert_true(stage.regra is ZenRule, "fixture: a aula abre na regra Zen")
+	stage.tutorial_aula.pular_pressionado.emit()
+	assert_same(stage.regra, regra_do_modo, "C1849: Pular devolve a regra do modo")
+	assert_eq(stage.player.fator_scroll_forcado, regra_do_modo.fator_scroll_forcado(), "C1849: o scroll volta ao do modo")

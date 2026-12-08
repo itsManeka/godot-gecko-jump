@@ -124,21 +124,19 @@ func test_c739_hud_nao_referencia_modo_tempo_nem_fonte_estado() -> void:
 	assert_eq(texto.find("fonte_estado"), -1, "C739: o HUD nao referencia fonte_estado")
 
 
-func test_c698_card_do_tutorial_oculta_o_relogio_e_fechar_mostra_sem_zerar_o_texto() -> void:
+func test_c698_aula_do_tutorial_oculta_o_relogio_e_fechar_mostra_sem_zerar_o_texto() -> void:
 	await _novo_stage()
 	Global.iniciado = true
 	_publicar("playing", 42)
 	_hud().atualizar()
-	assert_true(_hud().relogio_visivel(), "fixture: relogio visivel antes do card")
-	var card: TutorialCard = _stage.get("tutorial_card") as TutorialCard
-	card.abrir(TutorialCard.Variante.TECLADO)
-	assert_true(card.esta_aberto(), "fixture: card aberto")
+	assert_true(_hud().relogio_visivel(), "fixture: relogio visivel antes da aula")
+	var aula := {"aberta": true}
+	_hud().aula_aberta = func() -> bool: return aula["aberta"]
 	_hud().atualizar()
-	assert_false(_hud().relogio_visivel(), "C698: card aberto oculta o relogio")
-	card.fechar(true)
-	assert_false(card.esta_aberto(), "fixture: card fechado")
+	assert_false(_hud().relogio_visivel(), "C698: aula aberta oculta o relogio")
+	aula["aberta"] = false
 	_hud().atualizar()
-	assert_true(_hud().relogio_visivel(), "C698: fechar o card mostra o relogio de novo")
+	assert_true(_hud().relogio_visivel(), "C698: fechar a aula mostra o relogio de novo")
 	assert_eq(_hud().texto_relogio(), "0:42", "C698: o texto nao foi zerado")
 
 

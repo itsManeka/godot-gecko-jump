@@ -179,31 +179,29 @@ func test_c828_trilho_relogio_e_desenhos_contidos_em_2x() -> void:
 			assert_true(caixa.encloses(c["rect"]), "rect %s de %s dentro de 32x32" % [c["rect"], nome])
 
 
-# C561: card do tutorial aberto oculta a faixa inteira (mesmo com fake ativo) e ao fechar ela volta
-func test_card_do_tutorial_aberto_oculta_a_faixa_e_ao_fechar_volta() -> void:
+# C561 / C1848 [mutacao]: aula aberta (`aula_aberta` verdadeiro) oculta a faixa inteira (mesmo com fake ativo) e ao fechar ela volta
+func test_c1848_hud_de_power_up_some_com_a_aula_aberta_e_volta_ao_fechar() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_stage.call("_on_Play_button_down")
 	_estado().coletar(FakeA.new())
 	_estado().coletar(FakeCarga.new())
 	hud.atualizar()
-	assert_true(hud.icone_visivel(), "fixture: faixa visivel antes do card")
-	assert_true(hud.carga_visivel(), "fixture: carga visivel antes do card")
-	var card: TutorialCard = _stage.get("tutorial_card") as TutorialCard
-	card.abrir(TutorialCard.Variante.TECLADO)
-	assert_true(card.esta_aberto(), "fixture: card aberto")
+	assert_true(hud.icone_visivel(), "fixture: faixa visivel antes da aula")
+	assert_true(hud.carga_visivel(), "fixture: carga visivel antes da aula")
+	var aula := {"aberta": true}
+	hud.aula_aberta = func() -> bool: return aula["aberta"]
 	hud.atualizar()
-	assert_false(hud.icone_visivel(), "card aberto: icone oculto")
-	assert_false(hud.barra_visivel(), "card aberto: barra oculta")
-	assert_false(hud.segundos_visivel(), "card aberto: segundos ocultos")
-	assert_false(hud.carga_visivel(), "card aberto: carga oculta")
-	card.fechar(true)
-	assert_false(card.esta_aberto(), "fixture: card fechado")
+	assert_false(hud.icone_visivel(), "C1848: aula aberta: icone oculto")
+	assert_false(hud.barra_visivel(), "C1848: aula aberta: barra oculta")
+	assert_false(hud.segundos_visivel(), "C1848: aula aberta: segundos ocultos")
+	assert_false(hud.carga_visivel(), "C1848: aula aberta: carga oculta")
+	aula["aberta"] = false
 	hud.atualizar()
-	assert_true(hud.icone_visivel(), "card fechado: icone volta")
-	assert_true(hud.barra_visivel(), "card fechado: barra volta")
-	assert_true(hud.segundos_visivel(), "card fechado: segundos voltam")
-	assert_true(hud.carga_visivel(), "card fechado: carga volta")
+	assert_true(hud.icone_visivel(), "C1848: aula fechada: icone volta")
+	assert_true(hud.barra_visivel(), "C1848: aula fechada: barra volta")
+	assert_true(hud.segundos_visivel(), "C1848: aula fechada: segundos voltam")
+	assert_true(hud.carga_visivel(), "C1848: aula fechada: carga volta")
 
 
 # C562/C927: forma por tipo distinta na fonte unica (plataforma e carga); o icone da pastilha ativa e o idle do item do
@@ -482,8 +480,8 @@ func test_c1805_rect_do_icone_segue_32x32_sem_escala_em_todos_os_quadros() -> vo
 	assert_eq(vistos.size(), duracoes.size(), "todos os quadros do clipe aparecem em 1 ciclo: %s" % [vistos])
 
 
-# C1619: carga guardada (2a pastilha empilhada) e relogio m:ss nao colidem com a pastilha ativa; card aberto esconde tudo
-func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_card_aberto_esconde_a_faixa() -> void:
+# C1619: carga guardada (2a pastilha empilhada) e relogio m:ss nao colidem com a pastilha ativa; aula aberta esconde tudo
+func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_aula_aberta_esconde_a_faixa() -> void:
 	_stage = await _novo_stage()
 	var hud := _hud()
 	_stage.call("apply_layout", Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
@@ -503,12 +501,11 @@ func test_c1619_carga_e_relogio_nao_colidem_com_a_pastilha_e_card_aberto_esconde
 	assert_true(hud.pastilha_carga_visivel(), "fixture: pastilha da carga visivel")
 	assert_true(hud.pastilha_visivel(), "fixture: pastilha ativa visivel")
 	assert_true(hud.pastilha_carga_visivel(), "fixture: pastilha da carga visivel")
-	var card: TutorialCard = _stage.get("tutorial_card") as TutorialCard
-	card.abrir(TutorialCard.Variante.TECLADO)
+	hud.aula_aberta = func() -> bool: return true
 	hud.atualizar()
-	assert_false(hud.pastilha_visivel(), "card aberto: pastilha ativa oculta")
-	assert_false(hud.pastilha_carga_visivel(), "card aberto: pastilha da carga oculta")
-	assert_false(hud.barra_visivel(), "card aberto: barra oculta")
+	assert_false(hud.pastilha_visivel(), "aula aberta: pastilha ativa oculta")
+	assert_false(hud.pastilha_carga_visivel(), "aula aberta: pastilha da carga oculta")
+	assert_false(hud.barra_visivel(), "aula aberta: barra oculta")
 
 
 # C1655 [mutacao]: a carga anima o idle do `coracao` pelo tempo injetado (130 ms por quadro); tempo parado = mesmo quadro

@@ -56,10 +56,13 @@ var fundo_rng: RandomNumberGenerator = null
 var touch_controls: TouchControls = null
 # Botao de pausa por toque e overlay de pausa (filhos da Stage, criados em _ready)
 var pause_botao: PauseBotao = null
-# Card do tutorial da 1a partida (filho da Stage, criado em _ready) e a flag "ja visto" (store: Global.opcoes)
-var tutorial_card: TutorialCard = null
+# f754 T3: apresentacao da aula (pecas do passo ativo; `camada_aula` = CanvasLayer do HUD, criada em _ready) e a flag
+# "ja visto" (store: Global.opcoes)
+var camada_aula: CanvasLayer = null
+var tutorial_aula: TutorialAula = null
 var tutorial_flag: TutorialFlag = null
-# Callable() -> bool que substitui DisplayServer.is_touchscreen_available() na escolha da variante do card (teste)
+# Callable() -> bool que substitui DisplayServer.is_touchscreen_available() na decisao de abrir a aula e na variante da
+# reabertura (teste)
 var touchscreen_disponivel: Callable = Callable()
 # f527 T6: recarga da cena pedida por Sair na pausa; f528 T5 tambem pela troca de modo que cruza a fronteira do
 # Diario no menu (a fase de fundo muda de origem: dia x sorteio). Callable injetavel em teste: o GUT nao pode
@@ -91,10 +94,8 @@ var modos_screen: ModosScreen = null
 var _aguardar_soltar_jump: bool = false
 # Valor de power_ups_habilitados antes da regra do modo (a troca de modo no menu reavalia a partir dele)
 var _power_ups_base: bool = true
-# Card do tutorial reaberto por Opcoes > Ver tutorial (modal, 2o card da Stage, ultimo filho: recebe a entrada primeiro).
-# `_card_partida_escondido`: o card da 1a partida estava aberto e ficou oculto durante a reabertura.
+# Card do tutorial reaberto por Opcoes > Ver tutorial (modal, ultimo filho: recebe a entrada primeiro). A T6 o troca pela aula.
 var tutorial_revisao: TutorialCard = null
-var _card_partida_escondido: bool = false
 # Safe area (coordenadas logicas) da ultima apply_layout; usada pelo HUD (T4)
 var safe_area: Rect2 = Rect2()
 # Tamanho visivel da ultima apply_layout (f526 T5): area de candidatura do reaparecimento da Segunda chance
@@ -197,11 +198,19 @@ var _pousos_seguidos: int = 0
 const EVENTOS_A_VISTA: Array[StringName] = [&"power_up_a_vista", &"racha_a_vista", &"muda_cor_a_vista", &"pisca_a_vista"]
 # f753 T5: eventos `*_a_vista` ja emitidos nesta partida (so a 1a plataforma de cada tipo emite, 1x)
 var _a_vista_emitidos: Dictionary = {}
-# f753 T6: runner da aula (`primeira_partida`, guiado) e das dicas por mecanica (`dica_<mecanica>`), ADR 0019. Sem UI: so
-# consomem o barramento; o `TutorialCard` antigo segue por cima ate a f754.
+# f753 T6: runner da aula (`primeira_partida`, guiado) e das dicas por mecanica (`dica_<mecanica>`), ADR 0019. Os runners
+# consomem o barramento; a apresentacao da aula (f754 T3) e `tutorial_aula`, as dicas seguem sem UI ate a T4.
 const AULA_NOME: String = "primeira_partida"
-const PASSO_SUBIR: String = "subir"
 const MECANICAS_COM_DICA: Array[String] = ["racha", "power_up", "borda"]
+# f754 T3: tempo (s) em que o `check` fica sobre o gecko ao concluir um passo, antes de trocar o palco e as pecas pelas do
+# passo seguinte (a Stage conta pelo `_process`: a pausa congela)
+const DURACAO_CHECK_S: float = 0.8
+# Aula com apresentacao na tela (verdadeiro do 1o passo montado ate a conclusao, o Pular, a falha ou a derrota). Um
+# predicado so para zonas mortas, HUD de power-up e ponte: a pausa esconde a apresentacao mas a aula segue aberta.
+var _aula_aberta: bool = false
+# Id do passo montado na tela (palco e pecas) e o relogio restante do `check` (> 0 = passo concluido, troca pendente)
+var _passo_da_aula: String = ""
+var _check_restante: float = 0.0
 # f753 T6: dica concluida grava `tutorial/dica_<mecanica>` so com a chave ligada (default false ate a f754: sem
 # apresentacao a dica gastaria a flag invisivel)
 var dicas_gravam_flag: bool = false
@@ -415,16 +424,22 @@ func _ready():
 	level_up_frame.lenta = Global.moldura_lenta
 	add_child(level_up_frame)
 	dificuldade.estagio_mudou.connect(_on_estagio_mudou)
-	# Card do tutorial: depois da camada de toque e antes do botao de pausa (abaixo dele no z-order). Fecha e grava a flag no
-	# Pular ou no 1o ponto; derrota antes disso nao grava (o card some com a cena e volta na partida seguinte).
+	# Apresentacao da aula: depois da camada de toque e antes do botao de pausa (abaixo dele no z-order), na camada do HUD. So
+	# o Pular recebe toque. Pular ou o ultimo passo concluem a aula e gravam a flag; derrota antes disso nao grava (a aula
+	# some com a cena e volta na partida seguinte).
 	tutorial_flag = TutorialFlag.new(Global.opcoes)
-	tutorial_card = TutorialCard.new()
-	tutorial_card.pular.connect(_concluir_tutorial)
-	add_child(tutorial_card)
-	# Faixa de HUD da duracao do power-up (layer do HUD): so le o estado da partida e o card do tutorial
+	camada_aula = CanvasLayer.new()
+	camada_aula.name = "CamadaAula"
+	camada_aula.layer = 1
+	tutorial_aula = TutorialAula.new()
+	tutorial_aula.visible = false
+	tutorial_aula.pular_pressionado.connect(_pular_aula)
+	camada_aula.add_child(tutorial_aula)
+	add_child(camada_aula)
+	# Faixa de HUD da duracao do power-up (layer do HUD): so le o estado da partida e se a aula esta aberta
 	power_up_hud = PowerUpHud.new()
 	power_up_hud.estado = power_up_estado
-	power_up_hud.tutorial_card = tutorial_card
+	power_up_hud.aula_aberta = aula_aberta
 	power_up_hud.fonte_relogio = _relogio_para_hud
 	add_child(power_up_hud)
 	# Botao e overlay de pausa: filhos depois de touch_controls (o _input chega a eles antes). So o overlay
@@ -555,8 +570,7 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_layout_hud(visible_size, safe)
 	if level_up_frame != null:
 		level_up_frame.aplicar_layout(visible_size, safe)
-	if tutorial_card != null:
-		tutorial_card.aplicar_layout(visible_size, safe)
+	_remontar_pecas_da_aula()
 	if power_up_hud != null:
 		power_up_hud.aplicar_layout(visible_size, safe)
 	if pause_botao != null:
@@ -587,14 +601,14 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 	if tutorial_revisao != null:
 		tutorial_revisao.aplicar_layout(visible_size, safe)
 
-# Zonas mortas do toque de jogo: o botao de pausa e, com o card do tutorial aberto, o retangulo do Pular (7.3/8.1);
-# ja deslocados por s_left/s_top. Refeita ao abrir/fechar o card e no layout.
+# Zonas mortas do toque de jogo: o botao de pausa e, com a aula aberta, o retangulo do Pular do passo (do JSON, ja
+# deslocado pela safe area). Refeita ao abrir/fechar a aula, a cada passo e no layout.
 func _atualizar_zonas_mortas() -> void:
 	if touch_controls == null or pause_botao == null:
 		return
 	var mortas: Array[Rect2] = [pause_botao.rect_botao()]
-	if tutorial_card != null and tutorial_card.esta_aberto():
-		mortas.append(tutorial_card.rect_pular())
+	if aula_aberta() and tutorial_aula.rect_pular().size != Vector2.ZERO:
+		mortas.append(tutorial_aula.rect_pular())
 	touch_controls.zonas_mortas = mortas
 
 # HUD no topo da safe area: Pontos junto a borda direita visivel, menu com o y de 360x640 deslocado por safe.position.y
@@ -743,6 +757,7 @@ func _process(delta):
 		if Input.is_action_pressed("jump"):
 			_on_Play_button_down()
 	_sincronizar_tutorial()
+	avancar_check(delta)
 	_avancar_prazo_resumo(delta)
 
 # Acumula o tempo da partida na dificuldade (DifficultyState so conta com Global.is_iniciado())
@@ -750,10 +765,13 @@ func _physics_process(delta: float) -> void:
 	# Camera do topo antes de tudo: depois do Player (process_physics_priority = 1) e antes de publicar player.y na ponte
 	_avancar_camera()
 	_observar_plataformas_a_vista()
-	dificuldade.tick(delta)
+	# f754 T3: com o palco da aula montado a partida de verdade nao corre (dificuldade, power-up e relogio da partida param):
+	# a partida normal comeca limpa depois da aula
+	if not _mundo_suspenso:
+		dificuldade.tick(delta)
 	# Estado de power-up no mesmo relogio da dificuldade: fora de partida iniciada nao corre e a pausa
 	# congela a arvore inteira (sem codigo de pausa proprio, ADR 0008)
-	if Global.is_iniciado():
+	if Global.is_iniciado() and not _mundo_suspenso:
 		power_up_estado.tick(delta)
 	# Espelho do efeito vigente para a regra de colisao (a Platform le Global.cor_livre, f522 T3):
 	# escrito pela dona do estado a cada frame, nunca pela coleta; pausa congela junto (arvore parada).
@@ -774,7 +792,7 @@ func _physics_process(delta: float) -> void:
 	if ultimo_estado.get("state", "") == GameState.STATE_LOST:
 		return
 	# Relogio da partida: antes da regra, para o tick que chega ao limite encerrar no mesmo tick (parado apos `lost`: o return acima)
-	tempo_partida += delta if Global.is_iniciado() else 0.0
+	tempo_partida += delta if Global.is_iniciado() and not _mundo_suspenso else 0.0
 	# Fim de partida pela regra do modo: so com a partida iniciada (no menu nunca dispara)
 	if Global.is_iniciado() and not player.is_end() and regra.fim_por_regra(_ctx_partida()):
 		_encerrar_partida(player)
@@ -804,7 +822,12 @@ func _emitir_tutorial(nome: StringName) -> void:
 	if tutorial_eventos != null:
 		tutorial_eventos.emitir(nome)
 
-# f753 T6: ha passo ativo da aula ou de alguma dica (o runner nao tem UI; a ponte dos smokes segue o TutorialCard)
+# f754 T3: a aula esta aberta (apresentacao montada e a aula nao terminou); pausa nao a fecha. Predicado unico da zona morta,
+# do HUD de power-up (`PowerUpHud.aula_aberta`) e do campo `tutorial` da ponte.
+func aula_aberta() -> bool:
+	return _aula_aberta
+
+# f753 T6: ha passo ativo da aula ou de alguma dica (a ponte dos smokes segue `aula_aberta`, so da aula)
 func tutorial_runner_ativo() -> bool:
 	if _runner_aula != null and _runner_aula.aberto():
 		return true
@@ -823,10 +846,15 @@ func _modo_com_aula() -> bool:
 	var modo: StringName = Global.get_modo_jogo()
 	return modo == GameModes.ID_CLASSICO or modo == GameModes.ID_PURO
 
+# f754 T3 (D2 b): so a aula de toque existe; sem touchscreen e sem `?dica=1` (Global.toque_detectado) ela nao abre e `visto`
+# nao grava (o teclado e da f776). As dicas nao dependem disto.
+func _aula_com_toque() -> bool:
+	return Global.toque_detectado or _tem_touchscreen()
+
 func _deve_abrir_aula() -> bool:
 	if tutorial_flag.visto() and not _aula_reaberta:
 		return false
-	return _modo_com_aula()
+	return _modo_com_aula() and _aula_com_toque()
 
 # f753 T6: no inicio efetivo da partida decide aula e dicas. `aula_ativa` setado antes (seam de teste) vale como esta.
 func _preparar_tutorial_da_partida() -> void:
@@ -874,6 +902,10 @@ func _iniciar_dicas() -> void:
 
 func _on_tutorial_evento(nome: StringName) -> void:
 	if _runner_aula != null:
+		# Passo concluido com o `check` na tela: o runner ja esta no passo seguinte, mas o palco ainda e o do anterior, e um 2o
+		# evento (ex.: outro `pousou_na_cor`) pularia um passo. Os eventos esperam a troca de palco.
+		if _check_restante > 0.0:
+			return
 		_runner_aula.consumir(nome)
 		_avancar_aula()
 		return  # dica suprimida durante a aula (D7): nao consome o evento nem gasta a flag
@@ -886,19 +918,118 @@ func _on_tutorial_evento(nome: StringName) -> void:
 		if dicas_gravam_flag:
 			tutorial_flag.marcar_mecanica(String(mecanica))
 
-# Aula concluida (`pontuou_3` no ultimo passo) grava `visto`; no passo `subir` a regra volta a do modo (D5)
+# f754 T3: o passo ativo do runner mudou. O 1o (`aula_comeca`) monta palco e pecas; ao concluir um passo o `check` aparece
+# sobre o gecko e a troca para o passo seguinte espera `DURACAO_CHECK_S` (`avancar_check`). Aula concluida (`pontuou_3` no
+# ultimo passo) grava `visto` e devolve o mundo; a regra do Zen vale da abertura ate a conclusao (D5: sem a volta do modo).
 func _avancar_aula() -> void:
 	if _runner_aula.concluido():
-		_restaurar_regra_do_modo()
-		_runner_aula = null
-		aula_ativa = false
-		# Dica que chegou a vista durante a aula foi suprimida (D7): libera o `*_a_vista` para reemitir apos a aula
-		_a_vista_emitidos.clear()
-		tutorial_flag.marcar()  # aula concluida
-		_republicar_estado()
+		_encerrar_aula(true)
 		return
-	if str(_runner_aula.passo_ativo().get("id", "")) == PASSO_SUBIR:
-		_restaurar_regra_do_modo()
+	var passo: Dictionary = _runner_aula.passo_ativo()
+	if passo.is_empty():
+		return
+	if _passo_da_aula == "":
+		_apresentar_passo(passo)
+	elif str(passo["id"]) != _passo_da_aula:
+		_mostrar_check_do_passo()
+
+# `check` sobre o topo-centro do gecko (corpo do Player) ao concluir um passo; a troca de palco fica pendente
+func _mostrar_check_do_passo() -> void:
+	var forma := player.collision.shape as RectangleShape2D
+	var topo_do_gecko := Vector2(player.global_position.x, player.global_position.y + player.collision.position.y - forma.size.y / 2.0)
+	tutorial_aula.mostrar_check(topo_do_gecko)
+	_check_restante = DURACAO_CHECK_S
+
+# Relogio do `check` (o `_process` da Stage chama; a pausa congela): vencido, troca palco e pecas pelas do passo ativo
+func avancar_check(delta: float) -> void:
+	if _check_restante <= 0.0:
+		return
+	_check_restante -= delta
+	if _check_restante > 0.0:
+		return
+	_check_restante = 0.0
+	if _runner_aula == null or _runner_aula.passo_ativo().is_empty():
+		tutorial_aula.esconder_check()
+		return
+	_apresentar_passo(_runner_aula.passo_ativo())
+
+# Monta o palco e as pecas do passo (dado de `TutorialPassoDados`, atores de `TutorialPalco`, alvo = ator do `aponta`).
+# Qualquer dado invalido aborta a aula: aviso, mundo devolvido, `visto` nao grava.
+func _apresentar_passo(passo: Dictionary) -> void:
+	var dado: Dictionary = TutorialPassoDados.de_passo(passo)
+	if not bool(dado["ok"]):
+		_abortar_aula(str(dado["erro"]))
+		return
+	var palco: Dictionary = TutorialPalco.montar(passo)
+	if not bool(palco["ok"]):
+		_abortar_aula(str(palco["erro"]))
+		return
+	var montado: Dictionary = montar_palco(palco["atores"])
+	if not bool(montado["ok"]):
+		_abortar_aula(str(montado["erro"]))
+		return
+	if not _montar_pecas(dado["dado"], palco, passo):
+		_abortar_aula(tutorial_aula.erro)
+		return
+	_passo_da_aula = str(passo["id"])
+	_aula_aberta = true
+	_atualizar_aula_visivel()
+	_atualizar_zonas_mortas()
+	_republicar_estado()
+
+func _montar_pecas(dado: Dictionary, palco: Dictionary, passo: Dictionary) -> bool:
+	var ponto: Dictionary = TutorialPalco.ponto_alvo(palco, passo.get("alvo"))
+	var alvo: Variant = ponto["ponto"] if bool(ponto["ok"]) else null
+	return tutorial_aula.montar(dado, alvo, _tamanho_visivel, safe_area)
+
+# Layout novo com a aula aberta: refaz so as pecas do passo montado (o palco fica); nada durante o `check` pendente
+func _remontar_pecas_da_aula() -> void:
+	if not _aula_aberta or _runner_aula == null or _check_restante > 0.0:
+		return
+	var passo: Dictionary = _runner_aula.passo_ativo()
+	if passo.is_empty():
+		return
+	var dado: Dictionary = TutorialPassoDados.de_passo(passo)
+	var palco: Dictionary = TutorialPalco.montar(passo)
+	if bool(dado["ok"]) and bool(palco["ok"]):
+		_montar_pecas(dado["dado"], palco, passo)
+
+func _abortar_aula(erro: String) -> void:
+	push_warning(erro)
+	_encerrar_aula(false)
+
+# Pular conclui a aula como a conclusao do ultimo passo: grava `visto`, devolve o mundo e a regra do modo
+func _pular_aula() -> void:
+	if not _aula_aberta:
+		return
+	_encerrar_aula(true)
+
+# Fim da aula (conclusao, Pular ou falha de dado): apresentacao fora, mundo e regra do modo de volta, runner solto.
+# Dica que chegou a vista durante a aula foi suprimida (D7): `restaurar_mundo` limpa o `*_a_vista` para reemitir apos a aula.
+func _encerrar_aula(gravar: bool) -> void:
+	_aula_aberta = false
+	_check_restante = 0.0
+	_passo_da_aula = ""
+	tutorial_aula.esconder_check()
+	tutorial_aula.visible = false
+	restaurar_mundo()
+	_restaurar_regra_do_modo()
+	_runner_aula = null
+	aula_ativa = false
+	_a_vista_emitidos.clear()
+	if gravar:
+		tutorial_flag.marcar()  # aula concluida
+	_atualizar_zonas_mortas()
+	_republicar_estado()
+
+# A apresentacao so aparece com a aula aberta, sem pausa e sem a reabertura por cima; pausa e reabertura a congelam em repouso
+func _atualizar_aula_visivel() -> void:
+	if tutorial_aula == null:
+		return
+	var pausado: bool = pause_state != null and pause_state.esta_pausado()
+	var coberta: bool = pausado or (tutorial_revisao != null and tutorial_revisao.esta_aberto())
+	tutorial_aula.visible = _aula_aberta and not coberta
+	tutorial_aula.congelar(coberta)
 
 func _restaurar_regra_do_modo() -> void:
 	if _regra_do_modo == null:
@@ -1160,32 +1291,18 @@ func _unhandled_input(event: InputEvent) -> void:
 func _partida_ativa() -> bool:
 	return PauseState.partida_ativa(started, player.is_end())
 
-# Abre o card se a flag "visto" esta ausente (so no inicio da partida); a partida nao espera por ele
-func _abrir_tutorial() -> void:
-	if tutorial_flag.visto():
-		return
-	var toque: bool = Global.toque_detectado or _tem_touchscreen()
-	tutorial_card.abrir(TutorialCard.Variante.TOQUE if toque else TutorialCard.Variante.TECLADO)
-	_atualizar_zonas_mortas()
-
 func _tem_touchscreen() -> bool:
 	if touchscreen_disponivel.is_valid():
 		return bool(touchscreen_disponivel.call())
 	return DisplayServer.is_touchscreen_available()
 
-# Pular ou 1o ponto: fecha o card com fade e grava a flag (uma vez: so com o card aberto)
-func _concluir_tutorial() -> void:
-	if not tutorial_card.esta_aberto():
-		return
-	tutorial_card.fechar()
-	_atualizar_zonas_mortas()
-	tutorial_flag.marcar()
-	_republicar_estado()
-
-# Card oculto fora de partida ativa (menu, animacao de derrota); nao grava a flag
+# Aula fora de partida ativa (animacao de derrota) some; nao grava a flag nem mexe no mundo (a Stage recarrega)
 func _sincronizar_tutorial() -> void:
-	if tutorial_card != null and tutorial_card.esta_aberto() and not _partida_ativa():
-		tutorial_card.fechar(true)
+	if _aula_aberta and not _partida_ativa():
+		_aula_aberta = false
+		_check_restante = 0.0
+		tutorial_aula.esconder_check()
+		tutorial_aula.visible = false
 		_atualizar_zonas_mortas()
 
 # Pausa a arvore (Global.iniciado nao muda), cancela o toque de jogo em curso e abre o overlay — com o botao
@@ -1201,7 +1318,7 @@ func _pausar() -> bool:
 	pause_overlay.definir_permite_sair(regra.permite_sair_pela_pausa())
 	pause_overlay.definir_permite_reiniciar(regra.permite_reiniciar_pela_pausa())
 	pause_overlay.abrir()
-	_atualizar_card_partida()
+	_atualizar_aula_visivel()
 	MusicManager.definir_pausado(true)
 	_republicar_estado()
 	return true
@@ -1211,16 +1328,9 @@ func _retomar() -> void:
 	pause_overlay.fechar()
 	options_screen.fechar()
 	_fechar_privacidade_e_dialogo()
-	_atualizar_card_partida()
+	_atualizar_aula_visivel()
 	MusicManager.definir_pausado(false)
 	_republicar_estado()
-
-# Regra unica do card da 1a partida (handoff 12.5): visivel = aberto, sem pausa e sem a reabertura por cima.
-# Aberto/fechado (`esta_aberto()`, fade, flag) nao mudam.
-func _atualizar_card_partida() -> void:
-	tutorial_card.visible = (
-		tutorial_card.esta_aberto() and not pause_state.esta_pausado() and not _card_partida_escondido
-	)
 
 # Opcoes pela pausa: o overlay sai de cena (fechar o deixa invisivel e sem entrada) e a arvore segue pausada
 func _abrir_opcoes_da_pausa() -> void:
@@ -1448,26 +1558,24 @@ func _on_dados_apagados() -> void:
 	if recorde_periodo != null:
 		recorde_periodo.limpar()
 
-# Ver tutorial: Opcoes some, o card da 1a partida (se aberto) fica oculto e o card reaberto assume a entrada. A origem
+# Ver tutorial: Opcoes some, a aula da partida (se aberta) fica oculta e o card reaberto assume a entrada. A origem
 # (pausa x menu) e a flag `tutorial/visto` nao mudam.
 func _abrir_tutorial_revisao() -> void:
 	# f753 T6: a aula reabre na proxima partida (so no menu: com a partida em curso nao ha o que reabrir)
 	if not started:
 		_aula_reaberta = true
 	options_screen.fechar()
-	_card_partida_escondido = tutorial_card.esta_aberto()
-	_atualizar_card_partida()
 	var toque: bool = Global.toque_detectado or _tem_touchscreen()
 	tutorial_revisao.abrir(
 		TutorialCard.Variante.TOQUE if toque else TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA
 	)
+	_atualizar_aula_visivel()
 
-# Voltar (ou Esc/P) do card reaberto: devolve o card da 1a partida e Opcoes, com foco em Ver tutorial
+# Voltar (ou Esc/P) do card reaberto: devolve a aula da partida e Opcoes, com foco em Ver tutorial
 func _fechar_tutorial_revisao() -> void:
 	UiSfx.back()
 	tutorial_revisao.fechar(true)
-	_card_partida_escondido = false
-	_atualizar_card_partida()
+	_atualizar_aula_visivel()
 	options_screen.abrir(OptionsScreen.Item.VER_TUTORIAL)
 
 # Republica o ultimo estado com os volumes e o estagio atuais (ponte do smoke); estado ainda nao publicado nao e inventado
@@ -2050,7 +2158,6 @@ func _cancelar_pop_pontos() -> void:
 # Adiciona um ponto à pontuação e atualiza a interface
 func add_point():
 	# points inicia em -1: o pouso inicial na plataforma de partida leva a 0 e nao conta; o 1o ponto real leva 0 -> 1
-	var primeiro_ponto: bool = points == 0
 	var points_antes: int = points
 	var coleta_no_pouso: bool = _coleta_no_pouso
 	_coleta_no_pouso = false
@@ -2060,9 +2167,7 @@ func add_point():
 	else:
 		# Pontos efetivos de 1 ponto bruto pela regra do modo (Classico: 1)
 		points += regra.pontuar(1)
-	# f754 T20: os pontos da aula (palco) nao fecham o card nem entram na curva de dificuldade; `restaurar_mundo` devolve os do mundo
-	if primeiro_ponto and not _mundo_suspenso and ultimo_estado.get("state", "") != GameState.STATE_LOST:
-		_concluir_tutorial()
+	# f754 T20: os pontos da aula (palco) nao entram na curva de dificuldade; `restaurar_mundo` devolve os do mundo
 	if not _mundo_suspenso:
 		dificuldade.set_pontos(points)
 	var texto_pontos := str(points)
@@ -2111,7 +2216,6 @@ func _on_Play_button_down():
 	_preparar_tutorial_da_partida()
 	if aula_ativa:
 		_emitir_tutorial(&"aula_comeca")
-	_abrir_tutorial()
 	_publicar_estado(GameState.STATE_PLAYING, true)
 
 
@@ -2182,7 +2286,7 @@ func _publicar_estado(state: String, alive: bool) -> void:
 		alive,
 		roundi(Global.get_volume_music() * 100.0),
 		roundi(Global.get_volume_sfx() * 100.0),
-		tutorial_card != null and tutorial_card.esta_aberto(),
+		aula_aberta(),
 		_estagio_publicado,
 		_aviso_publicado,
 		float(_posicao_publicada.x),

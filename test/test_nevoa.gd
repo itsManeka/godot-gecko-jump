@@ -196,7 +196,7 @@ func test_c954_ordem_acima_do_fundo_e_abaixo_de_moldura_hud_e_pausa() -> void:
 		"power_up_hud": _stage.power_up_hud,
 		"pause_botao": _stage.pause_botao,
 		"hud": _stage.get_node("CanvasLayer"),
-		"tutorial_card": _stage.tutorial_card,
+		"camada_aula": _stage.camada_aula,
 		"pause_overlay": _stage.pause_overlay,
 	}
 	for nome in acima:

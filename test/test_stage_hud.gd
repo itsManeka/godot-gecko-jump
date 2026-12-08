@@ -152,9 +152,11 @@ func test_c1132_logo_oculto_com_as_opcoes_do_menu_abertas() -> void:
 # C1132: no tutorial (aberto ao iniciar a 1a partida) o Logo segue oculto.
 func test_c1132_logo_oculto_no_tutorial() -> void:
 	Global.tutorial_visto_espelho = false
+	Global.toque_detectado = true
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	_stage._on_Play_button_down()
-	assert_true(_stage.tutorial_card.esta_aberto(), "fixture: o tutorial abriu")
+	Global.toque_detectado = false
+	assert_true(_stage.aula_aberta(), "fixture: o tutorial abriu")
 	assert_false(_logo().visible, "Logo oculto com o tutorial aberto")
 
 # C1132: depois do game over a Stage recarregada nasce no menu com o Logo visivel.

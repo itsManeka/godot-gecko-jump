@@ -7,8 +7,8 @@ extends CanvasLayer
 # escala), os segundos "Ns" (estilo `texto`, a direita) e a barra `trilho` + `cheio` 80x8 (esvazia pela direita).
 # Carga guardada (Segunda chance) = segunda pastilha: logo abaixo da ativa quando ha temporizado; sozinha ocupa o slot
 # da ativa (x252,y64). Sprite da fonte unica PowerUpDesenho. Relogio `m:ss` do modo Tempo = canto esquerdo, abaixo da
-# pausa, fora das pastilhas e da coluna do meio. Cada elemento some quando o seu estado some; com o card do tutorial aberto
-# tudo fica oculto. Cores vem das pecas do kit, nunca cor de plataforma.
+# pausa, fora das pastilhas e da coluna do meio. Cada elemento some quando o seu estado some; com a aula do tutorial aberta
+# (`aula_aberta`) tudo fica oculto. Cores vem das pecas do kit, nunca cor de plataforma.
 
 # Pastilha do power-up ativo (x absoluto; y relativo ao topo da safe area)
 const PASTILHA_X: float = 252.0
@@ -46,9 +46,10 @@ const PECA_CHEIO: StringName = &"cheio"
 const TIPO_CARGA: StringName = &"segunda_chance"
 const ESTILO_SEGUNDOS: String = "texto"
 
-# Estado de power-up da Stage e o card do tutorial da 1a partida (injetados por quem cria o HUD)
+# Estado de power-up da Stage e o predicado "a aula do tutorial esta aberta" (injetados por quem cria o HUD; sem predicado
+# o HUD nunca se oculta)
 var estado: PowerUpState = null
-var tutorial_card: TutorialCard = null
+var aula_aberta: Callable = Callable()
 # Fonte do relogio injetada pela Stage: Callable que devolve {"ativo": bool, "restante": float} (ativo = o modo tem
 # relogio e a partida nao acabou); sem fonte, o relogio nunca aparece
 var fonte_relogio: Callable = Callable()
@@ -372,7 +373,7 @@ func avancar_carga(delta: float) -> void:
 
 # Sincroniza visibilidade e desenho com o estado atual (a cada frame; a pausa congela o estado sozinha)
 func atualizar() -> void:
-	var oculta: bool = tutorial_card != null and tutorial_card.esta_aberto()
+	var oculta: bool = aula_aberta.is_valid() and bool(aula_aberta.call())
 	var ativo: PowerUp = null
 	if estado != null:
 		ativo = estado.ativo()
@@ -396,8 +397,8 @@ func atualizar() -> void:
 	_atualizar_relogio(oculta)
 
 
-# Relogio: so no Contra o tempo, com a partida iniciada e antes de `lost`; o card do tutorial so o oculta (o texto
-# fica e volta ao fechar o card)
+# Relogio: so no Contra o tempo, com a partida iniciada e antes de `lost`; a aula do tutorial so o oculta (o texto
+# fica e volta ao fechar a aula)
 func _atualizar_relogio(oculta: bool) -> void:
 	var relogio: Dictionary = fonte_relogio.call() if fonte_relogio.is_valid() else {}
 	var ativo: bool = bool(relogio.get("ativo", false)) and Global.is_iniciado()

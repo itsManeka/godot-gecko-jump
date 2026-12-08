@@ -8,12 +8,14 @@ const VISIVEL := Vector2(360.0, 640.0)
 const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
 
 var _opcoes_anteriores: OptionsStore = null
+var _cor_original: Enums.COLOR
 
 
 func before_each() -> void:
 	_limpar()
 	_opcoes_anteriores = Global.opcoes
 	Global.usar_options_store(OptionsStore.new(TEST_PATH))
+	_cor_original = Global.cor_gecko
 	Global.tutorial_visto_espelho = false
 	Global.toque_detectado = true
 	Global.platforms = []
@@ -28,6 +30,7 @@ func after_each() -> void:
 	Global.toque_detectado = false
 	Global.platforms = []
 	Global.iniciado = false
+	Global.cor_gecko = _cor_original
 	_limpar()
 
 
@@ -161,18 +164,18 @@ func test_c222_reabertura_consome_todo_toque_fora_do_botao() -> void:
 	assert_false(stage.touch_controls.gesto_ativo(), "toque nao vira pulo nem andar")
 
 
-func test_c222_card_da_1a_partida_escondido_ao_reabrir_volta_ao_estado_ao_voltar() -> void:
+func test_c222_aula_da_1a_partida_escondida_ao_reabrir_volta_ao_estado_ao_voltar() -> void:
 	var stage := await _stage_pausado(false)
-	assert_true(stage.tutorial_card.esta_aberto(), "card da 1a partida aberto ao pausar")
+	assert_true(stage.aula_aberta(), "aula da 1a partida aberta ao pausar")
 	stage.pause_overlay.opcoes.emit()
 	stage.options_screen.ver_tutorial.emit()
-	assert_false(stage.tutorial_card.visible, "card da 1a partida escondido durante a reabertura")
-	assert_true(stage.tutorial_card.esta_aberto(), "card da 1a partida segue aberto (so oculto)")
+	assert_false(stage.tutorial_aula.visible, "aula da 1a partida escondida durante a reabertura")
+	assert_true(stage.aula_aberta(), "aula da 1a partida segue aberta (so oculta)")
 	stage.tutorial_revisao.voltar.emit()
-	assert_false(stage.tutorial_card.visible, "Voltar devolve a Opcoes da pausa: o card segue oculto (C213)")
-	assert_true(stage.tutorial_card.esta_aberto(), "segue aberto")
+	assert_false(stage.tutorial_aula.visible, "Voltar devolve a Opcoes da pausa: a aula segue oculta (C213)")
+	assert_true(stage.aula_aberta(), "segue aberta")
 	stage._retomar()
-	assert_true(stage.tutorial_card.visible, "card da 1a partida volta ao estado ao retomar")
+	assert_true(stage.tutorial_aula.visible, "aula da 1a partida volta ao estado ao retomar")
 	assert_false(stage.tutorial_flag.visto(), "a flag segue ausente")
 
 

@@ -220,7 +220,9 @@ func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 		"ver_tutorial": opcoes.rect_ver_tutorial(),
 		"privacidade": opcoes.rect_privacidade(),
 		"privacidade_voltar": stage.privacidade_screen.rect_voltar(),
-		"pular": stage.tutorial_card.rect_pular(),
+		# f754 T3: o Pular da aula (JSON, 308,32) entra aqui quando a T7 reescrever `tutorial.smoke.json` para clica-lo; ate la o
+		# (272,112) do card reaberto e o que `tutorial.smoke` e `tutorial-reabertura` ainda tocam
+		"tutorial_voltar": stage.tutorial_revisao.rect_pular(),
 		"pausa_continuar": pausa.rect_continuar(),
 		"pausa_reiniciar": pausa.rect_reiniciar(),
 		"pausa_opcoes": pausa.rect_opcoes(),

@@ -173,8 +173,9 @@ func test_c1134_toque_com_a_pausa_aberta_nao_inicia_partida() -> void:
 func test_c1134_toque_com_o_tutorial_aberto_nao_inicia_partida() -> void:
 	Global.tutorial_visto_espelho = false
 	var stage := await _novo_stage()
+	stage.touchscreen_disponivel = func() -> bool: return true
 	stage._on_Play_button_down()
-	assert_true(stage.tutorial_card.esta_aberto(), "fixture: o card do tutorial abriu na 1a partida")
+	assert_true(stage.aula_aberta(), "fixture: a aula do tutorial abriu na 1a partida")
 	await _toque(true, FORA_DOS_BOTOES)
 	await _toque(false, FORA_DOS_BOTOES)
 	assert_eq(_inicios, 1, "nenhum novo inicio com o tutorial aberto")
