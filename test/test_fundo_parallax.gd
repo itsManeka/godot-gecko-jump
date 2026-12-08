@@ -220,7 +220,7 @@ func test_camadas_abaixo_do_jogo_e_do_hud_na_stage() -> void:
 	assert_lt(fundo.layer, 0, "C903: layer do fundo abaixo de 0 (jogo)")
 	assert_lt(fundo.layer, _stage.level_up_frame.layer, "C903: abaixo do LevelUpFrame")
 	assert_lt(fundo.layer, (_stage.get_node("CanvasLayer") as CanvasLayer).layer, "C903: abaixo do HUD")
-	assert_eq(_stage.get_child(_stage.get_child_count() - 1), _stage.tutorial_revisao, "C903: a revisao segue o ultimo filho")
+	assert_eq(_stage.get_child(_stage.get_child_count() - 1), _stage.apelido_dialogo, "C903: o dialogo de apelido segue o ultimo filho")
 
 
 # --- C904 ---

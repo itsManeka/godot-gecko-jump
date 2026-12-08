@@ -103,16 +103,17 @@ func test_voltar_restaura_o_menu_com_foco_no_botao_e_o_inicio_volta() -> void:
 	assert_true(stage.started, "jump volta a iniciar a partida")
 
 
-func test_toque_real_em_ver_tutorial_abre_o_tutorial_reaberto_sem_iniciar() -> void:
+func test_toque_real_em_ver_tutorial_fecha_opcoes_e_inicia_a_partida_em_aula() -> void:
+	Global.set_modo_jogo(GameModes.ID_CLASSICO, false)
 	var stage := await _novo_stage()
 	_abrir_pelo_botao(stage)
 	assert_eq(stage.options_screen.rect_ver_tutorial(), Rect2(36, 359, 288, 52), "Ver tutorial y[359,411] em 360x640 (placa B de 526 em y 57)")
 	var centro: Vector2 = stage.options_screen.rect_ver_tutorial().get_center()
 	await _toque_real(true, centro)
 	await _toque_real(false, centro)
-	assert_true(stage.tutorial_revisao.esta_aberto(), "Ver tutorial abre o card reaberto")
-	assert_false(stage.options_screen.esta_aberta(), "Opcoes some enquanto o tutorial esta aberto")
-	assert_false(stage.started, "o toque em Ver tutorial nao inicia a partida")
+	assert_false(stage.options_screen.esta_aberta(), "Opcoes fecha ao pedir o tutorial")
+	assert_true(stage.started, "o toque em Ver tutorial inicia a partida")
+	assert_true(stage.aula_aberta(), "Ver tutorial abre a aula sobre a partida")
 
 
 func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_nao_rearma_o_tutorial() -> void:

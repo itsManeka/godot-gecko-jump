@@ -54,10 +54,7 @@ const ALVOS_OPCOES_POR_ROTEIRO: Dictionary = {
 	"opcoes": ["opcoes_menu", "sfx", "voltar", "pausa_opcoes", "voltar", "pausa_continuar"],
 	"opcoes-persistencia": ["opcoes_menu", "sfx", "voltar"],
 	"privacidade": ["opcoes_menu", "privacidade", "privacidade_voltar", "voltar"],
-	"tutorial-reabertura": [
-		"opcoes_menu", "ver_tutorial", "tutorial_voltar", "voltar", "pausa_opcoes", "ver_tutorial", "tutorial_voltar", "voltar",
-		"pausa_continuar",
-	],
+	"tutorial-reabertura": ["opcoes_menu", "ver_tutorial", "pular_aula", "pausa_opcoes", "ver_tutorial", "pular_aula"],
 }
 
 var _rects_por_viewport: Dictionary = {}
@@ -97,6 +94,22 @@ func _nova_stage(vp: Vector2i) -> Node:
 	scroll.free()
 	stage.apply_layout(logico, Rect2(Vector2.ZERO, logico))
 	return stage
+
+
+# Retangulo do Pular da aula (f754 T6): a aula so monta o passo (e o retangulo) com a partida em curso, entao este Stage (com o
+# mundo) inicia a aula por pedido explicito e o devolve; o Stage de `_nova_stage` nao inicia partida
+func _rect_pular_da_aula(vp: Vector2i) -> Rect2:
+	var logico: Vector2 = _geometria(vp)["logico"]
+	var stage: Node = add_child_autofree(load(STAGE).instantiate())
+	stage.apply_layout(logico, Rect2(Vector2.ZERO, logico))
+	stage._aula_reaberta = true
+	stage._on_Play_button_down()
+	var rect: Rect2 = stage.tutorial_aula.rect_pular()
+	remove_child(stage)
+	stage.free()
+	Global.iniciado = false
+	Global.platforms = []
+	return rect
 
 
 func _rects(vp: Vector2i) -> Dictionary:
@@ -206,6 +219,7 @@ func _cliques_do_seletor() -> Array[Vector2i]:
 func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 	var modo_antes: int = Global.get_touch_mode()
 	Global.set_touch_mode(TouchMode.Modo.B, false)
+	var pular_aula: Rect2 = _rect_pular_da_aula(vp)
 	var stage: Node = _nova_stage(vp)
 	var opcoes: OptionsScreen = stage.options_screen
 	var pausa: PauseOverlay = stage.pause_overlay
@@ -220,9 +234,8 @@ func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 		"ver_tutorial": opcoes.rect_ver_tutorial(),
 		"privacidade": opcoes.rect_privacidade(),
 		"privacidade_voltar": stage.privacidade_screen.rect_voltar(),
-		# f754 T3: o Pular da aula (JSON, 308,32) entra aqui quando a T7 reescrever `tutorial.smoke.json` para clica-lo; ate la o
-		# (272,112) do card reaberto e o que `tutorial.smoke` e `tutorial-reabertura` ainda tocam
-		"tutorial_voltar": stage.tutorial_revisao.rect_pular(),
+		# f754 T6: o Pular da aula (JSON, 308,32), lido da aula aberta (`_rect_pular_da_aula`); `tutorial-reabertura` o toca
+		"pular_aula": pular_aula,
 		"pausa_continuar": pausa.rect_continuar(),
 		"pausa_reiniciar": pausa.rect_reiniciar(),
 		"pausa_opcoes": pausa.rect_opcoes(),
@@ -376,6 +389,7 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 	var modo_antes: int = Global.get_touch_mode()
 	Global.set_touch_mode(TouchMode.Modo.B, false)
 	var vp: Vector2i = Vector2i(360, 640)
+	var pular_aula: Rect2 = _rect_pular_da_aula(vp)
 	var stage: Node = _nova_stage(vp)
 	var opcoes: OptionsScreen = stage.options_screen
 	# Pausa como a Stage a abre (`_pausar`): botoes conforme a regra do modo (Classico: Reiniciar e Sair, bloco de 4)
@@ -387,7 +401,7 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 		"sfx": opcoes.rect_sfx(),
 		"voltar": opcoes.rect_voltar(),
 		"ver_tutorial": opcoes.rect_ver_tutorial(),
-		"tutorial_voltar": stage.tutorial_revisao.rect_pular(),
+		"pular_aula": pular_aula,
 		"pausa_opcoes": stage.pause_overlay.rect_opcoes(),
 		"pausa_continuar": stage.pause_overlay.rect_continuar(),
 			"privacidade": opcoes.rect_privacidade(),
@@ -464,6 +478,23 @@ func test_cada_retangulo_de_overlay_recebe_clique_de_roteiro_no_viewport_de_menu
 			if acertos == 0:
 				sem_clique.append("%s@%dx%d" % [nome, vp.x, vp.y])
 	assert_eq(sem_clique, [], "overlay sem nenhum click de roteiro no centro do retangulo real")
+
+
+# C1862: `tutorial-reabertura` clica o retangulo real do Pular da aula nova (centro), nunca o (272,112) do card antigo
+func test_c1862_tutorial_reabertura_clica_no_retangulo_real_do_pular_da_aula_nova() -> void:
+	var vp: Vector2i = Vector2i(360, 640)
+	var pular: Rect2 = _rect_pular_da_aula(vp)
+	assert_gt(pular.size.x * pular.size.y, 0.0, "C1862: a aula aberta tem retangulo de Pular")
+	assert_false(pular.has_point(Vector2(272.0, 112.0)), "C1862: o (272,112) do card reaberto nao e o Pular da aula nova")
+	var no_centro: int = 0
+	for passo in _spec("tutorial-reabertura").get("steps", []):
+		if not (passo as Dictionary).has("click"):
+			continue
+		var p: Vector2 = _para_logico(vp, _pontos(passo as Dictionary)[0])
+		assert_ne(p, Vector2(272.0, 112.0), "C1862: nenhum clique no (272,112) do card antigo")
+		if absf(p.x - pular.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - pular.get_center().y) <= TOLERANCIA_CENTRO:
+			no_centro += 1
+	assert_eq(no_centro, 2, "C1862: o roteiro clica o centro do Pular da aula nas duas origens (menu e pausa)")
 
 
 func _cliques_de_pausa(nome: String) -> Array[Vector2]:

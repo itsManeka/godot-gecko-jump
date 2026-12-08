@@ -64,15 +64,18 @@ func test_voltar_devolve_o_overlay_com_foco_em_opcoes_e_continuar_retoma() -> vo
 	assert_false(get_tree().paused, "Continuar retoma")
 
 
-func test_ver_tutorial_na_pausa_nao_retoma_e_voltar_devolve_opcoes() -> void:
+func test_ver_tutorial_na_pausa_fecha_opcoes_e_reinicia_a_partida_em_aula() -> void:
 	var stage := await _novo_stage_pausado()
+	var reinicios: Array[int] = [0]
+	stage.recarregar_cena = func() -> void: reinicios[0] += 1
 	stage.pause_overlay.opcoes.emit()
 	stage.options_screen.ver_tutorial.emit()
-	assert_true(get_tree().paused, "arvore segue pausada com o tutorial reaberto")
-	stage.tutorial_revisao.voltar.emit()
-	assert_true(stage.options_screen.esta_aberta(), "Voltar do tutorial devolve Opcoes")
-	assert_eq(stage.options_screen.foco_atual(), OptionsScreen.Item.VER_TUTORIAL, "foco em Ver tutorial")
-	assert_true(get_tree().paused, "segue pausada")
+	assert_false(stage.options_screen.esta_aberta(), "Opcoes fecha ao pedir o tutorial")
+	assert_false(get_tree().paused, "a partida descartada devolve a arvore")
+	assert_eq(reinicios[0], 1, "a Stage e recarregada para reiniciar em aula")
+	assert_true(Global.aula_ao_nascer, "a Stage nova nasce em aula")
+	Global.aula_ao_nascer = false
+	Global.iniciar_ao_nascer = false
 
 
 func test_pause_com_a_tela_aberta_nao_retoma() -> void:

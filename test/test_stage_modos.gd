@@ -307,7 +307,7 @@ func test_c607_ordem_dos_filhos_nao_rouba_o_play_e_layout_repassado_aos_dois() -
 	assert_gt(modo_i, opcoes_i, "ModoBotao depois do botao Opcoes")
 	assert_gt(modos_i, modo_i, "ModosScreen depois do ModoBotao")
 	assert_lt(modos_i, stage.options_screen.get_index(), "ModosScreen antes da tela de Opcoes")
-	assert_lt(modos_i, stage.tutorial_revisao.get_index(), "ModosScreen antes da revisao do tutorial")
+	assert_lt(modos_i, stage.apelido_dialogo.get_index(), "ModosScreen antes do dialogo de apelido (ultimo filho)")
 	assert_false(stage.modo_botao.rect_botao().intersects(PLAY_RECT), "botao Modo nao cobre o Play")
 	stage.apply_layout(ALTO, SAFE_ALTO)
 	assert_eq(stage.modo_botao.rect_botao(), Rect2(32.0, 300.0, 296.0, 52.0), "botao Modo com 360x800 (Play centrado)")

@@ -252,9 +252,8 @@ func test_c1780_seam_tutorial_visto_nao_abre_aula_nem_dicas_e_nao_grava() -> voi
 	assert_true(Global.tutorial_visto_espelho, "controle: o seam ligou o espelho")
 	var stage := await _novo_stage()
 	stage.dicas_gravam_flag = true
-	stage._abrir_tutorial_revisao()
-	stage._on_Play_button_down()
-	assert_true(stage.started, "controle: a partida iniciou")
+	stage._ver_tutorial()
+	assert_true(stage.started, "controle: a partida iniciou (Ver tutorial inicia do menu)")
 	assert_false(stage.aula_ativa, "seam: a aula nao abre (nem com Ver tutorial)")
 	assert_null(stage._runner_aula, "seam: sem runner da aula")
 	_emitir(stage, [&"racha_a_vista", &"power_up_a_vista", &"perto_da_borda"])
@@ -379,8 +378,8 @@ func test_seam_forcado_visto_nenhum_evento_desliga_a_flag_no_processo() -> void:
 func test_c1783_ver_tutorial_reabre_a_aula_mesmo_com_visto() -> void:
 	_semear("visto", true)
 	var stage := await _novo_stage()
-	stage._abrir_tutorial_revisao()
-	stage._on_Play_button_down()
+	stage._ver_tutorial()
+	assert_true(stage.started, "Ver tutorial inicia a partida do menu")
 	assert_true(stage.aula_ativa, "Ver tutorial reabre a aula com visto=true")
 	assert_true(stage.tutorial_runner_ativo(), "a aula tem passo ativo")
 	assert_true(stage.regra is ZenRule, "a aula reaberta usa a regra do Zen")

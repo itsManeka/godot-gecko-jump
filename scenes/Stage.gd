@@ -97,8 +97,6 @@ var modos_screen: ModosScreen = null
 var _aguardar_soltar_jump: bool = false
 # Valor de power_ups_habilitados antes da regra do modo (a troca de modo no menu reavalia a partir dele)
 var _power_ups_base: bool = true
-# Card do tutorial reaberto por Opcoes > Ver tutorial (modal, ultimo filho: recebe a entrada primeiro). A T6 o troca pela aula.
-var tutorial_revisao: TutorialCard = null
 # Safe area (coordenadas logicas) da ultima apply_layout; usada pelo HUD (T4)
 var safe_area: Rect2 = Rect2()
 # Tamanho visivel da ultima apply_layout (f526 T5): area de candidatura do reaparecimento da Segunda chance
@@ -231,8 +229,12 @@ const DICA_ALVO_POWER_UP_SOBE: float = 24.0
 const DICA_ALVO_BORDA_MARGEM: float = 24.0
 # Regra do modo guardada enquanto a aula usa a do Zen (null = a regra vigente e a do modo)
 var _regra_do_modo: GameModeRule = null
-# "Ver tutorial" das Opcoes pede a aula na proxima partida, mesmo com `tutorial/visto` gravado
+# "Ver tutorial" das Opcoes pede a aula nesta partida, mesmo com `tutorial/visto` gravado, em qualquer modo e sem touchscreen
+# (f754 T6, D6). Na Stage recarregada vem de `Global.aula_ao_nascer`, consumida no `_ready`.
 var _aula_reaberta: bool = false
+# f754 T6 (C1860): a aula reaberta em Zen/Tempo/Diario roda como Classico so nessa partida (a Stage nasceu com a regra do
+# Classico; o modo salvo em `Global` nao muda). Partida emprestada nao grava recorde, resultado do dia nem ranking do modo salvo.
+var _partida_emprestada: bool = false
 
 # f754 T20 (D5): palco da aula, isolado do gerador. `montar_palco` suspende o mundo real (ScrollLevel + Global.platforms),
 # instancia as plataformas dos descritores de `TutorialPalco` num no proprio (`PalcoAula`, filho da Stage) e posiciona o
@@ -299,7 +301,8 @@ func _enter_tree() -> void:
 	if semente_partida != null:
 		scroll_level.semente = SeedPartida.validar(semente_partida)
 		return
-	if not GameModes.de_id(Global.get_modo_jogo()).regra.usa_seed_do_dia():
+	# f754 T6: partida emprestada do Classico (Ver tutorial em Zen/Tempo/Diario) nao usa a seed do dia
+	if (Global.aula_ao_nascer and not _modo_com_aula()) or not GameModes.de_id(Global.get_modo_jogo()).regra.usa_seed_do_dia():
 		scroll_level.semente = null
 		return
 	var dia: int = _dia_utc_atual()
@@ -334,6 +337,10 @@ func _ready():
 	# filhos), entao a Stage precisa de prioridade 1 de physics para ler o y do gecko ja movido neste frame
 	process_physics_priority = 1
 
+	# f754 T6: "Ver tutorial" pela pausa (ou do menu em modo sem aula) recarregou a Stage pedindo a aula; flag consumida uma vez
+	_aula_reaberta = Global.aula_ao_nascer
+	Global.aula_ao_nascer = false
+
 	# f562 T5: plataformas que nascem depois (sinal) e as ja presentes agora (uma vez)
 	Global.plataforma_adicionada.connect(_conectar_plataforma)
 	for plataforma in Global.platforms:
@@ -349,7 +356,11 @@ func _ready():
 	_aplicar_estilo_pontos()
 	_aplicar_visibilidade_pontos()
 	if regra == null:
-		regra = GameModes.de_id(Global.get_modo_jogo()).regra
+		if _aula_reaberta and not _modo_com_aula():
+			_partida_emprestada = true
+			regra = GameModes.de_id(GameModes.ID_CLASSICO).regra
+		else:
+			regra = GameModes.de_id(Global.get_modo_jogo()).regra
 	# f528 T6: store do dia quando o modo pede (Diario) e o rotulo original do Play para a UI do dia restaurar
 	_store_do_dia()
 	_texto_play_original = texto_play()
@@ -511,7 +522,7 @@ func _ready():
 	# Tela de Opcoes (ALWAYS, camada acima do overlay): Voltar devolve ao overlay (pausa) ou ao menu
 	options_screen = OptionsScreen.new()
 	options_screen.voltar.connect(_voltar_opcoes)
-	options_screen.ver_tutorial.connect(_abrir_tutorial_revisao)
+	options_screen.ver_tutorial.connect(_ver_tutorial)
 	options_screen.privacidade.connect(_abrir_privacidade)
 	add_child(options_screen)
 	# Subtela Privacidade (camada 12) e dialogo de apagar (camada 13), ALWAYS: Privacidade fecha as Opcoes e abre a
@@ -536,10 +547,6 @@ func _ready():
 	add_child(apelido_dialogo)
 	RankingService.dados_apagados.connect(_on_dados_apagados)
 	RankingService.apelido_alterado.connect(_on_apelido_alterado)
-	# Reabertura do tutorial (ALWAYS, camada acima de Opcoes): ultimo filho, consome todo toque antes do resto
-	tutorial_revisao = TutorialCard.new()
-	tutorial_revisao.voltar.connect(_fechar_tutorial_revisao)
-	add_child(tutorial_revisao)
 	pause_state = PauseState.new(get_tree(), _partida_ativa)
 
 	# Layout a partir da area visivel real; refaz quando o viewport muda de tamanho
@@ -615,8 +622,6 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 		apagar_dialogo.aplicar_layout(visible_size, safe)
 	if apelido_dialogo != null:
 		apelido_dialogo.aplicar_layout(visible_size, safe)
-	if tutorial_revisao != null:
-		tutorial_revisao.aplicar_layout(visible_size, safe)
 
 # Zonas mortas do toque de jogo: o botao de pausa e, com a aula aberta, o retangulo do Pular do passo (do JSON, ja
 # deslocado pela safe area). Refeita ao abrir/fechar a aula, a cada passo e no layout.
@@ -870,7 +875,10 @@ func _aula_com_toque() -> bool:
 	return Global.toque_detectado or _tem_touchscreen()
 
 func _deve_abrir_aula() -> bool:
-	if tutorial_flag.visto() and not _aula_reaberta:
+	# f754 T6: "Ver tutorial" e pedido explicito e fura as tres guardas (visto gravado, modo sem aula, sem touchscreen)
+	if _aula_reaberta:
+		return true
+	if tutorial_flag.visto():
 		return false
 	return _modo_com_aula() and _aula_com_toque()
 
@@ -1008,12 +1016,11 @@ func _acompanhar_alvo_da_dica() -> void:
 		return
 	tutorial_dica.atualizar_alvo(_ponto_alvo_da_dica(_dica_apresentada))
 
-# A dica so aparece com a partida em curso, sem pausa e sem a reabertura por cima; pausa e reabertura a congelam em repouso
+# A dica so aparece com a partida em curso e sem pausa; a pausa a congela em repouso
 func _atualizar_dica_visivel() -> void:
 	if tutorial_dica == null:
 		return
-	var pausado: bool = pause_state != null and pause_state.esta_pausado()
-	var coberta: bool = pausado or (tutorial_revisao != null and tutorial_revisao.esta_aberto())
+	var coberta: bool = pause_state != null and pause_state.esta_pausado()
 	tutorial_dica.visible = _dica_apresentada != "" and _partida_ativa() and not coberta
 	tutorial_dica.congelar(coberta)
 
@@ -1133,13 +1140,12 @@ func _encerrar_aula(gravar: bool) -> void:
 	_atualizar_zonas_mortas()
 	_republicar_estado()
 
-# A apresentacao so aparece com a aula aberta, sem pausa e sem a reabertura por cima; pausa e reabertura a congelam em repouso
+# A apresentacao so aparece com a aula aberta e sem pausa; a pausa a congela em repouso
 func _atualizar_aula_visivel() -> void:
 	_atualizar_dica_visivel()
 	if tutorial_aula == null:
 		return
-	var pausado: bool = pause_state != null and pause_state.esta_pausado()
-	var coberta: bool = pausado or (tutorial_revisao != null and tutorial_revisao.esta_aberto())
+	var coberta: bool = pause_state != null and pause_state.esta_pausado()
 	tutorial_aula.visible = _aula_aberta and not coberta
 	tutorial_aula.congelar(coberta)
 
@@ -1387,11 +1393,10 @@ func _aguardar_soltar_seta() -> void:
 # inicia. A TouchControls (filha) recebe o toque antes do Play e ainda esta inerte, entao o toque que inicia pelo Play
 # nao vira tap de jogo. A partida nao inicia enquanto a tela de Opcoes esta aberta (tecla `jump` e toque ficam suspensos)
 func _inicio_suspenso() -> bool:
-	var revisao := tutorial_revisao != null and tutorial_revisao.esta_aberto()
 	var modos := modos_screen != null and modos_screen.esta_aberta()
 	var privacidade := privacidade_screen != null and privacidade_screen.esta_aberta()
 	var ranking := ranking_tela != null and ranking_tela.esta_aberta()
-	return revisao or modos or privacidade or ranking or (options_screen != null and options_screen.esta_aberta())
+	return modos or privacidade or ranking or (options_screen != null and options_screen.esta_aberta())
 
 # Acao `pause` com a arvore rodando: pausa (ignorada fora de partida ativa). Com o overlay aberto, quem escuta
 # e o proprio overlay (ALWAYS), que consome o evento antes daqui.
@@ -1481,8 +1486,9 @@ func _reiniciar_da_pausa() -> void:
 # f665 T3: encerramento comum de Sair e Reiniciar: grava Last/Best com os pontos atuais so se a regra grava recorde
 # (Classico/Puro/Tempo/teste; Zen e Diario nao; nunca negativo, points inicia em -1) — sem som nem animacao de derrota e
 # sem tocar o resultado do dia —, devolve a arvore, fecha overlay/opcoes e a musica e recarrega a Stage.
-func _encerrar_pela_pausa() -> void:
-	if regra.grava_recorde():
+func _encerrar_pela_pausa(registrar: bool = true) -> void:
+	# `registrar` falso = partida descartada ("Ver tutorial" pela pausa); partida emprestada do Classico nunca grava
+	if registrar and not _partida_emprestada and regra.grava_recorde():
 		# f670 T6 (H1): a saida pela pausa tambem manda ao ranking, antes de gravar o recorde (so quando a regra grava)
 		_registrar_no_ranking(maxi(0, points))
 		Global.set_score(maxi(0, points))
@@ -1631,7 +1637,7 @@ func _abrir_ranking_do_menu() -> void:
 func abrir_ranking(modo_id: String = "", escopo: String = RankingTela.ESCOPO_PADRAO) -> void:
 	if started or ranking_tela.esta_aberta() or options_screen.esta_aberta() or modos_screen.esta_aberta():
 		return
-	if privacidade_screen.esta_aberta() or tutorial_revisao.esta_aberto():
+	if privacidade_screen.esta_aberta():
 		return
 	if apagar_dialogo.esta_aberta():
 		return
@@ -1674,25 +1680,25 @@ func _on_dados_apagados() -> void:
 	if recorde_periodo != null:
 		recorde_periodo.limpar()
 
-# Ver tutorial: Opcoes some, a aula da partida (se aberta) fica oculta e o card reaberto assume a entrada. A origem
-# (pausa x menu) e a flag `tutorial/visto` nao mudam.
-func _abrir_tutorial_revisao() -> void:
-	# f753 T6: a aula reabre na proxima partida (so no menu: com a partida em curso nao ha o que reabrir)
-	if not started:
+# Ver tutorial (f754 T6, D6): fecha Opcoes e abre a aula agora, sobre o runner, por pedido explicito (vale sem touchscreen).
+# A flag `tutorial/visto` nao muda (concluir ou Pular so a regravam como estava). Origem pausa: a partida em curso e descartada
+# (sem recorde nem ranking) e a Stage recarregada nasce jogando, em aula. Origem menu: a partida inicia aqui mesmo; em
+# Zen/Tempo/Diario (sem aula) a Stage recarrega com a regra do Classico so nessa partida, sem trocar o modo salvo.
+func _ver_tutorial() -> void:
+	if started:
+		Global.aula_ao_nascer = true
+		Global.iniciar_ao_nascer = true
+		_encerrar_pela_pausa(false)
+		return
+	_opcoes_do_menu = false
+	options_screen.fechar(true)
+	if _modo_com_aula():
 		_aula_reaberta = true
-	options_screen.fechar()
-	var toque: bool = Global.toque_detectado or _tem_touchscreen()
-	tutorial_revisao.abrir(
-		TutorialCard.Variante.TOQUE if toque else TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA
-	)
-	_atualizar_aula_visivel()
-
-# Voltar (ou Esc/P) do card reaberto: devolve a aula da partida e Opcoes, com foco em Ver tutorial
-func _fechar_tutorial_revisao() -> void:
-	UiSfx.back()
-	tutorial_revisao.fechar(true)
-	_atualizar_aula_visivel()
-	options_screen.abrir(OptionsScreen.Item.VER_TUTORIAL)
+		_on_Play_button_down()
+		return
+	Global.aula_ao_nascer = true
+	Global.iniciar_ao_nascer = true
+	_recarregar_stage()
 
 # Republica o ultimo estado com os volumes e o estagio atuais (ponte do smoke); estado ainda nao publicado nao e inventado
 func _republicar_estado() -> void:
@@ -1889,12 +1895,19 @@ func _encerrar_partida(body) -> void:
 	_sincronizar_tutorial()
 	loseaudio.play()
 	# f670 T6: o ranking decide com os melhores de ANTES de Global.set_score (depois, os pontos nunca batem o geral)
-	_registrar_no_ranking(points)
+	# f754 T6: partida emprestada (aula reaberta em Zen/Tempo/Diario) nao entra no ranking nem no recorde do modo salvo
+	if _partida_emprestada:
+		_decisao_ranking = {}
+		_id_envio_ranking = 0
+		_melhor_geral_antes = Global.get_best_score()
+	else:
+		_registrar_no_ranking(points)
 	_iniciar_resumo_derrota()
 	# f748 T10: recorde novo decidido com o melhor lido por `_registrar_no_ranking` (ANTES de gravar; nunca relido depois).
 	# O disparo nao acontece aqui: a queda dura ~0,5 s e o `recorde` sumiria antes da placa; ele sai em `_abrir_derrota_overlay`.
-	_recorde_novo_pendente = regra.grava_recorde() and maxi(0, points) > 0 and maxi(0, points) > _melhor_geral_antes
-	if regra.grava_recorde():
+	var grava: bool = regra.grava_recorde() and not _partida_emprestada
+	_recorde_novo_pendente = grava and maxi(0, points) > 0 and maxi(0, points) > _melhor_geral_antes
+	if grava:
 		Global.set_score(points)
 	# f528 T6 (D7): o resultado do dia vive no DesafioDiarioStore, sempre no DIA DA STAGE — o do inicio:
 	# virada no meio da partida nao muda o dia de gravacao (C784) — e nunca no best_score_* do modo (C781).
@@ -2220,7 +2233,7 @@ func _musica_atual() -> Dictionary:
 # Relogio restante do Contra o tempo (f524 T5): max(0, limite - tempo) para cima, inteiro. Fora do modo `tempo` e 0
 # (o campo nunca muda nos outros modos). Le o limite a cada chamada (Global.limite_tempo_s: seam ou .tres).
 func _relogio_atual() -> int:
-	if Global.get_modo_jogo() != GameModes.ID_TEMPO:
+	if Global.get_modo_jogo() != GameModes.ID_TEMPO or _partida_emprestada:
 		return 0
 	return ceili(maxf(0.0, Global.limite_tempo_s() - tempo_partida))
 

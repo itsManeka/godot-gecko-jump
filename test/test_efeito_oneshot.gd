@@ -169,5 +169,5 @@ func test_efeito_nao_e_filho_direto_da_stage() -> void:
 	var efeito := EfeitoOneShot.disparar(efeitos, "brilho", Vector2(50, 50))
 	assert_not_null(efeito, "efeito vivo")
 	assert_ne(efeito.get_parent(), stage, "efeito nao e filho direto da Stage")
-	assert_eq(stage.get_child(stage.get_child_count() - 1), stage.tutorial_revisao, "a revisao segue o ultimo filho")
+	assert_eq(stage.get_child(stage.get_child_count() - 1), stage.apelido_dialogo, "o dialogo de apelido segue o ultimo filho")
 	Global.iniciado = false

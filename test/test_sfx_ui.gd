@@ -254,11 +254,17 @@ func test_c999_fechar_modos_toca_back_uma_vez() -> void:
 
 
 # C1000
-func test_c1000_fechar_tutorial_revisao_toca_back_uma_vez() -> void:
+func test_c1000_ver_tutorial_nao_toca_back() -> void:
 	_spawn_stage()
 	var back := _espiao_back()
-	_stage._fechar_tutorial_revisao()
-	assert_eq(back.plays, 1, "C1000: _fechar_tutorial_revisao aciona ui_back 1 vez")
+	var reinicios: Array[int] = [0]
+	_stage.recarregar_cena = func() -> void: reinicios[0] += 1
+	_stage.started = true
+	_stage._ver_tutorial()
+	assert_eq(reinicios[0], 1, "C1000: controle: Ver tutorial pela pausa recarrega a Stage")
+	assert_eq(back.plays, 0, "C1000: _ver_tutorial nao aciona ui_back (a tela do card reaberto saiu)")
+	Global.aula_ao_nascer = false
+	Global.iniciar_ao_nascer = false
 
 
 # C1001
