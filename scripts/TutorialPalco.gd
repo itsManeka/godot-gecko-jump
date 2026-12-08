@@ -6,10 +6,13 @@ extends RefCounted
 ## `{id, tipo: "gecko", cor, x, y}` em `x(sobre) + dx`, `y(sobre)`. Sem cena, sem `Global`: quem monta o palco
 ## na Stage e a T20. Familia -> cor pelo inverso de `PlatformVisuais.FAMILIAS` e variante -> cor pelos nomes de
 ## `Enums.COLOR` (so as que `GeckoVariantes` conhece); nenhuma tabela paralela e nada cai em fallback.
+## f754 T24: ator `sprite` (`export/<item>`) vira item `{id, tipo: "item", power_up, x, y, plataforma}` (x, y do JSON; `plataforma` = a
+## imediatamente abaixo) e a plataforma de `alvo` do passo `ensina: racha` sai com `racha: true`.
 ## Todo erro vem como `{"ok": false, "erro": "TutorialPalco: ..."}` nomeando o passo e o ator.
 
 const TIPO_PLATAFORMA := "plataforma"
 const TIPO_GECKO := "gecko"
+const TIPO_ITEM := "item"
 
 
 ## Monta o palco do passo. `{"ok": true, "atores": Array[Dictionary]}` na ordem do JSON; campo `palco` omitido
@@ -36,13 +39,21 @@ static func montar(passo: Dictionary) -> Dictionary:
 		if por_id.has(id):
 			return _erro("passo %s: id duplicado no palco: %s" % [id_passo, id])
 		var eh_gecko := bool(ator.get("personagem", false))
-		var descritor := _plataforma(id_passo, id, ator) if not eh_gecko else {"ok": true, "ator": {}}
+		var descritor: Dictionary = {"ok": true, "ator": {}}
+		if not eh_gecko:
+			descritor = _item(id_passo, id, ator) if ator.has("sprite") else _plataforma(id_passo, id, ator)
 		if not bool(descritor["ok"]):
 			return descritor
 		por_id[id] = ator
 		atores.append(descritor["ator"] if not eh_gecko else {"id": id, "tipo": TIPO_GECKO})
 		if eh_gecko:
 			geckos.append(atores[atores.size() - 1])
+	var vinculado := _vincular_itens(id_passo, atores)
+	if not bool(vinculado["ok"]):
+		return vinculado
+	var marcado := _marcar_racha(id_passo, passo, atores)
+	if not bool(marcado["ok"]):
+		return marcado
 	if geckos.size() != 1:
 		return _erro("passo %s: o palco precisa de exatamente 1 gecko (tem %d)" % [id_passo, geckos.size()])
 	var gecko := geckos[0]
@@ -101,8 +112,64 @@ static func _plataforma(id_passo: String, id: String, ator: Dictionary) -> Dicti
 			return _erro("passo %s: ator %s: campo %s ausente ou nao numerico" % [id_passo, id, campo])
 	return {"ok": true, "ator": {
 		"id": id, "tipo": TIPO_PLATAFORMA, "cor": cor,
-		"x": float(ator["x"]), "y": float(ator["y"]), "w": float(ator["w"]),
+		"x": float(ator["x"]), "y": float(ator["y"]), "w": float(ator["w"]), "racha": false,
 	}}
+
+
+## Tipo de power-up do item da esteira (inverso de `PowerUpDesenho.ITENS`, sem tabela paralela); desconhecido = `&""`.
+static func tipo_do_item(item: String) -> StringName:
+	for tipo: StringName in PowerUpDesenho.ITENS:
+		if PowerUpDesenho.ITENS[tipo] == item:
+			return tipo
+	return &""
+
+
+## Ator `sprite` (`export/<item>`): item de power-up em (x, y) do JSON. A plataforma de baixo entra em `_vincular_itens`.
+static func _item(id_passo: String, id: String, ator: Dictionary) -> Dictionary:
+	var sprite := str(ator.get("sprite", ""))
+	var tipo := tipo_do_item(sprite.get_file())
+	if tipo == &"":
+		return _erro("passo %s: ator %s: sprite desconhecido: %s" % [id_passo, id, sprite])
+	for campo: String in ["x", "y"]:
+		if not _numero(ator.get(campo)):
+			return _erro("passo %s: ator %s: campo %s ausente ou nao numerico" % [id_passo, id, campo])
+	return {"ok": true, "ator": {
+		"id": id, "tipo": TIPO_ITEM, "power_up": tipo, "x": float(ator["x"]), "y": float(ator["y"]), "plataforma": "",
+	}}
+
+
+## Prende cada item a plataforma imediatamente abaixo (x dentro da largura, topo mais proximo sob o item).
+static func _vincular_itens(id_passo: String, atores: Array[Dictionary]) -> Dictionary:
+	for item in atores:
+		if item["tipo"] != TIPO_ITEM:
+			continue
+		var melhor := ""
+		var menor := INF
+		for plataforma in atores:
+			if plataforma["tipo"] != TIPO_PLATAFORMA:
+				continue
+			var descida := float(plataforma["y"]) - float(item["y"])
+			var dentro := absf(float(plataforma["x"]) - float(item["x"])) <= float(plataforma["w"]) / 2.0
+			if dentro and descida >= 0.0 and descida < menor:
+				menor = descida
+				melhor = str(plataforma["id"])
+		if melhor.is_empty():
+			return _erro("passo %s: ator %s: item sem plataforma abaixo" % [id_passo, item["id"]])
+		item["plataforma"] = melhor
+	return {"ok": true}
+
+
+## Passo `ensina: racha`: a plataforma de `alvo` racha (sem campo novo no JSON da esteira); outro passo nunca marca.
+static func _marcar_racha(id_passo: String, passo: Dictionary, atores: Array[Dictionary]) -> Dictionary:
+	if str(passo.get("ensina", "")) != "racha":
+		return {"ok": true}
+	var alvo: Variant = passo.get("alvo", null)
+	if alvo != null:
+		for ator in atores:
+			if ator["id"] == str(alvo) and ator["tipo"] == TIPO_PLATAFORMA:
+				ator["racha"] = true
+				return {"ok": true}
+	return _erro("passo %s: alvo da racha nao e plataforma do palco: %s" % [id_passo, str(alvo)])
 
 
 static func _gecko(id_passo: String, ator: Dictionary, atores: Array[Dictionary]) -> Dictionary:

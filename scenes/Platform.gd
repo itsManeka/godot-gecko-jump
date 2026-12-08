@@ -125,6 +125,10 @@ func definir_modificadores(lista: Array, snapshot: DifficultySnapshot) -> void:
 	_modificadores = lista
 	_snapshot = snapshot
 
+# Soma 1 modificador a lista (lista nova: a do gerador e compartilhada); antes do add_child. O palco da aula marca a racha assim.
+func acrescentar_modificador(modificador: PlatformModifier) -> void:
+	_modificadores = _modificadores + [modificador]
+
 # Power-up sorteado pelo gerador (vazio = nenhum). Com tipo, a plataforma ganha um icone filho (Node2D sem colisao);
 # o gerador chama antes do add_child e o icone se posiciona no _ready (o Visual so existe ali).
 func definir_power_up(tipo: StringName) -> void:

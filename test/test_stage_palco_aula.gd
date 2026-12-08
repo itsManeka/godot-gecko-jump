@@ -19,6 +19,7 @@ var _p: Node
 var _eventos: Array[StringName] = []
 var _cor_original: Enums.COLOR
 var _keeper_original: ScoreKeeper
+var _mundo_antes: Array = []
 
 
 func before_each() -> void:
@@ -33,6 +34,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	Input.action_release("ui_right")
 	get_tree().paused = false
 	if is_instance_valid(_p):
 		_p.end = true
@@ -494,3 +496,258 @@ func test_montar_palco_com_descritores_invalidos_devolve_erro_e_nao_suspende() -
 	assert_false(_scroll.esta_suspenso(), "ScrollLevel intacto")
 	_stage.restaurar_mundo()
 	assert_eq(Global.platforms.size(), mundo.size(), "restaurar sem palco nao faz nada")
+
+
+# --- f754 T24: item de power-up, plataforma que racha e borda (palco sintetico; o JSON real so muda na T25) ---
+
+
+# Espiao do audio da coleta (a Stage chama `play()`)
+class EspiaoAudio:
+	extends Node
+	var tocou: int = 0
+
+	func play() -> void:
+		tocou += 1
+
+
+func _plat(id: String, familia: String, x: float, y: float, w: float) -> Dictionary:
+	return {"id": id, "plataforma": familia, "x": x, "y": y, "w": w}
+
+
+func _geck(sobre: String, dx: float = 0.0) -> Dictionary:
+	return {"id": "gecko", "personagem": true, "variante": "amarelo", "sobre": sobre, "dx": dx}
+
+
+# Stage com a partida iniciada, Player com fisica e a regra do Zen como na aula (a Stage nasce com a do modo)
+func _spawn_aula() -> void:
+	await _spawn(ClassicoRule.new())
+	_iniciar(true)
+	_stage.regra = ZenRule.new()
+
+
+# Monta o palco sintetico do passo pelo `TutorialPalco` real
+func _montar_passo(ensina: String, alvo: Variant, palco: Array) -> void:
+	var montado := TutorialPalco.montar({"id": "sintetico", "ensina": ensina, "alvo": alvo, "palco": palco})
+	assert_true(montado["ok"], "palco sintetico monta: %s" % str(montado.get("erro", "")))
+	var resultado: Dictionary = _stage.montar_palco(montado["atores"])
+	assert_true(resultado["ok"], "montar_palco: %s" % str(resultado.get("erro", "")))
+
+
+func _palco_do_item() -> Array:
+	return [
+		_plat("chao", "mel", 180.0, 520.0, 120.0),
+		_plat("certa", "mel", 150.0, 420.0, 104.0),
+		{"id": "pocao", "sprite": "export/pocao", "clipe": "idle", "x": 150, "y": 396},
+		_geck("chao"),
+	]
+
+
+# Palco da racha: o gecko nasce sobre a que racha (x 120) e `outra` (x 300) e onde a queda o reposiciona
+func _palco_da_racha() -> Array:
+	return [
+		_plat("racha", "mel", 120.0, 520.0, 120.0),
+		_plat("outra", "mel", 300.0, 520.0, 100.0),
+		_geck("racha"),
+	]
+
+
+# Gecko assentado na racha e a racha pisada de verdade (o pouso do Player a faz desmoronar); devolve [racha, outra]
+func _pisar_a_racha() -> Array:
+	await _spawn_aula()
+	_mundo_antes = Global.platforms.duplicate()
+	_montar_passo("racha", "racha", _palco_da_racha())
+	var racha := _no_palco(120.0, 520.0)
+	var outra := _no_palco(300.0, 520.0)
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "fixture: gecko assentado sobre a racha")
+	_p.set("_guarda_reaparecimento", false)
+	_p.can_change_color = true
+	for i in 30:
+		if racha.esta_desmoronando():
+			break
+		await _ticks(1)
+	assert_true(racha.esta_desmoronando(), "fixture: o pouso na racha iniciou o desmoronamento")
+	return [racha, outra]
+
+
+# C1885 [mutacao]
+func test_C1885_palco_com_item_poe_camaleao_na_plataforma_e_pousar_emite_pegou_power_up_e_consome() -> void:
+	await _spawn_aula()
+	_montar_passo("power_up", "pocao", _palco_do_item())
+	var certa := _no_palco(150.0, 420.0)
+	assert_eq(certa.tipo_power_up, &"camaleao", "C1885: a plataforma do palco nasce com o camaleao")
+	assert_not_null(certa.icone_power_up, "C1885: o icone e filho da plataforma")
+	if certa.icone_power_up != null:
+		assert_eq(certa.icone_power_up.position.y, certa.topo_visual() - Platform.ICONE_FOLGA - PowerUpIcone.LADO_PX / 2.0, "C1885: icone posicionado acima do topo_visual")
+		assert_lt(certa.icone_power_up.position.y, certa.topo_visual(), "C1885: icone acima do topo")
+	assert_eq(_no_palco(180.0, 520.0).tipo_power_up, &"", "C1885: o chao nao leva item")
+	await _ticks(10)
+	_p.set("_guarda_reaparecimento", false)
+	_p.global_position = Vector2(150.0, certa.topo_global() - 60.0)
+	_p.velocity = Vector2.ZERO
+	for i in 300:
+		if _eventos.has(&"pegou_power_up"):
+			break
+		await _ticks(1)
+	assert_eq(_eventos.count(&"pegou_power_up"), 1, "C1885: pousar na plataforma do item emite pegou_power_up 1x")
+	assert_eq(certa.tipo_power_up, &"", "C1885: o item foi consumido")
+	assert_null(certa.icone_power_up, "C1885: o icone saiu da plataforma")
+	await _ticks(20)
+	assert_eq(_eventos.count(&"pegou_power_up"), 1, "C1885: o item consumido nao emite de novo")
+
+
+# C1886 [mutacao]
+func test_C1886_coletar_com_palco_montado_so_da_feedback_sem_efeito() -> void:
+	await _spawn_aula()
+	_montar_passo("power_up", "pocao", _palco_do_item())
+	var espiao := EspiaoAudio.new()
+	add_child_autofree(espiao)
+	_stage.powerupcollectaudio = espiao
+	var brilhos: Array[Node] = []
+	_stage.efeitos.child_entered_tree.connect(func(no: Node) -> void: brilhos.append(no))
+	_p.power_up_coletado.emit(&"camaleao")
+	assert_null(_stage.power_up_estado.ativo(), "C1886: nenhum efeito ativo no estado de power-up")
+	assert_false(Global.cor_livre, "C1886: cor livre desligada")
+	assert_eq(espiao.tocou, 1, "C1886: o som da coleta toca (feedback presente)")
+	assert_eq(_p.sprite.animation, &"powerup", "C1886: clipe powerup do gecko (feedback presente)")
+	assert_eq(brilhos.size(), 1, "C1886: o brilho nasce no Efeitos (feedback presente)")
+	await _frame()
+	assert_false(Global.cor_livre, "C1886: cor livre segue desligada no frame seguinte")
+	_stage.restaurar_mundo()
+	await _frame()
+	assert_null(_stage.power_up_estado.ativo(), "C1886: nada de efeito no jogo real depois de restaurar_mundo")
+	assert_false(Global.cor_livre, "C1886: cor livre desligada no jogo real")
+
+
+# C1887 [mutacao]
+func test_C1887_plataforma_que_racha_desmorona_apos_o_atraso_fixo_e_a_sem_marca_nunca() -> void:
+	await _spawn_aula()
+	_montar_passo("racha", "certa", [
+		_plat("chao", "mel", 180.0, 520.0, 120.0),
+		_plat("certa", "mel", 150.0, 420.0, 104.0),
+		_geck("chao"),
+	])
+	var chao := _no_palco(180.0, 520.0)
+	var certa := _no_palco(150.0, 420.0)
+	assert_true(certa.e_que_racha(), "C1887: a plataforma de alvo do passo racha racha")
+	assert_false(chao.e_que_racha(), "C1887: a outra nao racha")
+	assert_eq(_stage.ATRASO_RACHA_PALCO_S, 1.0, "C1887: atraso fixo de 1 s (ui.yaml)")
+	chao.notificar_pouso()
+	for i in 12:
+		chao._physics_process(0.125)
+	assert_false(chao.esta_desmoronando(), "C1887: plataforma sem a marca nunca racha")
+	assert_false(chao.desmoronada, "C1887: plataforma sem a marca nunca cai")
+	certa.notificar_pouso()
+	assert_true(certa.esta_desmoronando(), "C1887: pousar na racha inicia o desmoronamento (sem erro de snapshot nulo)")
+	for i in 7:
+		certa._physics_process(0.125)
+	assert_true(certa.esta_desmoronando(), "C1887: ainda racha antes do atraso de 1 s")
+	assert_false(certa.desmoronada, "C1887: nao caiu antes do atraso")
+	certa._physics_process(0.125)
+	assert_true(certa.desmoronada, "C1887: cai apos ATRASO_RACHA_PALCO_S")
+	assert_true(certa.shape.disabled, "C1887: a racha caida nao colide")
+
+
+# C1888 [mutacao]
+func test_C1888_saiu_da_que_racha_sai_1x_ao_pular_da_racha() -> void:
+	var plataformas: Array = await _pisar_a_racha()
+	var racha: Platform = plataformas[0]
+	var outra: Platform = plataformas[1]
+	assert_eq(_eventos.count(&"saiu_da_que_racha"), 0, "C1888: parado na racha ainda nao saiu")
+	# Pula da racha para a `outra`: o pulo larga a plataforma que racha
+	_p.global_position = Vector2(outra.global_position.x, _p.global_position.y - 5.0)
+	_p.velocity = Vector2(0.0, -300.0)
+	await _ticks(3)
+	assert_eq(_eventos.count(&"saiu_da_que_racha"), 1, "C1888: pular da racha emite saiu_da_que_racha 1x")
+	await _ticks(150)
+	assert_true(not is_instance_valid(racha) or racha.desmoronada, "fixture: a racha ja desmoronou")
+	assert_eq(_eventos.count(&"saiu_da_que_racha"), 1, "C1888: a racha que cai depois nao emite de novo")
+
+
+# C1888 [mutacao]: ficar na racha ate ela cair e concluir por queda (o passo nao remonta)
+func test_C1888_saiu_da_que_racha_sai_1x_ao_cair_com_a_racha() -> void:
+	await _pisar_a_racha()
+	assert_eq(_eventos.count(&"saiu_da_que_racha"), 0, "C1888: parado na racha ainda nao saiu")
+	for i in 400:
+		if _eventos.has(&"saiu_da_que_racha"):
+			break
+		await _ticks(1)
+	assert_eq(_eventos.count(&"saiu_da_que_racha"), 1, "C1888: cair com a racha emite saiu_da_que_racha 1x")
+	await _ticks(200)
+	assert_eq(_eventos.count(&"saiu_da_que_racha"), 1, "C1888: a queda e a conclusao: nao emite de novo nem remonta")
+
+
+# C1889 [mutacao]
+func test_C1889_queda_com_a_racha_reposiciona_sobre_plataforma_valida_do_palco_sem_derrota() -> void:
+	var plataformas: Array = await _pisar_a_racha()
+	var mundo: Array = _mundo_antes
+	assert_gt(mundo.size(), 0, "fixture: o mundo real tinha plataformas")
+	var outra: Platform = plataformas[1]
+	var recorde_antes: int = Global.get_best_score()
+	var voltou := await _ate_voltar_da_queda(900)
+	assert_true(voltou, "C1889: o gecko caiu com a racha e foi reposicionado")
+	await _ticks(10)
+	assert_true(_p.actual_platform == outra, "C1889: sobre a plataforma valida do palco (nunca a racha desmoronada)")
+	assert_almost_eq(_p.global_position.x, outra.global_position.x, 1.0, "C1889: no x da plataforma valida")
+	assert_almost_eq(_p.global_position.y, _p._y_no_topo(outra), 2.0, "C1889: sobre o topo dela, nao no vazio")
+	assert_false(_p.is_end(), "C1889: sem derrota")
+	assert_eq(_stage.ultimo_estado["state"], GameState.STATE_PLAYING, "C1889: a partida segue playing")
+	assert_eq(Global.get_best_score(), recorde_antes, "C1889: sem recorde")
+	_stage.restaurar_mundo()
+	assert_eq(Global.platforms.size(), mundo.size(), "C1889: restaurar_mundo devolve Global.platforms do mundo")
+	for plataforma in mundo:
+		assert_true(Global.platforms.has(plataforma), "C1889: plataforma do mundo de volta")
+	await wait_process_frames(2)
+
+
+# C1889 [mutacao]: a queda enquanto a racha ainda esta no palco (contando ou em quebra) nunca a escolhe como alvo
+func test_C1889_queda_com_a_racha_ainda_em_pe_nunca_reposiciona_sobre_ela() -> void:
+	var plataformas: Array = await _pisar_a_racha()
+	var racha: Platform = plataformas[0]
+	var outra: Platform = plataformas[1]
+	var recorde_antes: int = Global.get_best_score()
+	assert_true(racha.esta_desmoronando(), "fixture: a racha esta em contagem e e a base e a ultima pisada")
+	_p.jumping = false
+	_p.global_position = Vector2(racha.global_position.x, 720.0)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_true(_p.actual_platform == outra, "C1889: reposicionado sobre a plataforma valida do palco, nunca a racha")
+	assert_false(_p.is_end(), "C1889: sem derrota")
+	assert_almost_eq(_p.global_position.y, _p._y_no_topo(outra), 0.01, "C1889: no topo da plataforma valida")
+	racha.desmoronada = true
+	_p.global_position = Vector2(racha.global_position.x, 720.0)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_true(_p.actual_platform == outra, "C1889: com a racha desmoronada o alvo segue sendo a valida")
+	assert_eq(_stage.ultimo_estado["state"], GameState.STATE_PLAYING, "C1889: a partida segue playing")
+	assert_eq(Global.get_best_score(), recorde_antes, "C1889: sem recorde")
+	_stage.restaurar_mundo()
+	assert_eq(Global.platforms.size(), _mundo_antes.size(), "C1889: restaurar_mundo devolve Global.platforms do mundo")
+	for plataforma in _mundo_antes:
+		assert_true(Global.platforms.has(plataforma), "C1889: plataforma do mundo de volta")
+	await wait_process_frames(2)
+
+
+# C1890 [mutacao]
+func test_C1890_andar_alem_de_x_360_cruza_a_borda_e_reaparece_sobre_a_volta_sem_cair() -> void:
+	await _spawn_aula()
+	_montar_passo("borda", null, [
+		_plat("chao", "mel", 330.0, 520.0, 120.0),
+		_plat("volta", "mel", 30.0, 520.0, 120.0),
+		_geck("chao"),
+	])
+	var volta := _no_palco(30.0, 520.0)
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "fixture: gecko assentado sobre o chao que passa da tela")
+	assert_eq(_eventos.count(&"cruzou_a_borda"), 0, "fixture: ainda nao cruzou")
+	Input.action_press("ui_right")
+	for i in 300:
+		if _eventos.has(&"cruzou_a_borda"):
+			break
+		await _ticks(1)
+	Input.action_release("ui_right")
+	assert_eq(_eventos.count(&"cruzou_a_borda"), 1, "C1890: andar alem de x 360 emite cruzou_a_borda 1x")
+	assert_lt(_p.global_position.x, 90.0, "C1890: o gecko reaparece do outro lado, sobre a `volta`")
+	await _ticks(10)
+	assert_true(_p.is_on_floor(), "C1890: sobre a `volta`, sem cair")
+	assert_true(_p.actual_platform == volta, "C1890: a plataforma sob o gecko e a `volta`")
+	assert_almost_eq(_p.global_position.y, _p._y_no_topo(volta), 2.0, "C1890: no topo da `volta`")
+	assert_eq(_eventos.count(&"cruzou_a_borda"), 1, "C1890: cruzou 1x so")

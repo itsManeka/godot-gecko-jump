@@ -222,6 +222,8 @@ var _partida_emprestada: bool = false
 # gecko; `restaurar_mundo` devolve tudo como estava. A aula so liga isto na T3.
 const PLATAFORMA_CENA: PackedScene = preload("res://scenes/Platform.tscn")
 const PALCO_NO: String = "PalcoAula"
+# f754 T24: atraso (s) da plataforma que racha do palco (`ui.yaml`: "cai 1 s depois do pouso"); o palco nao tem DifficultySnapshot
+const ATRASO_RACHA_PALCO_S: float = 1.0
 # Mundo real suspenso = ha palco (a camera, a guarda de scroll do `pontuou_3` e os pontos da aula leem este flag)
 var _mundo_suspenso: bool = false
 var _palco: Node2D = null
@@ -1056,7 +1058,7 @@ func montar_palco(descritores: Array) -> Dictionary:
 	var plataformas: Array[Platform] = []
 	for descritor in descritores:
 		if descritor is Dictionary and descritor.get("tipo") == TutorialPalco.TIPO_PLATAFORMA:
-			plataformas.append(_montar_plataforma(descritor))
+			plataformas.append(_montar_plataforma(descritor, _item_da_plataforma(descritores, str(descritor.get("id", "")))))
 	_palco_base = plataformas[indice_base]
 	_palco_cor_gecko = int(gecko["cor"])
 	_posicionar_gecko_no_palco(float(gecko["x"]))
@@ -1096,14 +1098,27 @@ func _suspender_mundo(scroll_level: ScrollLevel) -> void:
 	_mundo_suspenso = true
 
 # Instancia uma plataforma do palco (velocidade 0, cor e largura do descritor) com o TOPO da colisao em `y` e o centro em `x`
-func _montar_plataforma(descritor: Dictionary) -> Platform:
+func _montar_plataforma(descritor: Dictionary, item: StringName = &"") -> Platform:
 	var plataforma: Platform = PLATAFORMA_CENA.instantiate()
 	plataforma.set_color(int(descritor["cor"]))
+	# Item e racha antes do add_child (o icone se posiciona no _ready); a racha do palco cai apos um atraso fixo: sem snapshot
+	plataforma.definir_power_up(item)
+	if bool(descritor.get("racha", false)):
+		var racha := PlatformCrumble.new()
+		racha.atraso_fixo = ATRASO_RACHA_PALCO_S
+		plataforma.acrescentar_modificador(racha)
 	_palco.add_child(plataforma)
 	plataforma.set_largura(float(descritor["w"]))
 	plataforma.global_position = Vector2(float(descritor["x"]), float(descritor["y"]))
 	plataforma.global_position.y += float(descritor["y"]) - plataforma.topo_global()
 	return plataforma
+
+# Tipo de power-up do item (descritor `item` de `TutorialPalco`) preso a plataforma `id_plataforma`; &"" = nenhum
+func _item_da_plataforma(descritores: Array, id_plataforma: String) -> StringName:
+	for descritor in descritores:
+		if descritor is Dictionary and descritor.get("tipo") == TutorialPalco.TIPO_ITEM and descritor.get("plataforma") == id_plataforma:
+			return descritor["power_up"]
+	return &""
 
 # Gecko sobre a base do palco com a cor da variante e velocidade 0. E teleporte, nao pouso (`reaparecer_sobre`: sem ponto, sem
 # `pousou_na_cor`); a base fica solida mesmo com cor diferente da do gecko (a plataforma do pouso nunca e reavaliada).
@@ -1659,10 +1674,8 @@ func _reposicionar_na_ultima_plataforma(body) -> void:
 # f754 T20: queda no palco (regra Zen) leva o gecko a ultima plataforma do palco que ele pisou ou, sem pouso ainda, a base
 # dele. Sobre a base ele mantem a cor da variante (a base pode ser de outra cor, como o `troca`) e ela segue solida.
 func _reposicionar_no_palco(body) -> bool:
-	var alvo: Platform = _palco_base
-	if is_instance_valid(_ultima_plataforma) and _ultima_plataforma.get_parent() == _palco:
-		alvo = _ultima_plataforma as Platform
-	if not is_instance_valid(alvo):
+	var alvo: Platform = _alvo_solido_do_palco()
+	if alvo == null:
 		return false
 	var cor: int = _palco_cor_gecko if alvo == _palco_base else int(alvo.color)
 	body.reaparecer_sobre(alvo, cor)
@@ -1670,6 +1683,26 @@ func _reposicionar_no_palco(body) -> bool:
 		alvo.shape.disabled = false
 	_publicar_estado(GameState.STATE_PLAYING, true)
 	return true
+
+
+# f754 T24: alvo da queda no palco: a ultima plataforma pisada, senao a base, senao qualquer do palco; so as que nao racharam
+# (a racha desmoronada ou em contagem nunca recebe o gecko) e nunca o vazio. null = palco sem plataforma solida.
+func _alvo_solido_do_palco() -> Platform:
+	var ultima: Variant = _ultima_plataforma
+	if is_instance_valid(ultima) and ultima.get_parent() == _palco and _palco_solido(ultima):
+		return ultima as Platform
+	var base: Variant = _palco_base
+	if is_instance_valid(base) and _palco_solido(base):
+		return base as Platform
+	if _palco != null and is_instance_valid(_palco):
+		for filho in _palco.get_children():
+			if filho is Platform and _palco_solido(filho):
+				return filho as Platform
+	return null
+
+
+func _palco_solido(plataforma: Platform) -> bool:
+	return not plataforma.desmoronada and not plataforma.esta_desmoronando()
 
 
 # f527 correcao 2: indice da entrada solida (nem desmoronada, nem desmoronando, nem invisivel por piscar) acima da
@@ -2005,14 +2038,22 @@ func _coletar_power_up(tipo: StringName) -> void:
 	var power_up: PowerUp = PowerUps.resolver(tipo)
 	if power_up == null:
 		return
-	power_up_estado.coletar(power_up)
-	_coleta_no_pouso = true
+	# f754 T24: com palco montado os ticks do mundo estao congelados e o efeito nunca expiraria (vazaria para o jogo real):
+	# so o feedback (som, clipe do gecko e brilho); a `pegou_power_up` do Player basta para concluir o passo
+	if not _coleta_sem_efeito():
+		power_up_estado.coletar(power_up)
+		_coleta_no_pouso = true
 	powerupcollectaudio.play()
 	# f748 T7: clipe powerup do gecko + brilho na posicao do item (o icone ja esta em `collect`; sem ele, a plataforma)
 	player.tocar_powerup()
 	if efeitos == null or not is_instance_valid(efeitos):
 		return
 	EfeitoOneShot.disparar(efeitos, "brilho", _posicao_do_item_coletado())
+
+
+# f754 T24: coleta so com feedback (palco da aula montado: ticks do mundo congelados, o efeito nunca expiraria)
+func _coleta_sem_efeito() -> bool:
+	return _mundo_suspenso
 
 
 # Posicao global do item recem-coletado: o icone em `collect` da plataforma do pouso; sem ele, a propria plataforma

@@ -145,3 +145,69 @@ func test_os_5_passos_reais_montam_e_cada_chao_fica_com_o_topo_do_json() -> void
 		assert_eq(chao["y"], topo_chao[id_passo], "passo %s: chao com topo em y do JSON" % id_passo)
 		assert_eq(chao["tipo"], "plataforma", "passo %s: chao e plataforma" % id_passo)
 		assert_eq(_ator(m, "gecko")["tipo"], "gecko", "passo %s: tem o gecko" % id_passo)
+
+
+# Palco sintetico do passo power_up/racha: chao, certa (420), item `pocao` (150, 396) 24 px acima da certa e o gecko
+func _palco_com_item(item: Dictionary = {}) -> Array:
+	var pocao := item if not item.is_empty() else {"id": "pocao", "sprite": "export/pocao", "clipe": "idle", "x": 150, "y": 396}
+	return [
+		_plataforma("chao", "gelo", 120.0, 520.0, 104.0),
+		_plataforma("certa", "gelo", 150.0, 420.0, 104.0),
+		pocao,
+		_gecko("azul", "chao", 20.0),
+	]
+
+
+func _passo_aula(ensina: String, alvo: Variant, palco: Array) -> Dictionary:
+	return {"id": "sintetico", "ensina": ensina, "alvo": alvo, "palco": palco}
+
+
+# C1882 [mutacao]
+func test_item_sprite_pocao_vira_camaleao_preso_a_plataforma_imediatamente_abaixo() -> void:
+	var r := TutorialPalco.montar(_passo_aula("power_up", "pocao", _palco_com_item()))
+	assert_true(r["ok"], "palco com item monta: %s" % str(r.get("erro", "")))
+	var item := _ator(r, "pocao")
+	assert_eq(item["tipo"], "item", "o ator sprite vira descritor de item")
+	assert_eq(item["power_up"], &"camaleao", "export/pocao -> tipo camaleao (inverso de PowerUpDesenho)")
+	assert_eq(item["plataforma"], "certa", "item preso a plataforma imediatamente abaixo (certa, nao o chao)")
+	assert_eq(TutorialPalco.tipo_do_item("relogio"), &"desacelera", "o inverso cobre os demais itens")
+	var invertido := TutorialPalco.montar(_passo_aula("power_up", "pocao", [
+		_gecko("azul", "chao", 20.0),
+		{"id": "pocao", "sprite": "export/pocao", "x": 150, "y": 396},
+		_plataforma("certa", "gelo", 150.0, 420.0, 104.0),
+		_plataforma("chao", "gelo", 120.0, 520.0, 104.0),
+	]))
+	assert_eq(_ator(invertido, "pocao")["plataforma"], "certa", "ordem do JSON invertida: segue a imediatamente abaixo")
+	var fora := TutorialPalco.montar(_passo_aula("power_up", "pocao", _palco_com_item({"id": "pocao", "sprite": "export/pocao", "x": 300, "y": 396})))
+	assert_false(fora["ok"], "item fora da largura de qualquer plataforma: erro")
+	assert_true(str(fora["erro"]).contains("pocao"), "erro nomeia o item: %s" % str(fora["erro"]))
+	var abaixo := TutorialPalco.montar(_passo_aula("power_up", "pocao", _palco_com_item({"id": "pocao", "sprite": "export/pocao", "x": 150, "y": 560})))
+	assert_false(abaixo["ok"], "item abaixo de todas as plataformas: erro, nunca solto")
+	var desconhecido := TutorialPalco.montar(_passo_aula("power_up", "pocao", _palco_com_item({"id": "pocao", "sprite": "export/banana", "x": 150, "y": 396})))
+	assert_false(desconhecido["ok"], "sprite desconhecido: erro")
+	assert_true(str(desconhecido["erro"]).contains("banana"), "erro nomeia o sprite: %s" % str(desconhecido["erro"]))
+
+
+# C1883 [mutacao]
+func test_passo_ensina_racha_marca_so_a_plataforma_do_alvo() -> void:
+	var r := TutorialPalco.montar(_passo_aula("racha", "certa", _palco_com_item()))
+	assert_true(r["ok"], "passo racha monta: %s" % str(r.get("erro", "")))
+	assert_true(_ator(r, "certa")["racha"], "a plataforma de alvo do passo racha racha")
+	assert_false(_ator(r, "chao")["racha"], "a outra plataforma nao racha")
+	var outro := TutorialPalco.montar(_passo_aula("power_up", "certa", _palco_com_item()))
+	assert_false(_ator(outro, "certa")["racha"], "passo sem ensina racha nunca marca")
+	assert_false(_ator(outro, "chao")["racha"], "passo sem ensina racha nunca marca (chao)")
+	for alvo: Variant in ["pocao", "fantasma", null]:
+		var ruim := TutorialPalco.montar(_passo_aula("racha", alvo, _palco_com_item()))
+		assert_false(ruim["ok"], "alvo %s nao e plataforma do palco: erro" % str(alvo))
+		assert_true(str(ruim["erro"]).contains("racha"), "erro nomeia a racha: %s" % str(ruim["erro"]))
+
+
+# C1884 [mutacao]
+func test_ponto_alvo_do_item_e_o_x_y_do_json_e_o_da_plataforma_continua_centro_e_topo() -> void:
+	var r := TutorialPalco.montar(_passo_aula("power_up", "pocao", _palco_com_item()))
+	var pocao := TutorialPalco.ponto_alvo(r, "pocao")
+	assert_true(pocao["ok"], "alvo pocao resolve")
+	assert_eq(pocao["ponto"], Vector2(150.0, 396.0), "item = (x, y) do JSON, nao o topo da plataforma de baixo")
+	var certa := TutorialPalco.ponto_alvo(r, "certa")
+	assert_eq(certa["ponto"], Vector2(150.0, 420.0), "plataforma = (centro x, topo y)")
