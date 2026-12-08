@@ -7,7 +7,8 @@
 > **Nota (2026-12-08):** a parte de dicas em partida deste ADR foi superada pelo [0021](0021-dicas-viram-passos-da-aula.md):
 > power-up, racha e borda viram passos da aula `primeira_partida`, e nao ha mais dica dentro da partida. O texto abaixo
 > e o historico da decisao; o que vale hoje esta no 0021. Sobre a aula, o runner puro, os eventos e a regra do Zen
-> continuam validos.
+> continuam validos. O cartao `TutorialCard` e o `TouchHint` (citados no Contexto) saem do codigo: a aula de 8 passos
+> (`TutorialAula`, ADR 0021) e o unico tutorial.
 
 ## Contexto
 

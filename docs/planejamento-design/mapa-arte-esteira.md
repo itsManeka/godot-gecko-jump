@@ -7,6 +7,8 @@ estavel `M-<area>-<nn>`, que as features do E9 citam. Este arquivo descreve esta
   (caminhos do workspace, fora deste repo). Medidas novas vem dos `export/*/*.json` e `cena.json`; medidas antigas, do
   HEAD deste repo (`arquivo:linha`).
 - Data do levantamento: 2026-12-03. Branch `epic/gecko-e9-arte-manual`, HEAD `c9fd7b6`.
+- Estado (2026-12-08): o `TutorialCard` e o `TouchHint` ja saem do codigo; as referencias a eles nas linhas abaixo (colunas
+  "Origem" e "Acao") descrevem o HEAD do levantamento, nao o codigo atual.
 - Regra do epic: o PNG do export entra sem edicao; ajuste de arte = spec na esteira e novo export, nunca edicao do PNG.
   O original antigo vai para `assets/src/_orig/` antes de substituir; o `.png` removido so sai depois do ultimo consumidor
   trocado (ver coluna "Consumidor": um asset com consumidor de outra feature nao pode ser apagado pela feature da arte).

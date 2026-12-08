@@ -9,7 +9,6 @@ const ROTEIROS: Array[String] = [
 	"camaleao",
 	"camera-cruza-limite",
 	"desacelera",
-	"dica-toque",
 	"estagio",
 	"estagio-alto",
 	"fundo-e3",
@@ -28,6 +27,8 @@ const ROTEIROS: Array[String] = [
 	"toque",
 	"toque-modo-a",
 	"toque-modo-b",
+	"tutorial",
+	"tutorial-reabertura",
 ]
 const ROTEIROS_LONGOS: Array[String] = [
 	"gecko",
@@ -44,7 +45,6 @@ const ROTEIROS_MODOS: Array[String] = ["modos", "modo-puro", "modo-tempo", "modo
 const ROTEIROS_SEMDERROTA: Array[String] = [
 	"camaleao",
 	"desacelera",
-	"dica-toque",
 	"retrato-pontua-1080x2772",
 	"estagio",
 	"estagio-alto",
@@ -55,6 +55,7 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"toque",
 	"toque-modo-a",
 	"toque-modo-b",
+	"tutorial-reabertura",
 	"retrato-1080x2400",
 	"retrato-1080x2772",
 	"retrato-1170x2532",
@@ -111,6 +112,33 @@ func _arquivos_com_sufixo(pasta: String, sufixo: String) -> Array[String]:
 			achados.append(nome)
 	achados.sort()
 	return achados
+
+
+# C1863: a aula guiada tem os dois roteiros (1a partida e reabertura); a dica de toque (dica-toque*) e as dicas em partida
+# nao tem mais roteiro nem lista
+func test_c1863_tutorial_e_reabertura_listados_sem_dica_toque_e_sem_dicas_em_partida() -> void:
+	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
+	for nome in ["tutorial", "tutorial-reabertura"]:
+		assert_true(ROTEIROS.has(nome), "C1863: %s esta em ROTEIROS" % nome)
+		assert_true(smokes.has(nome + ".smoke.json"), "C1863: o roteiro %s existe" % nome)
+	assert_true(ROTEIROS_SEMDERROTA.has("tutorial-reabertura"), "C1863: a reabertura usa semderrota")
+	assert_false(ROTEIROS_SEMDERROTA.has("tutorial"), "C1863: o tutorial NAO usa semderrota (o passo racha nunca concluiria)")
+	for removido in ["dica-toque", "dica-toque-a", "dica-borda", "dica-power-up", "dica-racha"]:
+		assert_false(smokes.has(removido + ".smoke.json"), "C1863: o roteiro %s foi removido" % removido)
+		assert_false(ROTEIROS.has(removido), "C1863: %s fora de ROTEIROS" % removido)
+		assert_false(ROTEIROS_SEMDERROTA.has(removido), "C1863: %s fora de ROTEIROS_SEMDERROTA" % removido)
+	for arquivo in smokes:
+		var nome: String = arquivo.trim_suffix(".smoke.json")
+		assert_false(nome.begins_with("dica"), "C1863: nenhum roteiro de dica sobra em test/smoke (%s)" % nome)
+	var caminho: String = str(_carregar("tutorial").get("path", ""))
+	assert_true("seed=" in caminho and "dica=1" in caminho, "C1863: o tutorial tem seed e forca o toque (dica=1)")
+	assert_false("tutorial=visto" in caminho, "C1863: o tutorial roda com user:// limpo (sem o seam visto)")
+	assert_eq(_erros_do_roteiro("tutorial"), [], "C1863: todo passo do tutorial e valido no contrato do runner")
+	var pular_aula: int = 0
+	for passo in _passos("tutorial"):
+		if passo.get("click", []) == [308.0, 32.0]:
+			pular_aula += 1
+	assert_eq(pular_aula, 1, "C1863: o tutorial conclui pelo Pular da aula em (308,32), nunca o (272,112) do card")
 
 
 # C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
@@ -808,8 +836,11 @@ func test_nome_de_powerup_invalido_reprova() -> void:
 # helper valida os roteiros reais (test_expect_usa_so_chaves_e_operadores_do_contrato) e o roteiro fake do C804.
 func _chaves_nao_publicadas(exigencia: Dictionary) -> Array[String]:
 	var ruins: Array[String] = []
+	# `tutorial` ("aberto"|"fechado") e publicado por `GameState.build` mas ainda nao consta em CHAVES_PUBLICADAS: o payload real
+	# (build) tambem vale como prova de que a ponte publica a chave de 1o nivel
+	var payload: Dictionary = GameState.build(0, 0, "menu", true)
 	for chave in exigencia.keys():
-		if not GameState.chave_publicada(str(chave)):
+		if not GameState.chave_publicada(str(chave)) and not (payload.has(str(chave)) and not payload[str(chave)] is Dictionary):
 			ruins.append(str(chave))
 	return ruins
 
@@ -900,7 +931,7 @@ const LARGURA_LOGICA: float = 360.0
 
 
 func test_C840_drags_dos_roteiros_720x1280_respeitam_zona_morta_e_flick_2x() -> void:
-	for nome in ["dica-toque-a", "toque-modo-a", "toque-modo-b"]:
+	for nome in ["toque-modo-a", "toque-modo-b"]:
 		var spec := _carregar(nome)
 		var vp: Array = spec.get("viewport", [])
 		assert_eq(vp.size(), 2, "C840: %s declara viewport" % nome)

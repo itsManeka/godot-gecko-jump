@@ -17,12 +17,13 @@ nunca aqui.
   barra de duracao; pastilha da carga com o `idle` do `coracao`, logo abaixo da ativa ou, sem temporizado, no lugar
   dela. Os icones vem da fonte unica `PowerUpDesenho` e animam pelo tempo.
 - TouchControls: toque -> acoes de input, esquemas A/B selecionaveis (nomes de apresentacao Flick e Joy invisivel), B
-  padrao (ADR 0013). TouchHint: dica das zonas.
+  padrao (ADR 0013).
 - PauseBotao / PauseOverlay: pausa por toque, clique e acao `pause` (Continuar/Reiniciar/Opcoes/Sair, Diario sem
   Reiniciar; ADR 0008).
 - OpcoesBotao / OptionsScreen: volumes, modo de toque, sensibilidade do modo Flick (A) com ele ativo, Ver tutorial,
   Privacidade -> PrivacidadeScreen / ApagarDadosDialogo.
-- TutorialCard: card da 1a partida e reabertura modal (consome `assets/gecko-amarelo.png`).
+- TutorialAula: pecas visuais da aula (veu da zona, frase, `dedo`, `aponta` sobre o alvo, `check`, botao Pular), montadas
+  por codigo sobre a partida parada; a aula de 8 passos e o unico tutorial (ADR 0021). Reabre pelo "Ver tutorial" das opcoes.
 - LevelUpFrame: vinheta branca nas 4 bordas da safe area que pulsa na subida de estagio.
 - ModoBotao / ModosScreen: botao `Modo: <rotulo>` acima do Play e tela de modos em carrossel; so com o jogo nao iniciado.
 - RankingBotao / RankingTela: botao Ranking no slot do menu e tela de ranking; so com o jogo nao iniciado.
@@ -53,6 +54,8 @@ nunca aqui.
 - TutorialDados.gd: le e valida o roteiro `assets/tutorial/primeira_partida.json` (copia do export da esteira); sem cena.
 - TutorialEventos.gd: barramento dos eventos do tutorial (`evento(nome)`), criado pela Stage e injetado no Player.
 - TutorialRunner.gd: runner puro da aula (passo ativo por `quando`/`conclui`), sem UI nem no (ADR 0019; so a aula, ADR 0021).
+- TutorialPalco.gd: monta o palco de um passo (plataformas, gecko e itens) em descritores puros, sem cena nem `Global`.
+- TutorialPassoDados.gd: modelo de apresentacao de um passo (frase, alvo, gesto do dedo), sem cena.
 
 ### `scripts/` — efeitos one-shot (poeira, salto, brilho, respingo, recorde)
 
@@ -161,7 +164,7 @@ nunca aqui.
 - `assets/src/_orig/` guarda os 3 PNG estaticos antigos do power-up (`powerup-camaleao`, `powerup-desacelera`,
   `powerup-segunda-chance`), so como historico.
 - `assets/gecko/`: folha e JSON da esteira, verde como cor base. Fontes de arte em `assets/src/` (`.gdignore`);
-  `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` permanece: o TutorialCard o consome.
+  `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` permanece no disco sem consumidor no codigo; a remocao e pendente (mapa, `M-PER-06`).
 - `assets/cenarios/<bioma>/`: `cena.json` (nome, texturas do ceu e das camadas, fator de parallax, particulas e faixas da
   base) e as PNG do bioma; `assets/cenarios/base/` tem a nuvem da base. Fonte de verdade do fundo e da nuvem: o JSON.
 - `assets/particulas/<elemento>/`: folha animada das particulas do fundo (`loop`), lida pelo carregador de folha.

@@ -204,7 +204,10 @@ func _exit_tree() -> void:
 
 func _input(event: InputEvent) -> void:
 	if tratar_evento(event):
-		get_viewport().set_input_as_handled()
+		# "Ver tutorial" da pausa recarrega a Stage dentro do proprio toque: a tela ja saiu da arvore e nao tem viewport
+		var viewport: Viewport = get_viewport()
+		if viewport != null:
+			viewport.set_input_as_handled()
 
 
 # Processa um evento de entrada; devolve true se foi consumido (tela aberta consome todo toque).

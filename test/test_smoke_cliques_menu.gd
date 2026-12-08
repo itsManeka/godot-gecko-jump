@@ -36,13 +36,12 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"toque-modo-a": ["play"],
 	"toque-modo-b": ["play"],
 	"camera-cruza-limite": ["play"],
-	"dica-toque": ["play"],
-	"dica-toque-a": ["play"],
+	"tutorial": ["play"],
 }
 # Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
-const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "dica-toque", "dica-toque-a"]
+const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "tutorial"]
 # Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play
-const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "tutorial", "gecko"]
+const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "gecko"]
 # Overlays: os cliques vem de `_cliques_de_overlay` (rects reais no Stage 360x640, f693 T3); seta e OK do seletor de modos de
 # `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1). Toque no slider de SFX: a 4 px da borda esquerda e 6 px do topo
 # (o roteiro zera o volume em x = 20; so precisa cair dentro da area).

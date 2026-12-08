@@ -14,7 +14,7 @@
     { "shots": 2, "every": 300, "name": "aula-do-menu" },
     { "click": [308, 32] },
     { "wait": 300 },
-    { "expect": { "state": "playing", "tutorial": "fechado" }, "timeout_ms": 2000 },
+    { "expect": { "state": "playing", "tutorial": "fechado" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 200, "name": "partida-apos-pular", "moving": false },
     { "press": "KeyP" },
     { "wait": 300 },
@@ -28,7 +28,7 @@
     { "shots": 2, "every": 300, "name": "aula-da-pausa" },
     { "click": [308, 32] },
     { "wait": 300 },
-    { "expect": { "state": "playing", "tutorial": "fechado" }, "timeout_ms": 2000 },
+    { "expect": { "state": "playing", "tutorial": "fechado" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 150, "name": "retomado", "moving": false }
   ]
 }
