@@ -30,6 +30,7 @@ ja esta sob pressao. Ensinar uma mecanica no meio da partida rouba a atencao do 
 - **Flag unica.** So `tutorial/visto` sobrevive. A aula grava `visto` ao concluir ou pular; a partida seguinte nao reabre.
 - **Fora desta decisao:** as dicas "muda de cor" e "pisca" (roteiros novos, em outra feature) e o roteiro de teclado
   (`primeira_partida_teclado`, em outra feature). Elas entram como passos da aula, nunca como dica em partida.
+  As duas ja entraram: ver o adendo abaixo (o texto acima e o estado da decisao original).
 
 ## Consequencias
 
@@ -49,3 +50,18 @@ ja esta sob pressao. Ensinar uma mecanica no meio da partida rouba a atencao do 
   duplica o mecanismo de flag.
 - **Aula com as 5 etapas originais e dicas so na reabertura:** nao escolhida. Divide o ensino em dois lugares e deixa a
   reabertura como unico caminho para as mecanicas novas.
+
+## Adendo (2026-12-08): lista atual de passos
+
+A aula `primeira_partida` tem 10 passos, nesta ordem: `andar, pular, borda, cor, troca, power_up, racha, muda_cor,
+pisca, subir`. `subir` continua o ultimo e solta o jogo real. A lista de 8 passos do corpo acima e o estado da
+decisao original e nao vale mais.
+
+- **`muda_cor`** (frase "Espere a cor"): a plataforma-alvo cicla da cor da sua familia para a cor do gecko e fica nela.
+  Conclui ao pousar nela ja na cor do gecko. Pousar de volta na plataforma de partida nao conclui.
+- **`pisca`** (frase "Pule ao voltar"): a plataforma-alvo pisca (some e volta) em fase fixa. Conclui ao pousar nela
+  visivel. Pousar de volta na plataforma de partida nao conclui.
+
+Os dois concluem pelo evento `pousou_na_cor` no pouso na plataforma-alvo, sem evento novo. Queda reposiciona o gecko
+sobre plataforma solida e visivel do palco; a plataforma oculta pelo pisca nunca e alvo da reposicao. Cor e fase sao
+fixas na aula: sem sorteio e sem consumir a RNG global. Nenhum dos dois e dica dentro da partida.
