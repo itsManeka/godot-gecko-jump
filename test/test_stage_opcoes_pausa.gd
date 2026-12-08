@@ -78,6 +78,43 @@ func test_ver_tutorial_na_pausa_fecha_opcoes_e_reinicia_a_partida_em_aula() -> v
 	Global.iniciar_ao_nascer = false
 
 
+func _toque(posicao: Vector2, apertado: bool) -> InputEventScreenTouch:
+	var toque := InputEventScreenTouch.new()
+	toque.index = 0
+	toque.pressed = apertado
+	toque.position = posicao
+	return toque
+
+
+# O reload da Stage tira a tela de Opcoes da arvore dentro do proprio `_input` (a seam `recarregar_cena` injeta essa saida).
+# Sem o guard de viewport nulo a linha `set_input_as_handled` acusa SCRIPT ERROR em runtime.
+func test_ver_tutorial_que_tira_a_tela_da_arvore_no_proprio_input_nao_da_erro() -> void:
+	var stage := await _novo_stage_pausado()
+	var tela: OptionsScreen = stage.options_screen
+	stage.recarregar_cena = func() -> void: stage.remove_child(tela)
+	stage.pause_overlay.opcoes.emit()
+	var centro: Vector2 = tela.rect_ver_tutorial().get_center()
+	tela._input(_toque(centro, true))
+	assert_true(tela.is_inside_tree(), "o toque apertado ainda nao pede o tutorial")
+	tela._input(_toque(centro, false))
+	assert_false(tela.is_inside_tree(), "a tela saiu da arvore dentro do proprio _input")
+	assert_true(Global.aula_ao_nascer, "o pedido de Ver tutorial foi tratado")
+	# Devolve a tela para a Stage liberar tudo no fim do teste
+	stage.add_child(tela)
+	Global.aula_ao_nascer = false
+	Global.iniciar_ao_nascer = false
+
+
+func test_toque_comum_na_tela_aberta_segue_consumido_sem_sair_da_arvore() -> void:
+	var stage := await _novo_stage_pausado()
+	var tela: OptionsScreen = stage.options_screen
+	stage.pause_overlay.opcoes.emit()
+	var centro: Vector2 = tela.rect_voltar().get_center()
+	tela._input(_toque(centro, true))
+	assert_true(tela.is_inside_tree(), "tela segue na arvore")
+	assert_true(tela.esta_aberta(), "tela segue aberta")
+
+
 func test_pause_com_a_tela_aberta_nao_retoma() -> void:
 	var stage := await _novo_stage_pausado()
 	stage.pause_overlay.opcoes.emit()

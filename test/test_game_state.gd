@@ -306,6 +306,28 @@ func test_C1054_chaves_publicadas_incluem_musica_e_build_publica_cada_uma() -> v
 	assert_eq(musica["atenuado"], false, "C1054: musica.atenuado padrao false")
 
 
+func _folhas(no: Dictionary, prefixo: String, saida: Array[String]) -> void:
+	for chave in no.keys():
+		var caminho: String = prefixo + str(chave)
+		if typeof(no[chave]) == TYPE_DICTIONARY:
+			_folhas(no[chave] as Dictionary, caminho + ".", saida)
+		else:
+			saida.append(caminho)
+
+
+func test_chaves_publicadas_sao_exatamente_as_folhas_do_build_e_validador_recusa_inventada() -> void:
+	var folhas: Array[String] = []
+	_folhas(GameState.build(0, 0, "menu", true), "", folhas)
+	for caminho in folhas:
+		assert_true(GameState.CHAVES_PUBLICADAS.has(caminho), "o build publica %s e CHAVES_PUBLICADAS nao lista" % caminho)
+	for chave in GameState.CHAVES_PUBLICADAS:
+		assert_true(folhas.has(chave), "CHAVES_PUBLICADAS lista %s e o build nao publica" % chave)
+	assert_eq(folhas.size(), GameState.CHAVES_PUBLICADAS.size(), "mesmas chaves nos dois lados, sem duplicata")
+	assert_true(GameState.chave_publicada("tutorial"), "tutorial e chave publicada")
+	assert_false(GameState.chave_publicada("inventada.xyz"), "o validador estrito recusa chave inventada")
+	assert_false(GameState.chave_publicada("volume"), "no intermediario nao e chave de expect")
+
+
 func test_C1055_build_publica_musica_com_os_valores_informados() -> void:
 	var estado: Dictionary = GameState.build(1, 2, "playing", true, 100, 100, false, 0, false, 0.0, 0.0, 0.0, "", 0.0, 0, "classico", 0, false, 0, false, 2, true)
 	assert_eq(_valor_por_caminho(estado, "musica.estagio"), 2, "C1055: build publica musica.estagio 2")

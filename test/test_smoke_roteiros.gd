@@ -61,6 +61,34 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"retrato-1170x2532",
 	"retrato-720x1280",
 ]
+# Roteiros de test/smoke fora de ROTEIROS (sem as regras de orcamento/timeout/derrota dessa lista): o `expect` de cada um
+# e conferido contra as chaves e operadores do contrato (`test_expect_usa_so_chaves_e_operadores_do_contrato`) e a lista
+# serve ao C1863, que exige todo arquivo da pasta listado; roteiro novo entra numa lista, nao fica solto.
+const ROTEIROS_FORA_DAS_LISTAS: Array[String] = [
+	"apagar-dados",
+	"apelido",
+	"derrota-ranking",
+	"derrota-ver-ranking",
+	"estagio-1",
+	"estagio-2",
+	"estagio-aviso",
+	"estagio-aviso-3",
+	"estagio-aviso-fixa",
+	"estagio-aviso-fixa-1280x720",
+	"estagio-aviso-fixa-1920x1080",
+	"estagio-aviso-lenta",
+	"estagio-aviso-lenta-1280x720",
+	"estagio-aviso-lenta-1920x1080",
+	"gecko-troca-de-cor",
+	"opcoes",
+	"opcoes-persistencia",
+	"pausa-retomada",
+	"pausa-sair-reiniciar",
+	"privacidade",
+	"ranking",
+	"ranking-foco",
+	"segunda-chance",
+]
 const OPERADORES: Array[String] = ["eq", "ne", "gt", "gte", "lt", "lte"]
 # Power-ups reais do registro de producao (ADR 0014); o roteiro de cada um passa `?powerup=<nome>` (so-debug).
 const POWERUPS_REAIS: Array[String] = ["camaleao", "desacelera"]
@@ -130,6 +158,7 @@ func test_c1863_tutorial_e_reabertura_listados_sem_dica_toque_e_sem_dicas_em_par
 	for arquivo in smokes:
 		var nome: String = arquivo.trim_suffix(".smoke.json")
 		assert_false(nome.begins_with("dica"), "C1863: nenhum roteiro de dica sobra em test/smoke (%s)" % nome)
+		assert_true(ROTEIROS.has(nome) or ROTEIROS_MODOS.has(nome) or ROTEIROS_COM_SELETOR.has(nome) or ROTEIROS_FORA_DAS_LISTAS.has(nome), "C1863: %s esta em alguma lista do validador" % nome)
 	var caminho: String = str(_carregar("tutorial").get("path", ""))
 	assert_true("seed=" in caminho and "dica=1" in caminho, "C1863: o tutorial tem seed e forca o toque (dica=1)")
 	assert_false("tutorial=visto" in caminho, "C1863: o tutorial roda com user:// limpo (sem o seam visto)")
@@ -253,7 +282,7 @@ func test_expect_apos_queda_ou_animacao_tem_timeout_de_ao_menos_3s() -> void:
 
 
 func test_expect_usa_so_chaves_e_operadores_do_contrato() -> void:
-	for nome in ROTEIROS:
+	for nome in ROTEIROS + ROTEIROS_FORA_DAS_LISTAS:
 		for passo in _expects(nome):
 			var exigencia: Dictionary = passo["expect"]
 			assert_gt(exigencia.size(), 0, "expect nao pode ser vazio")
@@ -836,11 +865,8 @@ func test_nome_de_powerup_invalido_reprova() -> void:
 # helper valida os roteiros reais (test_expect_usa_so_chaves_e_operadores_do_contrato) e o roteiro fake do C804.
 func _chaves_nao_publicadas(exigencia: Dictionary) -> Array[String]:
 	var ruins: Array[String] = []
-	# `tutorial` ("aberto"|"fechado") e publicado por `GameState.build` mas ainda nao consta em CHAVES_PUBLICADAS: o payload real
-	# (build) tambem vale como prova de que a ponte publica a chave de 1o nivel
-	var payload: Dictionary = GameState.build(0, 0, "menu", true)
 	for chave in exigencia.keys():
-		if not GameState.chave_publicada(str(chave)) and not (payload.has(str(chave)) and not payload[str(chave)] is Dictionary):
+		if not GameState.chave_publicada(str(chave)):
 			ruins.append(str(chave))
 	return ruins
 

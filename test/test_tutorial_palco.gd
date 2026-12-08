@@ -136,8 +136,8 @@ func test_palco_invalido_devolve_erro_e_palco_omitido_devolve_lista_vazia() -> v
 	assert_eq((omitido["atores"] as Array).size(), 0, "palco omitido = lista vazia")
 
 
-# C1832 [it]: o titulo guarda o nome de quando a aula tinha 5 passos (citado no relatorio da T10); o JSON real tem 8 desde a T25
-func test_os_5_passos_reais_montam_e_cada_chao_fica_com_o_topo_do_json() -> void:
+# C1832 [it]: os 8 passos do JSON real montam e cada chao fica com o topo do JSON
+func test_os_8_passos_reais_montam_e_cada_chao_fica_com_o_topo_do_json() -> void:
 	var topo_chao := {
 		"andar": 520.0, "pular": 520.0, "borda": 520.0, "cor": 520.0,
 		"troca": 520.0, "power_up": 520.0, "racha": 520.0, "subir": 520.0,

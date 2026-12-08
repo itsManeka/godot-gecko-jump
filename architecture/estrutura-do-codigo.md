@@ -164,7 +164,7 @@ nunca aqui.
 - `assets/src/_orig/` guarda os 3 PNG estaticos antigos do power-up (`powerup-camaleao`, `powerup-desacelera`,
   `powerup-segunda-chance`), so como historico.
 - `assets/gecko/`: folha e JSON da esteira, verde como cor base. Fontes de arte em `assets/src/` (`.gdignore`);
-  `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` permanece no disco sem consumidor no codigo; a remocao e pendente (mapa, `M-PER-06`).
+  `assets/src/_orig/` e so historico. `assets/gecko-amarelo.png` nao e lido pelo jogo, mas fica: e entrada dos geradores dos icones de modo (`assets/src/modos/classico.py` e `diario.py`; mapa, `M-PER-06`).
 - `assets/cenarios/<bioma>/`: `cena.json` (nome, texturas do ceu e das camadas, fator de parallax, particulas e faixas da
   base) e as PNG do bioma; `assets/cenarios/base/` tem a nuvem da base. Fonte de verdade do fundo e da nuvem: o JSON.
 - `assets/particulas/<elemento>/`: folha animada das particulas do fundo (`loop`), lida pelo carregador de folha.

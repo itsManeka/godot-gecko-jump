@@ -17,7 +17,7 @@ func _id(runner: TutorialRunner) -> String:
 
 
 # C1746 [mutacao]
-func test_primeira_partida_percorre_os_5_passos_e_conclui() -> void:
+func test_primeira_partida_percorre_os_8_passos_e_conclui() -> void:
 	var runner := _runner("primeira_partida")
 	assert_eq(_id(runner), "", "antes do 1o evento nenhum passo ativo")
 	var eventos: Array[StringName] = [

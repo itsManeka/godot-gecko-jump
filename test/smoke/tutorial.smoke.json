@@ -2,7 +2,7 @@
   "path": "index.html?dica=1&seed=453",
   "viewport": [360, 640],
   "boot_ms": 6000,
-  "notes": "1a partida com user:// limpo, sem semderrota (o passo racha nunca concluiria com ele). `dica=1` forca o modo de toque (a aula so abre com toque, D2). Joga por input real os passos que o bot fecha: andar (arrasta a esquerda), pular (toque a direita), borda (anda a direita e pula ate o wrap), cor (pula para a plataforma da cor). Os 4 seguintes (troca, power_up, racha, subir) nao fecham no bot web: o gecko sai da base com alcance curto e o tempo de jogo sob SwiftShader nao acompanha o relogio do roteiro; ficam no GUT (test_stage_tutorial_aula) e no game-bot nativo. O Pular da aula fica em (308,32); a partida seguinte (reload) nao reabre aula.",
+  "notes": "1a partida com user:// limpo, sem semderrota (o passo racha nunca concluiria com ele). `dica=1` forca o modo de toque (a aula so abre com toque, D2). Joga por input real os passos que o bot fecha: andar (arrasta a esquerda), pular (toque a direita), borda (anda a direita e pula ate o wrap), cor (pula para a plataforma da cor). Os 4 seguintes (troca, power_up, racha, subir) nao fecham no bot web de forma deterministica (com espera por estado da ponte o pouso ainda varia sob SwiftShader); ficam no GUT (test_stage_tutorial_aula) e no game-bot nativo, que joga os 8 ate o subir concluir. O Pular da aula fica em (308,32); a partida seguinte (reload) nao reabre aula.",
   "steps": [
     { "expect": { "state": "menu", "tutorial": "fechado" }, "timeout_ms": 3000 },
     { "shots": 1, "every": 200, "name": "menu", "moving": false },
