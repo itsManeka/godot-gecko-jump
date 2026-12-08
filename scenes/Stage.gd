@@ -2031,9 +2031,12 @@ func _contar_pouso_seguido() -> void:
 		_emitir_tutorial(&"pontuou_3")
 
 # Coleta do pouso do jogador: resolve o tipo no registro e guarda no estado da partida. Com o gancho de
-# modos desligado a coleta e ignorada (o estado segue vazio); tipo desconhecido nao ativa nada.
+# modos desligado e sem palco montado a coleta e ignorada (o estado segue vazio); tipo desconhecido nao ativa nada.
 func _coletar_power_up(tipo: StringName) -> void:
-	if not power_ups_habilitados or tipo == &"":
+	if tipo == &"":
+		return
+	# f754 T24: com palco montado o feedback vale mesmo com power-ups desligados (Puro, Zen, Diario); sem palco, a coleta e ignorada
+	if not power_ups_habilitados and not _coleta_sem_efeito():
 		return
 	var power_up: PowerUp = PowerUps.resolver(tipo)
 	if power_up == null:

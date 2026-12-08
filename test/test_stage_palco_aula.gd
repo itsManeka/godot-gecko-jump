@@ -619,6 +619,40 @@ func test_C1886_coletar_com_palco_montado_so_da_feedback_sem_efeito() -> void:
 	assert_false(Global.cor_livre, "C1886: cor livre desligada no jogo real")
 
 
+# C1886 (achado 09 #25): modo com power-ups desligados (Puro, Zen, Diario) + palco da aula montado -> feedback sem efeito
+func test_C1886_coletar_com_palco_e_power_ups_desligados_da_feedback_sem_efeito() -> void:
+	await _spawn_aula()
+	_stage.power_ups_habilitados = false
+	_montar_passo("power_up", "pocao", _palco_do_item())
+	var espiao := EspiaoAudio.new()
+	add_child_autofree(espiao)
+	_stage.powerupcollectaudio = espiao
+	var brilhos: Array[Node] = []
+	_stage.efeitos.child_entered_tree.connect(func(no: Node) -> void: brilhos.append(no))
+	_p.power_up_coletado.emit(&"camaleao")
+	assert_eq(espiao.tocou, 1, "C1886 power-ups desligados: o som da coleta toca com o palco montado")
+	assert_eq(_p.sprite.animation, &"powerup", "C1886 power-ups desligados: clipe powerup do gecko")
+	assert_eq(brilhos.size(), 1, "C1886 power-ups desligados: o brilho nasce no Efeitos")
+	assert_null(_stage.power_up_estado.ativo(), "C1886 power-ups desligados: nenhum efeito ativo")
+	assert_false(Global.cor_livre, "C1886 power-ups desligados: cor livre desligada")
+
+
+# Borda do achado 09 #25: sem palco e com power-ups desligados a coleta segue ignorada (nem feedback nem efeito)
+func test_borda_sem_palco_e_power_ups_desligados_coleta_ignorada_sem_feedback_nem_efeito() -> void:
+	await _spawn_aula()
+	_stage.power_ups_habilitados = false
+	var espiao := EspiaoAudio.new()
+	add_child_autofree(espiao)
+	_stage.powerupcollectaudio = espiao
+	var brilhos: Array[Node] = []
+	_stage.efeitos.child_entered_tree.connect(func(no: Node) -> void: brilhos.append(no))
+	_p.power_up_coletado.emit(&"camaleao")
+	assert_eq(espiao.tocou, 0, "borda: sem palco e power-ups desligados nao toca o som")
+	assert_eq(brilhos.size(), 0, "borda: sem palco nao ha brilho")
+	assert_null(_stage.power_up_estado.ativo(), "borda: sem palco nenhum efeito ativo")
+	assert_false(Global.cor_livre, "borda: cor livre desligada")
+
+
 # C1887 [mutacao]
 func test_C1887_plataforma_que_racha_desmorona_apos_o_atraso_fixo_e_a_sem_marca_nunca() -> void:
 	await _spawn_aula()
