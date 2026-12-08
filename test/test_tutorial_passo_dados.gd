@@ -91,12 +91,38 @@ func test_passo_racha_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -
 	assert_eq(d["gesto"], "nenhum", "racha sem gesto no JSON")
 
 
+const EVENTOS_ATE_RACHA: Array[StringName] = [
+	&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"
+]
+
+
+# C1910 (f777)
+func test_passo_muda_cor_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", EVENTOS_ATE_RACHA)
+	assert_eq(d["frase"], "Espere a cor", "frase do muda_cor")
+	assert_lte(str(d["frase"]).split(" ", false).size(), 4, "frase do muda_cor tem ate 4 palavras")
+	assert_eq(d["alvo"], "muda", "alvo muda do muda_cor")
+	assert_eq(d["alvos"], ["muda"], "alvos do muda_cor")
+	assert_eq(d["gesto"], "nenhum", "muda_cor sem gesto no JSON")
+
+
+# C1911 (f777)
+func test_passo_pisca_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
+	var eventos: Array[StringName] = EVENTOS_ATE_RACHA.duplicate()
+	eventos.append(&"pousou_na_cor")
+	var d := _dado_real("primeira_partida", eventos)
+	assert_eq(d["frase"], "Pule ao voltar", "frase do pisca")
+	assert_lte(str(d["frase"]).split(" ", false).size(), 4, "frase do pisca tem ate 4 palavras")
+	assert_eq(d["alvo"], "pisca", "alvo pisca do pisca")
+	assert_eq(d["alvos"], ["pisca"], "alvos do pisca")
+	assert_eq(d["gesto"], "nenhum", "pisca sem gesto no JSON")
+
+
 # C1821
 func test_passo_subir_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
-	var d := _dado_real(
-		"primeira_partida",
-		[&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"]
-	)
+	var eventos: Array[StringName] = EVENTOS_ATE_RACHA.duplicate()
+	eventos.append_array([&"pousou_na_cor", &"pousou_na_cor"])
+	var d := _dado_real("primeira_partida", eventos)
 	assert_eq(d["frase"], "Suba sem cair", "frase do subir")
 	assert_eq(d["alvo"], "a", "alvo a do subir (primeiro da lista alvos)")
 	assert_eq(d["alvos"], ["a", "c", "e"], "alvos do subir: lista completa do JSON")

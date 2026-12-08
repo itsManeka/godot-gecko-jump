@@ -540,6 +540,144 @@
    ]
   },
   {
+   "id": "muda_cor",
+   "ensina": "muda_cor",
+   "quando": "passo_anterior",
+   "conclui": "pousou_na_cor",
+   "texto": "Espere a cor",
+   "alvo": "muda",
+   "alvos": [
+    "muda"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Espere a cor",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "gelo",
+     "x": 130,
+     "y": 520,
+     "w": 104
+    },
+    {
+     "id": "muda",
+     "plataforma": "cogumelo",
+     "x": 150,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "azul",
+     "sobre": "chao",
+     "dx": 10
+    }
+   ]
+  },
+  {
+   "id": "pisca",
+   "ensina": "pisca",
+   "quando": "passo_anterior",
+   "conclui": "pousou_na_cor",
+   "texto": "Pule ao voltar",
+   "alvo": "pisca",
+   "alvos": [
+    "pisca"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Pule ao voltar",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "cogumelo",
+     "x": 130,
+     "y": 520,
+     "w": 104
+    },
+    {
+     "id": "pisca",
+     "plataforma": "cogumelo",
+     "x": 150,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "vermelho",
+     "sobre": "chao",
+     "dx": 10
+    }
+   ]
+  },
+  {
    "id": "subir",
    "ensina": "subir",
    "quando": "passo_anterior",

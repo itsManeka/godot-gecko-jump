@@ -15,21 +15,21 @@ func _carregado(nome: String) -> Dictionary:
 	return r.get("dados", {})
 
 
-# C1740/C1891: primeira_partida e guiado com 8 passos (andar, pular, borda, cor, troca, power_up, racha, subir), cada um com
-# quando/conclui do JSON
-func test_primeira_partida_e_guiado_com_8_passos() -> void:
+# C1740/C1891/C1909: primeira_partida e guiado com 10 passos (andar, pular, borda, cor, troca, power_up, racha, muda_cor, pisca,
+# subir), cada um com quando/conclui do JSON; muda_cor e pisca encadeiam por passo_anterior e concluem por pousou_na_cor
+func test_primeira_partida_e_guiado_com_10_passos() -> void:
 	var d := _carregado("primeira_partida")
 	assert_eq(d.get("tipo"), "guiado", "tipo guiado")
 	var passos: Array = d.get("passos", [])
-	assert_eq(passos.size(), 8, "8 passos")
-	var ids_esperados := ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "subir"]
+	assert_eq(passos.size(), 10, "10 passos")
+	var ids_esperados := ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "muda_cor", "pisca", "subir"]
 	var quando_esperados := [
-		"aula_comeca", "passo_anterior", "passo_anterior", "passo_anterior",
-		"passo_anterior", "passo_anterior", "passo_anterior", "passo_anterior",
+		"aula_comeca", "passo_anterior", "passo_anterior", "passo_anterior", "passo_anterior",
+		"passo_anterior", "passo_anterior", "passo_anterior", "passo_anterior", "passo_anterior",
 	]
 	var conclui_esperados := [
-		"andou", "pulou", "cruzou_a_borda", "pousou_na_cor",
-		"pousou_na_cor", "pegou_power_up", "saiu_da_que_racha", "pontuou_3",
+		"andou", "pulou", "cruzou_a_borda", "pousou_na_cor", "pousou_na_cor",
+		"pegou_power_up", "saiu_da_que_racha", "pousou_na_cor", "pousou_na_cor", "pontuou_3",
 	]
 	for i in passos.size():
 		var passo := passos[i] as Dictionary

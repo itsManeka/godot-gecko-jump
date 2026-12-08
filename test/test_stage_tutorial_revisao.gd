@@ -9,7 +9,8 @@ const TEST_PATH := "user://test_stage_tutorial_revisao.cfg"
 const VISIVEL := Vector2(360.0, 640.0)
 const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
 const AULA_ATE_SUBIR: Array[StringName] = [
-	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"
+	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha",
+	&"pousou_na_cor", &"pousou_na_cor"
 ]
 
 var _opcoes_anteriores: OptionsStore = null
