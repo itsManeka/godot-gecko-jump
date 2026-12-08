@@ -196,12 +196,10 @@ func test_c514_de_valor_segue_int_e_nao_aceita_o_nome() -> void:
 	assert_eq(TouchMode.de_valor("Joy invisível"), TouchMode.padrao(), "C514: nome novo do B como string cai no padrao")
 
 
-# Fontes de texto visivel do toque: nomes, linhas do card (A e B) e o seletor de Opcoes (A e B).
+# Fontes de texto visivel do toque: nomes e o seletor de Opcoes (A e B).
 func _fontes_texto_toque() -> Array[String]:
 	var fontes: Array[String] = []
 	fontes.append_array(TouchMode.NOMES)
-	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
-		fontes.append_array(TutorialCard.linhas_controle_toque(modo))
 	var tela := OptionsScreen.new()
 	add_child_autofree(tela)
 	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
@@ -228,7 +226,7 @@ func test_c517_nenhuma_fonte_do_toque_e_a_ou_b_isolado() -> void:
 
 func test_c518_guarda_nao_e_vacua_tem_fontes_nao_vazias_e_pega_a_ou_b() -> void:
 	var fontes := _fontes_texto_toque()
-	assert_eq(fontes.size(), 10, "C518: 10 fontes coletadas (nomes, card, seletor nos 2 modos)")
+	assert_eq(fontes.size(), 4, "C518: 4 fontes coletadas (nomes, seletor nos 2 modos)")
 	for texto in fontes:
 		assert_ne(texto, "", "C518: nenhuma fonte vazia")
 	assert_not_null(_re_ab().search("Toque: A"), "C518: a regex pega A isolado")

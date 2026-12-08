@@ -204,7 +204,7 @@ func aplicar_moldura_lenta(raw: Variant, is_debug: bool) -> void:
 # e qualquer build sem o parametro. Modo `teste` salvo lido com a flag desligada cai no Classico.
 var modos_teste_habilitado: bool = false
 
-# Espelho em memoria do "tutorial visto" (TutorialFlag.marcar): impede o card de reaparecer na mesma sessao se a
+# Espelho em memoria do "tutorial visto" (TutorialFlag.marcar): impede a aula de reaparecer na mesma sessao se a
 # gravacao em disco falhar. Publico de proposito (seam de teste: before_each reseta).
 var tutorial_visto_espelho: bool = false
 
@@ -213,7 +213,7 @@ var tutorial_visto_espelho: bool = false
 # nenhum evento a desliga no processo. Publico de proposito (seam de teste: before_each reseta).
 var tutorial_forcado_visto: bool = false
 
-# Tutorial forcado como visto (so smoke debug via `?tutorial=visto`): liga a flag do seam e o espelho em memoria (o card
+# Tutorial forcado como visto (so smoke debug via `?tutorial=visto`): liga a flag do seam e o espelho em memoria (a aula
 # nao reaparece), nunca grava o `.cfg`. Nunca liga em release.
 func aplicar_modo_tutorial(raw: Variant, is_debug: bool) -> void:
 	if ModoTutorialVisto.decide(raw, is_debug):

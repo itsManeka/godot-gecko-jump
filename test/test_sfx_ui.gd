@@ -8,7 +8,6 @@ const TELAS := [
 	"res://scenes/PauseOverlay.gd",
 	"res://scenes/OptionsScreen.gd",
 	"res://scenes/ModosScreen.gd",
-	"res://scenes/TutorialCard.gd",
 	"res://scenes/PauseBotao.gd",
 	"res://scenes/OpcoesBotao.gd",
 	"res://scenes/ModoBotao.gd",
@@ -514,19 +513,6 @@ func test_c1016_botao_do_menu_accept_so_aciona_com_foco() -> void:
 	modo.tratar_evento(_acao("ui_accept"))
 	assert_signal_emit_count(botao, "acionado", 1, "C1016: accept com foco aciona Opcoes")
 	assert_signal_emit_count(modo, "acionado", 1, "C1016: accept com foco aciona Modo")
-
-
-# C1017
-func test_c1017_tutorial_reabertura_accept_emite_voltar_sem_focus() -> void:
-	var focus := _espiao_focus()
-	var card := TutorialCard.new()
-	add_child_autofree(card)
-	card.abrir(TutorialCard.Variante.TECLADO, TutorialCard.Modo.REABERTURA)
-	watch_signals(card)
-	card.tratar_evento(_acao("ui_accept"))
-	assert_signal_emit_count(card, "voltar", 1, "C1017: accept na reabertura emite voltar")
-	assert_eq(focus.plays, 0, "C1017: foco unico, sem troca: zero focus")
-	assert_false(_fonte("res://scenes/TutorialCard.gd").contains("UiSfx.focus"), "C1017: TutorialCard sem chamada de focus")
 
 
 # C1018

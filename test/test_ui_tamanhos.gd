@@ -152,20 +152,6 @@ func test_c1105_consumidores_da_fonte_apontam_para_a_jersey() -> void:
 	assert_eq((kit.fonte("texto") as Font).resource_path, alvo, "a fonte do estilo `texto` do UiKit e a mesma Jersey")
 
 
-# C347: com a fonte em 16 o texto mais longo cabe e nenhum retangulo passa da viewport.
-func test_c347_tutorial_cabe_na_viewport_180x320() -> void:
-	var card: TutorialCard = add_child_autofree(TutorialCard.new())
-	card.aplicar_layout(Vector2(LARGURA_TELA, ALTURA_TELA), Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA))
-	var textos: Array[String] = ["Pise na cor dele.", "Pouso troca a cor.", "Setas e espaco", "diferente"]
-	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
-		textos.append_array(TutorialCard.linhas_controle_toque(modo))
-	for t in textos:
-		assert_lte(TutorialCard.largura_texto(t), TutorialCard.LARGURA_CONTEUDO, "'%s' cabe em 296 px" % t)
-	var tela := Rect2(0.0, 0.0, LARGURA_TELA, ALTURA_TELA)
-	assert_true(tela.encloses(card.rect_fundo()), "card dentro de 180x320")
-	assert_true(tela.encloses(card.rect_pular()), "botao Pular dentro de 180x320")
-
-
 # C348: botoes comportam o rotulo (fonte real) sem corte em 180x320.
 func test_c348_play_e_botoes_de_menu_comportam_o_rotulo() -> void:
 	var stage: Node = add_child_autofree(load(STAGE).instantiate())
