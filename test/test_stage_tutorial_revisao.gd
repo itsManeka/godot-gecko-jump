@@ -8,7 +8,9 @@ const STAGE_SCENE := "res://scenes/Stage.tscn"
 const TEST_PATH := "user://test_stage_tutorial_revisao.cfg"
 const VISIVEL := Vector2(360.0, 640.0)
 const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
-const AULA_ATE_SUBIR: Array[StringName] = [&"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"]
+const AULA_ATE_SUBIR: Array[StringName] = [
+	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"
+]
 
 var _opcoes_anteriores: OptionsStore = null
 var _cor_original: Enums.COLOR

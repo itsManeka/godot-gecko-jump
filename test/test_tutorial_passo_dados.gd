@@ -47,7 +47,7 @@ func test_passo_pular_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> vo
 
 # C1819
 func test_passo_cor_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
-	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou"])
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda"])
 	assert_eq(d["frase"], "Pise na sua cor", "frase do cor")
 	assert_eq(d["alvo"], "certa", "alvo certa do cor")
 	assert_eq(d["gesto"], "nenhum", "cor sem gesto no JSON")
@@ -58,15 +58,45 @@ func test_passo_cor_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void
 
 # C1820
 func test_passo_troca_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
-	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"pousou_na_cor"])
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor"])
 	assert_eq(d["frase"], "Siga a cor nova", "frase do troca")
 	assert_eq(d["alvo"], "nova", "alvo nova do troca")
 	assert_eq(d["gesto"], "nenhum", "troca sem gesto no JSON")
 
 
+# C1892
+func test_passo_borda_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou"])
+	assert_eq(d["frase"], "Saia pela borda", "frase do borda")
+	assert_eq(d["alvo"], "volta", "alvo volta do borda")
+	assert_eq(d["gesto"], "nenhum", "borda sem gesto no JSON")
+
+
+# C1893
+func test_passo_power_up_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -> void:
+	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor"])
+	assert_eq(d["frase"], "Pouse no item", "frase do power_up")
+	assert_eq(d["alvo"], "pocao", "alvo pocao do power_up")
+	assert_eq(d["gesto"], "nenhum", "power_up sem gesto no JSON")
+
+
+# C1894
+func test_passo_racha_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -> void:
+	var d := _dado_real(
+		"primeira_partida",
+		[&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up"]
+	)
+	assert_eq(d["frase"], "Pule, vai cair", "frase do racha")
+	assert_eq(d["alvo"], "racha", "alvo racha do racha")
+	assert_eq(d["gesto"], "nenhum", "racha sem gesto no JSON")
+
+
 # C1821
 func test_passo_subir_de_primeira_partida_frase_alvo_e_gesto_vem_do_json() -> void:
-	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"])
+	var d := _dado_real(
+		"primeira_partida",
+		[&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"]
+	)
 	assert_eq(d["frase"], "Suba sem cair", "frase do subir")
 	assert_eq(d["alvo"], "a", "alvo a do subir (primeiro da lista alvos)")
 	assert_eq(d["alvos"], ["a", "c", "e"], "alvos do subir: lista completa do JSON")

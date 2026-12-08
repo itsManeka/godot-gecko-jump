@@ -7,7 +7,14 @@ extends GutTest
 # so abre com toque, D2 b) e o `check` de cada passo avancado pelo relogio da Stage (`avancar_check`).
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const TEST_PATH := "user://test_stage_tutorial_aula.cfg"
-const AULA_ATE_SUBIR: Array[StringName] = [&"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"]
+const AULA_ATE_SUBIR: Array[StringName] = [
+	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"
+]
+# Variante (cor) do gecko de cada passo, na ordem do JSON (`variante` do ator gecko do `palco`)
+const COR_DOS_PASSOS: Array[int] = [
+	Enums.COLOR.AMARELO, Enums.COLOR.AMARELO, Enums.COLOR.AMARELO, Enums.COLOR.AMARELO,
+	Enums.COLOR.VERDE, Enums.COLOR.AZUL, Enums.COLOR.AMARELO, Enums.COLOR.AZUL,
+]
 
 var _opcoes_anteriores: OptionsStore = null
 var _cor_original: Enums.COLOR
@@ -321,9 +328,12 @@ func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_
 	assert_eq(_frase(stage), "Arraste aqui", "C1842: evento fora de ordem nao troca a frase")
 	var passos: Array[Dictionary] = [
 		{"evento": &"andou", "frase": "Toque aqui", "gecko_x": 204.0, "plataformas": 1},
-		{"evento": &"pulou", "frase": "Pise na sua cor", "gecko_x": 204.0, "plataformas": 3},
+		{"evento": &"pulou", "frase": "Saia pela borda", "gecko_x": 290.0, "plataformas": 2},
+		{"evento": &"cruzou_a_borda", "frase": "Pise na sua cor", "gecko_x": 204.0, "plataformas": 3},
 		{"evento": &"pousou_na_cor", "frase": "Siga a cor nova", "gecko_x": 106.0, "plataformas": 3},
-		{"evento": &"pousou_na_cor", "frase": "Suba sem cair", "gecko_x": 234.0, "plataformas": 7},
+		{"evento": &"pousou_na_cor", "frase": "Pouse no item", "gecko_x": 140.0, "plataformas": 2},
+		{"evento": &"pegou_power_up", "frase": "Pule, vai cair", "gecko_x": 140.0, "plataformas": 3},
+		{"evento": &"saiu_da_que_racha", "frase": "Suba sem cair", "gecko_x": 234.0, "plataformas": 7},
 	]
 	var frase_anterior: String = _frase(stage)
 	var gecko_anterior: float = stage.player.global_position.x
@@ -348,7 +358,7 @@ func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_
 func test_c1842_evento_durante_o_check_nao_pula_o_passo() -> void:
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
-	_emitir(stage, [&"andou", &"pulou"])
+	_emitir(stage, [&"andou", &"pulou", &"cruzou_a_borda"])
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "cor", "fixture: passo cor")
 	stage.tutorial_eventos.emitir(&"pousou_na_cor")
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "troca", "fixture: passo troca (check pendente)")
@@ -356,6 +366,64 @@ func test_c1842_evento_durante_o_check_nao_pula_o_passo() -> void:
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "troca", "C1842: 2o pouso durante o check nao conclui o passo troca")
 	stage.avancar_check(stage.DURACAO_CHECK_S)
 	assert_eq(_frase(stage), "Siga a cor nova", "C1842: apos o check o palco e o do passo troca")
+
+
+func _plataformas_com_item() -> Array:
+	return Global.platforms.filter(func(p: Platform) -> bool: return is_instance_valid(p) and p.tipo_power_up != &"")
+
+
+func _plataformas_que_racham() -> Array:
+	return Global.platforms.filter(func(p: Platform) -> bool: return is_instance_valid(p) and p.e_que_racha())
+
+
+# C1895 [mutacao]: a aula avanca por eventos reais na ordem nova (borda depois de pular, power_up com item depois de troca, racha
+# depois dele); evento de outro passo nao avanca; ao fim do subir grava `visto` e restaura o mundo
+func test_c1895_aula_por_eventos_reais_na_ordem_nova_e_evento_de_outro_passo_nao_avanca() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	_emitir(stage, [&"andou", &"pulou"])
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "borda", "C1895: depois de pular o palco e o da borda")
+	assert_eq(_frase(stage), "Saia pela borda", "C1895: a frase e a da borda")
+	stage.tutorial_eventos.emitir(&"saiu_da_que_racha")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "borda", "C1895: saiu_da_que_racha no passo borda nao avanca")
+	assert_eq(_frase(stage), "Saia pela borda", "C1895: o evento de outro passo nao troca a frase")
+	assert_eq(_plataformas_com_item().size(), 0, "C1895: a borda nao tem item na tela")
+	_emitir(stage, [&"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor"])
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "power_up", "C1895: depois de troca o palco e o do power_up")
+	assert_eq(_plataformas_com_item().size(), 1, "C1895: o power_up tem o item na tela")
+	assert_eq(_plataformas_que_racham().size(), 0, "C1895: o power_up nao tem plataforma que racha")
+	stage.tutorial_eventos.emitir(&"pontuou_3")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "power_up", "C1895: pontuou_3 no passo power_up nao avanca")
+	_emitir(stage, [&"pegou_power_up"])
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "C1895: depois do power_up o palco e o da racha")
+	assert_eq(_frase(stage), "Pule, vai cair", "C1895: a frase e a da racha")
+	assert_eq(_plataformas_que_racham().size(), 1, "C1895: a racha tem 1 plataforma que racha")
+	assert_eq(_plataformas_com_item().size(), 0, "C1895: a racha nao tem item")
+	_emitir(stage, [&"saiu_da_que_racha"])
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "C1895: depois da racha o passo e o subir")
+	assert_null(_valor_no_cfg("visto"), "C1895: antes de concluir o subir nada foi gravado")
+	_emitir(stage, [&"pontuou_3"])
+	assert_eq(_valor_no_cfg("visto"), true, "C1895: ao fim do subir a aula grava visto")
+	assert_false(stage.aula_aberta(), "C1895: a aula fecha")
+	assert_false(stage.palco_montado(), "C1895: o mundo e restaurado")
+
+
+# C1896 [mutacao]: a cadeia de variantes vem do JSON (borda amarelo, power_up azul, racha amarelo, subir azul) e o subir segue
+# como no portao T16 (palco e variante identicos aos de antes)
+func test_c1896_cadeia_de_variantes_do_json_e_subir_identico_ao_do_portao() -> void:
+	var stage := await _novo_stage()
+	stage._on_Play_button_down()
+	var ids := ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "subir"]
+	for i in ids.size():
+		if i > 0:
+			_emitir(stage, [AULA_ATE_SUBIR[i - 1]])
+		assert_eq(stage._runner_aula.passo_ativo()["id"], ids[i], "C1896: passo %d e %s" % [i, ids[i]])
+		assert_eq(int(stage.player.color), COR_DOS_PASSOS[i], "C1896: %s: o gecko monta com a variante do palco do JSON" % ids[i])
+		assert_eq(int(Global.cor_gecko), COR_DOS_PASSOS[i], "C1896: %s: Global.cor_gecko acompanha a variante" % ids[i])
+	assert_eq(_frase(stage), "Suba sem cair", "C1896: o subir segue com a frase do portao T16")
+	assert_eq(stage.player.global_position.x, 234.0, "C1896: o subir segue com o gecko do portao (264 - 30)")
+	assert_eq(Global.platforms.size(), 7, "C1896: o subir segue com as 7 plataformas do portao")
 
 
 # C1843 [mutacao]: Pular conclui a aula, grava tutorial/visto e a aula nao reabre na partida seguinte
@@ -424,7 +492,7 @@ func test_c1846_check_aparece_sobre_o_gecko_ao_concluir_cada_passo_e_some_no_seg
 	stage._on_Play_button_down()
 	var check: TextureRect = stage.tutorial_aula.check
 	assert_false(check.visible, "fixture: sem check no 1o passo")
-	for evento: StringName in [&"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor"]:
+	for evento: StringName in AULA_ATE_SUBIR:
 		stage.tutorial_eventos.emitir(evento)
 		assert_true(check.visible, "C1846: %s: o check aparece ao concluir o passo" % evento)
 		var centro_x: float = check.position.x + check.size.x / 2.0
@@ -560,7 +628,7 @@ func _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage: Node, id_passo: S
 func test_c1878_passo_cor_pouso_de_volta_no_chao_nao_conclui_e_pouso_em_outra_da_cor_conclui() -> void:
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
-	_emitir(stage, [&"andou", &"pulou"])
+	_emitir(stage, [&"andou", &"pulou", &"cruzou_a_borda"])
 	await _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage, "cor", "troca")
 
 
@@ -568,10 +636,10 @@ func test_c1878_passo_cor_pouso_de_volta_no_chao_nao_conclui_e_pouso_em_outra_da
 func test_c1878_passo_troca_gecko_verde_de_volta_no_chao_nao_conclui_e_na_verde_conclui() -> void:
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
-	_emitir(stage, [&"andou", &"pulou", &"pousou_na_cor"])
+	_emitir(stage, [&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor"])
 	assert_eq(int(stage.player.color), int(Enums.COLOR.VERDE), "fixture: gecko verde no passo troca")
 	assert_ne(int(stage._palco_base.color), int(Enums.COLOR.VERDE), "fixture: o chao do passo troca nao e verde")
-	await _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage, "troca", "subir")
+	await _voltar_ao_chao_nao_conclui_e_outra_da_cor_conclui(stage, "troca", "power_up")
 
 
 func test_c1849_pular_devolve_a_regra_do_modo() -> void:

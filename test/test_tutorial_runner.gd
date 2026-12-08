@@ -20,8 +20,11 @@ func _id(runner: TutorialRunner) -> String:
 func test_primeira_partida_percorre_os_5_passos_e_conclui() -> void:
 	var runner := _runner("primeira_partida")
 	assert_eq(_id(runner), "", "antes do 1o evento nenhum passo ativo")
-	var eventos: Array[StringName] = [&"aula_comeca", &"andou", &"pulou", &"pousou_na_cor", &"pousou_na_cor", &"pontuou_3"]
-	var esperado := ["andar", "pular", "cor", "troca", "subir", ""]
+	var eventos: Array[StringName] = [
+		&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor",
+		&"pegou_power_up", &"saiu_da_que_racha", &"pontuou_3",
+	]
+	var esperado := ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "subir", ""]
 	for i in eventos.size():
 		runner.consumir(eventos[i])
 		assert_eq(_id(runner), esperado[i], "apos %s o passo ativo e '%s'" % [eventos[i], esperado[i]])
@@ -66,13 +69,20 @@ func test_passo_ativo_expoe_id_texto_alvo_e_alvos_do_json() -> void:
 	assert_eq(andar["alvos"], [], "alvos vazio do passo andar")
 	runner.consumir(&"andou")
 	runner.consumir(&"pulou")
+	runner.consumir(&"cruzou_a_borda")
 	var cor := runner.passo_ativo()
 	assert_eq(cor["id"], "cor", "id do passo cor")
 	assert_eq(cor["texto"], "Pise na sua cor", "texto do passo cor")
 	assert_eq(cor["alvo"], "certa", "alvo do passo cor")
 	assert_eq(cor["alvos"], ["certa"], "alvos do passo cor")
+	assert_eq(cor["ensina"], "cor", "ensina do passo cor vem do JSON")
 	runner.consumir(&"pousou_na_cor")
 	runner.consumir(&"pousou_na_cor")
+	runner.consumir(&"pegou_power_up")
+	var racha := runner.passo_ativo()
+	assert_eq(racha["id"], "racha", "id do passo racha")
+	assert_eq(racha["ensina"], "racha", "ensina do passo racha chega ao palco (a plataforma que racha depende dele)")
+	runner.consumir(&"saiu_da_que_racha")
 	var subir := runner.passo_ativo()
 	assert_eq(subir["alvos"], ["a", "c", "e"], "alvos do passo subir")
 	runner.consumir(&"pontuou_3")

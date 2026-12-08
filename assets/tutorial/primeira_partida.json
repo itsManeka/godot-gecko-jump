@@ -166,6 +166,75 @@
    ]
   },
   {
+   "id": "borda",
+   "ensina": "borda",
+   "quando": "passo_anterior",
+   "conclui": "cruzou_a_borda",
+   "texto": "Saia pela borda",
+   "alvo": "volta",
+   "alvos": [
+    "volta"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Saia pela borda",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "mel",
+     "x": 330,
+     "y": 520,
+     "w": 120
+    },
+    {
+     "id": "volta",
+     "plataforma": "mel",
+     "x": 30,
+     "y": 520,
+     "w": 120
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "amarelo",
+     "sobre": "chao",
+     "dx": -40
+    }
+   ]
+  },
+  {
    "id": "cor",
    "ensina": "cor",
    "quando": "passo_anterior",
@@ -312,6 +381,159 @@
      "id": "gecko",
      "personagem": true,
      "variante": "verde",
+     "sobre": "chao",
+     "dx": 10
+    }
+   ]
+  },
+  {
+   "id": "power_up",
+   "ensina": "power_up",
+   "quando": "passo_anterior",
+   "conclui": "pegou_power_up",
+   "texto": "Pouse no item",
+   "alvo": "pocao",
+   "alvos": [
+    "pocao"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Pouse no item",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "gelo",
+     "x": 120,
+     "y": 520,
+     "w": 104
+    },
+    {
+     "id": "certa",
+     "plataforma": "gelo",
+     "x": 150,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "pocao",
+     "sprite": "export/pocao",
+     "clipe": "idle",
+     "x": 150,
+     "y": 396
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "azul",
+     "sobre": "chao",
+     "dx": 20
+    }
+   ]
+  },
+  {
+   "id": "racha",
+   "ensina": "racha",
+   "quando": "passo_anterior",
+   "conclui": "saiu_da_que_racha",
+   "texto": "Pule, vai cair",
+   "alvo": "racha",
+   "alvos": [
+    "racha",
+    "proxima"
+   ],
+   "nos": [
+    {
+     "tipo": "botao",
+     "peca": "botao_hud",
+     "icone": "pausa",
+     "fixo": true,
+     "x": 8,
+     "y": 8,
+     "w": 48,
+     "h": 48,
+     "ancora": "topo"
+    },
+    {
+     "estilo": "nome",
+     "tipo": "texto",
+     "texto": "Pule, vai cair",
+     "x": 16,
+     "y": 84,
+     "w": 328,
+     "h": 40,
+     "ancora": "topo"
+    },
+    {
+     "peca": "botao_hud",
+     "texto": "Pular",
+     "tipo": "botao",
+     "fixo": true,
+     "x": 264,
+     "y": 8,
+     "w": 88,
+     "h": 48,
+     "ancora": "topo"
+    }
+   ],
+   "gestos": [],
+   "palco": [
+    {
+     "id": "chao",
+     "plataforma": "mel",
+     "x": 130,
+     "y": 520,
+     "w": 104
+    },
+    {
+     "id": "racha",
+     "plataforma": "mel",
+     "x": 150,
+     "y": 420,
+     "w": 104
+    },
+    {
+     "id": "proxima",
+     "plataforma": "grama",
+     "x": 190,
+     "y": 320,
+     "w": 104
+    },
+    {
+     "id": "gecko",
+     "personagem": true,
+     "variante": "amarelo",
      "sobre": "chao",
      "dx": 10
     }

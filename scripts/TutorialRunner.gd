@@ -71,7 +71,8 @@ func erro() -> String:
 	return _erro
 
 
-## Passo ativo: `{id, texto, alvo, alvos, nos, gestos, palco}` do JSON crus (`alvo` pode ser null; `nos`, `gestos` e
+## Passo ativo: `{id, ensina, texto, alvo, alvos, nos, gestos, palco}` do JSON crus (`ensina` e lido por `TutorialPalco`
+## para marcar a plataforma que racha, vazio quando omitido; `alvo` pode ser null; `nos`, `gestos` e
 ## `palco` sao listas, vazias quando o passo omite o campo), ou `{}` sem passo ativo. Sem `Control`: quem apresenta e
 ## `TutorialPassoDados`.
 func passo_ativo() -> Dictionary:
@@ -80,6 +81,7 @@ func passo_ativo() -> Dictionary:
 	var passo := _passos[_indice] as Dictionary
 	return {
 		"id": passo["id"],
+		"ensina": passo.get("ensina", ""),
 		"texto": passo.get("texto", ""),
 		"alvo": passo.get("alvo"),
 		"alvos": passo.get("alvos", []),
