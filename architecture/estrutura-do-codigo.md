@@ -60,11 +60,12 @@ nunca aqui.
   A Stage mantem a API publica do palco e delega para ele; o runner da aula segue na Stage.
 - TutorialPassoDados.gd: modelo de apresentacao de um passo (frase, alvo, gesto do dedo), sem cena.
 
-### `scripts/` — efeitos one-shot (poeira, salto, brilho, respingo, recorde)
+### `scripts/` — efeitos one-shot (poeira, salto, brilho, recorde; `respingo` sem consumidor)
 
 - EfeitoOneShot.gd (Sprite2D, sem cena): componente generico dos efeitos da esteira. `disparar(container, nome, posicao)`
   carrega a folha de `assets/efeitos/<nome>/` (cache por nome), toca o clipe `play` uma vez na posicao global pedida,
-  com a origem no pivo do JSON, e libera o no ao fim. O teto de vivos por container e a constante `LIMITE_VIVOS`: o
+  com a origem no pivo do JSON, e libera o no ao fim. `seguir_x(alvo)` faz o efeito acompanhar o x de um alvo (ex.:
+  plataforma movel), so no x; sem alvo, o x fica fixo. O teto de vivos por container e a constante `LIMITE_VIVOS`: o
   disparo acima dele e descartado. Falha de leitura ou clipe ausente vira erro e nenhum no; pausa da arvore congela o
   quadro. Quem chama decide quando e onde disparar; o componente nao conhece gecko, pouso nem Stage.
 
@@ -161,7 +162,8 @@ nunca aqui.
 ### `assets/`
 
 - `assets/efeitos/<nome>/` (`poeira`, `salto`, `brilho`, `respingo`, `recorde`): png e json do export da esteira, sem edicao;
-  cada um tem so o clipe `play` (lido pelo `EfeitoOneShot`). `_normal`/`_emissive` nao entram.
+  cada um tem so o clipe `play` (lido pelo `EfeitoOneShot`). `_normal`/`_emissive` nao entram. `respingo` nao tem
+  consumidor no jogo (o disparo da queda saiu); o asset fica por decisao do dono.
 - `assets/itens/<item>/` (`pocao` = camaleao, `relogio` = desacelera, `coracao` = segunda chance): 32x32 com os clipes
   `idle` (loop), `spawn`, `collect` e `warn`. O `warn` fica carregado e sem gatilho no jogo (fora do contrato dos itens).
 - `assets/src/_orig/` guarda os 3 PNG estaticos antigos do power-up (`powerup-camaleao`, `powerup-desacelera`,
@@ -180,13 +182,16 @@ nunca aqui.
 
 - A Stage conduz a partida e consome as regras de `scripts/`; as cenas se falam por sinais, o estado global fica no
   autoload `Global`.
-- Efeitos da esteira (poeira, salto, brilho, respingo, recorde): quem decide e o gatilho, nao o efeito. O Player dispara
-  poeira e brilho no pouso, salto ao decolar e poeira de corrida no passo do `walk`; a Platform avisa o colapso
-  (`colapsou`) e a Stage dispara a poeira da quebra, o respingo da queda na base, o `brilho` da pega do item e toca o
-  clipe `hurt` do gecko no resgate da Segunda chance. Os efeitos do mundo entram no no `Efeitos` da Stage, nunca como
-  filhos do Player ou da Platform. O `Efeitos` recebe o mesmo deslocamento das plataformas (scroll da curva e avanco da
-  camera), entao o efeito acompanha a rolagem; nao e filho das plataformas porque a aula as esconde e suspende. O
-  `respingo` nasce na altura da base, que nao rola, e fica no `EfeitosFixos`.
+- Efeitos da esteira (poeira, salto, brilho, recorde): quem decide e o gatilho, nao o efeito. O Player dispara
+  poeira e brilho no pouso e salto ao decolar; andar no chao nao dispara efeito (sem poeira de corrida). A Platform
+  avisa o colapso (`colapsou`) e a Stage dispara a poeira da quebra, o `brilho` da pega do item e toca o
+  clipe `hurt` do gecko no resgate da Segunda chance; a queda na base nao dispara efeito do mundo; na derrota, so o `recorde` da placa.
+  Os efeitos do mundo entram no no `Efeitos` da Stage, nunca como filhos do Player ou da Platform. O `Efeitos` recebe o
+  mesmo deslocamento das plataformas (scroll da curva e avanco da camera), entao o efeito acompanha a rolagem; nao e
+  filho das plataformas porque a aula as esconde e suspende. A poeira, o brilho e o salto do pouso e da decolagem seguem
+  a plataforma movel em que nasceram: o Player passa a plataforma ao efeito (`seguir_x`), que aplica so o delta de x
+  dela a cada quadro, sem reparentar. Alvo liberado ou marcado para liberar: o efeito para de seguir e termina o clipe parado.
+  A poeira da quebra nao segue (a plataforma colapsa e e liberada).
 - Os efeitos do gecko nascem na base da colisao do corpo (o topo da plataforma quando pousado). A poeira de pouso sai so
   no pouso vindo do ar: andar para a plataforma vizinha troca a cor e pontua com o brilho, sem a poeira; a poeira de
   colapso so dispara com a partida viva.
