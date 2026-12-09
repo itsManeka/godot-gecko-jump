@@ -8,9 +8,6 @@ var points = -1
 var started = false
 # Espessura da faixa de derrota (abaixo da borda inferior visivel)
 const CHECK_THICKNESS: float = 40.0
-# f748 T9: faixa da base onde o respingo nasce (arquivo no cena.json da base) e a altura dela se a faixa faltar
-const ARQUIVO_BASE_RESPINGO: String = "base-0.png"
-const ALTURA_BASE_PADRAO: float = 80.0
 # Medidas do HUD (as de 360x640 do Stage.tscn); y do menu relativo ao topo da safe area
 const HUD_RIGHT_MARGIN: float = 8.0
 const HUD_TOP_MARGIN: float = 8.0
@@ -48,8 +45,6 @@ var fundo: Fundo = null
 var nevoa: Nevoa = null
 # Container dos efeitos one-shot (f748 T1, `EfeitoOneShot.disparar(efeitos, ...)`), criado em _ready
 var efeitos: Node2D = null
-# f769 T1: container dos efeitos presos a tela (`respingo`, ancorado na base do fundo); nao recebe a rolagem do mundo
-var efeitos_fixos: Node2D = null
 # f769 T1: ultimo `running_platforms.position.y` do ScrollLevel ja repassado ao `efeitos` (NAN = ainda nao lido)
 var _scroll_y_visto: float = NAN
 # f748 T10: CanvasLayer do `recorde` (layer = DerrotaOverlay.CAMADA + 1), criada em _ready
@@ -425,12 +420,6 @@ func _ready():
 	efeitos = Node2D.new()
 	efeitos.name = "Efeitos"
 	add_child(efeitos)
-	# f769 T1: `efeitos` (mundo) recebe a mesma rolagem de `running_platforms` (ver `_acompanhar_rolagem_dos_efeitos`); o
-	# `respingo` nasce na base do fundo, que nao rola, e vive neste container irmao, parado. Irmaos de ScrollLevel: a aula
-	# esconde/suspende o ScrollLevel e o brilho da coleta no palco segue visivel.
-	efeitos_fixos = Node2D.new()
-	efeitos_fixos.name = "EfeitosFixos"
-	add_child(efeitos_fixos)
 	# Ponto de partida da rolagem lido ja aqui (o ScrollLevel, filho, esta pronto): o 1o delta nao se perde
 	if scroll_level != null and scroll_level.running_platforms != null:
 		_scroll_y_visto = scroll_level.running_platforms.position.y
@@ -1512,28 +1501,16 @@ func _on_CheckPlayer_body_exited(body):
 		_pousos_seguidos = 0  # f753 T5: a queda zera a sequencia de `pontuou_3`
 		# f527 T4: a regra do modo pode trocar a queda por reposicionamento (Zen); sem derrota e sem gastar carga
 		if regra.reposiciona_ao_cair():
-			_disparar_respingo_da_queda(body)
 			_reposicionar_na_ultima_plataforma(body)
 			return
 		# A regra do modo decide se cair encerra (Classico: sim, como sempre); falso = carga intacta (Q5)
 		if not regra.ao_cair(_ctx_partida()):
 			return
-		# f748 T9 (D5=B): queda que cruza a borda = respingo na base, tambem quando o resgate da Segunda chance a desfaz
-		_disparar_respingo_da_queda(body)
 		# f526 T5: com carga guardada o reaparecimento substitui a derrota; sem carga ou sem
 		# candidata visivel (Q3) vale a derrota padrao
 		if _tentar_reaparecimento(body):
 			return
 		_encerrar_partida(body)
-
-# f748 T9: `respingo` no x do gecko, na altura do topo da base (faixa `base-0` do FundoBiomas, ancorada em y = altura visivel).
-# Vive no `EfeitosFixos` da Stage (nunca no Player; f769 T1: a base nao rola, o respingo tambem nao): sobrevive ao
-# lose_animation ate o fim do clipe. Sem ler a Nevoa.
-func _disparar_respingo_da_queda(body) -> void:
-	# Corpo sem posicao no mundo (espiao de teste do handler) nao tem onde nascer o respingo
-	if efeitos_fixos == null or not is_instance_valid(efeitos_fixos) or not body is Node2D:
-		return
-	EfeitoOneShot.disparar(efeitos_fixos, "respingo", Vector2((body as Node2D).global_position.x, _y_da_base()))
 
 # f748 T10 (D2=A): `recorde` sobre a placa de pontos da derrota (centro do `rect_pontos` do overlay, sem editar o overlay).
 # Vive no `Efeitos` da Stage, como os demais one-shots.
@@ -1541,14 +1518,6 @@ func _disparar_recorde() -> void:
 	if camada_recorde == null or not is_instance_valid(camada_recorde) or derrota_overlay == null:
 		return
 	EfeitoOneShot.disparar(camada_recorde, "recorde", derrota_overlay.rect_pontos().get_center())
-
-# Topo da faixa `base-0` (altura lida do cena.json da base; 80 px se a faixa nao existir)
-func _y_da_base() -> float:
-	var altura: float = ALTURA_BASE_PADRAO
-	for faixa: Dictionary in FundoBiomas.base():
-		if String(faixa["arquivo"]) == ARQUIVO_BASE_RESPINGO:
-			altura = float(faixa["altura"])
-	return _tamanho_visivel.y - altura
 
 # f527 T4 (Zen): devolve o gecko a ultima plataforma pisada, com a cor dela (D4); pontos intactos (D2). Sem pisada
 # ainda ou com a ultima ja liberada (D3), cai na escolha da Segunda chance (SegundaChanceAlvo) com a cor da escolhida.

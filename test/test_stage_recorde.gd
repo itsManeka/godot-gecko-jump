@@ -1,12 +1,16 @@
 extends GutTest
 
 # f748 T10 (C1675-C1678): `recorde` na derrota com recorde novo, na Stage real (sem ScrollLevel). A derrota entra por
-# `_encerrar_partida` (a queda pela borda tambem dispara o respingo, que nao e assunto aqui). O melhor geral e semeado no
-# keeper de teste ANTES da derrota; o efeito conta so filhos `EfeitoOneShot` do `Efeitos` que nao sao respingo.
+# `_encerrar_partida`. O melhor geral e semeado no keeper de teste ANTES da derrota. f797 T2: a queda pela borda nao
+# dispara mais efeito nenhum; C1945/C1953/C1954 provam isso em todos os containers da Stage, e C1946 conta todos os
+# `EfeitoOneShot` da Stage (so o `recorde` pode estar la), sem filtro.
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const RegraDeTeste := preload("res://test/support/RegraDeTeste.gd")
 const VISIVEL := Vector2(360.0, 640.0)
 const SAFE := Rect2(0.0, 0.0, 360.0, 640.0)
+const PLATFORM_SCENE := "res://scenes/Platform.tscn"
+const X_QUEDA := 40.0
+const Y_QUEDA := 720.0
 
 var _stage: Node = null
 var _p: Node = null
@@ -15,6 +19,8 @@ var _iniciado_original := false
 var _tutorial_espelho_original := false
 var _sem_derrota_original := false
 var _keeper_original: ScoreKeeper
+var _cor_original: Enums.COLOR
+var _cor_livre_original := false
 
 
 func before_each() -> void:
@@ -22,22 +28,30 @@ func before_each() -> void:
 	_iniciado_original = Global.iniciado
 	_tutorial_espelho_original = Global.tutorial_visto_espelho
 	_sem_derrota_original = Global.sem_derrota
+	_cor_original = Global.cor_gecko
+	_cor_livre_original = Global.cor_livre
 	Global.tutorial_visto_espelho = true
 	Global.platforms = []
 	Global.iniciado = false
 	Global.sem_derrota = false
+	Global.cor_livre = false
 	_keeper_original = Global.pontuacao
 	Global.pontuacao = ScoreKeeper.new()
+	PowerUps.restaurar_padrao()
 
 
 func after_each() -> void:
 	if is_instance_valid(_p):
 		_p.end = true
+	get_tree().paused = false
 	Global.platforms = _plataformas_original
 	Global.iniciado = _iniciado_original
 	Global.tutorial_visto_espelho = _tutorial_espelho_original
 	Global.sem_derrota = _sem_derrota_original
+	Global.cor_gecko = _cor_original
+	Global.cor_livre = _cor_livre_original
 	Global.pontuacao = _keeper_original
+	PowerUps.restaurar_padrao()
 	_stage = null
 	_p = null
 
@@ -68,6 +82,30 @@ func _regra_sem_gravar() -> GameModeRule:
 func _derrota_com(pontos: int) -> void:
 	_stage.points = pontos
 	_stage._encerrar_partida(_p)
+
+
+func _candidata(cor: Enums.COLOR, x: float, y: float) -> Platform:
+	var plat: Platform = load(PLATFORM_SCENE).instantiate()
+	plat.set_color(cor)
+	add_child_autofree(plat)
+	plat.global_position = Vector2(x, y)
+	var teto: Platform = load(PLATFORM_SCENE).instantiate()
+	teto.set_color(cor)
+	add_child_autofree(teto)
+	teto.global_position = Vector2(x, y - InitialRows.ESPACAMENTO)
+	teto.set("_pisca_oculta", true)
+	return plat
+
+
+func _cair() -> void:
+	_stage.call("_on_Play_button_down")
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+
+
+# Todo `EfeitoOneShot` da Stage, em qualquer container (Efeitos, camada do recorde, ...)
+func _efeitos_na_stage() -> Array:
+	return _stage.find_children("*", "EfeitoOneShot", true, false)
 
 
 # A placa abre no fim da animacao de derrota (`_abrir_derrota_overlay`); o `recorde` so nasce aqui (f748 T10 corr1)
@@ -189,3 +227,52 @@ func test_recorde_novo_so_aparece_quando_a_placa_abre_e_nao_na_queda() -> void:
 	_abrir_placa()
 	assert_eq(_recordes().size(), 1, "abrir a placa da derrota dispara 1 recorde")
 	assert_eq(_recordes()[0].get_parent(), _stage.get("camada_recorde"), "o recorde mora na camada_recorde")
+
+
+# C1945 [mutacao]: a queda pela borda no Classico (encerra a partida) nao cria efeito em nenhum container da Stage
+func test_C1945_queda_pela_borda_classico_nao_cria_efeito_em_nenhum_container() -> void:
+	await _novo_stage()
+	var antes: int = _efeitos_na_stage().size()
+	_cair()
+	assert_true(_p.is_end(), "fixture: a queda encerrou a partida no Classico")
+	assert_eq(_efeitos_na_stage().size(), antes, "C1945: a queda pela borda nao cria nenhum EfeitoOneShot na Stage")
+
+
+# C1953 [mutacao]: o resgate da Segunda chance nao cria efeito novo em nenhum container da Stage
+func test_C1953_resgate_da_segunda_chance_nao_cria_efeito_novo_em_nenhum_container() -> void:
+	await _novo_stage()
+	var plat := _candidata(Global.cor_gecko, 180.0, 120.0)
+	_stage.call("_on_Play_button_down")
+	_stage.call("_coletar_power_up", &"segunda_chance")
+	# a coleta ja dispara o brilho (T7): o que a queda acrescenta conta
+	var antes: int = _efeitos_na_stage().size()
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_eq(_p.actual_platform, plat, "fixture: o gecko foi resgatado (partida segue)")
+	assert_false(_p.is_end(), "fixture: resgate nao encerra")
+	assert_eq(_efeitos_na_stage().size(), antes, "C1953: o resgate da Segunda chance nao cria nenhum EfeitoOneShot novo")
+
+
+# C1954 [mutacao]: a reposicao do Zen apos a queda nao cria efeito novo em nenhum container da Stage
+func test_C1954_reposicao_do_zen_nao_cria_efeito_novo_em_nenhum_container() -> void:
+	await _novo_stage(ZenRule.new())
+	var plat := _candidata(Global.cor_gecko, 180.0, 120.0)
+	var antes: int = _efeitos_na_stage().size()
+	_cair()
+	assert_eq(_p.actual_platform, plat, "fixture: o Zen reposicionou o gecko")
+	assert_false(_p.is_end(), "fixture: Zen nao encerra")
+	assert_eq(_efeitos_na_stage().size(), antes, "C1954: a reposicao do Zen nao cria nenhum EfeitoOneShot novo")
+
+
+# C1946 [mutacao]: pela queda real (Classico, pontos 8 > melhor 5) o `recorde` da placa segue nascendo e e o unico
+# EfeitoOneShot da Stage (sem filtro: todos os containers)
+func test_C1946_recorde_da_placa_de_derrota_e_o_unico_efeito_da_stage() -> void:
+	Global.set_score(5)
+	await _novo_stage()
+	_stage.points = 8
+	_cair()
+	assert_true(_p.is_end(), "fixture: a queda encerrou a partida no Classico")
+	_abrir_placa()
+	assert_eq(_recordes().size(), 1, "C1946: o recorde nasce na placa de derrota")
+	assert_eq(_recordes()[0].get_parent(), _stage.get("camada_recorde"), "C1946: o recorde mora na camada_recorde")
+	assert_eq(_efeitos_na_stage().size(), 1, "C1946: nenhum outro EfeitoOneShot na Stage na queda/derrota (so o recorde)")

@@ -11,9 +11,6 @@ const GRAVITY = 20                  # Força da gravidade aplicada por frame
 const JUMP_POWER = -520             # Força do pulo (negativa para ir para cima)
 const GHOST_HALF_WIDTH = 32.0       # Meia largura visual do gecko (frame 64x64 a escala 1 = 64): o fantasma aparece quando ela cruza a borda
 const ESPERA_MAXIMA_S = 0.6         # Quanto o gecko pode esperar apos o pouso na linha de cima e ainda ter a cor valida
-# f748 T11 (D4): o clipe `walk` apoia o pe nos quadros com evento step_l/step_r do gecko.json (lidos no _ready); 1 poeira por passo
-const GECKO_JSON := "res://assets/gecko/gecko.json"
-const LIMITE_POEIRA_CORRIDA := 4    # poeiras de corrida vivas ao mesmo tempo (o teto total de 12 e do EfeitoOneShot)
 # f753 T4 (D3): `andou` sai a cada LIMIAR_ANDOU_PX acumulados por comando do jogador (24 px = ~0,15 s de corrida a SPEED 160).
 # EPSILON_ANDOU absorve o erro de ponto flutuante da soma de varios ticks (9 ticks de 1/60 s dao 23,999...).
 const LIMIAR_ANDOU_PX := 24.0
@@ -42,9 +39,6 @@ var rng: RandomNumberGenerator = null  # Sorteio da cor no pouso; null usa o glo
 var dificuldade: DifficultyState = null  # Injetada pela Stage (scroll vigente para a previsao); null = cena isolada
 var power_up_estado: PowerUpState = null  # Injetado pela Stage (fator do scroll efetivo na previsao, f522 T4); null = neutro
 var efeitos: Node = null  # f748 T5: container `Efeitos` do mundo da Stage (injetado por ela); null = cena isolada, sem efeitos
-var quadros_de_apoio_walk: Array[int] = []  # f748 T11: quadros do walk com evento de passo, lidos do gecko.json
-var _quadro_walk_anterior: int = -1  # f748 T11: ultimo quadro do walk ja visto (-1 = fora do walk); evita 1 poeira por frame fisico
-var _poeiras_corrida: Array = []     # f748 T11: poeiras de corrida disparadas (as liberadas saem da lista ao contar)
 # Fator forcado pela regra do modo (f527: Zen = 0.0), o mesmo que a Stage entrega ao ScrollLevel; 1.0 = neutro
 var fator_scroll_forcado: float = 1.0
 # f753 T4: barramento dos eventos do tutorial (injetado pela Stage, ADR 0019); null = cena isolada, nao emite
@@ -63,27 +57,7 @@ func _ready():
 	motion_mode = MOTION_MODE_GROUNDED
 	floor_snap_length = 0.0
 	sprite.animation_finished.connect(_on_sprite_animation_finished)
-	quadros_de_apoio_walk = _ler_quadros_de_apoio_walk()
 	_aplicar_visual_da_cor()
-
-# f748 T11 corr1: quadros do clipe walk (direcao e) que trazem evento de passo no gecko.json, em ordem crescente.
-# JSON ilegivel ou sem eventos = lista vazia (sem poeira de corrida) com aviso.
-func _ler_quadros_de_apoio_walk(caminho: String = GECKO_JSON) -> Array[int]:
-	var quadros: Array[int] = []
-	# Arquivo ausente/vazio: nao parseia (JSON.parse_string("") imprime erro de engine)
-	var texto: String = FileAccess.get_file_as_string(caminho)
-	var dados: Variant = JSON.parse_string(texto) if not texto.is_empty() else null
-	if dados is Dictionary:
-		var eventos: Variant = (
-			dados.get("spritekiln", {}).get("animations", {}).get("walk", {}).get("directions", {}).get("e", {}).get("events", {})
-		)
-		if eventos is Dictionary:
-			for chave in eventos.keys():
-				quadros.append(int(String(chave)))
-	quadros.sort()
-	if quadros.is_empty():
-		push_warning("Player: gecko.json sem eventos de passo no walk; sem poeira de corrida")
-	return quadros
 
 # Partida acabou (Stage liberada): a cor guardada em Global volta ao inicio antes da Stage seguinte gerar plataformas.
 # O _ready do Player chegaria tarde: ScrollLevel/RunningPlatforms (antes dele na Stage) ja geram no proprio _ready.
@@ -195,7 +169,6 @@ func _physics_process(delta):
 			_tocar(&"fall")
 	
 	_observar_saida_da_rachada()
-	_poeira_de_corrida()
 
 	# Aplica o movimento
 	move_and_slide()
@@ -331,31 +304,6 @@ func _disparar_efeito_do_salto() -> void:
 	if efeitos == null or not is_instance_valid(efeitos):
 		return
 	EfeitoOneShot.disparar(efeitos, "salto", _pes_global())
-
-# f748 T11 (D4): poeira de corrida, 1 por passo do walk (quadro de apoio que acaba de entrar, nunca 1 por frame fisico),
-# so no chao e com a partida viva; no maximo LIMITE_POEIRA_CORRIDA vivas. Sem RNG.
-func _poeira_de_corrida() -> void:
-	if end or not on_ground or sprite.animation != &"walk":
-		_quadro_walk_anterior = -1
-		return
-	var quadro: int = sprite.frame
-	if quadro == _quadro_walk_anterior:
-		return
-	_quadro_walk_anterior = quadro
-	if not quadros_de_apoio_walk.has(quadro):
-		return
-	if efeitos == null or not is_instance_valid(efeitos):
-		return
-	var vivas: Array = []
-	for poeira in _poeiras_corrida:
-		if is_instance_valid(poeira) and not (poeira as Node).is_queued_for_deletion():
-			vivas.append(poeira)
-	_poeiras_corrida = vivas
-	if _poeiras_corrida.size() >= LIMITE_POEIRA_CORRIDA:
-		return
-	var nova: EfeitoOneShot = EfeitoOneShot.disparar(efeitos, "poeira", _pes_global())
-	if nova != null:
-		_poeiras_corrida.append(nova)
 
 # f769 T2: pes do gecko = base da colisao do corpo (topo da plataforma quando pousado), em coordenada global. Antes era
 # sprite + altura_do_quadro/2 (+32 px), ~4,6 px abaixo da base da colisao (+27,40): a poeira nascia dentro da plataforma.

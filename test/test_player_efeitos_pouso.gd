@@ -30,6 +30,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Input.action_release("jump")
+	Input.action_release("ui_right")
 	Global.sem_derrota = false
 	Global.set_iniciado(false)
 	Global.cor_livre = false
@@ -134,8 +135,8 @@ func test_c1923_gecko_pousado_pes_global_e_o_topo_da_plataforma() -> void:
 	assert_almost_eq(player._pes_global().y, _topo_do_shape(_alvo), TOL_PES, "pes do gecko no topo da plataforma")
 
 
-# f769 T2 C1924: poeira e brilho do pouso, salto e poeira de corrida nascem todos no mesmo ponto de _pes_global().
-func test_c1924_poeira_brilho_salto_e_corrida_nascem_no_mesmo_ponto() -> void:
+# f769 T2 C1924: poeira e brilho do pouso e salto nascem todos no mesmo ponto de _pes_global(). (f797 T1: sem a poeira de corrida.)
+func test_c1924_poeira_brilho_e_salto_nascem_no_mesmo_ponto() -> void:
 	var player = await _pousar()
 	assert_eq(_efeitos.get_child_count(), 2, "setup: poeira + brilho do pouso")
 	player.set_physics_process(false)
@@ -144,12 +145,7 @@ func test_c1924_poeira_brilho_salto_e_corrida_nascem_no_mesmo_ponto() -> void:
 	for filho in _efeitos.get_children():
 		vistos[_nome_do(filho)] = (filho as EfeitoOneShot).global_position
 	player._disparar_efeito_do_salto()
-	player.on_ground = true
-	player.sprite.play(&"walk")
-	player.sprite.frame = player.quadros_de_apoio_walk[0]
-	player._poeira_de_corrida()
-	assert_eq(_efeitos.get_child_count(), 4, "setup: pouso (2) + salto + poeira de corrida")
-	var corrida: EfeitoOneShot = player._poeiras_corrida[0]
+	assert_eq(_efeitos.get_child_count(), 3, "setup: pouso (2) + salto")
 	vistos["salto"] = null
 	for filho in _efeitos.get_children():
 		if _nome_do(filho) == "salto":
@@ -158,7 +154,27 @@ func test_c1924_poeira_brilho_salto_e_corrida_nascem_no_mesmo_ponto() -> void:
 	assert_almost_eq(vistos["brilho"].y, pes.y, 0.01, "brilho do pouso em _pes_global().y")
 	assert_not_null(vistos["salto"], "setup: salto disparado")
 	assert_almost_eq(vistos["salto"].y, pes.y, 0.01, "salto em _pes_global().y")
-	assert_almost_eq(corrida.global_position.y, pes.y, 0.01, "poeira de corrida em _pes_global().y")
+
+
+# f797 T1 C1943: andar no chao em walk por varios quadros nao dispara nenhum EfeitoOneShot (a poeira de corrida saiu).
+func test_c1943_andar_no_chao_em_walk_nao_dispara_efeito() -> void:
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao")
+	await _frames_fisicos(4)
+	for filho in _efeitos.get_children():
+		filho.free()
+	var quadros: int = player.sprite.sprite_frames.get_frame_count(&"walk")
+	Input.action_press("ui_right")
+	for i in range(12):
+		player.sprite.frame = i % quadros
+		await get_tree().physics_frame
+	Input.action_release("ui_right")
+	assert_eq(player.sprite.animation, &"walk", "setup: o gecko anda no clipe walk")
+	assert_eq(_efeitos.get_child_count(), 0, "andar no chao em walk = 0 EfeitoOneShot")
 
 
 func _on_efeito_registrar(no: Node) -> void:

@@ -1,7 +1,7 @@
 extends GutTest
 
-# f769 T1 (C1917-C1922): os efeitos do mundo (`efeitos` da Stage) acompanham a rolagem do `running_platforms` (scroll da curva e
-# `avancar_camera`); o `respingo` (`efeitos_fixos`) fica parado. Stage real em SubViewport 360x640 com o ScrollLevel de verdade
+# f769 T1 (C1917, C1918, C1920-C1922; C1919 saiu com o respingo, f797 T2): os efeitos do mundo (`efeitos` da Stage) acompanham a
+# rolagem do `running_platforms` (scroll da curva e `avancar_camera`). Stage real em SubViewport 360x640 com o ScrollLevel de verdade
 # e o Player sem fisica. O efeito de teste nao avanca o clipe (`set_process(false)`): nao se libera no meio da medida.
 # Plataforma de referencia = no filho de `running_platforms` no mesmo ponto onde o efeito nasce.
 
@@ -94,21 +94,6 @@ func test_C1918_poeira_do_mundo_acompanha_o_avancar_camera() -> void:
 	assert_gt(rolou, 0.0, "fixture: so a camera rolou as plataformas (curva zerada)")
 	assert_eq(poeira.global_position.y - _ref.global_position.y, 0.0, "C1918: a poeira acompanha a plataforma de referencia pela parcela da camera (0 px)")
 	assert_almost_eq(poeira.global_position.y, PONTO.y + rolou, 0.01, "C1918: o y da poeira cresceu o delta acumulado da camera")
-
-
-# C1919 [mutacao]
-func test_C1919_respingo_fica_parado_enquanto_a_plataforma_rola() -> void:
-	await _spawn()
-	_stage._disparar_respingo_da_queda(_p)
-	var respingo := _stage.efeitos_fixos.get_child(0) as EfeitoOneShot
-	assert_not_null(respingo, "fixture: o respingo nasceu no EfeitosFixos")
-	respingo.set_process(false)
-	var y_respingo: float = respingo.global_position.y
-	var y_ref: float = _ref.global_position.y
-	_stage._on_Play_button_down()
-	await _ticks(TICKS)
-	assert_gt(_ref.global_position.y, y_ref, "fixture: a plataforma de referencia se deslocou")
-	assert_eq(respingo.global_position.y, y_respingo, "C1919: o respingo ficou no mesmo y (o container fixo nao rola)")
 
 
 # C1920 [mutacao]
