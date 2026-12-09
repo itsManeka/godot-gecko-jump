@@ -104,6 +104,11 @@ var dificuldade: DifficultyState = null
 # Estado de power-up da partida (PowerUpState): membro da Stage, nunca de Global; nasce zerado em cada
 # Stage nova (o reload da cena em _recarregar_cena_real recria tudo) e recebe tick junto da dificuldade
 var power_up_estado: PowerUpState = null
+# f774 T5: efeito visual do power-up temporizado (pocao = Camaleao, relogio = Desacelera): estado derivado de `power_up_estado`,
+# emissor dos brilhos da pocao e a cor (Enums.COLOR) so visual hoje aplicada ao gecko (-1 = nenhuma; evita reaplicar por frame)
+var efeito_visual: PowerUpEfeitoVisual = null
+var pocao_brilhos: PocaoBrilhos = null
+var _cor_visual_aplicada: int = -1
 # Gancho para os modos (f524): falso = nenhuma plataforma nasce com icone e a coleta e ignorada.
 # Padrao true; nenhum modo muda nesta feature (so o gancho).
 var power_ups_habilitados: bool = true
@@ -361,6 +366,8 @@ func _ready():
 	dificuldade = DifficultyState.new(CURVA_DIFICULDADE)
 	# Estado de power-up zerado a cada Stage nova (ativo e carga vazios; nunca em Global)
 	power_up_estado = PowerUpState.new()
+	efeito_visual = PowerUpEfeitoVisual.new(power_up_estado)
+	pocao_brilhos = PocaoBrilhos.new()
 	# f562 T6 (D2): cue da expiracao ligado ao sinal do estado (nunca varrendo por tick)
 	power_up_estado.expirou.connect(_on_power_up_expirou)
 	# Progresso inicial de debug (?progresso=, 0.0 fora do web debug): a partida ja nasce nesse ponto da curva
@@ -799,6 +806,8 @@ func _physics_process(delta: float) -> void:
 	if cor_livre_agora != _cor_livre_anterior:
 		_cor_livre_anterior = cor_livre_agora
 		Global.player_color_changed(Global.cor_gecko, player.actual_platform)
+	# f774 T5: efeito visual no mesmo frame do estado (expirar volta o gecko a cor real neste frame); antes do `return` da derrota
+	_atualizar_efeito_visual(delta)
 	# O estagio sobe por tempo sem evento de ponto/Play: republica 1x por mudanca, nunca apos a derrota
 	# O mesmo vale para o `aviso` (pulso da moldura comecou ou terminou)
 	if ultimo_estado.get("state", "") == GameState.STATE_LOST:
@@ -1257,6 +1266,8 @@ func _encerrar_pela_pausa(registrar: bool = true) -> void:
 func _recarregar_stage() -> void:
 	# f748 T10 corr1: todo reinicio (Jogar de novo, Ver ranking, Menu, Reiniciar da pausa, Sair) zera o recorde pendente
 	_recorde_novo_pendente = false
+	# f774 T5: reinicio e volta ao menu partem sem override de cor, sem brilhos novos e sem tinta
+	_limpar_efeito_visual()
 	if recarregar_cena.is_valid():
 		recarregar_cena.call()
 		return
@@ -1605,6 +1616,8 @@ func _tentar_reaparecimento(body) -> bool:
 
 # Encerra a partida (derrota por queda ou fim por regra): grava o recorde so se a regra do modo permite
 func _encerrar_partida(body) -> void:
+	# f774 T5: o clipe `lose` toca com a cor real do gecko (sem override do ciclo) e os efeitos visuais cessam
+	_limpar_efeito_visual()
 	body.lose_game()
 	level_up_frame.interromper()
 	stageupaudio.stop()
@@ -1921,6 +1934,63 @@ func _posicao_do_item_coletado() -> Vector2:
 	return plataforma.global_position
 
 
+# f774 T5: o efeito visual so vive com a partida iniciada, o gecko vivo e o mundo real a correr (aula suspensa e derrota nao ligam)
+func _efeito_visual_permitido() -> bool:
+	return Global.is_iniciado() and not _mundo_suspenso and not player.is_end()
+
+
+# f774 T5: liga/desliga o ciclo de cor e os brilhos da pocao (Camaleao) e a tinta fria do relogio (Desacelera) a cada frame de
+# fisica. Mundo suspenso (palco da aula): nada avanca. Fora da partida viva: tudo limpo. `cor_livre`/colisao nao passam por aqui.
+func _atualizar_efeito_visual(delta: float) -> void:
+	if efeito_visual == null:
+		return
+	if _mundo_suspenso:
+		return
+	if not _efeito_visual_permitido():
+		_limpar_efeito_visual()
+		return
+	efeito_visual.avancar(delta)
+	var pocao: bool = efeito_visual.pocao_ativa()
+	var cor_visual: int = -1
+	if pocao and not efeito_visual.ciclo_parado_na_cor_real():
+		cor_visual = efeito_visual.cor_do_ciclo()
+	_aplicar_cor_visual(cor_visual)
+	pocao_brilhos.avancar(delta, pocao, player, efeitos)
+	fundo.definir_relogio(efeito_visual.relogio_ativo(), power_up_estado.fator_scroll())
+
+
+# f774 T5: so chama o Player quando a cor visual muda (-1 = volta aos frames de `Player.color`)
+func _aplicar_cor_visual(cor: int) -> void:
+	if cor == _cor_visual_aplicada:
+		return
+	_cor_visual_aplicada = cor
+	if cor < 0:
+		player.limpar_cor_visual()
+	else:
+		player.definir_cor_visual(cor)
+
+
+# f774 T5: derrota, volta ao menu e reinicio: override do gecko, cadencia dos brilhos e tinta do fundo zerados
+func _limpar_efeito_visual() -> void:
+	if efeito_visual == null:
+		return
+	_aplicar_cor_visual(-1)
+	pocao_brilhos.avancar(0.0, false, player, efeitos)
+	if fundo != null and is_instance_valid(fundo):
+		fundo.definir_relogio(false)
+
+
+# Texto do campo `powerup.efeito` da ponte: o efeito visual que de fato esta na tela ("" fora da partida viva)
+func _efeito_publicado() -> String:
+	if efeito_visual == null or not _efeito_visual_permitido():
+		return ""
+	if efeito_visual.pocao_ativa():
+		return "pocao"
+	if efeito_visual.relogio_ativo():
+		return "relogio"
+	return ""
+
+
 # f562 T6 (D2): expiracao do temporizado (Camaleao/Desacelera) so toca em partida em curso
 func _on_power_up_expirou(_power_up: PowerUp) -> void:
 	if str(ultimo_estado.get("state", "")) != GameState.STATE_PLAYING:
@@ -1949,6 +2019,7 @@ func _powerup_atual() -> Dictionary:
 		"ativo": "" if ativo == null else String(ativo.nome),
 		"restante": ceili(power_up_estado.restante()),
 		"carga": power_up_estado.carga(),
+		"efeito": _efeito_publicado(),
 	}
 
 # f563 T9: campo `musica` da ponte ({estagio, atenuado}) lido do MusicManager (autoload): o clipe vigente e a
@@ -2158,5 +2229,6 @@ func _publicar_estado(state: String, alive: bool) -> void:
 		player.is_on_floor(),
 		int(_musica_publicada["estagio"]),
 		bool(_musica_publicada["atenuado"]),
+		str(_powerup_publicado["efeito"]),
 	)
 	GameState.publish(ultimo_estado)

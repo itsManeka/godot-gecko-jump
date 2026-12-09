@@ -18,6 +18,8 @@ const ROTEIROS: Array[String] = [
 	"musica",
 	"pausa-foco",
 	"power-up",
+	"power-up-efeito",
+	"power-up-efeito-relogio",
 	"retrato-1080x2400",
 	"retrato-1080x2772",
 	"retrato-1170x2532",
@@ -52,6 +54,8 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"musica",
 	"pausa-foco",
 	"power-up",
+	"power-up-efeito",
+	"power-up-efeito-relogio",
 	"toque",
 	"toque-modo-a",
 	"toque-modo-b",
@@ -1256,3 +1260,32 @@ func test_C1056_roteiro_musica_sobe_estagio_atenua_na_pausa_e_solta_na_retomada(
 	assert_gt(i_retoma, i_pausa, "C1056: musica.atenuado false (retomada) vem depois da pausa")
 	assert_true(CHAVES_PUBLICADAS.has("musica.estagio"), "C1056: musica.estagio e chave publicada")
 	assert_true(CHAVES_PUBLICADAS.has("musica.atenuado"), "C1056: musica.atenuado e chave publicada")
+
+
+# C1997 (f774): os roteiros do efeito visual ativam cada power-up real e provam `powerup.efeito` mudando ao ativar e voltando a ""
+func test_c1997_roteiros_power_up_efeito_provam_o_campo_ao_ativar_e_ao_expirar() -> void:
+	assert_true(CHAVES_PUBLICADAS.has("powerup.efeito"), "C1997: powerup.efeito e chave publicada")
+	var esperado: Dictionary = {"power-up-efeito": ["camaleao", "pocao"], "power-up-efeito-relogio": ["desacelera", "relogio"]}
+	for nome in esperado.keys():
+		assert_true(ROTEIROS.has(nome), "C1997: %s esta em ROTEIROS" % nome)
+		assert_true(ROTEIROS_SEMDERROTA.has(nome), "C1997: %s esta em ROTEIROS_SEMDERROTA" % nome)
+		_checar_roteiro_com_seed(nome)
+		var caminho: String = str(_carregar(nome).get("path", ""))
+		assert_eq(_nome_powerup(caminho), esperado[nome][0], "C1997: %s ativa o power-up %s" % [nome, esperado[nome][0]])
+		assert_true("tutorial=visto" in caminho, "C1997: %s pula o tutorial" % nome)
+		assert_eq(_erros_do_roteiro(nome), [], "C1997: todo passo de %s e valido no contrato do runner" % nome)
+		var i_ativo: int = -1
+		var i_volta: int = -1
+		var passos := _passos(nome)
+		for i in passos.size():
+			if not passos[i].has("expect"):
+				continue
+			var efeito: Variant = passos[i]["expect"].get("powerup.efeito", null)
+			if i_ativo < 0 and efeito == esperado[nome][1]:
+				i_ativo = i
+			elif i_ativo >= 0 and i_volta < 0 and efeito == "":
+				i_volta = i
+		assert_gte(i_ativo, 0, "C1997: %s espera powerup.efeito %s ao ativar" % [nome, esperado[nome][1]])
+		assert_gt(i_volta, i_ativo, "C1997: %s espera powerup.efeito vazio depois de expirar" % nome)
+		if i_volta >= 0:
+			assert_gte(int(passos[i_volta].get("timeout_ms", 0)), DURACAO_POWERUP_MS, "C1997: %s: a volta a vazio cobre a duracao de 5 s" % nome)

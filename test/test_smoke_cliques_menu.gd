@@ -63,6 +63,8 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"estagio-aviso-lenta": ["play"],
 	"musica": ["play"],
 	"power-up": ["play"],
+	"power-up-efeito": ["play"],
+	"power-up-efeito-relogio": ["play"],
 	"retrato-1080x2772": ["play"],
 	"retrato-pontua-1080x2772": ["play"],
 	"retrato-1170x2532": ["play"],
@@ -80,7 +82,7 @@ const INICIAM_POR_TOQUE: Array[String] = [
 	"privacidade", "ranking",
 	"segunda-chance", "retrato-720x1280", "retrato-queda-720x1280", "retrato-1080x2400", "camaleao", "desacelera", "estagio",
 	"estagio-1", "estagio-2", "estagio-alto", "estagio-aviso", "estagio-aviso-3", "estagio-aviso-fixa", "estagio-aviso-lenta",
-	"musica", "power-up", "retrato-1080x2772", "retrato-pontua-1080x2772",
+	"musica", "power-up", "power-up-efeito", "power-up-efeito-relogio", "retrato-1080x2772", "retrato-pontua-1080x2772",
 	"retrato-1170x2532", "janela-larga-1280x720", "estagio-aviso-fixa-1280x720", "estagio-aviso-lenta-1280x720",
 	"estagio-aviso-fixa-1920x1080", "estagio-aviso-lenta-1920x1080",
 ]
