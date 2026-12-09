@@ -46,6 +46,8 @@ var _fatias: Array[Control] = []
 var _miolo: Control = null
 var _quadro: AtlasTexture = null
 var _topo_desenho := 0
+# Linha da superficie (1a linha opaca do miolo) no quadro da cor atual: ancora as fatias, nao o bbox
+var _superficie_miolo := 0
 # Clipe corrente da folha da cor (idle em loop; land toca uma vez e volta ao idle, ou ao estagio de rachadura se ha
 # um; break toca uma vez no colapso e libera o no), indice do quadro nele e tempo ja gasto no quadro (s)
 const CLIPE_IDLE := &"idle"
@@ -90,8 +92,6 @@ const FOLGA_PX := 16.0
 const COL_MIOLO := 36.0
 const COL_MIOLO_FIM := 92.0
 const COL_PONTA_DIR := 92.0
-# Topo do desenho (espaco da Platform): alinha a superficie da peca ao topo da colisao
-const TOPO_ALVO_Y := -16.0
 # Largura nominal do prefab (colisao e visual)
 const LARGURA_PREFAB := 120.0
 
@@ -142,8 +142,8 @@ func definir_power_up(tipo: StringName) -> void:
 	# Toca o spawn e entra em idle (o relogio so corre com o icone na tela)
 	icone.iniciar_spawn()
 
-# Topo real do desenho (1a linha de pixels do quadro) no espaco da Platform (a superficie da peca alinha ao topo da
-# colisao: -16). O Visual nao tem scale.
+# Topo real do desenho (1a linha de pixels do quadro, com os enfeites) no espaco da Platform; varia por familia (a
+# ancora e a superficie do miolo, nao o bbox). O Visual nao tem scale.
 func topo_visual() -> float:
 	return visual.position.y + _fatias[0].position.y + _topo_desenho
 
@@ -351,6 +351,7 @@ func _usar_familia(cor: int) -> void:
 		return
 	_frames_atual = sf
 	_topo_desenho = PlatformVisuais.topo_desenho(cor)
+	_superficie_miolo = PlatformVisuais.superficie_miolo(cor)
 
 # Sai do neutro: change_in na familia da cor nova (sem o clipe na folha, vai direto ao idle)
 func _iniciar_change_in() -> void:
@@ -491,6 +492,7 @@ func _aplicar_textura(cor: int) -> void:
 		return
 	_frames_atual = sf
 	_topo_desenho = PlatformVisuais.topo_desenho(cor)
+	_superficie_miolo = PlatformVisuais.superficie_miolo(cor)
 	_atualizar_quadro()
 
 
@@ -537,7 +539,11 @@ func _atualizar_fatias() -> void:
 	var miolo_w := maxf(largura - 2.0 * PONTA_PX, 0.0)
 	var esq := -floorf(largura / 2.0)
 	var dir := esq + largura
-	var y := TOPO_ALVO_Y - float(_topo_desenho)
+	# Ancora a superficie do miolo (nao o bbox, que traz enfeites) na base desenhada dos pes do gecko: topo da colisao
+	# (lido do shape) + FOLGA_PES_GECKO. Linha inteira (as fatias ja estao em pixel inteiro). A colisao nao muda.
+	var forma := shape.shape as RectangleShape2D
+	var topo_colisao: float = shape.position.y - forma.size.y / 2.0
+	var y: float = roundf(topo_colisao + PlatformVisuais.FOLGA_PES_GECKO - float(_superficie_miolo))
 	_posicionar_textura(_fatias[0] as TextureRect, Vector2(esq - FOLGA_PX, y), COL_MIOLO, 0.0)
 	_miolo.position = Vector2(esq + PONTA_PX, y)
 	_miolo.size = Vector2(miolo_w, QUADRO_PX)

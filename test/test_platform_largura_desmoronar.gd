@@ -7,9 +7,12 @@ const GERADOR_CENA := "res://scenes/RunningPlatforms.tscn"
 # Desenho em 3 fatias do quadro 128 (ponta_L 20, miolo, ponta_R 20), sem scale; o topo do desenho fica em -16 (a colisao nao mudou)
 const QUADRO := 128.0
 const PONTA := 20.0
+# Tolerancia (px) da ancora da superficie: a fatia e posicionada em linha inteira (arredondada)
+const TOLERANCIA_ANCORA := 0.5
+# Tolerancia (px) entre a folga medida no PNG do gecko (base do sprite menos base do shape) e a constante guardada
+const TOLERANCIA_FOLGA_PES := 0.05
 # Folga do quadro 128 que as pontas desenham para fora da borda do corpo
 const FOLGA := 16.0
-const TOPO_HEAD := -16.0
 # Folga maxima do notifier alem do quadro 128: nao atrasa o screen_exited (e o queue_free) da plataforma
 const NOTIFIER_FOLGA_MAX := 16.0
 # Colunas do quadro 128: miolo 36..92 (valores da ilhota + folga de 16 px); pontas fora dele
@@ -56,6 +59,43 @@ func _colunas(fatia: TextureRect, cor: Enums.COLOR) -> Vector2:
 	var quadro := PlatformVisuais.frames(cor).get_frame_texture(&"idle", 0) as AtlasTexture
 	var regiao := (fatia.texture as AtlasTexture).region
 	return Vector2(regiao.position.x - quadro.region.position.x, regiao.end.x - quadro.region.position.x)
+
+
+# Imagem do quadro 0 do idle da familia da cor, como carregada pelo jogo
+func _imagem_quadro_idle(cor: Enums.COLOR) -> Image:
+	var quadro := PlatformVisuais.frames(cor).get_frame_texture(&"idle", 0) as AtlasTexture
+	return quadro.atlas.get_image().get_region(Rect2i(quadro.region))
+
+
+# 1a linha com pixel opaco nas colunas do miolo (36..92), sem olhar o bbox inteiro (enfeites nao contam); -1 = nenhuma
+func _linha_superficie_miolo(imagem: Image) -> int:
+	for y in imagem.get_height():
+		for x in range(int(COL_MIOLO_INI), int(COL_MIOLO_FIM)):
+			if imagem.get_pixel(x, y).a > 0.0:
+				return y
+	return -1
+
+
+# y (espaco da Platform) da 1a linha do quadro 128: Visual + fatia
+func _y_fatia(p: Platform) -> float:
+	return p.get_node("Visual").position.y + _fatias(p)[0].position.y
+
+
+# Topo da colisao lido da shape da cena (nunca literal): centro y menos meia altura
+func _topo_colisao(p: Platform) -> float:
+	return p.shape.position.y - (p.shape.shape as RectangleShape2D).size.y / 2.0
+
+
+# Base desenhada do sprite do gecko abaixo da base da colisao do corpo, medida no PNG do gecko (quadro 0 do idle) e na
+# shape do Player.tscn: (ultima linha opaca + 1) - metade do quadro - (centro y + meia altura do shape)
+func _folga_pes_gecko_medida() -> float:
+	var quadro := GeckoFrames.da_cor(Enums.COLOR.VERDE).get_frame_texture(&"idle", 0) as AtlasTexture
+	var imagem := quadro.atlas.get_image().get_region(Rect2i(quadro.region))
+	var base_png := float(imagem.get_used_rect().end.y) - float(imagem.get_height()) / 2.0
+	var player: Node = autofree(load("res://scenes/Player.tscn").instantiate())
+	var colisao := player.get_node("CollisionShape2D") as CollisionShape2D
+	var base_colisao := colisao.position.y + (colisao.shape as RectangleShape2D).size.y / 2.0
+	return base_png - base_colisao
 
 
 func test_instancias_tem_largura_propria_e_o_prefab_nao_muda() -> void:
@@ -173,26 +213,73 @@ func test_set_largura_44_piso_e_instancias_nao_compartilham_o_shape() -> void:
 	assert_ne(a.shape.shape, b.shape.shape, "RectangleShape2D duplicado por instancia")
 
 
-# C874 [mutacao]: prefab sem set_largura tem visual de 120 de largura (3 fatias), centrado, com o topo do desenho em -16
+# C874 [mutacao]: prefab sem set_largura tem visual de 120 de largura (3 fatias), centrado, com a superficie do miolo no topo da colisao
 func test_prefab_sem_set_largura_tem_visual_120_centrado() -> void:
 	var p := _nova()
 	var f := _fatias(p)
 	assert_eq(_soma_corpo(f), 120.0, "visual do prefab com 120 de largura")
 	assert_eq(f[0].position.x + FOLGA, -60.0, "centrado em x")
-	assert_eq(p.topo_visual(), TOPO_HEAD, "topo do desenho em -16 (superficie da peca no topo da colisao)")
+	var alvo := _topo_colisao(p) + PlatformVisuais.FOLGA_PES_GECKO
+	assert_almost_eq(_y_fatia(p) + float(_linha_superficie_miolo(_imagem_quadro_idle(p.color))), alvo, TOLERANCIA_ANCORA, "superficie do miolo na base desenhada dos pes (topo da colisao + folga)")
 	assert_eq(p.get_node("Visual").position, Vector2.ZERO, "Visual na origem")
 
 
-# C1548 [mutacao]: topo do desenho lido do PNG (quadro 0 do idle) = topo_visual() das 4 familias, igual ao do HEAD (-16)
+# C1548 / C1970 [mutacao]: topo_visual() segue medindo o bbox com enfeites (1o pixel opaco do quadro 0 do idle no PNG
+# novo, remedido) nas 4 familias; a ancora e outra (superficie do miolo), entao o topo varia por familia
 func test_topo_visual_e_a_linha_do_primeiro_pixel_do_desenho_no_png_nas_4_familias() -> void:
 	for cor in Enums.COLOR.values():
 		var p := _nova_cor(cor)
-		var quadro := PlatformVisuais.frames(cor).get_frame_texture(&"idle", 0) as AtlasTexture
-		var imagem := quadro.atlas.get_image().get_region(Rect2i(quadro.region))
-		var topo_png: int = imagem.get_used_rect().position.y
-		var y_fatia: float = p.get_node("Visual").position.y + _fatias(p)[0].position.y
-		assert_eq(p.topo_visual(), y_fatia + float(topo_png), "topo_visual = linha do 1o pixel do PNG (%d) no espaco da Platform, cor %d" % [topo_png, cor])
-		assert_eq(p.topo_visual(), TOPO_HEAD, "topo_visual igual ao do HEAD (-16), cor %d" % cor)
+		var topo_png: int = _imagem_quadro_idle(cor).get_used_rect().position.y
+		assert_eq(p.topo_visual(), _y_fatia(p) + float(topo_png), "topo_visual = linha do 1o pixel do PNG (%d) no espaco da Platform, cor %d" % [topo_png, cor])
+		assert_eq(PlatformVisuais.topo_desenho(cor), topo_png, "TOPO_DESENHO = bbox medido no PNG novo (%d), cor %d" % [topo_png, cor])
+
+
+# C1966 [mutacao]: a superficie do miolo (1a linha opaca nas colunas do miolo, medida no PNG carregado) cai na base
+# desenhada dos pes do gecko: topo da colisao (lido da shape) + FOLGA_PES_GECKO, nas 4 familias
+func test_superficie_do_miolo_fica_no_topo_da_colisao_mais_folga_dos_pes_nas_4_familias() -> void:
+	for cor in Enums.COLOR.values():
+		var p := _nova_cor(cor)
+		var linha := _linha_superficie_miolo(_imagem_quadro_idle(cor))
+		var alvo := _topo_colisao(p) + PlatformVisuais.FOLGA_PES_GECKO
+		var desvio: float = absf((_y_fatia(p) + float(linha)) - alvo)
+		assert_lte(desvio, TOLERANCIA_ANCORA, "superficie do miolo (linha %d) a %s px do alvo %s, cor %d" % [linha, desvio, alvo, cor])
+
+
+# C1967 [mutacao]: SUPERFICIE_MIOLO guardada == linha medida no PNG de cada familia; um export com 1 linha a mais de
+# enfeite no topo do miolo (fixture sintetica) e acusado, pois a medida difere da constante
+func test_superficie_miolo_guardada_acusa_png_com_offset_diferente_da_medida() -> void:
+	for cor in Enums.COLOR.values():
+		var medida := _linha_superficie_miolo(_imagem_quadro_idle(cor))
+		assert_eq(PlatformVisuais.superficie_miolo(cor), medida, "SUPERFICIE_MIOLO == linha medida no PNG, cor %d" % cor)
+		# Fixture: o mesmo desenho com 1 linha de enfeite acima da superficie, nas colunas do miolo
+		var sintetico := Image.create(128, 128, false, Image.FORMAT_RGBA8)
+		for y in range(medida - 1, 128):
+			for x in range(int(COL_MIOLO_INI), int(COL_MIOLO_FIM)):
+				sintetico.set_pixel(x, y, Color.WHITE)
+		var medida_sintetica := _linha_superficie_miolo(sintetico)
+		assert_eq(medida_sintetica, medida - 1, "o medidor enxerga a linha de enfeite a mais, cor %d" % cor)
+		assert_ne(PlatformVisuais.superficie_miolo(cor), medida_sintetica, "export com offset diferente da constante e acusado, cor %d" % cor)
+
+
+# C1968: FOLGA_PES_GECKO e a constante unica e e igual a base desenhada do sprite do gecko medida no PNG (remedida,
+# sem literal no teste); com ela as 4 familias ancoram juntas
+func test_folga_pes_gecko_e_a_base_desenhada_do_png_do_gecko_e_move_as_4_familias() -> void:
+	var medida := _folga_pes_gecko_medida()
+	assert_almost_eq(PlatformVisuais.FOLGA_PES_GECKO, medida, TOLERANCIA_FOLGA_PES, "FOLGA_PES_GECKO igual a base do sprite do gecko medida (%s)" % medida)
+	for cor in Enums.COLOR.values():
+		var p := _nova_cor(cor)
+		var linha := _linha_superficie_miolo(_imagem_quadro_idle(cor))
+		var residuo: float = (_y_fatia(p) + float(linha)) - _topo_colisao(p) - PlatformVisuais.FOLGA_PES_GECKO
+		assert_lte(absf(residuo), TOLERANCIA_ANCORA, "familia %d ancorada pela mesma FOLGA_PES_GECKO (residuo %s)" % [cor, residuo])
+
+
+# C1971: a colisao nao muda com o visual novo: so o y do visual varia; o topo da colisao segue o do HEAD (-10,02)
+func test_colisao_e_topo_da_colisao_iguais_ao_head_nas_4_familias() -> void:
+	for cor in Enums.COLOR.values():
+		var p := _nova_cor(cor)
+		assert_almost_eq(_topo_colisao(p), CENTRO_COLISAO.y - ALTURA_COLISAO / 2.0, 0.0001, "topo da colisao do HEAD, cor %d" % cor)
+		assert_almost_eq(p.shape.shape.size.y, ALTURA_COLISAO, 0.0001, "altura da colisao do HEAD, cor %d" % cor)
+		assert_almost_eq(p.shape.position.y, CENTRO_COLISAO.y, 0.0001, "centro y da colisao do HEAD, cor %d" % cor)
 
 
 func _afirmar_composicao(largura: float) -> void:
@@ -245,17 +332,21 @@ func test_notifier_cobre_o_quadro_128_na_largura_120() -> void:
 		assert_true(ret.encloses(desenhado), "notifier %s contem o desenho com as pontas %s, cor %d" % [ret, desenhado, cor])
 
 
-# C1554 [mutacao]: base do icone ICONE_FOLGA acima do topo_visual() nas larguras 88 e 120
+# C1554 / C1969 [mutacao]: base do icone ICONE_FOLGA acima do topo_visual() (bbox: y da fatia + TOPO_DESENHO da familia,
+# nao um -16 fixo) nas larguras 88 e 120, nas 4 familias, em x = 0
 func test_icone_de_power_up_fica_acima_do_topo_visual_nas_larguras_88_e_120() -> void:
-	for largura in [88.0, 120.0]:
-		var p: Platform = load(PLATAFORMA_CENA).instantiate()
-		p.definir_power_up(&"camaleao")
-		add_child_autofree(p)
-		p.set_largura(largura)
-		var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
-		assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x com %s" % largura)
-		assert_almost_eq(base_icone, p.topo_visual() - Platform.ICONE_FOLGA, 0.001, "base do icone ICONE_FOLGA acima do topo com %s" % largura)
-		assert_eq(p.topo_visual(), TOPO_HEAD, "topo do desenho em -16 com %s" % largura)
+	for cor in Enums.COLOR.values():
+		for largura in [88.0, 120.0]:
+			var p: Platform = load(PLATAFORMA_CENA).instantiate()
+			p.set_color(cor)
+			p.definir_power_up(&"camaleao")
+			add_child_autofree(p)
+			p.set_largura(largura)
+			var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
+			var topo_bbox: float = _y_fatia(p) + float(PlatformVisuais.topo_desenho(cor))
+			assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x com %s, cor %d" % [largura, cor])
+			assert_almost_eq(base_icone, topo_bbox - Platform.ICONE_FOLGA, 0.001, "base do icone ICONE_FOLGA acima do topo do bbox com %s, cor %d" % [largura, cor])
+			assert_eq(p.topo_visual(), topo_bbox, "topo_visual = bbox com %s, cor %d" % [largura, cor])
 
 
 # C1557: colisao inalterada apos a troca do visual (altura e centro do HEAD; largura = a pedida)
@@ -276,11 +367,12 @@ func test_icone_de_power_up_fica_acima_do_topo_visual_da_plataforma() -> void:
 	var p: Platform = load(PLATAFORMA_CENA).instantiate()
 	p.definir_power_up(&"camaleao")
 	add_child_autofree(p)
-	assert_eq(p.topo_visual(), TOPO_HEAD, "topo do visual = topo do desenho (-16)")
+	var topo_png: int = _imagem_quadro_idle(p.color).get_used_rect().position.y
+	assert_eq(p.topo_visual(), _y_fatia(p) + float(topo_png), "topo do visual = 1o pixel do desenho no PNG")
 	var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
 	assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x")
-	assert_almost_eq(base_icone, TOPO_HEAD - 4.0, 0.001, "base do icone ICONE_FOLGA acima do topo (-16 - 4)")
-	assert_lt(base_icone, TOPO_HEAD, "icone nao afunda no desenho da plataforma")
+	assert_almost_eq(base_icone, p.topo_visual() - Platform.ICONE_FOLGA, 0.001, "base do icone ICONE_FOLGA acima do topo do visual")
+	assert_lt(base_icone, p.topo_visual(), "icone nao afunda no desenho da plataforma")
 	var fatia := _fatias(p)[0]
 	fatia.position.y = -30.0
 	assert_eq(p.topo_visual(), -30.0 + float(PlatformVisuais.topo_desenho(p.color)), "topo acompanha a posicao da fatia (y -30 + topo do desenho)")

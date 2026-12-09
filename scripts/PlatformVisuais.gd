@@ -54,8 +54,9 @@ static func limpar_cache() -> void:
 	cargas_por_familia = {}
 
 
-# Linha do 1o pixel do desenho no quadro 128 do idle (medida no PNG de cada familia; o teste confere). A Platform
-# posiciona as fatias para esse topo cair em y = -16. Cor fora do enum = a do amarelo (mel).
+# Linha do 1o pixel do desenho no quadro 128 do idle, com os enfeites (gotas de mel, cristais, chapeu do cogumelo):
+# o bbox, medido no PNG de cada familia (o teste confere). Serve ao topo_visual() e ao icone de power-up. Cor fora
+# do enum = a do amarelo (mel).
 const TOPO_DESENHO := {
 	Enums.COLOR.VERDE: 33,
 	Enums.COLOR.AMARELO: 32,
@@ -63,6 +64,24 @@ const TOPO_DESENHO := {
 	Enums.COLOR.VERMELHO: 29,
 }
 
+# Linha da superficie no quadro 128 do idle: a 1a linha opaca nas colunas do miolo (36..92), sem os enfeites que
+# passam do plano onde o gecko pisa. Medida no PNG de cada familia (o teste confere e acusa export novo com offset
+# diferente). A Platform ancora as fatias para essa linha cair em topo_colisao + FOLGA_PES_GECKO.
+const SUPERFICIE_MIOLO := {
+	Enums.COLOR.VERDE: 39,
+	Enums.COLOR.AMARELO: 39,
+	Enums.COLOR.AZUL: 39,
+	Enums.COLOR.VERMELHO: 40,
+}
+
+# Distancia (px) da base desenhada do sprite do gecko abaixo da base da colisao do corpo (base do quadro 64 do gecko
+# menos a base do shape do Player). O teste a remede no PNG do gecko; e a unica constante que move as 4 familias.
+const FOLGA_PES_GECKO := 2.6
+
 
 static func topo_desenho(cor: int) -> int:
 	return TOPO_DESENHO.get(cor, TOPO_DESENHO[Enums.COLOR.AMARELO])
+
+
+static func superficie_miolo(cor: int) -> int:
+	return SUPERFICIE_MIOLO.get(cor, SUPERFICIE_MIOLO[Enums.COLOR.AMARELO])
