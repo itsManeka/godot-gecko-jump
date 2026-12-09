@@ -13,6 +13,7 @@ var _efeitos: Node2D
 var _posicoes_do_ponto: Array[Vector2] = []
 var _player = null
 var _saltos_disparados := 0
+var _entrados: Array[String] = []
 
 
 func before_each() -> void:
@@ -22,6 +23,7 @@ func before_each() -> void:
 	Global.set_iniciado(false)
 	_posicoes_do_ponto = []
 	_saltos_disparados = 0
+	_entrados = []
 	_efeitos = Node2D.new()
 	add_child_autofree(_efeitos)
 
@@ -157,6 +159,115 @@ func test_c1924_poeira_brilho_salto_e_corrida_nascem_no_mesmo_ponto() -> void:
 	assert_not_null(vistos["salto"], "setup: salto disparado")
 	assert_almost_eq(vistos["salto"].y, pes.y, 0.01, "salto em _pes_global().y")
 	assert_almost_eq(corrida.global_position.y, pes.y, 0.01, "poeira de corrida em _pes_global().y")
+
+
+func _on_efeito_registrar(no: Node) -> void:
+	if no is EfeitoOneShot:
+		_entrados.append(_nome_do(no))
+
+
+func _contar(nome: String) -> int:
+	var total := 0
+	for entrado in _entrados:
+		if entrado == nome:
+			total += 1
+	return total
+
+
+func _cor_diferente_de(cor: int) -> int:
+	for candidata in Enums.COLOR.values():
+		if int(candidata) != cor:
+			return int(candidata)
+	return cor
+
+
+# Linha de cima da plataforma `base` com uma so cor, diferente da do gecko: a troca de cor do proximo pouso e determinista
+func _armar_linha_de_cima(player, base: Platform) -> int:
+	var nova: int = _cor_diferente_de(int(player.color))
+	var cima := _plataforma(Vector2(base.position.x, base.position.y - InitialRows.ESPACAMENTO))
+	cima.set_color(nova)
+	Global.platforms.append(cima)
+	return nova
+
+
+# f769 T3 C1925: pouso vindo de um pulo real (sem chao no tick anterior): exatamente 1 poeira + 1 brilho.
+func test_c1925_pouso_vindo_de_pulo_dispara_1_poeira_e_1_brilho() -> void:
+	Global.sem_derrota = true
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao antes do pulo")
+	await _frames_fisicos(4)
+	for filho in _efeitos.get_children():
+		filho.free()
+	_efeitos.child_entered_tree.connect(_on_efeito_registrar)
+	var pontos_antes: int = _posicoes_do_ponto.size()
+	Input.action_press("jump")
+	await get_tree().physics_frame
+	Input.action_release("jump")
+	for i in range(240):
+		if _posicoes_do_ponto.size() > pontos_antes:
+			break
+		await get_tree().physics_frame
+	assert_eq(_posicoes_do_ponto.size(), pontos_antes + 1, "setup: o pulo terminou em pouso (add_point)")
+	assert_eq(_contar("poeira"), 1, "pouso vindo de pulo = exatamente 1 poeira")
+	assert_eq(_contar("brilho"), 1, "pouso vindo de pulo = exatamente 1 brilho")
+
+
+# f769 T3 C1926: andar para a plataforma vizinha (o gecko ja estava no chao): 0 poeira de pouso; brilho, troca de cor e ponto seguem.
+func test_c1926_andar_para_plataforma_vizinha_sem_poeira_com_cor_e_ponto() -> void:
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao")
+	await _frames_fisicos(4)
+	for filho in _efeitos.get_children():
+		filho.free()
+	var nova: int = _armar_linha_de_cima(player, _alvo)
+	# longe do detector: a chegada e a do handler (uma so, sem o body_entered fisico armar de novo)
+	var vizinha := _plataforma(Vector2(_alvo.position.x + 300.0, _alvo.position.y))
+	_efeitos.child_entered_tree.connect(_on_efeito_registrar)
+	var pontos_antes: int = _posicoes_do_ponto.size()
+	player._on_DetectorPlataforma_body_entered(vizinha)
+	await _frames_fisicos(3)
+	assert_eq(_posicoes_do_ponto.size(), pontos_antes + 1, "andar para a vizinha da o ponto do pouso")
+	assert_eq(int(player.color), nova, "andar para a vizinha troca a cor")
+	assert_eq(_contar("poeira"), 0, "andar para a vizinha = 0 poeira de pouso")
+	assert_eq(_contar("brilho"), 1, "o brilho acompanha a troca de cor")
+
+
+# f769 T3 C1927: plataforma movel deslizando por baixo do gecko parado: 0 poeira de pouso; cor e ponto mantidos.
+func test_c1927_plataforma_movel_por_baixo_do_gecko_parado_sem_poeira_com_cor_e_ponto() -> void:
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta no chao")
+	await _frames_fisicos(4)
+	for filho in _efeitos.get_children():
+		filho.free()
+	var nova: int = _armar_linha_de_cima(player, _alvo)
+	var movel := _plataforma(Vector2(_alvo.position.x + 300.0, _alvo.position.y))
+	_efeitos.child_entered_tree.connect(_on_efeito_registrar)
+	var pontos_antes: int = _posicoes_do_ponto.size()
+	# a plataforma desliza ate ficar sob o gecko parado; o body_entered e o fisico do DetectorPlataforma
+	for passo in range(40):
+		movel.position.x -= 8.0
+		await get_tree().physics_frame
+	for i in range(10):
+		if _posicoes_do_ponto.size() > pontos_antes:
+			break
+		await get_tree().physics_frame
+	await _frames_fisicos(3)
+	assert_eq(_posicoes_do_ponto.size(), pontos_antes + 1, "plataforma movel por baixo da o ponto do pouso")
+	assert_eq(int(player.color), nova, "plataforma movel por baixo troca a cor")
+	assert_eq(_contar("poeira"), 0, "plataforma movel por baixo = 0 poeira de pouso")
+	assert_eq(_contar("brilho"), 1, "o brilho acompanha a troca de cor")
 
 
 func test_c1659_reaparecimento_da_segunda_chance_nao_dispara_efeito() -> void:

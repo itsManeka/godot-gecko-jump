@@ -113,6 +113,25 @@ func test_colapso_dispara_1_poeira_no_ponto_da_plataforma_e_so_nela() -> void:
 	assert_eq(_efeitos().get_child_count(), 1, "plataforma ja colapsada nao dispara de novo")
 
 
+# f769 T3 C1929: a derrota por queda (sem carga) encerra o gecko; plataforma que colapsa depois dela nao poe poeira no mundo.
+func test_c1929_colapso_depois_da_derrota_nao_dispara_poeira_e_na_partida_viva_dispara_1() -> void:
+	var viva := _plataforma(Enums.COLOR.AZUL, 150.0, 300.0)
+	var tardia := _plataforma(Enums.COLOR.VERDE, 250.0, 400.0)
+	_stage.call("_on_Play_button_down")
+	assert_false(_p.is_end(), "fixture: partida viva")
+	_colapsar(viva)
+	assert_true(viva.desmoronada, "fixture: a 1a plataforma colapsou")
+	assert_eq(_efeitos().get_child_count(), 1, "partida viva: o colapso dispara 1 poeira")
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_true(_p.is_end(), "fixture: a queda encerrou a partida")
+	for filho in _efeitos().get_children():
+		filho.free()
+	_colapsar(tardia)
+	assert_true(tardia.desmoronada, "fixture: a plataforma colapsou depois da derrota")
+	assert_eq(_efeitos().get_child_count(), 0, "depois da derrota: 0 poeira no container do mundo")
+
+
 func test_colapso_com_sem_derrota_nao_dispara_poeira() -> void:
 	Global.sem_derrota = true
 	var colapsa := _plataforma(Enums.COLOR.AZUL, 150.0, 300.0)

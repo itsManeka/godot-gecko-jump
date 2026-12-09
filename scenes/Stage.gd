@@ -1231,6 +1231,9 @@ func _conectar_plataforma(plataforma: Platform) -> void:
 # esta na arvore (so se libera ao fim do clipe break).
 func _on_plataforma_colapsou(plataforma: Platform) -> void:
 	platformbreakaudio.play()
+	# f769 T3: so com a partida viva; depois da derrota (`lose_game` poe `end`) a plataforma que colapsa nao poe poeira no mundo
+	if player.is_end():
+		return
 	if efeitos != null and is_instance_valid(efeitos) and is_instance_valid(plataforma):
 		EfeitoOneShot.disparar(efeitos, "poeira", plataforma.global_position)
 

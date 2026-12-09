@@ -36,6 +36,7 @@ var actual_platform : Platform = null  # Plataforma atual em que o jogador está
 var jumping = true                 # Se o jogador está pulando
 var end = false                    # Se o jogo terminou para este jogador
 var _land_ativa := false             # o clipe land (pouso com troca de cor) esta tocando; idle espera o fim, walk/jump/fall e lose interrompem
+var _pouso_vindo_do_ar := true       # f769 T3: o pouso em curso veio do ar (poeira so nele); chamada direta a change_color_random fica no padrao true
 var _guarda_reaparecimento := false # f526 T4: o reaparecimento (Segunda chance) nao e pouso (Q2); segura o bloco de pouso mesmo com can_change_color rearmando, ate o proximo pulo
 var rng: RandomNumberGenerator = null  # Sorteio da cor no pouso; null usa o global (so teste fixa semente)
 var dificuldade: DifficultyState = null  # Injetada pela Stage (scroll vigente para a previsao); null = cena isolada
@@ -133,6 +134,10 @@ func _physics_process(delta):
 			if tipo != &"":
 				power_up_coletado.emit(tipo)
 				_emitir_tutorial(&"pegou_power_up")
+		# f769 T3: pouso real = o gecko estava sem chao no tick anterior. `on_ground` ainda guarda o estado do tick
+		# anterior aqui (so e reatribuido mais abaixo): true = ja estava no chao (andou para a plataforma vizinha ou a
+		# plataforma deslizou por baixo), e ai a troca de cor e o ponto seguem, mas sem a poeira do pouso.
+		_pouso_vindo_do_ar = not on_ground
 		change_color_random()
 		emit_signal("add_point")
 		if sem_pousou_na_cor_em == null or actual_platform != sem_pousou_na_cor_em:
@@ -316,7 +321,9 @@ func _disparar_efeitos_do_pouso() -> void:
 	if efeitos == null or not is_instance_valid(efeitos):
 		return
 	var pes: Vector2 = _pes_global()
-	EfeitoOneShot.disparar(efeitos, "poeira", pes)
+	# f769 T3: o brilho acompanha a troca de cor (toda troca); a poeira so no pouso vindo do ar
+	if _pouso_vindo_do_ar:
+		EfeitoOneShot.disparar(efeitos, "poeira", pes)
 	EfeitoOneShot.disparar(efeitos, "brilho", pes)
 
 # f748 T6: salto no instante do decolar (1 por pulo, nunca por frame de subida); na mesma base do pouso. Sem RNG.
