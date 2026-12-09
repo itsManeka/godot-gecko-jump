@@ -1060,3 +1060,88 @@ func test_C1907_queda_fora_do_palco_reposiciona_na_base_sem_derrota_nem_recorde_
 	assert_false(_eventos.has(&"pousou_na_cor"), "C1907: a queda nao conclui o passo")
 	assert_true(_stage.palco_montado(), "C1907: o palco segue montado")
 	assert_not_null(_no_palco(150.0, 420.0), "C1907: a alvo segue no palco (o passo nao remonta)")
+
+
+# --- f769 T13: suspender/retomar o mundo nao gera plataforma extra nas linhas moveis ---
+
+const TICKS_APOS_RETOMAR := 40
+
+
+# Linhas moveis do mundo (as estaticas nao geram) e a contagem de plataformas de cada uma
+func _contagem_por_linha_movel() -> Dictionary:
+	var contagem := {}
+	for linha in _scroll.running_platforms.get_children():
+		if linha.platform_type == Enums.PLATFORM_TYPE.STATIC:
+			continue
+		var n := 0
+		for filho in linha.get_children():
+			if filho is Platform and not filho.is_queued_for_deletion():
+				n += 1
+		contagem[linha] = n
+	return contagem
+
+
+# Pares da mesma linha movel com |dx| < largura (plataformas sobrepostas); devolve os pares como texto
+func _pares_sobrepostos() -> Array:
+	var pares: Array = []
+	for linha in _scroll.running_platforms.get_children():
+		if linha.platform_type == Enums.PLATFORM_TYPE.STATIC:
+			continue
+		var plataformas: Array = []
+		for filho in linha.get_children():
+			if filho is Platform and not filho.is_queued_for_deletion():
+				plataformas.append(filho)
+		for i in plataformas.size():
+			for j in range(i + 1, plataformas.size()):
+				var largura: float = (plataformas[i].shape.shape as RectangleShape2D).size.x
+				if absf(plataformas[i].position.x - plataformas[j].position.x) < largura:
+					pares.append("%s: x=%.1f e x=%.1f" % [linha.name, plataformas[i].position.x, plataformas[j].position.x])
+	return pares
+
+
+func _provar_sem_plataforma_extra(antes: Dictionary, rotulo: String) -> void:
+	var depois := _contagem_por_linha_movel()
+	var comparadas := 0
+	for linha in antes:
+		if not depois.has(linha):
+			continue
+		comparadas += 1
+		assert_eq(depois[linha], antes[linha], "%s: contagem de plataformas da linha %s igual a de antes" % [rotulo, linha.name])
+	assert_gt(comparadas, 0, "%s: ao menos uma linha movel comparada" % rotulo)
+	assert_eq(_pares_sobrepostos().size(), 0, "%s: plataformas sobrepostas na mesma linha: %s" % [rotulo, _pares_sobrepostos()])
+
+
+# C1941 [mutacao]
+func test_C1941_montar_palco_e_restaurar_mundo_nao_gera_plataforma_extra_nem_sobreposta_na_linha_movel() -> void:
+	await _spawn(ClassicoRule.new(), SEMENTE)
+	_iniciar()
+	await _ticks(2)
+	var antes := _contagem_por_linha_movel()
+	assert_gt(antes.size(), 0, "fixture: o Classico tem linha movel")
+	assert_eq(_pares_sobrepostos().size(), 0, "fixture: nenhuma sobreposicao antes da aula")
+	_montar("cor")
+	await _ticks(3)
+	_stage.restaurar_mundo()
+	await _ticks(TICKS_APOS_RETOMAR)
+	_provar_sem_plataforma_extra(antes, "C1941")
+
+
+# C1942
+func test_C1942_aula_aberta_pelo_menu_concluida_nao_gera_plataforma_extra_nem_sobreposta_na_partida_real() -> void:
+	await _spawn(ClassicoRule.new(), SEMENTE)
+	# Tempo de menu: as linhas moveis ja andam e as plataformas ja cruzam o CheckGenerate antes do Play
+	await _ticks(30)
+	assert_eq(Global.get_modo_jogo(), GameModes.ID_CLASSICO, "fixture: o modo salvo e o Classico")
+	var antes := _contagem_por_linha_movel()
+	assert_gt(antes.size(), 0, "fixture: o Classico tem linha movel")
+	_stage._ver_tutorial()
+	assert_true(_stage._aula_reaberta or _stage.aula_aberta(), "fixture: Ver tutorial pediu a aula")
+	_p.set_physics_process(false)
+	await _ticks(2)
+	assert_true(_stage.aula_aberta(), "fixture: a aula abriu pelo caminho do menu")
+	_montar("cor")
+	await _ticks(3)
+	_stage._encerrar_aula(false)
+	await _ticks(TICKS_APOS_RETOMAR)
+	assert_false(_stage.aula_aberta(), "fixture: a aula terminou")
+	_provar_sem_plataforma_extra(antes, "C1942")

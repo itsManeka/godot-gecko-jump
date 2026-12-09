@@ -445,6 +445,11 @@ func start_generate_timer():
 
 # Gera nova plataforma quando a anterior sai da área
 func _on_CheckGenerate_area_exited(_area):
+	# f769 T13: o mundo suspenso pela aula (ScrollLevel.suspender, process_mode DISABLED) tira os corpos do espaco de fisica e o
+	# Godot avisa a saida de cada plataforma que estava na area: nao e a saida de uma plataforma andando, e gerar uma nova aqui
+	# sobrepoe a que ja existe. Linha que nao processa nao gera.
+	if is_inside_tree() and not can_process():
+		return
 	if platform_type != Enums.PLATFORM_TYPE.STATIC:
 		start_generate_timer()
 
