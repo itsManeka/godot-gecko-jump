@@ -530,14 +530,19 @@ func _nova_textura_rect(nome: String) -> TextureRect:
 func _atualizar_fatias() -> void:
 	if _fatias.is_empty():
 		return
-	var miolo_w := maxf(_largura - 2.0 * PONTA_PX, 0.0)
-	var esq := -_largura / 2.0
+	# Visual em pixel inteiro: largura arredondada (.5 para longe de zero) e bordas inteiras, para as fatias encostarem
+	# sem vao (a fracao deixava um risco vazio). Com largura impar a borda direita fica 1 px alem da esquerda. A colisao
+	# segue a largura pedida, sem arredondar.
+	var largura := roundf(_largura)
+	var miolo_w := maxf(largura - 2.0 * PONTA_PX, 0.0)
+	var esq := -floorf(largura / 2.0)
+	var dir := esq + largura
 	var y := TOPO_ALVO_Y - float(_topo_desenho)
 	_posicionar_textura(_fatias[0] as TextureRect, Vector2(esq - FOLGA_PX, y), COL_MIOLO, 0.0)
 	_miolo.position = Vector2(esq + PONTA_PX, y)
 	_miolo.size = Vector2(miolo_w, QUADRO_PX)
 	_ajustar_repeticoes(miolo_w)
-	_posicionar_textura(_fatias[2] as TextureRect, Vector2(-esq - PONTA_PX, y), QUADRO_PX - COL_PONTA_DIR, COL_PONTA_DIR)
+	_posicionar_textura(_fatias[2] as TextureRect, Vector2(dir - PONTA_PX, y), QUADRO_PX - COL_PONTA_DIR, COL_PONTA_DIR)
 
 
 # Repeticoes 1:1 do miolo (56 px de origem cada) ate cobrir miolo_w; sobra e recortada pelo Control
