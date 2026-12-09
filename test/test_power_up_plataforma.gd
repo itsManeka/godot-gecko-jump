@@ -13,6 +13,8 @@ const TIPO_B: StringName = &"outro"
 
 # Sequencia literal (golden) com a SEMENTE e o estado de _estado(), sem o sorteio de power-up. Regenerada quando a
 # mistura da seed em RowSeed passou a ser aritmetica int64 propria (estavel entre plataformas): mesma seed, outro layout.
+# f769 T4: linhas 7 e 11 regeneradas pela ancora da cicladora (linha movel nunca tem cicladora logo depois de cicladora:
+# a plataforma suprimida deixa de consumir o rng do ciclo, e o resto da linha vem de outro ponto da sequencia).
 # f565 T7: regenerado pela producao 360x640 (estaticas em 10/180/350, spawns 420 e -60, speed 120 do estagio 0).
 # Uma string por linha: tipo|speed|x:cor:mecanicas por plataforma.
 const LAYOUT_HEAD: Array[String] = [
@@ -23,11 +25,11 @@ const LAYOUT_HEAD: Array[String] = [
 	"0|120.00|10.0:0:,180.0:1:,350.0:0:",
 	"2|-120.00|98.0:2:,256.0:3:,414.0:1:,-60.0:2:",
 	"1|120.00|262.0:2:,104.0:0:,-54.0:0:,420.0:2:",
-	"2|-83.75|86.6:2:PlatformSineMotion,233.1:3:PlatformSineMotion,379.7:0:PlatformColorCycle+PlatformSineMotion,-60.0:2:PlatformColorCycle",
+	"2|-83.75|86.6:2:PlatformSineMotion,233.1:3:PlatformSineMotion,379.7:0:PlatformColorCycle+PlatformSineMotion,-60.0:2:PlatformSineMotion",
 	"0|80.00|10.0:2:PlatformColorCycle,180.0:0:PlatformColorCycle,350.0:0:",
 	"0|80.00|10.0:3:,180.0:2:,350.0:3:PlatformColorCycle",
 	"0|80.00|10.0:1:,180.0:1:PlatformColorCycle,350.0:1:",
-	"2|-81.68|85.7:2:PlatformColorCycle+PlatformSineMotion,231.3:3:PlatformColorCycle,377.0:0:PlatformSineMotion,-60.0:2:PlatformColorCycle+PlatformSineMotion",
+	"2|-81.68|85.7:2:PlatformColorCycle+PlatformSineMotion,231.3:3:PlatformSineMotion,377.0:0:PlatformBlink,-60.0:2:PlatformColorCycle",
 	"0|80.00|10.0:1:PlatformBlink,180.0:3:PlatformColorCycle,350.0:2:PlatformColorCycle",
 ]
 

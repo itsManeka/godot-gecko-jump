@@ -442,7 +442,7 @@
     {
      "id": "certa",
      "plataforma": "gelo",
-     "x": 150,
+     "x": 210,
      "y": 420,
      "w": 104
     },
@@ -450,8 +450,8 @@
      "id": "pocao",
      "sprite": "export/pocao",
      "clipe": "idle",
-     "x": 150,
-     "y": 396
+     "x": 210,
+     "y": 416
     },
     {
      "id": "gecko",
@@ -742,7 +742,7 @@
     {
      "id": "b",
      "plataforma": "mel",
-     "x": 290,
+     "x": 286,
      "y": 420,
      "w": 88
     },
@@ -770,7 +770,7 @@
     {
      "id": "f",
      "plataforma": "gelo",
-     "x": 300,
+     "x": 286,
      "y": 220,
      "w": 88
     },

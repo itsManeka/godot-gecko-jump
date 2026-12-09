@@ -74,7 +74,7 @@ func _novo_stage(regra: GameModeRule = null) -> void:
 
 
 func _efeitos() -> Node:
-	return _stage.get("efeitos") as Node
+	return _stage.get("efeitos_fixos") as Node
 
 
 func _candidata(cor: Enums.COLOR, x: float, y: float) -> Platform:
@@ -157,7 +157,7 @@ func test_respingo_vive_no_efeitos_da_stage_e_sobrevive_a_lose_animation() -> vo
 	var lista: Array = _stage.find_children("*", "EfeitoOneShot", true, false)
 	assert_eq(lista.size(), 1, "fixture: 1 respingo disparado")
 	var respingo: EfeitoOneShot = lista[0] as EfeitoOneShot
-	assert_eq(respingo.get_parent(), _efeitos(), "o respingo vive no Efeitos da Stage, nao no Player")
+	assert_eq(respingo.get_parent(), _efeitos(), "o respingo vive no EfeitosFixos da Stage, nao no Player")
 	assert_eq(_stage.animation.current_animation, "lose_animation", "fixture: a lose_animation esta tocando")
 	await wait_frames(3)
 	assert_true(is_instance_valid(respingo), "o respingo segue vivo durante a lose_animation")

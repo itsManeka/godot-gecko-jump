@@ -48,6 +48,10 @@ var fundo: Fundo = null
 var nevoa: Nevoa = null
 # Container dos efeitos one-shot (f748 T1, `EfeitoOneShot.disparar(efeitos, ...)`), criado em _ready
 var efeitos: Node2D = null
+# f769 T1: container dos efeitos presos a tela (`respingo`, ancorado na base do fundo); nao recebe a rolagem do mundo
+var efeitos_fixos: Node2D = null
+# f769 T1: ultimo `running_platforms.position.y` do ScrollLevel ja repassado ao `efeitos` (NAN = ainda nao lido)
+var _scroll_y_visto: float = NAN
 # f748 T10: CanvasLayer do `recorde` (layer = DerrotaOverlay.CAMADA + 1), criada em _ready
 var camada_recorde: CanvasLayer = null
 # Fonte do sorteio de bioma do Zen (f559 T6): seam de teste, setada ANTES do add_child; null = o Fundo cria a propria
@@ -419,6 +423,15 @@ func _ready():
 	efeitos = Node2D.new()
 	efeitos.name = "Efeitos"
 	add_child(efeitos)
+	# f769 T1: `efeitos` (mundo) recebe a mesma rolagem de `running_platforms` (ver `_acompanhar_rolagem_dos_efeitos`); o
+	# `respingo` nasce na base do fundo, que nao rola, e vive neste container irmao, parado. Irmaos de ScrollLevel: a aula
+	# esconde/suspende o ScrollLevel e o brilho da coleta no palco segue visivel.
+	efeitos_fixos = Node2D.new()
+	efeitos_fixos.name = "EfeitosFixos"
+	add_child(efeitos_fixos)
+	# Ponto de partida da rolagem lido ja aqui (o ScrollLevel, filho, esta pronto): o 1o delta nao se perde
+	if scroll_level != null and scroll_level.running_platforms != null:
+		_scroll_y_visto = scroll_level.running_platforms.position.y
 	player.efeitos = efeitos
 	player.tutorial_eventos = tutorial_eventos
 	tutorial_eventos.evento.connect(_on_tutorial_evento)
@@ -772,6 +785,7 @@ func _process(delta):
 func _physics_process(delta: float) -> void:
 	# Camera do topo antes de tudo: depois do Player (process_physics_priority = 1) e antes de publicar player.y na ponte
 	_avancar_camera()
+	_acompanhar_rolagem_dos_efeitos()
 	# f754 T3: com o palco da aula montado a partida de verdade nao corre (dificuldade, power-up e relogio da partida param):
 	# a partida normal comeca limpa depois da aula
 	if not _mundo_suspenso:
@@ -1232,6 +1246,19 @@ func _avancar_camera() -> void:
 		return
 	scroll_level.avancar_camera(player, _limite_camera)
 
+# f769 T1: o container `efeitos` recebe, a cada frame de fisica, o mesmo delta que `running_platforms.position.y` recebeu
+# (scroll da curva, que corre antes da Stage, e `avancar_camera`, acima); sem delta (rolagem parada, aula suspensa) nada muda.
+func _acompanhar_rolagem_dos_efeitos() -> void:
+	if efeitos == null or not is_instance_valid(efeitos):
+		return
+	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
+	if scroll_level == null or scroll_level.running_platforms == null:
+		return
+	var y: float = scroll_level.running_platforms.position.y
+	if not is_nan(_scroll_y_visto):
+		efeitos.position.y += y - _scroll_y_visto
+	_scroll_y_visto = y
+
 # Par arredondado (pixels logicos) da posicao do jogador, o mesmo publicado em `player.x/y`
 func _posicao_atual() -> Vector2i:
 	return Vector2i(roundi(player.global_position.x), roundi(player.global_position.y))
@@ -1636,12 +1663,13 @@ func _on_CheckPlayer_body_exited(body):
 		_encerrar_partida(body)
 
 # f748 T9: `respingo` no x do gecko, na altura do topo da base (faixa `base-0` do FundoBiomas, ancorada em y = altura visivel).
-# Vive no `Efeitos` da Stage (nunca no Player): sobrevive ao lose_animation ate o fim do clipe. Sem ler a Nevoa.
+# Vive no `EfeitosFixos` da Stage (nunca no Player; f769 T1: a base nao rola, o respingo tambem nao): sobrevive ao
+# lose_animation ate o fim do clipe. Sem ler a Nevoa.
 func _disparar_respingo_da_queda(body) -> void:
 	# Corpo sem posicao no mundo (espiao de teste do handler) nao tem onde nascer o respingo
-	if efeitos == null or not is_instance_valid(efeitos) or not body is Node2D:
+	if efeitos_fixos == null or not is_instance_valid(efeitos_fixos) or not body is Node2D:
 		return
-	EfeitoOneShot.disparar(efeitos, "respingo", Vector2((body as Node2D).global_position.x, _y_da_base()))
+	EfeitoOneShot.disparar(efeitos_fixos, "respingo", Vector2((body as Node2D).global_position.x, _y_da_base()))
 
 # f748 T10 (D2=A): `recorde` sobre a placa de pontos da derrota (centro do `rect_pontos` do overlay, sem editar o overlay).
 # Vive no `Efeitos` da Stage, como os demais one-shots.

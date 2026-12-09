@@ -7,8 +7,9 @@ const LARGURA := 360.0
 const Y_REF := 200.0
 const Y_LINHA := Y_REF - 100.0
 const PERIODO := 3.0
-# Tolerancia declarada de tempo_de_pulo contra a simulacao frame a frame: 1 frame de fisica.
-const TOLERANCIA_PULO := 1.0 / 60.0 + 1e-6
+# Tolerancia declarada de tempo_de_pulo contra a simulacao tick a tick: so erro de float (os dois lados sao ticks
+# inteiros / 60), nunca 1 tick (um tick a mais ou a menos e o bug).
+const TOLERANCIA_PULO := 1e-6
 
 
 class FakePlataforma:
@@ -100,28 +101,70 @@ func test_cor_no_pouso_sem_dt_usa_cor_estatica_da_plataforma() -> void:
 # --- C248: tempo_de_pulo contra a simulacao frame a frame da fisica do Player ---
 
 
-# Simulacao independente: no tick i o gecko sobe -(JUMP_POWER + GRAVITY * i)/60 px e a linha desce scroll/60 px.
-func _simula_pulo(scroll: float) -> float:
+# Simulacao independente (velocidade += gravidade a cada tick, sem chamar ReachableColors): devolve {subida, pouso}
+# em ticks: o 1o tick em que o gecko alcanca a linha (descendo scroll/60 px por tick) e o 1o tick depois disso em que
+# ele volta a ficar abaixo dela (o pouso, na descida). -1 quando nao ha o evento.
+func _simula_pulo(scroll: float) -> Dictionary:
 	var altura := 0.0
+	var velocidade := float(PlayerFisica.JUMP_POWER)
+	var subida := -1
 	for tick in range(1, 601):
-		altura += -(float(PlayerFisica.JUMP_POWER) + float(PlayerFisica.GRAVITY) * tick) / 60.0
+		velocidade += float(PlayerFisica.GRAVITY)
+		altura -= velocidade / 60.0
 		var linha_acima: float = float(InitialRows.ESPACAMENTO) - scroll * tick / 60.0
 		if altura >= linha_acima:
-			return tick / 60.0
-	return -1.0
+			if subida < 0:
+				subida = tick
+		elif subida >= 0:
+			return {"subida": subida, "pouso": tick}
+	return {"subida": subida, "pouso": -1}
 
 
 func test_tempo_de_pulo_bate_com_simulacao_frame_a_frame() -> void:
 	for scroll in [0.0, 40.0, 90.0, 180.0, 320.0]:
-		var esperado := _simula_pulo(scroll)
-		assert_gt(esperado, 0.0, "simulacao alcanca a linha (scroll %s)" % scroll)
-		assert_almost_eq(ReachableColors.tempo_de_pulo(scroll), esperado, TOLERANCIA_PULO, "scroll %s" % scroll)
+		var sim: Dictionary = _simula_pulo(scroll)
+		assert_gt(int(sim["pouso"]), 0, "simulacao pousa na linha (scroll %s)" % scroll)
+		assert_almost_eq(
+			ReachableColors.tempo_de_pulo(scroll), float(sim["pouso"]) / 60.0, TOLERANCIA_PULO, "scroll %s" % scroll
+		)
 
 
-func test_tempo_de_pulo_sem_scroll_e_o_tempo_de_subir_ate_a_linha_e_diminui_com_o_scroll() -> void:
-	# JUMP_POWER -520: o apice (26 ticks, 108 px) passa da linha de cima (100 px), que o gecko cruza no tick 19
-	assert_almost_eq(ReachableColors.tempo_de_pulo(0.0), 19.0 / 60.0, TOLERANCIA_PULO, "sobe ate a linha em 19 ticks")
-	assert_lt(ReachableColors.tempo_de_pulo(180.0), ReachableColors.tempo_de_pulo(0.0), "scroll maior chega antes")
+func test_tempo_de_pulo_sem_scroll_e_o_tempo_do_pouso_na_descida() -> void:
+	# JUMP_POWER -520: o apice (26 ticks, 108 px) passa da linha de cima (100 px): sobe por ela no tick 19 e pousa
+	# nela, na descida, no tick 33 (0,55 s), nao no 19 (0,317 s)
+	var sim: Dictionary = _simula_pulo(0.0)
+	assert_eq(int(sim["subida"]), 19, "a simulacao cruza a linha na subida em 19 ticks")
+	assert_eq(int(sim["pouso"]), 33, "e pousa nela em 33 ticks")
+	assert_almost_eq(ReachableColors.tempo_de_pulo(0.0), 33.0 / 60.0, TOLERANCIA_PULO, "pouso em 33 ticks (0,55 s)")
+	assert_gt(ReachableColors.tempo_de_pulo(0.0), 19.0 / 60.0 + TOLERANCIA_PULO, "depois do cruzamento da subida")
+
+
+func test_tempo_de_pulo_com_scroll_e_o_cruzamento_de_volta_e_cresce_com_o_scroll() -> void:
+	var anterior: float = ReachableColors.tempo_de_pulo(0.0)
+	for scroll in [40.0, 90.0, 180.0]:
+		var sim: Dictionary = _simula_pulo(scroll)
+		var t: float = ReachableColors.tempo_de_pulo(scroll)
+		assert_gt(t, float(sim["subida"]) / 60.0, "scroll %s: maior que o cruzamento da subida" % scroll)
+		assert_almost_eq(t, float(sim["pouso"]) / 60.0, TOLERANCIA_PULO, "scroll %s: e o cruzamento de volta" % scroll)
+		assert_gt(t, anterior - TOLERANCIA_PULO, "scroll %s: a linha desce ao encontro, o pouso nao vem antes" % scroll)
+		anterior = t
+
+
+func test_tempo_de_pulo_com_scroll_alto_nunca_devolve_tick_antes_do_pico() -> void:
+	# pico no tick 26 (JUMP_POWER -520, GRAVITY 20); qualquer scroll devolve depois dele e dentro do teto
+	var pico_s: float = 26.0 / 60.0
+	for scroll in [0.0, 90.0, 320.0, 1000.0]:
+		var t: float = ReachableColors.tempo_de_pulo(scroll)
+		assert_gt(t, pico_s, "scroll %s: pouso depois do pico" % scroll)
+		assert_true(t <= float(ReachableColors.TICKS_MAXIMOS) / 60.0, "scroll %s: dentro do teto" % scroll)
+
+
+func test_tempo_de_pulo_alvo_inalcancavel_devolve_o_teto() -> void:
+	var teto: float = float(ReachableColors.TICKS_MAXIMOS) / 60.0
+	# scroll tao alto que o gecko nao volta a ficar abaixo da linha antes do teto de 600 ticks
+	var sim: Dictionary = _simula_pulo(100000.0)
+	assert_eq(int(sim["pouso"]), -1, "a simulacao nunca pousa")
+	assert_almost_eq(ReachableColors.tempo_de_pulo(100000.0), teto, TOLERANCIA_PULO, "sem pouso = TICKS_MAXIMOS")
 
 
 # --- C249: forcar_cor_cicladora ---

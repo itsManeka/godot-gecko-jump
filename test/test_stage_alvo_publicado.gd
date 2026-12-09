@@ -303,7 +303,7 @@ func test_C809_com_scroll_alto_cicladora_que_troca_na_janela_de_chegada_fica_de_
 	var dt: float = ReachableColors.tempo_de_pulo(_p.scroll_efetivo())
 	assert_gt(_p.scroll_efetivo(), scroll_base, "fixture: scroll do ultimo estagio acima do estagio 0")
 	assert_gt(_p.scroll_efetivo(), 0.0, "fixture: scroll vigente positivo")
-	assert_lt(dt, ReachableColors.tempo_de_pulo(0.0), "fixture: o scroll adianta a chegada (dt < dt sem scroll)")
+	assert_gt(dt, ReachableColors.tempo_de_pulo(0.0), "fixture: o scroll atrasa o pouso (dt > dt sem scroll)")
 	# cicladora da cor em cima do gecko, trocando dentro de [dt, dt + ESPERA_MAXIMA_S]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
@@ -337,3 +337,54 @@ func test_C809_com_scroll_alto_cicladora_que_troca_na_janela_de_chegada_fica_de_
 	_stage._republicar_estado()
 	assert_eq(_alvo_publicado()["alinhado"], true, "C809: o controle prova que as cicladoras entram no calculo")
 	assert_eq(int(_alvo_publicado()["dx"]), 2, "C809: elegivel a 2 px: o dx da mais proxima elegivel")
+
+
+# C1937: a janela do campo parte do POUSO (descida), nao do cruzamento da linha na subida: a cicladora que troca
+# para a cor do gecko entre os dois ja esta nela quando o gecko pousa, e a janela [pouso, pouso + espera] e toda
+# dela. O pouso vem da simulacao independente tick a tick (velocity += gravity), nao de ReachableColors.
+func test_c1937_cicladora_que_troca_para_a_cor_do_gecko_antes_do_pouso_e_elegivel_na_janela_do_pouso() -> void:
+	_stage = await _novo_stage()
+	var cor: Enums.COLOR = Global.cor_gecko
+	var apoio := _plataforma(cor, 90.0, Y_APOIO)
+	_no_chao(apoio, 90.0)
+	_stage.dificuldade.progresso_inicial = 1.0
+	_tick()
+	var scroll: float = _p.scroll_efetivo()
+	assert_gt(scroll, 0.0, "fixture: scroll vigente positivo")
+	var altura := 0.0
+	var velocidade := float(PlayerFisica.JUMP_POWER)
+	var tick_subida := -1
+	var tick_pouso := -1
+	for tick in range(1, 601):
+		velocidade += float(PlayerFisica.GRAVITY)
+		altura -= velocidade / 60.0
+		if altura >= float(InitialRows.ESPACAMENTO) - scroll * tick / 60.0:
+			if tick_subida < 0:
+				tick_subida = tick
+		elif tick_subida >= 0:
+			tick_pouso = tick
+			break
+	assert_gt(tick_pouso, tick_subida, "fixture: o pouso vem depois do cruzamento da subida")
+	assert_gt(tick_subida, 0, "fixture: o gecko alcanca a linha na subida")
+	var dt_pouso: float = float(tick_pouso) / 60.0
+	var troca_em: float = (float(tick_subida) + float(tick_pouso)) / 2.0 / 60.0
+	# Cicladora outra cor -> cor do gecko -> outra cor, trocando para a do gecko entre a subida e o pouso
+	var outra: int = (int(cor) + 1) % Enums.COLOR.size()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = SEED
+	var periodo: float = dt_pouso + 1.0
+	var ciclo := PlatformColorCycle.new()
+	ciclo.iniciar(outra, periodo, rng)
+	ciclo.definir_sequencia([outra, int(cor), outra])
+	ciclo.ao_processar(_plataforma(cor, 500.0, 0.0), periodo - troca_em)
+	assert_eq(ciclo.cor_em(float(tick_subida) / 60.0), outra, "fixture: no cruzamento da subida ainda e a outra cor")
+	assert_eq(ciclo.cor_em(dt_pouso), int(cor), "fixture: no pouso ja e a cor do gecko")
+	assert_eq(ciclo.cor_em(dt_pouso + PlayerFisica.ESPERA_MAXIMA_S), int(cor), "fixture: a janela do pouso e toda dela")
+	var no_pouso: Node2D = add_child_autofree(CicladoraStandIn.new())
+	no_pouso.color = outra
+	no_pouso.ciclo = ciclo
+	no_pouso.global_position = Vector2(92.0, _y_linha_de_cima())
+	Global.platforms.append(no_pouso)
+	_stage._republicar_estado()
+	assert_eq(_alvo_publicado()["alinhado"], true, "C1937: elegivel na janela que parte do pouso")
+	assert_eq(int(_alvo_publicado()["dx"]), 2, "C1937: elegivel a 2 px: o dx da cicladora do pouso")

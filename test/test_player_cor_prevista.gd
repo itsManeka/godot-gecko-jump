@@ -85,6 +85,44 @@ func test_cor_sorteada_no_pouso_e_a_da_janela_de_chegada_e_nao_a_do_instante_do_
 		assert_eq(_pousar(base, semente), cor_na_chegada, "so a cor da chegada e candidata, nunca a do pouso")
 
 
+# Simulacao independente (velocity += gravity por tick, sem ReachableColors): [tick em que o gecko cruza a linha de
+# cima na subida, tick em que pousa nela na descida], com a linha descendo `scroll` px/s.
+func _ticks_subida_e_pouso(scroll: float) -> Array:
+	var altura := 0.0
+	var velocidade := float(_p.JUMP_POWER)
+	var subida := -1
+	for tick in range(1, 601):
+		velocidade += float(_p.GRAVITY)
+		altura -= velocidade / 60.0
+		if altura >= float(InitialRows.ESPACAMENTO) - scroll * tick / 60.0:
+			if subida < 0:
+				subida = tick
+		elif subida >= 0:
+			return [subida, tick]
+	return [subida, -1]
+
+
+# C1935: o dt_chegada do Player e o do POUSO (descida), nao o do cruzamento da linha na subida: a cicladora que troca
+# entre os dois (aqui, no meio) ja esta na cor nova quando o gecko pousa, e a janela [dt, dt + espera] e toda dela.
+func test_dt_chegada_e_o_pouso_na_descida_e_a_cicladora_que_troca_antes_dele_vale_na_cor_nova() -> void:
+	_p.dificuldade = DifficultyState.new()
+	var scroll: float = DifficultySnapshot.de(_p.dificuldade).get_scroll()
+	var ticks: Array = _ticks_subida_e_pouso(scroll)
+	assert_gt(ticks[0], 0, "fixture: o gecko alcanca a linha na subida")
+	assert_gt(ticks[1], ticks[0], "fixture: o pouso vem depois do cruzamento da subida")
+	var dt: float = float(ticks[1]) / 60.0
+	var troca_em: float = (float(ticks[0]) + float(ticks[1])) / 2.0 / 60.0
+	var base := _plataforma(Y_BAIXO, 90.0, Enums.COLOR.AZUL)
+	# Troca X -> Y entre o cruzamento da subida e o pouso; a proxima so depois do fim da janela [dt, dt + espera]
+	var ciclo := _cicladora_na_linha_de_cima(dt + 1.0, troca_em)
+	var cor_na_chegada: int = ciclo.cor_em(dt)
+	assert_ne(ciclo.cor_atual(), cor_na_chegada, "fixture: a cor muda antes do pouso")
+	assert_eq(ciclo.cor_em(float(ticks[0]) / 60.0), ciclo.cor_atual(), "fixture: no cruzamento da subida ainda e a antiga")
+	assert_eq(ciclo.cor_em(dt + _p.ESPERA_MAXIMA_S), cor_na_chegada, "fixture: a janela do pouso e toda da cor nova")
+	for semente in range(1, SEMENTES + 1):
+		assert_eq(_pousar(base, semente), cor_na_chegada, "dt = pouso: so a cor da janela do pouso e candidata")
+
+
 func test_player_isolado_sem_dificuldade_usa_dt_zero_e_cor_do_instante() -> void:
 	assert_null(_p.dificuldade, "Player isolado nasce sem dificuldade")
 	var base := _plataforma(Y_BAIXO, 90.0, Enums.COLOR.AZUL)

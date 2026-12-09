@@ -102,7 +102,7 @@ func _casos_com_pisca() -> Array:
 # Curva de producao com proporcao_piscantes = 1.0 e proporcao_que_caem = 1.0 em todo estagio (pior caso de alcance; a
 # fracao de queda fica fixa para o teste nao depender do valor do .tres). `so_pisca` troca as mecanicas
 # dos estagios que piscam so por ela (isola a mecanica); sem ele valem as combinacoes de producao.
-func _estado_forcado(progresso: float, so_pisca: bool) -> DifficultyState:
+func _estado_forcado(progresso: float, so_pisca: bool, ciclo_total: bool = false) -> DifficultyState:
 	var curva := _curva()
 	var forcada := DifficultyCurve.new()
 	forcada.pontos_plato = curva.pontos_plato
@@ -112,6 +112,8 @@ func _estado_forcado(progresso: float, so_pisca: bool) -> DifficultyState:
 		var copia := original.duplicate() as DifficultyStage
 		copia.proporcao_piscantes = 1.0
 		copia.proporcao_que_caem = 1.0
+		if ciclo_total:
+			copia.proporcao_cicladoras = 1.0
 		if so_pisca and original.mecanicas.has(PlatformModifiers.PLATAFORMAS_QUE_PISCAM):
 			copia.mecanicas = _so_pisca()
 		estagios.append(copia)
@@ -361,6 +363,36 @@ func test_c325_todo_pouso_tem_candidata_visivel_na_janela_com_todas_as_piscantes
 	assert_gt(totais["pisca"], 0, "a simulacao gera piscantes (proporcao forcada a 1.0)")
 	assert_gt(totais["piscantes_visiveis"], 0, "ha piscante visivel na linha de chegada (o teste nao e vacuo)")
 	assert_gt(totais["pouso_piscante"], 0, "o gecko pousa em piscante em algum pouso")
+
+
+# f769 T4: ancora da cicladora. Com proporcao_cicladoras forcada a 1.0 (pior caso), linha movel nunca tem duas
+# cicladoras consecutivas (ordem de criacao do gerador): todo par tem uma plataforma de cor fixa que cobre a janela.
+func test_ancora_linha_movel_nunca_tem_cicladora_logo_depois_de_cicladora() -> void:
+	var casos: Array = _casos_com_pisca()
+	assert_gt(casos.size(), 0, "a curva de producao tem estagio com a mecanica que pisca")
+	var pares_seguidos: Array = []
+	var moveis: int = 0
+	var ciclos: int = 0
+	for caso in casos:
+		for semente in SEEDS:
+			var estado: DifficultyState = _estado_forcado(caso[1], false, true)
+			var rng := _rng(semente)
+			for i in range(12):
+				var linha: Dictionary = _nova_linha(i, Enums.COR_INICIAL, rng, estado, false)
+				if linha["tipo"] == Enums.PLATFORM_TYPE.STATIC:
+					continue
+				moveis += 1
+				var anterior_ciclo: bool = false
+				for p in linha["plataformas"]:
+					var ciclo: bool = p.obter_ciclo() != null
+					if ciclo:
+						ciclos += 1
+					if ciclo and anterior_ciclo:
+						pares_seguidos.append("%s semente=%d linha=%d" % [caso[0], semente, i])
+					anterior_ciclo = ciclo
+	assert_gt(moveis, 0, "ha linhas moveis geradas")
+	assert_gt(ciclos, 0, "ha cicladoras na linha movel (o teste nao e vacuo)")
+	assert_eq(pares_seguidos.size(), 0, "nenhum par consecutivo de cicladoras em linha movel")
 
 
 # C328: E3 de producao com que_caem, mudam_de_cor, seno e vai-e-vem ligados junto com a mecanica

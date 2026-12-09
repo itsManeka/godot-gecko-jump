@@ -270,7 +270,9 @@ func _aplicar_mecanicas(platform: Platform) -> void:
 		_ler_mecanicas(_snapshot())
 	var lista: Array = _modificadores
 	var cicladora: bool = false
-	if _ciclo_ligado and _sorteia_cicladora():
+	# O sorteio e sempre consumido; a ancora (f769 T4) so suprime: linha movel nunca tem cicladora logo depois de
+	# cicladora, para todo par consecutivo ter uma plataforma de cor fixa que cobre a janela de chegada do gecko.
+	if _ciclo_ligado and _sorteia_cicladora() and _ancora_ciclo_livre():
 		cicladora = true
 		lista = _modificadores.duplicate()
 		lista.append(_novo_ciclo(platform.color))
@@ -347,6 +349,11 @@ func _sorteia_piscante(cicladora: bool) -> PlatformBlink:
 	_piscantes_na_linha += 1
 	_ultima_pisca = pisca
 	return pisca
+
+# Ancora da cicladora: em linha movel, a plataforma logo depois de uma cicladora nunca e cicladora (_ciclo_anterior
+# vale a criada anterior deste gerador); linha estatica fica livre
+func _ancora_ciclo_livre() -> bool:
+	return platform_type == Enums.PLATFORM_TYPE.STATIC or not _ciclo_anterior
 
 # Ancora do piscar: estatica so pisca se ainda nao piscaram 2 da linha de 3; movel nao pisca logo depois de piscante
 # nem de cicladora

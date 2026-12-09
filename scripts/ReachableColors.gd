@@ -43,17 +43,23 @@ const PASSO_JANELA_S := 0.05
 static var _cache_meia_corpo: float = -1.0
 
 
-# Segundos entre o pulo e o instante em que a linha de cima (ESPACAMENTO acima da de partida, descendo `scroll` px/s)
-# alcanca o gecko. Simula tick a tick a fisica do Player: no tick i o gecko sobe (-JUMP_POWER - GRAVITY*i) / ticks por s.
+# Segundos entre o pulo e o instante em que o gecko POUSA na linha de cima (ESPACAMENTO acima da de partida, descendo
+# `scroll` px/s): o cruzamento de volta, na descida, depois do pico (a cor da plataforma importa nesse instante, nao
+# quando a linha e cruzada na subida). Simula tick a tick a fisica do Player: no tick i o gecko sobe
+# (-JUMP_POWER - GRAVITY*i) / ticks por s. Linha nunca alcancada (pico abaixo dela) ou nunca largada: TICKS_MAXIMOS.
 static func tempo_de_pulo(scroll: float) -> float:
 	var taxa: float = float(Engine.physics_ticks_per_second)
 	var subida_por_taxa: float = 0.0
 	var alvo: float = float(InitialRows.ESPACAMENTO)
+	var acima_da_linha: bool = false
 	for tick in range(1, TICKS_MAXIMOS + 1):
 		var velocidade_y: float = float(PlayerFisica.JUMP_POWER) + float(PlayerFisica.GRAVITY) * tick
 		subida_por_taxa -= velocidade_y
 		var t: float = float(tick) / taxa
-		if subida_por_taxa / taxa + maxf(scroll, 0.0) * t >= alvo:
+		var diferenca: float = subida_por_taxa / taxa + maxf(scroll, 0.0) * t - alvo
+		if diferenca >= 0.0:
+			acima_da_linha = true
+		elif acima_da_linha:
 			return t
 	return float(TICKS_MAXIMOS) / taxa
 

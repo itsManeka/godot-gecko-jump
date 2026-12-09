@@ -228,6 +228,63 @@ func test_c644_descarta_a_mais_proxima_com_tempo_ate_sair_abaixo_da_janela_minim
 	assert_eq(int(sem_scroll["indice"]), 0, "scroll 0 nao descarta ninguem: a mais proxima vence")
 
 
+# --- C1936: a janela da Segunda chance parte do POUSO (descida), nao do cruzamento da linha na subida ------------
+
+
+# Simulacao independente (velocity += gravity por tick, sem ReachableColors): [tick em que o gecko cruza a linha de
+# cima na subida, tick em que pousa nela na descida], com a linha descendo `scroll` px/s.
+func _ticks_subida_e_pouso(scroll: float) -> Array:
+	var altura := 0.0
+	var velocidade := float(PlayerFisica.JUMP_POWER)
+	var subida := -1
+	for tick in range(1, 601):
+		velocidade += float(PlayerFisica.GRAVITY)
+		altura -= velocidade / 60.0
+		if altura >= float(InitialRows.ESPACAMENTO) - scroll * tick / 60.0:
+			if subida < 0:
+				subida = tick
+		elif subida >= 0:
+			return [subida, tick]
+	return [subida, -1]
+
+
+func test_c1936_janela_minima_de_vida_usa_o_pouso_e_descarta_quem_sai_entre_o_cruzamento_da_subida_e_o_pouso() -> void:
+	var ticks: Array = _ticks_subida_e_pouso(SCROLL)
+	assert_gt(ticks[1], ticks[0], "fixture: o pouso vem depois do cruzamento da subida")
+	var janela_subida: float = float(ticks[0]) / 60.0 + PlayerFisica.ESPERA_MAXIMA_S
+	var janela_pouso: float = float(ticks[1]) / 60.0 + PlayerFisica.ESPERA_MAXIMA_S
+	# Sai da tela no meio das duas janelas: valia com a janela da subida, nao vale com a do pouso
+	var no_meio: Dictionary = _entrada(ALTURA - (janela_subida + janela_pouso) / 2.0 * SCROLL, 90.0, AZUL)
+	var res: Dictionary = _escolher([no_meio], AZUL, SCROLL)
+	assert_eq(int(res["indice"]), -1, "sai antes de gecko pousar + espera: fora (a janela da subida a aceitaria)")
+	# Controle: sai depois da janela do pouso
+	var depois: Dictionary = _entrada(ALTURA - (janela_pouso + 0.1) * SCROLL, 90.0, AZUL)
+	var res_depois: Dictionary = _escolher([depois], AZUL, SCROLL)
+	assert_eq(int(res_depois["indice"]), 0, "controle: sai depois da janela do pouso e segue candidata")
+
+
+func test_c1936_cor_na_linha_de_cima_e_a_da_janela_do_pouso_e_nao_a_do_cruzamento_da_subida() -> void:
+	var ticks: Array = _ticks_subida_e_pouso(SCROLL)
+	var dt_pouso: float = float(ticks[1]) / 60.0
+	var troca_em: float = (float(ticks[0]) + float(ticks[1])) / 2.0 / 60.0
+	# Cicladora da linha de cima: troca X -> Y entre a subida e o pouso; a proxima so depois do fim da janela do pouso
+	var anfitria: Platform = _plataforma(AZUL, [])
+	var ciclo := PlatformColorCycle.new()
+	var periodo: float = dt_pouso + 1.0
+	ciclo.iniciar(AZUL, periodo, _rng(11))
+	ciclo.ao_processar(anfitria, periodo - troca_em)
+	var cor_nova: int = ciclo.cor_em(dt_pouso)
+	assert_ne(ciclo.cor_atual(), cor_nova, "fixture: a cicladora ja trocou quando o gecko pousa")
+	assert_eq(ciclo.cor_em(dt_pouso + PlayerFisica.ESPERA_MAXIMA_S), cor_nova, "fixture: a janela do pouso e toda da cor nova")
+	var y: float = 200.0
+	var apoio: Dictionary = _entrada(y, 90.0, cor_nova)
+	var teto: Dictionary = _entrada(y - InitialRows.ESPACAMENTO, 90.0, ciclo.cor_atual())
+	teto["ciclo"] = ciclo
+	var res: Dictionary = _escolher_cru([apoio, teto], cor_nova, SCROLL)
+	assert_eq(int(res["indice"]), 0, "a cor nova (a da janela do pouso) esta na linha de cima: o apoio e candidato")
+	assert_false(bool(res["fallback"]), "a escolhida tem a cor do gecko")
+
+
 # --- C645: distancia horizontal com wrap ----------------------------------------------------------------------
 
 

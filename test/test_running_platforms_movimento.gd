@@ -199,16 +199,20 @@ func test_c287_empilhada_com_ciclo_queda_e_menor_sem_erro_e_sem_perder_os_outros
 	var gerador := _gerador(Enums.PLATFORM_TYPE.MOVE_TO_LEFT, _estado(1.0, 0.0, todas))
 	var filhas: Array = _plataformas(gerador)
 	assert_gt(filhas.size(), 1, "linha nasce preenchida")
-	for p in filhas:
+	# f769 T4: a ancora da cicladora deixa cicladora so nas posicoes pares da linha movel (as impares ficam fixas)
+	for i in filhas.size():
+		var p: Platform = filhas[i]
 		var tipos: Array = []
 		for modificador in p._modificadores:
 			tipos.append(modificador.get_script())
 		assert_true(tipos.has(PlatformNarrower), "mantem PlatformNarrower")
 		assert_true(tipos.has(PlatformCrumble), "mantem PlatformCrumble")
-		assert_true(tipos.has(PlatformColorCycle), "mantem PlatformColorCycle")
 		assert_true(tipos.has(PlatformSineMotion), "tem PlatformSineMotion")
-		assert_not_null(p.obter_ciclo(), "ciclo de cor acessivel")
+		var cicladora: bool = i % 2 == 0
+		assert_eq(tipos.has(PlatformColorCycle), cicladora, "PlatformColorCycle so nas posicoes pares (ancora)")
+		assert_eq(p.obter_ciclo() != null, cicladora, "ciclo de cor acessivel so nas posicoes pares (ancora)")
 	await wait_physics_frames(3)
-	for p in filhas:
+	for i in filhas.size():
+		var p: Platform = filhas[i]
 		assert_true(is_instance_valid(p), "plataforma segue viva depois dos frames")
-		assert_true(p._modificadores.size() >= 4, "lista segue completa")
+		assert_true(p._modificadores.size() >= (4 if i % 2 == 0 else 3), "lista segue completa")

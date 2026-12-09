@@ -23,12 +23,16 @@ func _altura_no_frame(n: int) -> float:
 	return -soma_velocidades / taxa
 
 
-# Primeiro frame em que o gecko alcanca a linha de cima (a ESPACAMENTO acima, descendo `scroll` px/s); em segundos.
+# Primeiro frame, depois de alcancar a linha de cima (a ESPACAMENTO acima, descendo `scroll` px/s), em que o gecko volta
+# a ficar abaixo dela (o pouso, na descida); em segundos.
 func _tempo_simulado(scroll: float) -> float:
 	var taxa: float = float(Engine.physics_ticks_per_second)
+	var alcancou: bool = false
 	for n in range(1, FRAMES_MAXIMOS + 1):
 		var linha_acima: float = InitialRows.ESPACAMENTO - maxf(scroll, 0.0) * float(n) / taxa
 		if _altura_no_frame(n) >= linha_acima:
+			alcancou = true
+		elif alcancou:
 			return float(n) / taxa
 	return -1.0
 
@@ -55,12 +59,12 @@ func test_c263_tempo_de_pulo_bate_com_a_simulacao_frame_a_frame_em_varios_scroll
 	assert_eq(falhas, [], "tempo_de_pulo dentro de 1 physics frame da simulacao")
 
 
-func test_tempo_de_pulo_scroll_maior_alcanca_a_linha_antes() -> void:
+func test_tempo_de_pulo_scroll_maior_pousa_na_linha_depois() -> void:
 	var scrolls: Array = _scrolls_da_curva()
 	var anterior: float = ReachableColors.tempo_de_pulo(0.0)
 	for caso in scrolls:
 		var t: float = ReachableColors.tempo_de_pulo(caso[1])
-		assert_lt(t, anterior + EPS_FLOAT, "%s: mais scroll nao demora mais para alcancar a linha" % caso[0])
+		assert_gt(t, anterior - EPS_FLOAT, "%s: mais scroll nao antecipa o pouso na descida" % caso[0])
 		assert_gt(t, 0.0, "%s: tempo positivo" % caso[0])
 		anterior = t
 
