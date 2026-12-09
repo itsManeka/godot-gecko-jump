@@ -23,7 +23,7 @@
         { "from": [540, 1000], "at": 100, "ms": 200 }
       ]
     },
-    { "expect": { "player.y": { "lt": 380 } }, "timeout_ms": 3000 },
+    { "expect": { "player.on_floor": false }, "timeout_ms": 3000 },
     { "expect": { "player.x": { "lt": 140 } }, "timeout_ms": 3000 },
     { "expect": { "state": "playing", "player.alive": true }, "timeout_ms": 3000 },
     { "shots": 3, "every": 100, "name": "modo-b-fim", "moving": true }

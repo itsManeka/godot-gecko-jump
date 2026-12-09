@@ -54,7 +54,7 @@ func montar(descritores: Array) -> Dictionary:
 	else:
 		_liberar()
 	# Cada palco comeca a contar os pousos do zero (os 3 do `subir` nao herdam o do `cor` nem o do `troca`)
-	_stage._pousos_seguidos = 0
+	_stage.zerar_pousos_seguidos()
 	no = Node2D.new()
 	no.name = NO
 	_stage.add_child(no)
@@ -94,7 +94,7 @@ func restaurar() -> void:
 	_stage.points = int(mundo_salvo["pontos"])
 	_stage.pointslabel.text = str(mundo_salvo["texto_pontos"])
 	_stage._ultima_plataforma = mundo_salvo["ultima_plataforma"] if is_instance_valid(mundo_salvo["ultima_plataforma"]) else null
-	_stage._pousos_seguidos = 0
+	_stage.zerar_pousos_seguidos()
 	mundo_salvo = {}
 	_stage._republicar_estado()
 

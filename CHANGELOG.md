@@ -27,5 +27,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Fixed
 
+- Poeira, brilho e salto acompanham a tela quando ela desce, em vez de ficarem parados no ar, e nascem nos pés do gecko, rente à plataforma.
+- A poeira de pouso aparece só quando o gecko pousa vindo de um pulo: andar para a plataforma vizinha e a derrota não levantam mais poeira.
+- A cor alcançável das plataformas que mudam de cor e das que piscam passa a ser prevista para o instante do pouso, e uma plataforma que muda de cor nunca vem logo depois de outra numa linha móvel: o gecko sempre tem onde pousar na cor certa.
+- Aula da primeira partida com os passos de power-up, plataforma que racha e subir mais legíveis (poção fora da nuvem, rachadura visível, folga nas bordas).
 - Pulo com a tecla segurada nao da mais 2 impulsos (o som do pulo tocava duplicado); o impulso subiu para manter a mesma altura do pulo.
 - Ranking online no export web: envio, apelido e leitura do placar nao falham mais com erro de descompressao (`result 8`) no navegador, no PC e no celular (addon ChumGames atualizado).

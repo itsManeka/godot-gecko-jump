@@ -1119,6 +1119,10 @@ func _acompanhar_rolagem_dos_efeitos() -> void:
 		efeitos.position.y += y - _scroll_y_visto
 	_scroll_y_visto = y
 
+# f769 T7 corr1: o palco da aula (PalcoDaAula) recomeca a contagem de `pontuou_3`; setter publico no lugar do acesso ao membro privado
+func zerar_pousos_seguidos() -> void:
+	_pousos_seguidos = 0
+
 # Par arredondado (pixels logicos) da posicao do jogador, o mesmo publicado em `player.x/y`
 func _posicao_atual() -> Vector2i:
 	return Vector2i(roundi(player.global_position.x), roundi(player.global_position.y))

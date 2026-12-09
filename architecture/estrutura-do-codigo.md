@@ -55,6 +55,9 @@ nunca aqui.
 - TutorialEventos.gd: barramento dos eventos do tutorial (`evento(nome)`), criado pela Stage e injetado no Player.
 - TutorialRunner.gd: runner puro da aula (passo ativo por `quando`/`conclui`), sem UI nem no (ADR 0019; so a aula, ADR 0021).
 - TutorialPalco.gd: monta o palco de um passo (plataformas, gecko e itens) em descritores puros, sem cena nem `Global`.
+- PalcoDaAula.gd: aplica o palco do passo na partida: suspende o mundo real (scroll e plataformas), instancia as
+  plataformas dos descritores do `TutorialPalco` num no proprio da Stage, posiciona o gecko e restaura o mundo ao sair.
+  A Stage mantem a API publica do palco e delega para ele; o runner da aula segue na Stage.
 - TutorialPassoDados.gd: modelo de apresentacao de um passo (frase, alvo, gesto do dedo), sem cena.
 
 ### `scripts/` — efeitos one-shot (poeira, salto, brilho, respingo, recorde)
@@ -181,7 +184,12 @@ nunca aqui.
   poeira e brilho no pouso, salto ao decolar e poeira de corrida no passo do `walk`; a Platform avisa o colapso
   (`colapsou`) e a Stage dispara a poeira da quebra, o respingo da queda na base, o `brilho` da pega do item e toca o
   clipe `hurt` do gecko no resgate da Segunda chance. Os efeitos do mundo entram no no `Efeitos` da Stage, nunca como
-  filhos do Player ou da Platform.
+  filhos do Player ou da Platform. O `Efeitos` recebe o mesmo deslocamento das plataformas (scroll da curva e avanco da
+  camera), entao o efeito acompanha a rolagem; nao e filho das plataformas porque a aula as esconde e suspende. O
+  `respingo` nasce na altura da base, que nao rola, e fica no `EfeitosFixos`.
+- Os efeitos do gecko nascem na base da colisao do corpo (o topo da plataforma quando pousado). A poeira de pouso sai so
+  no pouso vindo do ar: andar para a plataforma vizinha troca a cor e pontua com o brilho, sem a poeira; a poeira de
+  colapso so dispara com a partida viva.
 - O `recorde` vive na `CamadaRecorde` da Stage (layer acima do `DerrotaOverlay`). E decidido em `_encerrar_partida`
   (queda ou fim por regra, com o melhor lido antes de gravar) e disparado so ao abrir a placa da derrota.
 - Power-up na plataforma: o icone toca `spawn`, fica em `idle` e, na coleta, toca `collect` antes de sair. A coleta

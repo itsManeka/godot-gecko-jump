@@ -35,7 +35,9 @@ Restricoes que moldam a decisao:
 - **Previsao `cor_em(dt)`.** Devolve a cor que a plataforma tera daqui a `dt` segundos, contando a fase atual e
   ignorando a trava. O preditor do pouso (`ReachableColors`) usa essa funcao.
 - **Janela de chegada e espera maxima.** O pouso e previsto para `tempo_de_pulo(scroll)`: simulacao tick a tick da
-  fisica do pulo ate a linha de cima alcancar o gecko. O gecko pode esperar ate `ESPERA_MAXIMA_S = 0.6 s` na linha
+  fisica do pulo ate o gecko pousar na linha de cima, isto e, cruza-la de volta na descida depois do pico (nao o
+  cruzamento na subida). Em linha movel, a plataforma logo depois de uma cicladora nunca e cicladora, para todo par
+  consecutivo ter uma de cor fixa cobrindo a janela. O gecko pode esperar ate `ESPERA_MAXIMA_S = 0.6 s` na linha
   de cima. Uma cicladora so entra como candidata se a cor for a mesma em toda a janela `[chegada, chegada + espera]`.
   Quem demorar mais que a espera maxima pode ficar sem a garantia.
 - **Trava enquanto o gecko esta na plataforma.** `Global.player_color_changed` informa a plataforma de pouso. Essa
