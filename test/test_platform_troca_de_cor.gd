@@ -10,18 +10,22 @@ func before_each() -> void:
 	_cor_original = Global.cor_gecko
 	Global.platforms = []
 	Global.iniciado = false
+	Global.sem_derrota = false
 
 
 func after_each() -> void:
 	Global.cor_gecko = _cor_original
 	Global.platforms = []
 	Global.iniciado = false
+	Global.sem_derrota = false
 
 
 func _nova(cor: Enums.COLOR = Enums.COLOR.AMARELO, ciclo: PlatformColorCycle = null) -> Platform:
 	var p: Platform = load(PLATAFORMA_CENA).instantiate()
 	p.set_color(cor)
 	if ciclo != null:
+		# f795: o ciclo e o aviso so correm com a partida iniciada (before_each zera; after_each tambem)
+		Global.set_iniciado(true)
 		p.definir_modificadores([ciclo], DifficultySnapshot.new())
 	add_child_autofree(p)
 	return p
@@ -202,6 +206,86 @@ func _plataforma_mostrando_a_proxima_cor() -> Platform:
 			break
 		p._physics_process(0.02)
 	return p
+
+
+# C1955 [mutacao] (f795, issue #63): partida parada (overlay de derrota zera iniciado) congela o ciclo de cor
+func test_ciclo_de_cor_congela_com_a_partida_parada_e_nao_troca_color_nem_textura() -> void:
+	var ciclo := _ciclo(Enums.COLOR.AMARELO, 1.0)
+	var p := _nova(Enums.COLOR.AMARELO, ciclo)
+	Global.set_iniciado(true)
+	p._physics_process(0.1)
+	Global.set_iniciado(false)
+	for i in 150:
+		p._physics_process(0.02)
+	assert_eq(p.color, Enums.COLOR.AMARELO, "C1955: partida parada, color nao muda apos 3 periodos do ciclo")
+	assert_eq(_familia_da(p), "mel", "C1955: partida parada, textura nao muda apos 3 periodos do ciclo")
+
+
+# C1956 [mutacao] (f795, issue #63): partida parada congela o aviso (relogio, alfa e textura)
+func test_aviso_congela_com_a_partida_parada_e_nao_avanca_tempo_alfa_nem_textura() -> void:
+	Global.set_iniciado(true)
+	var p := _plataforma_mostrando_a_proxima_cor()
+	assert_true(p.obter_ciclo().em_aviso(), "precondicao: em aviso")
+	var tempo := p._tempo_aviso
+	var alfa := p.visual.modulate
+	var familia := _familia_da(p)
+	Global.set_iniciado(false)
+	for i in 10:
+		p._physics_process(0.02)
+		assert_eq(p._tempo_aviso, tempo, "C1956: partida parada, _tempo_aviso nao avanca (passo %d)" % i)
+		assert_eq(p.visual.modulate, alfa, "C1956: partida parada, Visual.modulate igual (passo %d)" % i)
+		assert_eq(_familia_da(p), familia, "C1956: partida parada, textura igual (passo %d)" % i)
+
+
+# C1957: controle positivo, com a partida iniciada o ciclo troca de cor e o aviso alterna a textura e pulsa o alfa
+func test_com_a_partida_iniciada_o_ciclo_troca_de_cor_e_o_aviso_alterna_e_pulsa() -> void:
+	Global.set_iniciado(true)
+	var ciclo := _ciclo(Enums.COLOR.AMARELO, 1.0)
+	var p := _nova(Enums.COLOR.AMARELO, ciclo)
+	for i in 55:
+		p._physics_process(0.02)
+	assert_ne(p.color, Enums.COLOR.AMARELO, "C1957: iniciada, o ciclo trocou a cor")
+	var q := _plataforma_mostrando_a_proxima_cor()
+	var familias := {}
+	var alfas := {}
+	for i in 20:
+		q._physics_process(0.02)
+		familias[_familia_da(q)] = true
+		alfas[snappedf(q.visual.modulate.a, 0.01)] = true
+	assert_gt(familias.size(), 1, "C1957: iniciada, o aviso alterna a textura")
+	assert_gt(alfas.size(), 1, "C1957: iniciada, o aviso pulsa o alfa")
+
+
+# C1958 [mutacao]: modo sem derrota nunca congela (iniciado segue verdadeiro): ciclo e aviso rodam
+func test_modo_sem_derrota_com_partida_iniciada_o_ciclo_e_o_aviso_seguem_rodando() -> void:
+	Global.sem_derrota = true
+	var p := _nova(Enums.COLOR.AMARELO, _ciclo(Enums.COLOR.AMARELO, 1.0))
+	Global.set_iniciado(true)
+	p._physics_process(0.5)
+	p._physics_process(0.2)
+	assert_gt(p._tempo_aviso, 0.0, "C1958: sem derrota, o aviso corre")
+	for i in 20:
+		p._physics_process(0.02)
+	assert_ne(p.color, Enums.COLOR.AMARELO, "C1958: sem derrota, o ciclo troca a cor")
+
+
+# C1959 [mutacao]: antes do inicio (menu, iniciado=false do before_each) ciclo e aviso nao correm; congelar nao limpa o aviso
+func test_antes_do_inicio_ciclo_e_aviso_nao_correm_e_congelar_nao_limpa_o_aviso() -> void:
+	var ciclo := _ciclo(Enums.COLOR.AMARELO, 1.0)
+	var p := _nova(Enums.COLOR.AMARELO, ciclo)
+	Global.set_iniciado(false)
+	for i in 100:
+		p._physics_process(0.02)
+	assert_eq(p.color, Enums.COLOR.AMARELO, "C1959: menu, o ciclo nao troca a cor")
+	assert_eq(p._tempo_aviso, 0.0, "C1959: menu, o aviso nao corre")
+	assert_false(ciclo.em_aviso(), "C1959: menu, o relogio do ciclo nao avancou")
+	var q := _plataforma_mostrando_a_proxima_cor()
+	var alfa := q.visual.modulate
+	assert_almost_eq(alfa.a, Platform.AVISO_ALFA_BAIXO, 0.0001, "precondicao: aviso com alfa baixo")
+	Global.set_iniciado(false)
+	q._physics_process(0.02)
+	assert_eq(q.visual.modulate, alfa, "C1959: congelar mantem o visual do aviso (nao chama _limpar_aviso_visual)")
+	assert_true(q._em_aviso_visual, "C1959: aviso parado segue marcado como aviso visual")
 
 
 func test_plataforma_sem_ciclo_nao_tem_ciclo_nem_filho_novo() -> void:

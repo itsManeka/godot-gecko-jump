@@ -394,8 +394,14 @@ func _physics_process(delta):
 		# O relogio do piscar so corre com a partida em andamento (o menu/derrota nao o avanca) e fora do modo sem derrota
 		if modificador is PlatformBlink and not _pisca_corre():
 			continue
+		# f795: o ciclo de cor so corre com a partida iniciada (overlay de derrota e menu zeram `iniciado`). Sem o termo
+		# do modo sem derrota: la `iniciado` segue verdadeiro e o ciclo continua.
+		if modificador is PlatformColorCycle and not Global.is_iniciado():
+			continue
 		modificador.ao_processar(self, delta)
-	_atualizar_aviso(delta)
+	# Aviso congelado junto do ciclo: parado mantem o visual que tinha (nao chama _limpar_aviso_visual)
+	if Global.is_iniciado():
+		_atualizar_aviso(delta)
 	_atualizar_pisca(delta)
 	_avancar_clipe(delta)
 	if !Global.is_iniciado():
