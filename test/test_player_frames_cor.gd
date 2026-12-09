@@ -100,6 +100,78 @@ func test_colisao_e_detector_mantem_os_valores_do_head() -> void:
 	assert_almost_eq(p.detector.position.x, 0.52008, 0.0001, "detector: pos x")
 	assert_almost_eq(p.detector.position.y, 23.6872, 0.0001, "detector: pos y")
 
+# f774 T2: 3 cores distintas (real, do override, nova do set_color) para provar quem manda nos frames
+func _cores() -> Array:
+	var todas: Array = Enums.COLOR.values()
+	return [int(todas[0]), int(todas[1]), int(todas[2])]
+
+# C1977: o override e so visual: color, Global.cor_gecko e o argumento de Global.player_color_changed ficam inalterados
+func test_override_visual_nao_muda_color_nem_cor_gecko_nem_player_color_changed() -> void:
+	var p := _novo_player()
+	var cores := _cores()
+	p.set_color(cores[0])
+	p.definir_cor_visual(cores[1])
+	assert_eq(int(p.color), cores[0], "Player.color inalterada com override")
+	assert_eq(int(Global.cor_gecko), cores[0], "Global.cor_gecko inalterada com override")
+	assert_true(p.sprite.sprite_frames == GeckoFrames.da_cor(cores[1]), "sprite exibe os frames da cor do override")
+	# o pulo chama Global.player_color_changed(color, ...): o argumento e a cor real, nunca a do override
+	Global.player_color_changed(p.color, null)
+	assert_eq(int(Global.cor_gecko), cores[0], "argumento de player_color_changed e a cor real, nao a do override")
+
+# C1978: set_color durante o override (pouso e reaparecer_sobre) nao sobrescreve o ciclo; limpar volta a color nova
+func test_set_color_durante_o_override_mantem_o_ciclo_e_limpar_restaura_a_cor_nova() -> void:
+	var p := _novo_player()
+	var cores := _cores()
+	p.set_color(cores[0])
+	p.definir_cor_visual(cores[1])
+	p.set_color(cores[2])
+	assert_eq(int(p.color), cores[2], "set_color grava a cor real durante o override")
+	assert_true(p.sprite.sprite_frames == GeckoFrames.da_cor(cores[1]), "set_color nao sobrescreve o frame do ciclo")
+	assert_true(p.ghost.sprite_frames == GeckoFrames.da_cor(cores[1]), "fantasma segue o ciclo no set_color")
+	p.limpar_cor_visual()
+	assert_true(p.sprite.sprite_frames == GeckoFrames.da_cor(cores[2]), "limpar restaura a cor nova, nao a anterior ao set_color")
+	assert_false(p.sprite.sprite_frames == GeckoFrames.da_cor(cores[0]), "nao volta a cor anterior ao set_color")
+
+# C1978 (reaparecer_sobre): o fallback da Segunda chance chama set_color; o override continua valendo
+func test_reaparecer_sobre_com_fallback_de_cor_nao_sobrescreve_o_ciclo() -> void:
+	var p := _novo_player()
+	var cores := _cores()
+	p.set_color(cores[0])
+	p.definir_cor_visual(cores[1])
+	var plataforma: Platform = add_child_autofree(load("res://scenes/Platform.tscn").instantiate())
+	p.reaparecer_sobre(plataforma, cores[2])
+	assert_eq(int(p.color), cores[2], "o fallback assume a cor da plataforma")
+	assert_true(p.sprite.sprite_frames == GeckoFrames.da_cor(cores[1]), "reaparecer_sobre nao sobrescreve o frame do ciclo")
+	p.limpar_cor_visual()
+	assert_true(p.sprite.sprite_frames == GeckoFrames.da_cor(cores[2]), "limpar restaura a cor assumida")
+
+# C1979: a troca de frames preserva clipe e quadro; o fantasma fica na mesma cor do sprite
+func test_troca_de_frames_preserva_clipe_e_quadro_e_o_fantasma_acompanha() -> void:
+	var p := _novo_player()
+	var cores := _cores()
+	p.set_color(cores[0])
+	p.sprite.play(&"run" if p.sprite.sprite_frames.has_animation(&"run") else &"walk")
+	var clipe: StringName = p.sprite.animation
+	p.sprite.set_frame_and_progress(2, 0.0)
+	p.definir_cor_visual(cores[1])
+	assert_eq(p.sprite.animation, clipe, "clipe preservado ao entrar no override")
+	assert_eq(p.sprite.frame, 2, "quadro preservado ao entrar no override")
+	assert_true(p.ghost.sprite_frames == p.sprite.sprite_frames, "fantasma na mesma cor do sprite")
+	p.limpar_cor_visual()
+	assert_eq(p.sprite.animation, clipe, "clipe preservado ao limpar")
+	assert_eq(p.sprite.frame, 2, "quadro preservado ao limpar")
+	assert_true(p.ghost.sprite_frames == p.sprite.sprite_frames, "fantasma na mesma cor do sprite apos limpar")
+
+# C1980: limpar sem override ativo e idempotente (sem erro, sem trocar frames)
+func test_limpar_cor_visual_sem_override_e_idempotente() -> void:
+	var p := _novo_player()
+	var antes: SpriteFrames = p.sprite.sprite_frames
+	p.limpar_cor_visual()
+	p.limpar_cor_visual()
+	assert_true(p.sprite.sprite_frames == antes, "frames do sprite nao trocaram")
+	assert_true(p.ghost.sprite_frames == antes, "frames do fantasma nao trocaram")
+	assert_true(p.sprite.sprite_frames == GeckoFrames.da_cor(int(p.color)), "segue a cor real")
+
 # O original antigo segue preservado em _orig e assets/src fica fora do import
 func test_original_antigo_preservado() -> void:
 	assert_true(FileAccess.file_exists("res://assets/src/_orig/Gecko.png"), "original antigo preservado em _orig")

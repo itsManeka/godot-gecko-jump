@@ -233,6 +233,81 @@ func test_c1951_sem_alvo_o_x_fica_fixo() -> void:
 	assert_almost_eq(outro.global_position.x, 30.0, 0.01, "seguir_x(null): x fixo")
 
 
+# f774 T3 C1983 [mutacao]: `seguir` acompanha x E y do alvo (gecko sobe 40 px, o efeito sobe 40 px).
+func test_c1983_seguir_acompanha_x_e_y_do_alvo() -> void:
+	var gecko := _alvo_movel(Vector2(100, 200))
+	var efeito := EfeitoOneShot.disparar(_container, "brilho", Vector2(110, 180))
+	efeito.seguir(gecko, Vector2(10, -20))
+	assert_eq(efeito.global_position, Vector2(110, 180), "C1983: seguir mantem o ponto de nascimento (alvo + deslocamento)")
+	for i in 10:
+		gecko.position += Vector2(1.5, -4.0)
+		efeito._process(0.001)
+	assert_almost_eq(gecko.global_position.y, 160.0, 0.01, "setup: o gecko subiu 40 px")
+	assert_almost_eq(efeito.global_position.y, 140.0, 0.01, "C1983: o efeito subiu os mesmos 40 px (y acompanha)")
+	assert_almost_eq(efeito.global_position.x, 125.0, 0.01, "C1983: e andou os mesmos 15 px em x")
+	assert_eq(efeito.global_position - gecko.global_position, Vector2(10, -20), "C1983: deslocamento relativo intacto")
+
+
+# f774 T3 C1983 [mutacao]: a rolagem da Stage (efeitos.position.y += scroll) nao soma o deslocamento em dobro.
+func test_c1983_com_a_rolagem_do_container_nao_soma_deslocamento_em_dobro() -> void:
+	var gecko := _alvo_movel(Vector2(100, 200))
+	var efeito := EfeitoOneShot.disparar(_container, "brilho", Vector2(100, 180))
+	efeito.seguir(gecko, Vector2(0, -20))
+	for i in 12:
+		_container.position.y += 2.0
+		efeito._process(0.001)
+	assert_almost_eq(_container.position.y, 24.0, 0.01, "setup: o container rolou 24 px")
+	assert_eq(efeito.global_position - gecko.global_position, Vector2(0, -20), "C1983: gecko parado e container rolando: o efeito fica no mesmo lugar do gecko")
+	for i in 12:
+		_container.position.y += 2.0
+		gecko.position.y += 2.0
+		efeito._process(0.001)
+	assert_eq(efeito.global_position - gecko.global_position, Vector2(0, -20), "C1983: gecko e container rolando juntos: sem deslocamento em dobro")
+
+
+# f774 T3 C1985: alvo liberado (free ou queue_free): sem erro, o efeito para de seguir e termina.
+func test_c1985_seguir_com_alvo_liberado_nao_da_erro_e_o_efeito_termina() -> void:
+	var gecko := Node2D.new()
+	_container.add_child(gecko)
+	var efeito := EfeitoOneShot.disparar(_container, "brilho", Vector2(10, 0))
+	efeito.seguir(gecko, Vector2.ZERO)
+	gecko.position.y -= 30.0
+	efeito._process(0.001)
+	gecko.free()
+	var parado: Vector2 = efeito.global_position
+	for i in 10:
+		efeito._process(0.001)
+	assert_eq(efeito.global_position, parado, "C1985: alvo liberado: o efeito fica onde estava")
+	_avancar(efeito, 6)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(efeito), "C1985: o clipe termina e o efeito se libera")
+	var gecko2 := _alvo_movel(Vector2(0, 0))
+	var efeito2 := EfeitoOneShot.disparar(_container, "brilho", Vector2(0, 0))
+	efeito2.seguir(gecko2, Vector2.ZERO)
+	gecko2.queue_free()
+	gecko2.position.y -= 40.0
+	efeito2._process(0.001)
+	assert_eq(efeito2.global_position, Vector2(0, 0), "C1985: alvo marcado queue_free: nao segue")
+	var nulo := EfeitoOneShot.disparar(_container, "brilho", Vector2(5, 5))
+	nulo.seguir(null, Vector2(9, 9))
+	nulo._process(0.001)
+	assert_eq(nulo.global_position, Vector2(5, 5), "C1985: seguir(null) = fixo, sem erro")
+	_avancar(efeito2, 6)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(efeito2), "C1985: o clipe do marcado termina")
+
+
+# f774 T3: o efeito reservado (pocao) nao conta no teto de 12 nem aparece em `vivos`.
+func test_disparar_reservado_nao_conta_no_teto_de_vivos() -> void:
+	for i in 12:
+		EfeitoOneShot.disparar(_container, "poeira", Vector2(i, 0))
+	var extra := EfeitoOneShot.disparar_reservado(_container, "brilho", Vector2(0, 0))
+	assert_not_null(extra, "o reservado nasce com o teto cheio")
+	assert_eq(EfeitoOneShot.vivos(_container), 12, "vivos nao conta o reservado")
+	assert_null(EfeitoOneShot.disparar(_container, "poeira", Vector2.ZERO), "o teto dos demais segue em 12")
+	assert_null(EfeitoOneShot.disparar_reservado(null, "brilho", Vector2.ZERO), "container null: sem crash")
+
+
 func test_efeito_nao_e_filho_direto_da_stage() -> void:
 	var sv := SubViewport.new()
 	sv.size = Vector2i(360, 640)

@@ -31,6 +31,10 @@ const SEMENTE_PARTICULAS: int = 559
 const LADO_PARTICULA: float = 16.0
 const RAIZ_PARTICULAS: String = "res://assets/particulas/"
 const CLIPE_PARTICULA: StringName = &"loop"
+# Relogio ativo (f774 T4, D1 = A): tinta fria (palette.gpl, nevoa_brilho 154,176,201) multiplicada so no Fundo e na Nevoa,
+# com fade linear de DURACAO_FADE_TINTA; as particulas derivam a fator_scroll() vezes a velocidade normal
+const TINTA_RELOGIO: Color = Color8(154, 176, 201)
+const DURACAO_FADE_TINTA: float = 0.3
 
 # Bioma ativo (alvo do crossfade); indice em FundoBiomas
 var bioma: int = 0
@@ -69,6 +73,10 @@ var _particulas_quadro: Array = []
 var _frames_por_el: Dictionary = {}
 # Tempo de deriva acumulado (s): so cresce com a partida iniciada e a arvore nao pausada
 var _deriva: float = 0.0
+# Relogio: alvo do fade da tinta, intensidade atual (0..1) e multiplicador da deriva das particulas
+var _relogio: bool = false
+var _tinta: float = 0.0
+var _fator_deriva: float = 1.0
 # Opacidade de cada grupo (bioma)
 var _alfa: Array[float] = []
 var _fade_ativo: bool = false
@@ -117,13 +125,48 @@ func _process(delta: float) -> void:
 	atualizar()
 	avancar_crossfade(delta)
 	avancar_particulas(delta)
+	avancar_tinta(delta)
+
+
+# Liga/desliga o efeito do relogio: a tinta vai ao alvo com fade linear de DURACAO_FADE_TINTA (a partir do valor atual,
+# sem salto) e as particulas derivam a `fator` vezes a velocidade normal (o fator_scroll() do power-up; desligado = 1)
+func definir_relogio(ativo: bool, fator: float = 1.0) -> void:
+	_relogio = ativo
+	_fator_deriva = clampf(fator, 0.0, 1.0) if ativo else 1.0
+
+
+# Avanca o fade da tinta em `delta` s; congela com delta <= 0 e com a arvore pausada
+func avancar_tinta(delta: float) -> void:
+	if is_inside_tree() and get_tree().paused:
+		return
+	var alvo: float = 1.0 if _relogio else 0.0
+	var nova: float = move_toward(_tinta, alvo, maxf(delta, 0.0) / DURACAO_FADE_TINTA)
+	if nova == _tinta:
+		return
+	_tinta = nova
+	_aplicar_alfas()
+
+
+# Intensidade da tinta (0 = sem tinta, 1 = cheia)
+func tinta_relogio() -> float:
+	return _tinta
+
+
+# Cor multiplicada nos sprites do fundo (e na nuvem): branco sem tinta, TINTA_RELOGIO com a tinta cheia
+func cor_tinta() -> Color:
+	return Color.WHITE.lerp(TINTA_RELOGIO, _tinta)
+
+
+# Multiplicador vigente da deriva das particulas (1 = normal)
+func fator_deriva() -> float:
+	return _fator_deriva
 
 
 # Deriva das particulas: so com a partida iniciada e a arvore nao pausada (o Zen deriva; menu e pausa param)
 func avancar_particulas(delta: float) -> void:
 	if not Global.is_iniciado() or get_tree().paused:
 		return
-	_deriva += maxf(delta, 0.0)
+	_deriva += maxf(delta, 0.0) * _fator_deriva
 	_posicionar_particulas()
 
 
@@ -445,6 +488,7 @@ func _normalizar_alfas() -> void:
 
 # Passa a opacidade de cada grupo aos sprites dele; opacidade 0 desliga o desenho
 func _aplicar_alfas() -> void:
+	var tinta: Color = cor_tinta()
 	for g in range(_ceus.size()):
 		var alfa: float = _alfa[g]
 		var sprites: Array = [_ceus[g]]
@@ -453,7 +497,7 @@ func _aplicar_alfas() -> void:
 		if g < _particulas.size():
 			sprites.append_array(_particulas[g])
 		for sprite: Sprite2D in sprites:
-			sprite.modulate.a = alfa
+			sprite.modulate = Color(tinta.r, tinta.g, tinta.b, alfa)
 			sprite.visible = alfa > 0.0
 
 

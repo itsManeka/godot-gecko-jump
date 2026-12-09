@@ -46,6 +46,7 @@ var tutorial_eventos: TutorialEventos = null
 # f754 T20 corr1: plataforma em que o pouso NAO emite `pousou_na_cor` (a de partida do passo `cor`/`troca` da aula, de cor
 # igual a do gecko); a Stage a arma ao montar o passo e a solta ao liberar o palco. null = todo pouso emite.
 var sem_pousou_na_cor_em: Platform = null
+var _cor_visual: int = -1  # f774 T2: cor (Enums.COLOR) so visual do ciclo da pocao; -1 = sem override (frames de `color`)
 var _andou_acumulado: float = 0.0  # f753 T4: px percorridos por comando do jogador desde o ultimo `andou`
 var _pisou_na_rachada: bool = false  # f753 T5: pousou numa plataforma que ja comecou a rachar e ainda nao saiu dela
 var _rachada_pisada: Platform = null  # f753 T5: a plataforma rachada do pouso (pode ser liberada: checar is_instance_valid)
@@ -216,12 +217,26 @@ func set_color(new_color):
 	_descartar_plataforma_liberada()
 	Global.player_color_changed(color, actual_platform)
 
+# f774 T2: cor so visual (ciclo da pocao): troca os frames de sprite e fantasma mantendo clipe/quadro, sem tocar
+# `color`, `Global.cor_gecko` nem `Global.player_color_changed` (a regra de colisao nao ve a cor exibida)
+func definir_cor_visual(cor: int) -> void:
+	_cor_visual = cor
+	_aplicar_visual_da_cor()
+
+# f774 T2: encerra o override; volta aos frames de `color` (a vigente, mesmo se `set_color` rodou durante o override).
+# Sem override ativo os frames ja sao os de `color`: _trocar_frames sai sem trocar nada (idempotente).
+func limpar_cor_visual() -> void:
+	_cor_visual = -1
+	_aplicar_visual_da_cor()
+
 # A cor esta na arte (um SpriteFrames por cor, recolorido na carga por GeckoFrames), nao no modulate: sprite e
 # fantasma trocam de frames mantendo animation/frame correntes e o modulate fica branco (sem tingir)
 func _aplicar_visual_da_cor() -> void:
-	var frames := GeckoFrames.da_cor(int(color))
+	# f774 T2: com override visual ativo (ciclo da pocao) os frames sao os da cor do override, nao os de `color`
+	var cor_exibida: int = _cor_visual if _cor_visual >= 0 else int(color)
+	var frames := GeckoFrames.da_cor(cor_exibida)
 	if frames == null:
-		push_warning("Player: SpriteFrames da cor %s ausente" % str(color))
+		push_warning("Player: SpriteFrames da cor %s ausente" % str(cor_exibida))
 		return
 	_trocar_frames(sprite, frames, true)
 	_trocar_frames(ghost, frames, false)

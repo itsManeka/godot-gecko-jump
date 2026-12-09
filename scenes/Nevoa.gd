@@ -142,10 +142,16 @@ func _posicionar_imagens() -> void:
 
 # Opacidade e visibilidade de cada grupo: a do `fundo` (crossfade), ou 1 no bioma ativo e 0 nos demais sem ele
 func _aplicar_grupos() -> void:
+	var tinta: Color = cor_tinta()
 	for g in range(_grupos.size()):
 		var alfa: float = _alfa_do_grupo(g)
-		_grupos[g].modulate.a = alfa
+		_grupos[g].modulate = Color(tinta.r, tinta.g, tinta.b, alfa)
 		_grupos[g].visible = alfa > 0.0
+
+
+# Tinta fria do relogio (f774 T4): a mesma do `fundo` (fade e cor); sem `fundo` a nuvem fica sem tinta
+func cor_tinta() -> Color:
+	return fundo.cor_tinta() if is_instance_valid(fundo) else Color.WHITE
 
 
 func _alfa_do_grupo(grupo: int) -> float:

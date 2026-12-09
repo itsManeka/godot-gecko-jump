@@ -4,7 +4,8 @@ extends Sprite2D
 ## esteira uma vez numa posicao do mundo e se libera no fim. Generico: nao conhece gecko, pouso nem Stage.
 ## Quem dispara passa o container (o no `Efeitos` da Stage); o efeito nunca e filho do Player nem da Platform.
 ## O quadro avanca por `_process` (duracoes do JSON, em ms) e para com a arvore pausada. O pool e o teto de efeitos
-## vivos no container (`LIMITE_VIVOS`): o disparo acima do teto e descartado, nunca um 13o no.
+## vivos no container (`LIMITE_VIVOS`): o disparo acima do teto e descartado, nunca um 13o no. Excecao (f774 T3): os brilhos da
+## pocao (`disparar_reservado`) ficam fora dessa conta, com teto proprio de quem dispara (`PocaoBrilhos`).
 
 const PASTA := "res://assets/efeitos"
 const CLIPE := &"play"
@@ -22,6 +23,11 @@ var _terminou: bool = false
 ## f797 T3: alvo cujo deslocamento em x o efeito acompanha (plataforma movel); null = fixo no mundo.
 var _alvo: Node2D = null
 var _x_anterior: float = 0.0
+## f774 T3: alvo cuja posicao (x e y) o efeito acompanha, a `_deslocamento` dele; null = nao segue.
+var _alvo_xy: Node2D = null
+var _deslocamento: Vector2 = Vector2.ZERO
+## f774 T3: fora do teto `LIMITE_VIVOS` (ver `disparar_reservado`).
+var _reservado: bool = false
 
 
 ## Cria o efeito `nome` em `posicao` (global) dentro de `container`. Devolve o no, ou null quando a folha falha
@@ -31,10 +37,23 @@ static func disparar(container: Node, nome: String, posicao: Vector2, pasta: Str
 		return null
 	if vivos(container) >= LIMITE_VIVOS:
 		return null
+	return _criar(container, nome, posicao, pasta, false)
+
+
+## f774 T3: igual a `disparar`, mas o efeito nao conta no teto `LIMITE_VIVOS` (nem entra em `vivos`): o brilho da pocao
+## tem teto proprio (quem dispara limita) e nunca come a vaga da poeira/brilho do pouso. Nao confere o teto.
+static func disparar_reservado(container: Node, nome: String, posicao: Vector2, pasta: String = PASTA) -> EfeitoOneShot:
+	if container == null or not is_instance_valid(container):
+		return null
+	return _criar(container, nome, posicao, pasta, true)
+
+
+static func _criar(container: Node, nome: String, posicao: Vector2, pasta: String, reservado: bool) -> EfeitoOneShot:
 	var dados := _carregar(nome, pasta)
 	if dados.is_empty():
 		return null
 	var efeito := EfeitoOneShot.new()
+	efeito._reservado = reservado
 	efeito._frames = dados["frames"] as SpriteFrames
 	efeito.centered = false
 	# Origem do quadro (pivo do JSON) cai na posicao pedida
@@ -45,11 +64,11 @@ static func disparar(container: Node, nome: String, posicao: Vector2, pasta: Str
 	return efeito
 
 
-## Efeitos ainda em curso no container (os ja marcados para liberar nao contam).
+## Efeitos ainda em curso no container (os ja marcados para liberar e os reservados da pocao nao contam).
 static func vivos(container: Node) -> int:
 	var total := 0
 	for filho in container.get_children():
-		if filho is EfeitoOneShot and not filho.is_queued_for_deletion():
+		if filho is EfeitoOneShot and not filho.is_queued_for_deletion() and not filho._reservado:
 			total += 1
 	return total
 
@@ -120,6 +139,27 @@ func _acompanhar_alvo() -> void:
 	_x_anterior = x_atual
 
 
+## f774 T3: o efeito acompanha x e y de `alvo` a `deslocamento` dele. Posicao ABSOLUTA (alvo + deslocamento) a cada
+## quadro, nunca delta: a rolagem da Stage move o container (`_acompanhar_rolagem_dos_efeitos`) e um delta somaria
+## o scroll duas vezes. Alvo null/liberado = nao segue; liberado no meio do clipe: para onde estava e termina.
+func seguir(alvo: Node2D, deslocamento: Vector2 = Vector2.ZERO) -> void:
+	if alvo == null or not is_instance_valid(alvo) or alvo.is_queued_for_deletion():
+		_alvo_xy = null
+		return
+	_alvo_xy = alvo
+	_deslocamento = deslocamento
+	global_position = alvo.global_position + deslocamento
+
+
+func _acompanhar_alvo_xy() -> void:
+	if _alvo_xy == null:
+		return
+	if not is_instance_valid(_alvo_xy) or _alvo_xy.is_queued_for_deletion():
+		_alvo_xy = null
+		return
+	global_position = _alvo_xy.global_position + _deslocamento
+
+
 ## Duracao do quadro `i` em ms (frame_duration relativo / velocidade, como a esteira grava).
 func duracao_ms(i: int) -> float:
 	return _frames.get_frame_duration(CLIPE, i) / _frames.get_animation_speed(CLIPE) * 1000.0
@@ -131,6 +171,7 @@ func _process(delta: float) -> void:
 	if is_inside_tree() and get_tree().paused:
 		return
 	_acompanhar_alvo()
+	_acompanhar_alvo_xy()
 	_acumulado_ms += delta * 1000.0
 	while _acumulado_ms >= duracao_ms(_quadro):
 		_acumulado_ms -= duracao_ms(_quadro)
