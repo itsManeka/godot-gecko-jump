@@ -4,9 +4,7 @@
   "boot_ms": 6000,
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.estagio": { "gte": 3 } }, "timeout_ms": 8000 },
     { "shots": 1, "name": "antes-troca", "moving": false },

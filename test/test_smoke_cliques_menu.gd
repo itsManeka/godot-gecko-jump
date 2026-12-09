@@ -5,7 +5,8 @@ extends GutTest
 ##
 ## Viewport (px) -> espaco logico: stretch `viewport`, `keep_width`, escala inteira (project.godot): escala = menor entre
 ## floor(w / 360) e floor(h / 640), minimo 1; logico = (360, h / escala); sobra de janela vira barra centrada. Os roteiros
-## que tocam o menu usam 360x640 (escala 1) e 720x1280 (escala 2), sem barra; nos demais viewports o Stage so e instanciado.
+## que tocam o menu usam 360x640 (escala 1) e 720x1280 (escala 2), sem barra; os que iniciam por click no Play tambem usam
+## 1080x2400 e 1080x2772 (escala 3, sem barra); nos demais viewports o Stage so e instanciado.
 
 const STAGE: String = "res://scenes/Stage.tscn"
 const PASTA: String = "res://test/smoke/"
@@ -45,6 +46,24 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"toque-modo-b": ["play"],
 	"camera-cruza-limite": ["play"],
 	"tutorial": ["play"],
+	"segunda-chance": ["play"],
+	"retrato-720x1280": ["play"],
+	"retrato-queda-720x1280": ["play"],
+	"retrato-1080x2400": ["play"],
+	"camaleao": ["play"],
+	"desacelera": ["play"],
+	"estagio": ["play"],
+	"estagio-1": ["play"],
+	"estagio-2": ["play"],
+	"estagio-alto": ["play"],
+	"estagio-aviso": ["play"],
+	"estagio-aviso-3": ["play"],
+	"estagio-aviso-fixa": ["play"],
+	"estagio-aviso-lenta": ["play"],
+	"musica": ["play"],
+	"power-up": ["play"],
+	"retrato-1080x2772": ["play"],
+	"retrato-pontua-1080x2772": ["play"],
 }
 # Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
 const INICIAM_POR_TOQUE: Array[String] = [
@@ -52,6 +71,9 @@ const INICIAM_POR_TOQUE: Array[String] = [
 	"apagar-dados", "apelido", "derrota-ranking", "derrota-ver-ranking", "fundo-e3", "fundo-nevoa", "modo-diario", "modo-puro",
 	"modo-tempo", "modo-zen", "modos", "opcoes", "pausa-diario", "pausa-foco", "pausa-retomada", "pausa-sair-reiniciar",
 	"privacidade", "ranking",
+	"segunda-chance", "retrato-720x1280", "retrato-queda-720x1280", "retrato-1080x2400", "camaleao", "desacelera", "estagio",
+	"estagio-1", "estagio-2", "estagio-alto", "estagio-aviso", "estagio-aviso-3", "estagio-aviso-fixa", "estagio-aviso-lenta",
+	"musica", "power-up", "retrato-1080x2772", "retrato-pontua-1080x2772",
 ]
 # Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play (`pausa-foco` e
 # `pausa-retomada` iniciam por click no Play e constam em ALVOS_POR_ROTEIRO; `gecko` inicia pelo teclado)
@@ -281,7 +303,12 @@ func _cliques_de_overlay(vp: Vector2i) -> Array[Vector2i]:
 func _e_overlay(entrada: Dictionary, vp: Vector2i) -> bool:
 	if entrada["acao"] != "click":
 		return false
-	var logico := Vector2i(_para_logico(vp, entrada["px"] as Vector2).round())
+	# Nos viewports 1080x* o centro do Play (180, h/2 em logico) cai num dos centros de `_cliques_de_overlay` e o clique de
+	# inicio era descartado como overlay (nenhuma entrada no alvo play). O clique no centro do Play real e entrada de menu.
+	var ponto: Vector2 = _para_logico(vp, entrada["px"] as Vector2)
+	if _alvo_no_centro({"play": _rects(vp)["play"]}, ponto) == "play":
+		return false
+	var logico := Vector2i(ponto.round())
 	return _cliques_de_overlay(vp).has(logico) or _cliques_do_seletor().has(logico)
 
 
