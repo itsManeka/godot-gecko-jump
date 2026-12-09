@@ -2,6 +2,7 @@
   "path": "index.html?seed=455&tutorial=visto&powerup=segunda_chance",
   "viewport": [720, 1280],
   "boot_ms": 6000,
+  "notes": "Power-up segunda chance: a 1a queda consome a carga e a partida segue; a 2a queda e a derrota (expect lost). A derrota e o assunto, por isso sem semderrota.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "click": [360, 592] },

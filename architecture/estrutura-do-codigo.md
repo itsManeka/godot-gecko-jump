@@ -89,7 +89,8 @@ nunca aqui.
 - DifficultyCurve.gd / DifficultyStage.gd (curva de dificuldade; ADR 0007), DifficultyState.gd (progresso da partida:
   pontos e tempo, snapshot, sinal `estagio_mudou`).
 - PlatformModifier(s).gd + PlatformNarrower/PlatformCrumble/PlatformColorCycle.gd (mecanicas de plataforma; ADR
-  0009/0010). Todos sem cena.
+  0009/0010). Todos sem cena. A troca de cor da cicladora e o aviso da plataforma so correm com a partida iniciada
+  (`Global.is_iniciado()`): ficam parados no menu e sob o overlay de derrota, e seguem no modo sem derrota (#63).
 - PlatformVisuais.gd: cor -> familia da esteira (`assets/plataformas/<familia>/`), carregada pelo `SheetLoader.gd` com
   cache por familia, e o topo do desenho de cada familia (`TOPO_DESENHO`). Sem cena (ADR 0016).
 

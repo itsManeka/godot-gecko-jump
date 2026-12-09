@@ -60,6 +60,7 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"retrato-1080x2772",
 	"retrato-1170x2532",
 	"retrato-720x1280",
+	"janela-larga-1280x720",
 ]
 # Roteiros de test/smoke fora de ROTEIROS (sem as regras de orcamento/timeout/derrota dessa lista): o `expect` de cada um
 # e conferido contra as chaves e operadores do contrato (`test_expect_usa_so_chaves_e_operadores_do_contrato`) e a lista

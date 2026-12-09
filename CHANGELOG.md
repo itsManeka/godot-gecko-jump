@@ -30,6 +30,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Poeira, brilho e salto acompanham a tela quando ela desce, em vez de ficarem parados no ar, e nascem nos pés do gecko, rente à plataforma.
 - A poeira de pouso aparece só quando o gecko pousa vindo de um pulo: andar para a plataforma vizinha e a derrota não levantam mais poeira.
 - Correr no chão não solta mais poeira e cair pela borda não solta mais uma nuvem solta sobre a base; poeira, brilho e salto acompanham a plataforma móvel em que o gecko pousou ou de que pulou.
+- Atrás da placa de Fim de jogo o mundo fica parado de verdade: a plataforma que troca de cor e o aviso de plataforma não mudam mais enquanto a derrota está aberta (#63).
 - A cor alcançável das plataformas que mudam de cor e das que piscam passa a ser prevista para o instante do pouso, e uma plataforma que muda de cor nunca vem logo depois de outra numa linha móvel: o gecko sempre tem onde pousar na cor certa.
 - Aula da primeira partida com os passos de power-up, plataforma que racha e subir mais legíveis (poção fora da nuvem, rachadura visível, folga nas bordas).
 - Pulo com a tecla segurada nao da mais 2 impulsos (o som do pulo tocava duplicado); o impulso subiu para manter a mesma altura do pulo.
