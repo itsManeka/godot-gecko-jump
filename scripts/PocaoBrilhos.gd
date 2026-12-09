@@ -11,8 +11,8 @@ const EFEITO := "brilho"
 const PERIODO_S: float = 0.15
 # Teto de brilhos de pocao vivos ao mesmo tempo.
 const MAX_VIVOS: int = 4
-# Folga para o acumulado de floats cair na fronteira exata do periodo.
-const FOLGA_PERIODO: float = 0.000001
+# Folga para o acumulado de floats cair na fronteira exata do periodo (a mesma do ciclo de cor).
+const FOLGA_PERIODO: float = PowerUpEfeitoVisual.FOLGA_PERIODO
 # Posicoes (relativas ao centro do gecko) em que os brilhos nascem, em ordem ciclica.
 const POSICOES: Array[Vector2] = [
 	Vector2(-26.0, -24.0),

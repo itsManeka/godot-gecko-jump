@@ -1956,7 +1956,8 @@ func _atualizar_efeito_visual(delta: float) -> void:
 		cor_visual = efeito_visual.cor_do_ciclo()
 	_aplicar_cor_visual(cor_visual)
 	pocao_brilhos.avancar(delta, pocao, player, efeitos)
-	fundo.definir_relogio(efeito_visual.relogio_ativo(), power_up_estado.fator_scroll())
+	if fundo != null and is_instance_valid(fundo):
+		fundo.definir_relogio(efeito_visual.relogio_ativo(), power_up_estado.fator_scroll())
 
 
 # f774 T5: so chama o Player quando a cor visual muda (-1 = volta aos frames de `Player.color`)

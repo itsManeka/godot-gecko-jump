@@ -100,8 +100,8 @@ ele está ativo, o HUD mostra o ícone e uma barra com o tempo que resta:
 
 | Power-up | Efeito |
 | --- | --- |
-| **Camaleão** | Por 5 s, o gecko pousa em plataformas de qualquer cor. |
-| **Desacelera** | Por 5 s, a tela sobe (e a dificuldade avança) pela metade da velocidade. |
+| **Camaleão** | Por 5 s, o gecko pousa em plataformas de qualquer cor. Enquanto dura, ele pisca pelas quatro cores com brilhos em volta; no último segundo volta à cor real, avisando que vai acabar. |
+| **Desacelera** | Por 5 s, a tela sobe (e a dificuldade avança) pela metade da velocidade. Enquanto dura, o céu e as nuvens ficam num tom frio e as partículas do fundo caem mais devagar. |
 | **Segunda chance** | Uma carga única: se o gecko cair, ele volta em vez de acabar a partida. |
 
 No **Puro**, no **Zen** e no **Desafio diário** não há power-ups.
@@ -406,8 +406,8 @@ active, the HUD shows the icon and a bar with the time left:
 
 | Power-up | Effect |
 | --- | --- |
-| **Camaleao** | For 5 s the gecko lands on platforms of any color. |
-| **Desacelera** | For 5 s the screen (and the difficulty) climbs at half speed. |
+| **Camaleao** | For 5 s the gecko lands on platforms of any color. While it lasts, the gecko flashes through the four colors with sparkles around it; in the last second it goes back to its real color, as a warning that it is about to end. |
+| **Desacelera** | For 5 s the screen (and the difficulty) climbs at half speed. While it lasts, the sky and the clouds take a cold tint and the background particles fall more slowly. |
 | **Segunda chance** | A single charge: if the gecko falls, it comes back instead of ending the run. |
 
 **Puro**, **Zen** and **Desafio diario** have no power-ups.
