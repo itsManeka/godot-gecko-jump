@@ -295,15 +295,22 @@ func _disparar_efeitos_do_pouso() -> void:
 		return
 	var pes: Vector2 = _pes_global()
 	# f769 T3: o brilho acompanha a troca de cor (toda troca); a poeira so no pouso vindo do ar
+	# f797 T3: poeira e brilho acompanham o x da plataforma do pouso (movel); sem plataforma = fixos
 	if _pouso_vindo_do_ar:
-		EfeitoOneShot.disparar(efeitos, "poeira", pes)
-	EfeitoOneShot.disparar(efeitos, "brilho", pes)
+		_seguir_plataforma(EfeitoOneShot.disparar(efeitos, "poeira", pes))
+	_seguir_plataforma(EfeitoOneShot.disparar(efeitos, "brilho", pes))
+
+# f797 T3: o efeito recem-disparado (null-safe: teto de vivos ou folha ausente) segue o x de actual_platform; null = fixo
+func _seguir_plataforma(efeito: EfeitoOneShot) -> void:
+	if efeito != null and actual_platform != null and is_instance_valid(actual_platform):
+		efeito.seguir_x(actual_platform)
 
 # f748 T6: salto no instante do decolar (1 por pulo, nunca por frame de subida); na mesma base do pouso. Sem RNG.
 func _disparar_efeito_do_salto() -> void:
 	if efeitos == null or not is_instance_valid(efeitos):
 		return
-	EfeitoOneShot.disparar(efeitos, "salto", _pes_global())
+	# f797 T3: antes de `actual_platform = null` (o decolar roda antes dessa linha no mesmo tick), o salto segue a plataforma
+	_seguir_plataforma(EfeitoOneShot.disparar(efeitos, "salto", _pes_global()))
 
 # f769 T2: pes do gecko = base da colisao do corpo (topo da plataforma quando pousado), em coordenada global. Antes era
 # sprite + altura_do_quadro/2 (+32 px), ~4,6 px abaixo da base da colisao (+27,40): a poeira nascia dentro da plataforma.

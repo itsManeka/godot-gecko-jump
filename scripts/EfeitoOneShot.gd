@@ -19,6 +19,9 @@ var _frames: SpriteFrames = null
 var _quadro: int = 0
 var _acumulado_ms: float = 0.0
 var _terminou: bool = false
+## f797 T3: alvo cujo deslocamento em x o efeito acompanha (plataforma movel); null = fixo no mundo.
+var _alvo: Node2D = null
+var _x_anterior: float = 0.0
 
 
 ## Cria o efeito `nome` em `posicao` (global) dentro de `container`. Devolve o no, ou null quando a folha falha
@@ -96,6 +99,27 @@ func quadro_atual() -> int:
 	return _quadro
 
 
+## f797 T3: o efeito acompanha so o deslocamento em x de `alvo` (delta por posicao anterior, nunca velocidade; o y fica
+## no mundo). Alvo null/liberado = nao segue. Alvo liberado no meio do clipe: para de seguir e termina parado.
+func seguir_x(alvo: Node2D) -> void:
+	if alvo == null or not is_instance_valid(alvo) or alvo.is_queued_for_deletion():
+		_alvo = null
+		return
+	_alvo = alvo
+	_x_anterior = alvo.global_position.x
+
+
+func _acompanhar_alvo() -> void:
+	if _alvo == null:
+		return
+	if not is_instance_valid(_alvo) or _alvo.is_queued_for_deletion():
+		_alvo = null
+		return
+	var x_atual: float = _alvo.global_position.x
+	global_position.x += x_atual - _x_anterior
+	_x_anterior = x_atual
+
+
 ## Duracao do quadro `i` em ms (frame_duration relativo / velocidade, como a esteira grava).
 func duracao_ms(i: int) -> float:
 	return _frames.get_frame_duration(CLIPE, i) / _frames.get_animation_speed(CLIPE) * 1000.0
@@ -106,6 +130,7 @@ func _process(delta: float) -> void:
 		return
 	if is_inside_tree() and get_tree().paused:
 		return
+	_acompanhar_alvo()
 	_acumulado_ms += delta * 1000.0
 	while _acumulado_ms >= duracao_ms(_quadro):
 		_acumulado_ms -= duracao_ms(_quadro)

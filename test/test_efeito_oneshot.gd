@@ -152,6 +152,87 @@ func test_quadro_avanca_pelas_duracoes_do_json() -> void:
 	assert_eq(efeito.quadro_atual(), 1, "60 ms: quadro 1")
 
 
+func _alvo_movel(posicao: Vector2) -> Node2D:
+	var alvo := Node2D.new()
+	alvo.position = posicao
+	add_child_autofree(alvo)
+	return alvo
+
+
+# f797 T3: `n` quadros curtos (1 ms, o clipe de 360 ms nao acaba); o alvo anda `dx`/`dy` por quadro (posicao, nunca velocidade)
+func _deslizar(efeito: EfeitoOneShot, alvo: Node2D, n: int, dx: float, dy: float = 0.0) -> void:
+	for i in n:
+		alvo.position += Vector2(dx, dy)
+		efeito._process(0.001)
+
+
+# f797 T3 C1947: o x relativo do efeito a plataforma que desliza fica o mesmo (delta medido no proprio teste).
+func test_c1947_efeito_com_alvo_movel_mantem_o_x_relativo_a_plataforma() -> void:
+	var alvo := _alvo_movel(Vector2(100, 50))
+	var efeito := EfeitoOneShot.disparar(_container, "poeira", Vector2(110, 50))
+	efeito.seguir_x(alvo)
+	var rel_inicio: float = efeito.global_position.x - alvo.global_position.x
+	var x_alvo_inicio: float = alvo.global_position.x
+	_deslizar(efeito, alvo, 25, 3.0)
+	assert_almost_eq(alvo.global_position.x - x_alvo_inicio, 75.0, 0.01, "setup: a plataforma deslizou 75 px")
+	var rel_fim: float = efeito.global_position.x - alvo.global_position.x
+	assert_almost_eq(rel_fim, rel_inicio, 0.01, "C1947: x relativo a plataforma igual no fim e no inicio")
+
+
+# f797 T3 C1949: so o x segue; o y do efeito muda so pelo scroll do container, nunca pelo y da plataforma.
+func test_c1949_so_o_x_segue_o_y_do_efeito_nao_ganha_delta_da_plataforma() -> void:
+	var alvo := _alvo_movel(Vector2(100, 50))
+	var efeito := EfeitoOneShot.disparar(_container, "poeira", Vector2(110, 50))
+	efeito.seguir_x(alvo)
+	var y_rel_inicio: float = efeito.global_position.y - _container.global_position.y
+	for i in 20:
+		_container.position.y += 2.0
+		alvo.position += Vector2(1.0, 7.0)
+		efeito._process(0.001)
+	var y_rel_fim: float = efeito.global_position.y - _container.global_position.y
+	assert_almost_eq(y_rel_fim, y_rel_inicio, 0.01, "C1949: y do efeito acompanha so o container, sem o y da plataforma")
+
+
+# f797 T3 C1950: alvo liberado (free) ou marcado (queue_free) no meio do clipe: sem erro, o efeito para de seguir e termina.
+func test_c1950_alvo_liberado_no_meio_do_clipe_para_de_seguir_e_termina() -> void:
+	var alvo := Node2D.new()
+	_container.add_child(alvo)
+	var efeito := EfeitoOneShot.disparar(_container, "poeira", Vector2(10, 0))
+	efeito.seguir_x(alvo)
+	_deslizar(efeito, alvo, 10, 3.0)
+	alvo.free()
+	var x_parado: float = efeito.global_position.x
+	for i in 10:
+		efeito._process(0.001)
+	assert_almost_eq(efeito.global_position.x, x_parado, 0.01, "alvo liberado: x constante dai em diante")
+	_avancar(efeito, 6)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(efeito), "alvo liberado: o clipe termina normalmente")
+	var alvo2 := _alvo_movel(Vector2(0, 0))
+	var efeito2 := EfeitoOneShot.disparar(_container, "poeira", Vector2(10, 0))
+	efeito2.seguir_x(alvo2)
+	alvo2.queue_free()
+	alvo2.position.x += 40.0
+	var x_marcado: float = efeito2.global_position.x
+	efeito2._process(0.001)
+	assert_almost_eq(efeito2.global_position.x, x_marcado, 0.01, "alvo marcado queue_free: nao segue")
+	_avancar(efeito2, 6)
+	await get_tree().process_frame
+	assert_false(is_instance_valid(efeito2), "alvo marcado: o clipe termina normalmente")
+
+
+# f797 T3 C1951: sem alvo (default, ou seguir_x(null)) o x fica fixo, sem erro.
+func test_c1951_sem_alvo_o_x_fica_fixo() -> void:
+	var efeito := EfeitoOneShot.disparar(_container, "poeira", Vector2(10, 20))
+	var outro := EfeitoOneShot.disparar(_container, "poeira", Vector2(30, 20))
+	outro.seguir_x(null)
+	for i in 25:
+		efeito._process(0.001)
+		outro._process(0.001)
+	assert_almost_eq(efeito.global_position.x, 10.0, 0.01, "default sem seguir_x: x fixo")
+	assert_almost_eq(outro.global_position.x, 30.0, 0.01, "seguir_x(null): x fixo")
+
+
 func test_efeito_nao_e_filho_direto_da_stage() -> void:
 	var sv := SubViewport.new()
 	sv.size = Vector2i(360, 640)

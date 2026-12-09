@@ -286,6 +286,28 @@ func test_c1927_plataforma_movel_por_baixo_do_gecko_parado_sem_poeira_com_cor_e_
 	assert_eq(_contar("brilho"), 1, "o brilho acompanha a troca de cor")
 
 
+# f797 T3 C1948: poeira e brilho do pouso e o salto (antes de actual_platform = null) seguem a plataforma movel.
+func test_c1948_brilho_do_pouso_e_salto_tambem_seguem_a_plataforma() -> void:
+	var player = await _pousar()
+	player.set_physics_process(false)
+	assert_eq(player.actual_platform, _alvo, "setup: a plataforma do pouso e a actual_platform")
+	player._disparar_efeito_do_salto()
+	var rel_inicio := {}
+	for filho in _efeitos.get_children():
+		rel_inicio[_nome_do(filho)] = (filho as EfeitoOneShot).global_position.x - _alvo.global_position.x
+	assert_eq(rel_inicio.size(), 3,"setup: poeira, brilho e salto vivos")
+	var x_inicio: float = _alvo.global_position.x
+	for i in range(25):
+		_alvo.position.x += 3.0
+		for filho in _efeitos.get_children():
+			(filho as EfeitoOneShot)._process(0.001)
+	assert_almost_eq(_alvo.global_position.x - x_inicio, 75.0, 0.01, "setup: a plataforma deslizou 75 px")
+	for filho in _efeitos.get_children():
+		var nome := _nome_do(filho)
+		var rel_fim: float = (filho as EfeitoOneShot).global_position.x - _alvo.global_position.x
+		assert_almost_eq(rel_fim, rel_inicio[nome], 0.01, "C1948: %s segue a plataforma (dx relativo 0)" % nome)
+
+
 func test_c1659_reaparecimento_da_segunda_chance_nao_dispara_efeito() -> void:
 	var alvo := _plataforma(Vector2(90.0, 150.0))
 	var player = _player_novo()
