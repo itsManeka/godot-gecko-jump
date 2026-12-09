@@ -4,7 +4,7 @@ const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 const LARGURA_PREFAB := 118.948
 const LARGURA_AREA := 120.594
 const GERADOR_CENA := "res://scenes/RunningPlatforms.tscn"
-# Desenho em 3 fatias do quadro 128 (ponta_L 20, miolo, ponta_R 20), sem scale; o topo do desenho fica em -16 (a colisao nao mudou)
+# Desenho em 3 fatias do quadro 128 (ponta_L 20, miolo, ponta_R 20), sem scale; a superficie do miolo fica nos pes do gecko e o topo do desenho varia por familia (a colisao nao mudou)
 const QUADRO := 128.0
 const PONTA := 20.0
 # Tolerancia (px) da ancora da superficie: a fatia e posicionada em linha inteira (arredondada)

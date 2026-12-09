@@ -78,10 +78,11 @@ Restricoes que moldam a decisao:
     grama `33`, mel `32`, gelo `34`, cogumelo `29`. Serve so ao `topo_visual()` e ao icone de power-up;
     `icone_power_up` fica `ICONE_FOLGA = 4.0` acima desse topo, centrado em `x = 0`. `topo_visual()` nao vale mais `-16`:
     varia por familia.
-  - `PlatformVisuais.SUPERFICIE_MIOLO` e a 1a linha opaca nas colunas do miolo (`36` a `92`), sem os enfeites que passam do
+  - `PlatformVisuais.SUPERFICIE_MIOLO` e a 1a linha opaca nas colunas do miolo (`36` a `91`; a borda `92` ja e da ponta), sem os enfeites que passam do
     plano onde o gecko pisa: grama `39`, mel `39`, gelo `39`, cogumelo `40`. A `Platform` ancora as fatias por ela:
     `y_fatia = round(topo_colisao + FOLGA_PES_GECKO - SUPERFICIE_MIOLO[cor])`, onde `topo_colisao` vem do shape do corpo
     (`shape.position.y - size.y / 2`). A colisao nao muda; so o desenho desce ou sobe para os pes do gecko.
+    Como `y_fatia` e inteiro, a superficie pode ficar ate `0.5` px fora do alvo (o teste aceita essa tolerancia).
   - `PlatformVisuais.FOLGA_PES_GECKO = 2.6` px e a distancia da base desenhada do sprite do gecko abaixo da base do shape
     do Player. E a unica constante que move as quatro familias ao mesmo tempo, e o teste a remede no PNG do gecko.
 - **Export novo da esteira.** Trocar a arte de uma familia exige conferir `TOPO_DESENHO` e `SUPERFICIE_MIOLO` dela: o
