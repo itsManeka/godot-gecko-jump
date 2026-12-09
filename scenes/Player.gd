@@ -350,13 +350,14 @@ func _poeira_de_corrida() -> void:
 	if nova != null:
 		_poeiras_corrida.append(nova)
 
-# Base do quadro do gecko (o sprite e centrado; o quadro tem a altura inteira da folha), em coordenada global.
+# f769 T2: pes do gecko = base da colisao do corpo (topo da plataforma quando pousado), em coordenada global. Antes era
+# sprite + altura_do_quadro/2 (+32 px), ~4,6 px abaixo da base da colisao (+27,40): a poeira nascia dentro da plataforma.
+# Escolhida a base da colisao (nao a opaca do quadro) por ser a unica que o jogo garante igual ao topo da plataforma, em
+# todo clipe e sem depender do recorte transparente da folha. O shape tem rotation PI e e um retangulo centrado: o centro
+# global e invariante e a base e centro.y + size.y/2. O x segue o do sprite (centrado no corpo).
 func _pes_global() -> Vector2:
-	var altura: float = 64.0
-	var quadro: Texture2D = sprite.sprite_frames.get_frame_texture(sprite.animation, sprite.frame)
-	if quadro != null:
-		altura = float(quadro.get_height())
-	return sprite.global_position + Vector2(0.0, altura / 2.0)
+	var forma: RectangleShape2D = collision.shape as RectangleShape2D
+	return Vector2(sprite.global_position.x, collision.global_position.y + forma.size.y / 2.0)
 
 # Fim de land volta ao idle; fim de jump com o gecko ainda subindo passa a rise. Sinal tardio de clipe ja
 # interrompido (animation diferente) nao mexe em nada

@@ -2,9 +2,13 @@ extends GutTest
 ## f748 T5 - C1658-C1663: poeira + brilho no pouso com troca de cor. Player e Platform reais, container `Efeitos` de teste.
 ## O pouso e o da fisica (can_change_color + is_on_floor), nao uma chamada direta ao metodo de efeito.
 
-const PES_Y := 32.0  # meia altura do quadro 64x64 da folha do gecko (literal da folha, nao lido do codigo testado)
+# f769 T2: base da colisao do corpo em relacao a origem do Player (literais do Player.tscn, nao lidos do codigo testado):
+# CollisionShape2D y=-1.122468 + size.y 57.0372 / 2 = 27.396. Antes era 32 (meia altura do quadro 64x64).
+const PES_Y := 27.396
+const TOL_PES := 1.0  # px: o gecko repousa sobre o topo da plataforma com folga de ate ~1 px da fisica
 
 var _nos: Array = []
+var _alvo: Platform = null
 var _efeitos: Node2D
 var _posicoes_do_ponto: Array[Vector2] = []
 var _player = null
@@ -71,6 +75,7 @@ func _on_add_point() -> void:
 # Gecko caindo na plataforma da cor dele: devolve quando o pouso (add_point) ja aconteceu
 func _pousar():
 	var alvo := _plataforma(Vector2(90.0, 150.0))
+	_alvo = alvo
 	var player = _player_novo()
 	_player = player
 	player.add_point.connect(_on_add_point)
@@ -110,8 +115,48 @@ func test_c1658_um_pouso_dispara_uma_poeira_e_um_brilho_nos_pes() -> void:
 	var esperado: Vector2 = _posicoes_do_ponto[0] + Vector2(0.0, PES_Y)
 	for filho in _efeitos.get_children():
 		var efeito := filho as EfeitoOneShot
-		assert_eq(efeito.global_position, esperado, "%s na posicao dos pes do gecko" % _nome_do(efeito))
+		assert_almost_eq(efeito.global_position.x, esperado.x, 0.01, "%s no x do gecko" % _nome_do(efeito))
+		assert_almost_eq(efeito.global_position.y, esperado.y, 0.01, "%s na base da colisao do gecko" % _nome_do(efeito))
 	assert_not_null(player, "gecko vivo")
+
+
+# f769 T2 C1923: pousado, os pes (base da colisao) = topo da plataforma sob ele, tolerancia de 1 px.
+func test_c1923_gecko_pousado_pes_global_e_o_topo_da_plataforma() -> void:
+	var player = await _pousar()
+	for i in range(60):
+		if player.on_ground:
+			break
+		await get_tree().physics_frame
+	assert_true(player.on_ground, "setup: o gecko esta pousado")
+	await _frames_fisicos(3)
+	assert_almost_eq(player._pes_global().y, _topo_do_shape(_alvo), TOL_PES, "pes do gecko no topo da plataforma")
+
+
+# f769 T2 C1924: poeira e brilho do pouso, salto e poeira de corrida nascem todos no mesmo ponto de _pes_global().
+func test_c1924_poeira_brilho_salto_e_corrida_nascem_no_mesmo_ponto() -> void:
+	var player = await _pousar()
+	assert_eq(_efeitos.get_child_count(), 2, "setup: poeira + brilho do pouso")
+	player.set_physics_process(false)
+	var pes: Vector2 = player._pes_global()
+	var vistos := {}
+	for filho in _efeitos.get_children():
+		vistos[_nome_do(filho)] = (filho as EfeitoOneShot).global_position
+	player._disparar_efeito_do_salto()
+	player.on_ground = true
+	player.sprite.play(&"walk")
+	player.sprite.frame = player.quadros_de_apoio_walk[0]
+	player._poeira_de_corrida()
+	assert_eq(_efeitos.get_child_count(), 4, "setup: pouso (2) + salto + poeira de corrida")
+	var corrida: EfeitoOneShot = player._poeiras_corrida[0]
+	vistos["salto"] = null
+	for filho in _efeitos.get_children():
+		if _nome_do(filho) == "salto":
+			vistos["salto"] = (filho as EfeitoOneShot).global_position
+	assert_almost_eq(vistos["poeira"].y, pes.y, 0.01, "poeira do pouso em _pes_global().y")
+	assert_almost_eq(vistos["brilho"].y, pes.y, 0.01, "brilho do pouso em _pes_global().y")
+	assert_not_null(vistos["salto"], "setup: salto disparado")
+	assert_almost_eq(vistos["salto"].y, pes.y, 0.01, "salto em _pes_global().y")
+	assert_almost_eq(corrida.global_position.y, pes.y, 0.01, "poeira de corrida em _pes_global().y")
 
 
 func test_c1659_reaparecimento_da_segunda_chance_nao_dispara_efeito() -> void:
