@@ -1,6 +1,6 @@
 class_name EfeitoOneShot
 extends Sprite2D
-## Efeito visual de uma passada (poeira, salto, brilho, respingo, recorde; f748 T1): toca o clipe `play` da folha da
+## Efeito visual de uma passada (poeira, salto, brilho, recorde; respingo sem consumidor; f748 T1): toca o clipe `play` da folha da
 ## esteira uma vez numa posicao do mundo e se libera no fim. Generico: nao conhece gecko, pouso nem Stage.
 ## Quem dispara passa o container (o no `Efeitos` da Stage); o efeito nunca e filho do Player nem da Platform.
 ## O quadro avanca por `_process` (duracoes do JSON, em ms) e para com a arvore pausada. O pool e o teto de efeitos

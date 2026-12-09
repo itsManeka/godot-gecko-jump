@@ -84,7 +84,7 @@ por captura (rodada a parte): o gecko segue vivo e pontuando em ~2,7, 5,4 e 8,1 
 corrida (`walk`) disparam os efeitos novos na atual; a referencia roda o mesmo roteiro sem eles. Copias por `git archive`
 (ref = 2f4a19f, atual = HEAD), `--import` antes, ordem alternada ref/atual, 3 rodadas por ponto. A copia atual tem
 `print` de diagnostico so na derrota e na coleta (sem custo por quadro). O roteiro nao coleta item nem perde a
-partida: quebra, respingo, recorde e brilho ficam fora do numero. `--progresso=1` nao mede: a partida acaba antes dos
+partida: quebra, respingo (cujo disparo saiu depois), recorde e brilho ficam fora do numero. `--progresso=1` nao mede: a partida acaba antes dos
 10 s e o coletor nao imprime a linha (ambas as versoes); por isso 0 e 0,34.
 
 | `--progresso` | versao | fps medio (rod. 1 / 2 / 3) | pior quadro ms (rod. 1 / 2 / 3) |
