@@ -4,9 +4,7 @@
   "boot_ms": 6000,
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [640, 360] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.estagio": { "eq": 1 } }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.aviso": true }, "timeout_ms": 8000 },

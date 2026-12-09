@@ -6,7 +6,8 @@ extends GutTest
 ## Viewport (px) -> espaco logico: stretch `viewport`, `keep_width`, escala inteira (project.godot): escala = menor entre
 ## floor(w / 360) e floor(h / 640), minimo 1; logico = (360, h / escala); sobra de janela vira barra centrada. Os roteiros
 ## que tocam o menu usam 360x640 (escala 1) e 720x1280 (escala 2), sem barra; os que iniciam por click no Play tambem usam
-## 1080x2400 e 1080x2772 (escala 3, sem barra); nos demais viewports o Stage so e instanciado.
+## 1080x2400 e 1080x2772 (escala 3, sem barra); 1170x2532 (escala 3, barra de 45 px nas laterais), 1280x720 (escala 1, barra de
+## 460 px) e 1920x1080 (escala 1, barra de 780 px) tambem iniciam por click no Play, conferido pelo `_para_logico` abaixo.
 
 const STAGE: String = "res://scenes/Stage.tscn"
 const PASTA: String = "res://test/smoke/"
@@ -64,6 +65,12 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"power-up": ["play"],
 	"retrato-1080x2772": ["play"],
 	"retrato-pontua-1080x2772": ["play"],
+	"retrato-1170x2532": ["play"],
+	"janela-larga-1280x720": ["play"],
+	"estagio-aviso-fixa-1280x720": ["play"],
+	"estagio-aviso-lenta-1280x720": ["play"],
+	"estagio-aviso-fixa-1920x1080": ["play"],
+	"estagio-aviso-lenta-1920x1080": ["play"],
 }
 # Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
 const INICIAM_POR_TOQUE: Array[String] = [
@@ -74,6 +81,8 @@ const INICIAM_POR_TOQUE: Array[String] = [
 	"segunda-chance", "retrato-720x1280", "retrato-queda-720x1280", "retrato-1080x2400", "camaleao", "desacelera", "estagio",
 	"estagio-1", "estagio-2", "estagio-alto", "estagio-aviso", "estagio-aviso-3", "estagio-aviso-fixa", "estagio-aviso-lenta",
 	"musica", "power-up", "retrato-1080x2772", "retrato-pontua-1080x2772",
+	"retrato-1170x2532", "janela-larga-1280x720", "estagio-aviso-fixa-1280x720", "estagio-aviso-lenta-1280x720",
+	"estagio-aviso-fixa-1920x1080", "estagio-aviso-lenta-1920x1080",
 ]
 # Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play (`pausa-foco` e
 # `pausa-retomada` iniciam por click no Play e constam em ALVOS_POR_ROTEIRO; `gecko` inicia pelo teclado)
