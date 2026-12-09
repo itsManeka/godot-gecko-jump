@@ -33,9 +33,11 @@ nunca aqui.
 - Fundo: fundo de gameplay (CanvasLayer abaixo do jogo, criado pela Stage): um grupo por bioma com ceu e tres camadas
   de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o estagio com crossfade e, no Zen,
   e sorteado uma vez por partida. As particulas caem em diagonal para a esquerda (como na esteira, com wrap na largura)
-  e descem tambem com o scroll, num parallax proprio acima da camada mais proxima; paradas no menu e na pausa.
+  e descem tambem com o scroll, num parallax proprio acima da camada mais proxima; paradas no menu e na pausa. Com o
+  relogio ativo, multiplica a tinta fria nos sprites (fade proprio) e deriva as particulas pelo fator do scroll.
 - Nevoa: nuvem da base (CanvasLayer na mesma camada do fundo, criada logo depois dele): duas faixas opacas por bioma
-  com a tinta do bioma; a opacidade de cada grupo segue o crossfade do Fundo. Oculta no Zen e sob sem derrota.
+  com a tinta do bioma; a opacidade de cada grupo segue o crossfade do Fundo, e a tinta fria do relogio vem do Fundo.
+  Oculta no Zen e sob sem derrota.
 
 ### `scripts/` — nucleo e estado
 
@@ -65,7 +67,8 @@ nunca aqui.
 - EfeitoOneShot.gd (Sprite2D, sem cena): componente generico dos efeitos da esteira. `disparar(container, nome, posicao)`
   carrega a folha de `assets/efeitos/<nome>/` (cache por nome), toca o clipe `play` uma vez na posicao global pedida,
   com a origem no pivo do JSON, e libera o no ao fim. `seguir_x(alvo)` faz o efeito acompanhar o x de um alvo (ex.:
-  plataforma movel), so no x; sem alvo, o x fica fixo. O teto de vivos por container e a constante `LIMITE_VIVOS`: o
+  plataforma movel), so no x; sem alvo, o x fica fixo. `seguir(alvo, deslocamento)` acompanha x e y (posicao absoluta
+  a cada quadro, nunca delta) e `disparar_reservado` cria o efeito fora do teto `LIMITE_VIVOS` (teto de quem dispara). O teto de vivos por container e a constante `LIMITE_VIVOS`: o
   disparo acima dele e descartado. Falha de leitura ou clipe ausente vira erro e nenhum no; pausa da arvore congela o
   quadro. Quem chama decide quando e onde disparar; o componente nao conhece gecko, pouso nem Stage.
 
@@ -112,6 +115,10 @@ nunca aqui.
   idle (loop) -> collect; anima pelas `durations` do JSON (`tempo` injetavel, so avanca em `_process`). Sem flutuacao
   por codigo: o `idle` ja move o item.
 - PowerUpDeTeste.gd: fake dos testes, nunca no registro de producao.
+- PowerUpEfeitoVisual.gd: estado visual do temporizado ativo, derivado do `PowerUpState` (pocao pelo `cor_livre()`,
+  relogio pelo `fator_scroll()`): cor do ciclo da pocao, periodo e parada na cor real no aviso de fim. Sem cena e sem rng.
+- PocaoBrilhos.gd: emissor dos brilhos em volta do gecko com a pocao ativa: cadencia constante, posicoes por tabela fixa
+  e teto proprio de vivos; os brilhos nascem no `Efeitos` da Stage e seguem o gecko. Sem cena.
 
 ### `scripts/` — fundo, nuvem e medicao de FPS
 
@@ -201,6 +208,9 @@ nunca aqui.
   (queda ou fim por regra, com o melhor lido antes de gravar) e disparado so ao abrir a placa da derrota.
 - Power-up na plataforma: o icone toca `spawn`, fica em `idle` e, na coleta, toca `collect` antes de sair. A coleta
   devolve o tipo na hora; o clipe e so visual. Na pega, a Stage toca o clipe `powerup` do gecko.
+- Efeito do power-up ativo: a Stage, a cada frame de fisica, avanca o `PowerUpEfeitoVisual`, aplica a cor do ciclo pelo
+  override visual do Player (`definir_cor_visual`/`limpar_cor_visual`, so os frames exibidos), avanca o `PocaoBrilhos` e
+  passa o relogio ao `Fundo` (`definir_relogio`). Regras em [`modos-e-power-ups.md`](modos-e-power-ups.md).
 - Os roteiros de `test/smoke/` dependem do `window.__GAME_STATE__` (`GameState.gd`) e dos seams `Modo*.gd`. O roteiro
   `gecko-troca-de-cor.smoke.json` cobre a troca de cor a cada pouso sem `semderrota`; so estado e pontos, porque nao ha
   ponte para a cor do gecko.
