@@ -68,6 +68,7 @@ func _centros() -> Dictionary:
 		"apelido_ok": apelido.rect_ok().get_center(),
 		"apagar_primario": apagar.rect_primario().get_center(),
 		"menu_ranking": stage.ranking_botao.rect_botao().get_center(),
+		"play": (stage.get_node("CanvasLayer/Play") as Control).get_global_rect().get_center(),
 	}
 	apelido.free()
 	apagar.free()
@@ -104,6 +105,7 @@ func _nomes_da_pasta() -> Array[String]:
 
 
 func test_c1733_roteiros_novos_abrem_com_o_seam_esperam_o_estado_e_clicam_os_alvos_novos() -> void:
+	var centros := _centros()
 	for nome in NOVOS:
 		var spec := _carregar(nome)
 		assert_gt(spec.size(), 0, "C1733: %s existe e parseia como objeto JSON" % nome)
@@ -121,14 +123,18 @@ func test_c1733_roteiros_novos_abrem_com_o_seam_esperam_o_estado_e_clicam_os_alv
 				assert_gte(int(passo.get("timeout_ms", 0)), TIMEOUT_MIN_MS, "C1733: %s: todo expect tem timeout_ms >= 3000" % nome)
 				if (passo["expect"] as Dictionary).get("state", null) == "playing":
 					viu_playing = true
-			if passo.has("click") and nome != "ranking-foco":
+			# o unico clique antes do `playing` e o que inicia a partida: o centro do Play real do menu
+			var inicia_pelo_play: bool = false
+			if passo.has("click"):
+				var c: Array = passo["click"]
+				inicia_pelo_play = not viu_playing and Vector2(float(c[0]), float(c[1])).distance_to(centros["play"]) <= TOLERANCIA_CENTRO
+			if passo.has("click") and nome != "ranking-foco" and not inicia_pelo_play:
 				assert_true(viu_playing, "C1733: %s so clica nos overlays depois de esperar playing" % nome)
 			if passo.has("shots"):
 				var anterior: Dictionary = passos[i - 1]
 				assert_gte(int(anterior.get("wait", 0)), ESPERA_MIN_MS, "C1733: %s: a rajada %s vem depois de esperar a entrada da tela (>= 300 ms)" % [nome, str(passo.get("name", ""))])
-	var centros := _centros()
-	_confere_cliques("apelido", ["pausa_opcoes", "privacidade", "definir_apelido", "apelido_salvar", "apelido_ok"], centros)
-	_confere_cliques("apagar-dados", ["pausa_opcoes", "privacidade", "apagar_meus_dados", "apagar_primario", "apagar_primario", "apagar_primario"], centros)
+	_confere_cliques("apelido", ["play", "pausa_opcoes", "privacidade", "definir_apelido", "apelido_salvar", "apelido_ok"], centros)
+	_confere_cliques("apagar-dados", ["play", "pausa_opcoes", "privacidade", "apagar_meus_dados", "apagar_primario", "apagar_primario", "apagar_primario"], centros)
 	_confere_cliques("ranking-foco", ["menu_ranking", "apelido_salvar", "apelido_ok"], centros)
 	var passos_foco := _passos("ranking-foco")
 	assert_true((passos_foco[passos_foco.size() - 1] as Dictionary).has("shots"), "C1733: ranking-foco termina com a rajada do Ranking")

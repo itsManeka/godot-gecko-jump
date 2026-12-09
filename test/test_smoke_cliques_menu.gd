@@ -19,19 +19,27 @@ const VIEWPORTS_DOS_SMOKES: Array[Vector2i] = [
 
 # Roteiro -> alvos do menu que ele toca (cada um tem de ser tocado ao menos 1x; toque em outro alvo reprova)
 const ALVOS_POR_ROTEIRO: Dictionary = {
-	"modos": ["modo"],
-	"modo-zen": ["modo"],
+	"modos": ["modo", "play"],
+	"modo-zen": ["modo", "play"],
 	"modo-diario": ["modo", "play"],
-	"modo-puro": ["modo"],
-	"modo-tempo": ["modo"],
-	"opcoes": ["opcoes"],
-	"ranking": ["ranking"],
+	"modo-puro": ["modo", "play"],
+	"modo-tempo": ["modo", "play"],
+	"opcoes": ["opcoes", "play"],
+	"ranking": ["ranking", "play"],
 	"ranking-foco": ["ranking"],
 	"opcoes-persistencia": ["opcoes"],
-	"privacidade": ["opcoes"],
+	"privacidade": ["opcoes", "play"],
 	"tutorial-reabertura": ["opcoes"],
-	"pausa-diario": ["modo"],
-	"fundo-nevoa": ["modo"],
+	"pausa-diario": ["modo", "play"],
+	"fundo-nevoa": ["modo", "play"],
+	"apagar-dados": ["play"],
+	"apelido": ["play"],
+	"derrota-ranking": ["play"],
+	"derrota-ver-ranking": ["play"],
+	"fundo-e3": ["play"],
+	"pausa-foco": ["play"],
+	"pausa-retomada": ["play"],
+	"pausa-sair-reiniciar": ["play"],
 	"toque": ["play"],
 	"toque-modo-a": ["play"],
 	"toque-modo-b": ["play"],
@@ -39,9 +47,15 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"tutorial": ["play"],
 }
 # Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
-const INICIAM_POR_TOQUE: Array[String] = ["toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "tutorial"]
-# Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play
-const ROTEIROS_SEM_MENU: Array[String] = ["pausa-foco", "pausa-retomada", "gecko"]
+const INICIAM_POR_TOQUE: Array[String] = [
+	"toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "tutorial",
+	"apagar-dados", "apelido", "derrota-ranking", "derrota-ver-ranking", "fundo-e3", "fundo-nevoa", "modo-diario", "modo-puro",
+	"modo-tempo", "modo-zen", "modos", "opcoes", "pausa-diario", "pausa-foco", "pausa-retomada", "pausa-sair-reiniciar",
+	"privacidade", "ranking",
+]
+# Roteiros que nao tocam o menu: nenhuma entrada deles no menu pode cair em Modo, Opcoes ou Play (`pausa-foco` e
+# `pausa-retomada` iniciam por click no Play e constam em ALVOS_POR_ROTEIRO; `gecko` inicia pelo teclado)
+const ROTEIROS_SEM_MENU: Array[String] = ["gecko"]
 # Overlays: os cliques vem de `_cliques_de_overlay` (rects reais no Stage 360x640, f693 T3); seta e OK do seletor de modos de
 # `_cliques_do_seletor` (rects reais da ModosScreen, f561 T1). Toque no slider de SFX: a 4 px da borda esquerda e 6 px do topo
 # (o roteiro zera o volume em x = 20; so precisa cair dentro da area).
@@ -50,9 +64,9 @@ const SLIDER_TOQUE_OFFSET: Vector2 = Vector2(4.0, 6.0)
 # Ordem dos `click` de cada roteiro que passa pelas Opcoes (modo de toque B, o padrao): alvo de cada um. "sfx" e slider
 # (toque em x = 20 zera o volume: so precisa cair dentro da area); os demais caem no centro do botao.
 const ALVOS_OPCOES_POR_ROTEIRO: Dictionary = {
-	"opcoes": ["opcoes_menu", "sfx", "voltar", "pausa_opcoes", "voltar", "pausa_continuar"],
+	"opcoes": ["opcoes_menu", "sfx", "voltar", "play", "pausa_opcoes", "voltar", "pausa_continuar"],
 	"opcoes-persistencia": ["opcoes_menu", "sfx", "voltar"],
-	"privacidade": ["opcoes_menu", "privacidade", "privacidade_voltar", "voltar"],
+	"privacidade": ["opcoes_menu", "privacidade", "privacidade_voltar", "voltar", "play"],
 	"tutorial-reabertura": ["opcoes_menu", "ver_tutorial", "pular_aula", "pausa_opcoes", "ver_tutorial", "pular_aula"],
 }
 
@@ -397,6 +411,7 @@ func test_cliques_dos_roteiros_de_opcoes_e_pausa_caem_no_botao_alvo_real() -> vo
 	assert_eq(stage.pause_overlay.rect_conteudo().size.y, 396.0, "pausa do Classico: bloco de 4 botoes")
 	var alvos: Dictionary = {
 		"opcoes_menu": stage.opcoes_botao.rect_botao(),
+		"play": (stage.get_node("CanvasLayer/Play") as Control).get_global_rect(),
 		"sfx": opcoes.rect_sfx(),
 		"voltar": opcoes.rect_voltar(),
 		"ver_tutorial": opcoes.rect_ver_tutorial(),

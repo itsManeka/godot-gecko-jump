@@ -5,9 +5,7 @@
   "notes": "Ver ranking a partir do overlay de derrota, so por teclado: o foco abre em Jogar de novo, ArrowDown (ui_down) vai a Ver ranking e Enter (ui_accept) aciona. Ranking desligado sob automacao: a tela cai em 5.3 (Sem conexao) como em ranking.smoke.json. Fechar = clique no centro [328,32] (icone-fechar, retangulo 304,8,48,48), de volta ao menu. A ponte nao expoe a visibilidade da tela: o roteiro prova state e prints.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "down": "ArrowLeft" },
     { "expect": { "state": "lost" }, "timeout_ms": 6000 },

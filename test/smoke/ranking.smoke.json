@@ -29,9 +29,7 @@
     { "wait": 300 },
     { "expect": { "state": "menu" }, "timeout_ms": 2000 },
     { "shots": 2, "every": 200, "name": "menu-volta-ranking", "still": true },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 200, "name": "partida-apos-ranking", "moving": false }
   ]

@@ -5,9 +5,7 @@
   "notes": "A ponte nao publica a pausa: com o jogo pausado o state continua playing. Quem prova pausado x retomado sao as rajadas: still depois de pausar e moving depois de retomar (P, botao, Esc e Espaco); o expect state playing so confirma que a partida nao acabou.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 3, "every": 100, "name": "partida-inicio", "moving": true },
     { "down": "Space" },

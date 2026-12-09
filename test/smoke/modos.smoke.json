@@ -56,9 +56,7 @@
     { "click": [180, 532] },
     { "wait": 300 },
     { "expect": { "state": "menu", "modo": "classico" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing", "modo": "classico" }, "timeout_ms": 3000 },
     { "shots": 3, "every": 100, "name": "partida-classico", "moving": true }
   ]

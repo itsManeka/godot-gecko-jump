@@ -15,9 +15,7 @@
     { "wait": 300 },
     { "expect": { "state": "menu", "modo": "tempo" }, "timeout_ms": 3000 },
     { "shots": 1, "name": "menu-tempo", "moving": false },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing", "modo": "tempo", "relogio.restante": { "gt": 0 } }, "timeout_ms": 3000 },
     { "expect": { "state": "lost", "modo": "tempo", "relogio.restante": { "eq": 0 } }, "timeout_ms": 15000 },
     { "shots": 1, "name": "fim-por-tempo", "moving": false }

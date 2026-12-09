@@ -5,9 +5,7 @@
   "notes": "Dialogo de apelido pela Privacidade, com o ranking ligado pelo seam debug ?ranking=falso (ModoRankingFalso: transporte falso, sem rede). Abre pela pausa (partida em curso, KeyP) > Opcoes > Privacidade > Definir apelido: os cliques de overlay ficam fora das entradas de menu. Cada tela tem tween de entrada (~180 ms): esperar 300 ms antes de cada rajada. Digita 'gecko' (3 a 24 caracteres) e salva; Salvar e OK dividem o mesmo retangulo. Prova o campo com foco (portao T12).",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "down": "KeyP" },
     { "wait": 80 },

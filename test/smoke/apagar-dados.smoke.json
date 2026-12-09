@@ -5,9 +5,7 @@
   "notes": "Dialogo de apagar dados (2 passos) pela Privacidade, com o ranking ligado pelo seam debug ?ranking=falso (ModoRankingFalso: transporte falso, sem rede). Abre pela pausa (partida em curso, KeyP) > Opcoes > Privacidade > Apagar meus dados: os cliques de overlay ficam fora das entradas de menu. Cada tela tem tween de entrada (~180 ms): esperar 300 ms antes de cada rajada. Continuar, Apagar mesmo e OK dividem o retangulo do botao primario. Prova o dialogo (portao T13).",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "down": "KeyP" },
     { "wait": 80 },
