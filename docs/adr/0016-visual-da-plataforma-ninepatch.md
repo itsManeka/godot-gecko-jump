@@ -73,13 +73,21 @@ Restricoes que moldam a decisao:
 - **Desmoronada fora das candidatas de cor.** Plataforma desmoronada ainda na arvore (em `break`) nao conta como candidata
   de cor: `ReachableColors` descarta a entrada em `_cor_na_janela`, usada por `coletar_cores_linha_acima` e
   `alvos_da_linha_acima`.
-- **Topo visual.** `PlatformVisuais.TOPO_DESENHO` guarda, por familia, a linha do primeiro pixel do desenho no quadro
-  `128`: grama `33`, mel `32`, gelo `34`, cogumelo `29`. As fatias sao posicionadas para que essa linha caia em
-  `TOPO_ALVO_Y = -16`, entao `topo_visual()` vale `-16` nas quatro familias. `icone_power_up` fica `ICONE_FOLGA = 4.0`
-  acima desse topo, centrado em `x = 0`.
-- **Export novo da esteira.** Trocar a arte de uma familia exige conferir o `TOPO_DESENHO` dela: o teste de topo
-  (`test/test_platform_largura_desmoronar.gd`) le o quadro `0` do `idle` de cada PNG e acusa offset diferente do valor
-  guardado.
+- **Topo visual.** Duas linhas por familia, medidas no quadro `128` do `idle`, cada uma com um papel:
+  - `PlatformVisuais.TOPO_DESENHO` e o bbox do desenho, enfeites inclusos (gotas de mel, cristais, chapeu do cogumelo):
+    grama `33`, mel `32`, gelo `34`, cogumelo `29`. Serve so ao `topo_visual()` e ao icone de power-up;
+    `icone_power_up` fica `ICONE_FOLGA = 4.0` acima desse topo, centrado em `x = 0`. `topo_visual()` nao vale mais `-16`:
+    varia por familia.
+  - `PlatformVisuais.SUPERFICIE_MIOLO` e a 1a linha opaca nas colunas do miolo (`36` a `92`), sem os enfeites que passam do
+    plano onde o gecko pisa: grama `39`, mel `39`, gelo `39`, cogumelo `40`. A `Platform` ancora as fatias por ela:
+    `y_fatia = round(topo_colisao + FOLGA_PES_GECKO - SUPERFICIE_MIOLO[cor])`, onde `topo_colisao` vem do shape do corpo
+    (`shape.position.y - size.y / 2`). A colisao nao muda; so o desenho desce ou sobe para os pes do gecko.
+  - `PlatformVisuais.FOLGA_PES_GECKO = 2.6` px e a distancia da base desenhada do sprite do gecko abaixo da base do shape
+    do Player. E a unica constante que move as quatro familias ao mesmo tempo, e o teste a remede no PNG do gecko.
+- **Export novo da esteira.** Trocar a arte de uma familia exige conferir `TOPO_DESENHO` e `SUPERFICIE_MIOLO` dela: o
+  teste le o quadro `0` do `idle` de cada PNG e acusa offset diferente do valor guardado (o GUT acusa offset diferente
+  do medido no PNG). Se a superficie da familia nova mudar, a ancora das fatias muda junto: nao ha ajuste manual por
+  familia no codigo. Se o gecko mudar de base, `FOLGA_PES_GECKO` e remedido no PNG do gecko.
 - **Notifier.** O `VisibleOnScreenNotifier2D` da cena tem `scale.y` ajustado para cobrir o quadro de `128` (o desenho se
   move dentro dele). Shape e `AreaCheck` ficam intactos. Esta e a excecao ao "notifier intacto" da
   [ADR 0009](0009-modificadores-de-plataforma.md): o retangulo antigo, de `40 px` de altura, deixava parte do visual fora
@@ -117,7 +125,7 @@ export, nunca edicao do PNG.
   O desenho de cada familia (rachadura e quebra incluidas) vem de um unico export, sem overlay nem burst por codigo.
 - **Negativas / trade-offs:** o miolo repetido corta a juncao da ponta direita, e no `88` o unico tile sai cortado. A
   arte final do acabamento manual pode suavizar a juncao sem mudar o contrato. Trocar a arte de uma familia exige conferir
-  o `TOPO_DESENHO` dela.
+  o `TOPO_DESENHO` e a `SUPERFICIE_MIOLO` dela.
 - **Riscos aceitos:**
   - O aviso da cicladora alterna a textura inteira a `6 Hz` (`AVISO_FASES_POR_S = 12`), mais contrastante que o pulso de
     alfa anterior. O conforto visual e avaliado jogando.

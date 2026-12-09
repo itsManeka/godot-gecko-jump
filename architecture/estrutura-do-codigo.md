@@ -92,7 +92,8 @@ nunca aqui.
   0009/0010). Todos sem cena. A troca de cor da cicladora e o aviso da plataforma so correm com a partida iniciada
   (`Global.is_iniciado()`): ficam parados no menu e sob o overlay de derrota, e seguem no modo sem derrota (#63).
 - PlatformVisuais.gd: cor -> familia da esteira (`assets/plataformas/<familia>/`), carregada pelo `SheetLoader.gd` com
-  cache por familia, e o topo do desenho de cada familia (`TOPO_DESENHO`). Sem cena (ADR 0016).
+  cache por familia, o topo do desenho de cada familia (`TOPO_DESENHO`, bbox com enfeites) e a superficie do miolo
+  (`SUPERFICIE_MIOLO`, que ancora as fatias da `Platform` aos pes do gecko com `FOLGA_PES_GECKO`). Sem cena (ADR 0016).
 
 ### `scripts/` — power-ups
 
