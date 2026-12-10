@@ -1,0 +1,26 @@
+{
+  "versao": 1,
+  "nota": "Imutavel depois da T2 da f765: mudar so registrando a mudanca. Limiares de O1/O2/custo ratificados pelo dono no G1 (2026-12-10); O3 fixado pela T2 com a captura de referencia `luz`, antes de qualquer medida de B.",
+  "O1": {
+    "descricao": "% de pixels opacos fora da paleta (RGB exato), fora das regioes mascaradas de tinta/fade",
+    "max_pct_fora_paleta": 0.5
+  },
+  "O2": {
+    "descricao": "% de pixels da zona morta (distancia > raio de todas as luzes) identicos ao baseline",
+    "min_pct_identico_zona_morta": 99.5
+  },
+  "O3": {
+    "descricao": "delta E OKLab (distancia euclidiana) medio entre B e a captura `luz`, nos pixels opacos fora das regioes mascaradas",
+    "max_delta_e_oklab_medio": 0.08,
+    "regra": "2 x piso de quantizacao da captura luz (delta E OKLab medio entre cada pixel e a cor da paleta mais proxima); dither e peso de croma podem custar ate o dobro do piso",
+    "piso_quantizacao_luz": 0.040626,
+    "captura_referencia": "lab/f765-luz/out/luz.png (gl_compatibility nativo, quadro do menu, 360x640)",
+    "comando_do_piso": "<godot> --headless --path <repo> -s res://lab/f765-luz/oraculo.gd -- piso --img=res://lab/f765-luz/out/luz.png"
+  },
+  "custo": {
+    "descricao": "tempo de quadro de B sobre `luz`, export web gl_compatibility a 360x640",
+    "max_delta_mediana_ms": 2.0,
+    "max_delta_p95_ms": 4.0,
+    "base": "luz"
+  }
+}
