@@ -93,8 +93,9 @@ O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
   hoje `static` em `TutorialFlag`). Dono: `E9 tutorial apresentacao`.
 - **Dicas `muda_cor` e `pisca`.** Existem a mecanica e o evento no `ui.yaml`, mas nao ha JSON no export. Dono:
   `E9 tutorial apresentacao` (pedir o roteiro na esteira).
-- **Roteiro de teclado.** `tutoriais/primeira_partida_teclado.yaml` nao tem export nem revisao; falta a peca `tecla` do
-  kit. Dono: `E9 tutorial apresentacao`.
+- **Roteiro de teclado (fechado em 2026-12-09).** `primeira_partida_teclado` tem os mesmos 10 passos da aula de toque, com
+  nos `tecla` (peca do kit) e copia em `assets/tutorial/`. Sem touchscreen a aula abre esse roteiro (ver o adendo do
+  [0021](0021-dicas-viram-passos-da-aula.md)).
 
 ## Consequencias
 

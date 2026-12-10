@@ -46,8 +46,6 @@ O toque tem dois modos, escolhidos em **Opções → Toque** (o padrão é Joy i
   de novo, pare o dedo ou desça um pouco antes do próximo flick.
 - **Joy invisivel — dois polegares:** a metade esquerda dirige pelo arraste; a metade direita pula ao tocar.
 
-No celular, uma dica discreta mostra como jogar no modo escolhido na primeira partida e some sozinha.
-
 A partida também pausa sozinha quando a janela ou a aba perde o foco, ou quando o app vai para segundo plano. Para
 voltar, use **Continuar**, `Esc` ou `P`. No desktop, o botão de pausa e o menu de pausa também aceitam clique do mouse.
 
@@ -64,9 +62,11 @@ Ao perder, aparece o **Fim de jogo**, com a pontuação, duas linhas sobre o env
 ficam salvos e continuam valendo quando você abre o jogo de novo.
 No menu, `↓` leva o foco até **Opções** e `Enter` abre a tela.
 
-Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou em **Pular**). Ele mostra o gecko e as
-plataformas do jogo, cada cor com a sua marca e o nome escrito, então dá para ler sem depender da cor. Para vê-lo de novo,
-use **Opções > Ver tutorial**.
+Na primeira partida, uma aula de 10 passos ensina o jogo: andar, pular, borda, cor, troca, power-up, plataforma que racha,
+plataforma que muda de cor, plataforma que pisca e subir. O mundo fica parado e não há derrota (cair só devolve o gecko a
+uma plataforma); no último passo a tela volta a descer e três pousos seguidos concluem a aula, que também pode ser
+encerrada em **Pular**. Sem touchscreen, a aula ensina com as teclas (setas e `Espaço`). Para vê-la de novo, use
+**Opções > Ver tutorial**.
 
 No menu inicial, o botão **Modo: <nome>** (logo acima do **Jogar**) abre a tela de modos. Cada modo tem uma ilustração
 própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
@@ -250,8 +250,9 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
 - `?toque=a|b` força o modo de toque da sessão (sem gravar a escolha; ignorado em release), usado pelos roteiros
   `toque-modo-{a,b}.smoke.json`, que jogam toque de verdade com os passos `tap`, `hold`, `drag` (arraste) e
   `touches` (vários dedos) e conferem a direção pelo `player.x`/`player.y`.
-- `?tutorial=visto` marca o tutorial da primeira partida como já visto (sem gravar nada), para o cartão não cobrir a
-  tela. Todo roteiro leva o parâmetro, menos `tutorial.smoke.json`, que joga a primeira partida com o armazenamento limpo.
+- `?tutorial=visto` marca o tutorial da primeira partida como já visto (sem gravar nada), para a aula não cobrir a tela.
+  Todo roteiro leva o parâmetro, menos os de tutorial (`tutorial.smoke.json`, `tutorial-teclado.smoke.json` e
+  `tutorial-reabertura.smoke.json`), que jogam a aula de verdade.
 - `?modos=teste` inclui o modo de teste no seletor de modo (so no build de debug; no nativo, `-- --modos=teste`), usado pelo roteiro `modos.smoke.json`.
 - O jogo publica `window.__GAME_STATE__` com `score`, `best`, `state` (`menu`, `playing` ou `lost`), `modo` (id do modo: `classico`, ou `teste` so com o parametro acima; publicado em `menu` e em `playing`), `player.alive`,
   `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida) e
@@ -359,8 +360,6 @@ Touch has two modes, chosen in **Opcoes → Toque** (the default is Joy invisive
   again, stop the finger or move it down a little before the next flick.
 - **Joy invisivel — two thumbs:** the left half steers by dragging; the right half jumps on touch.
 
-On phones, a subtle hint shows how to play the chosen mode in the first match and fades out on its own.
-
 The match also pauses on its own when the window or tab loses focus, or when the app goes to the background. To resume,
 use **Continuar**, `Esc` or `P`. On desktop, the pause button and the pause menu also accept mouse clicks.
 
@@ -377,9 +376,11 @@ from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Fli
 mode and sensitivity are saved and still apply the next time you open the game.
 On the menu, `↓` moves the focus to **Opcoes** and `Enter` opens the screen.
 
-In the first match, a card shows the controls and fades out on the first landing (or on **Pular**). It shows the gecko
-and the game's platforms, each color with its own mark and written name, so it reads without relying on color. To see
-it again, use **Opcoes > Ver tutorial**.
+In the first match, a 10-step lesson teaches the game: walk, jump, edge, color, change, power-up, cracking platform,
+color-changing platform, flashing platform and climb. The world stays still and there is no defeat (falling only puts the
+gecko back on a platform); on the last step the screen goes down again and three landings in a row finish the lesson,
+which can also be ended with **Pular**. Without a touchscreen, the lesson teaches with the keys (arrows and `Space`). To
+see it again, use **Opcoes > Ver tutorial**.
 
 On the start menu, the **Modo: <name>** button (just above **Jogar**) opens the modes screen. Each mode has its own
 illustration and its full description. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
@@ -475,8 +476,9 @@ build (the published one) ignores the parameters below and publishes nothing. On
 - `?toque=a|b` forces the session's touch mode (without saving the choice; ignored in release), used by the
   `toque-modo-{a,b}.smoke.json` scripts, which play real touch with the `tap`, `hold`, `drag` and `touches`
   (several fingers) steps and check the direction through `player.x`/`player.y`.
-- `?tutorial=visto` marks the first-match tutorial as already seen (without saving anything), so the card does not
-  cover the screen. Every script carries it, except `tutorial.smoke.json`, which plays the first match with clean storage.
+- `?tutorial=visto` marks the first-match tutorial as already seen (without saving anything), so the lesson does not
+  cover the screen. Every script carries it, except the tutorial scripts (`tutorial.smoke.json`, `tutorial-teclado.smoke.json`
+  and `tutorial-reabertura.smoke.json`), which play the lesson for real.
 - `?modos=teste` adds the test mode to the mode selector (debug build only; on native, `-- --modos=teste`), used by the `modos.smoke.json` script.
 - The game publishes `window.__GAME_STATE__` with `score`, `best`, `state` (`menu`, `playing` or `lost`), `modo` (the mode id: `classico`, or `teste` only with the parameter above; published in `menu` and `playing`),
   `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match) and

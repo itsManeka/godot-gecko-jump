@@ -29,7 +29,7 @@ ja esta sob pressao. Ensinar uma mecanica no meio da partida rouba a atencao do 
   a regra de queda e a do Zen (sem derrota e sem recorde).
 - **Flag unica.** So `tutorial/visto` sobrevive. A aula grava `visto` ao concluir ou pular; a partida seguinte nao reabre.
 - **Fora desta decisao:** as dicas "muda de cor" e "pisca" (roteiros novos, em outra feature) e o roteiro de teclado
-  (`primeira_partida_teclado`, em outra feature). Elas entram como passos da aula, nunca como dica em partida.
+  (`primeira_partida_teclado`, entrou no adendo de 2026-12-09). Elas entram como passos da aula, nunca como dica em partida.
   As duas ja entraram: ver o adendo abaixo (o texto acima e o estado da decisao original).
 
 ## Consequencias
@@ -65,3 +65,15 @@ decisao original e nao vale mais.
 Os dois concluem pelo evento `pousou_na_cor` no pouso na plataforma-alvo, sem evento novo. Queda reposiciona o gecko
 sobre plataforma solida e visivel do palco; a plataforma oculta pelo pisca nunca e alvo da reposicao. Cor e fase sao
 fixas na aula: sem sorteio e sem consumir a RNG global. Nenhum dos dois e dica dentro da partida.
+
+## Adendo (2026-12-09): aula por teclado
+
+- **Roteiro de teclado** `primeira_partida_teclado`: os mesmos 10 passos, na mesma ordem e com a mesma sequencia de
+  eventos da aula de toque; a diferenca esta nos nos, que mostram as teclas (setas e `ESPAÇO`, peca `tecla` do kit) no
+  lugar dos gestos de toque. O `Pular` continua sendo o botao do HUD.
+- **Escolha do roteiro:** com touchscreen disponivel (ou toque detectado na sessao) a aula e a de toque; sem touchscreen
+  a aula e a de teclado. Quem nao tem touchscreen nao ve a aula de toque.
+- **"Ver tutorial" muda de contrato:** sem touchscreen, o "Ver tutorial" das opcoes abre a aula de teclado, mesmo com
+  `tutorial/visto` gravado; com touchscreen continua abrindo a de toque.
+- **Gravacao:** concluir ou pular a aula de teclado grava `tutorial/visto`, como a de toque.
+- **Fora desta decisao:** a tecla apertada nao acende com o input real do jogador; as teclas ficam no estado `normal`.
