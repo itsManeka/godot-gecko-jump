@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Changed
 
+- Revisao final da arte nova da esteira de sprites nas telas e nas 4 cores, com a verificacao automatica do jogo verde.
 - Menu inicial com o logo novo do Gecko Jump e o layout das telas da esteira: botao **Jogar** (antes "Play") com a pele de destaque e a animacao de apertar, **Opções** e **Ranking** com icones de engrenagem e trofeu, e o placar em **Última pontuação** / **Melhor pontuação** numa placa clara.
 - Pausa, HUD, HUD de power-up e tela de modos com as pecas e o movimento do kit de interface; na pausa os icones ficam junto do texto e o foco por teclado segue a ordem da tela (Continuar, Opções, Reiniciar, Sair).
 - Cada modo tem a sua ilustracao na tela de modos; titulos e descricoes dos modos agora com acento ("Desafio diário", "Clássico").
@@ -28,6 +29,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Fixed
 
+- Gecko pousado encosta o pe na plataforma: a fresta de 1 a 2 px sumiu nas 4 cores, sem mudar a colisao. Andando, o pe levanta no quadro de passo e so o quadro de apoio toca a linha.
 - Poeira, brilho e salto acompanham a tela quando ela desce, em vez de ficarem parados no ar, e nascem nos pés do gecko, rente à plataforma.
 - A poeira de pouso aparece só quando o gecko pousa vindo de um pulo: andar para a plataforma vizinha e a derrota não levantam mais poeira.
 - Correr no chão não solta mais poeira e cair pela borda não solta mais uma nuvem solta sobre a base; poeira, brilho e salto acompanham a plataforma móvel em que o gecko pousou ou de que pulou.
