@@ -35,6 +35,7 @@ func before_each() -> void:
 
 
 func after_each() -> void:
+	_soltar_acoes()
 	get_tree().paused = false
 	Global.iniciado = false
 	Global.usar_options_store(_opcoes_anteriores)
@@ -637,24 +638,175 @@ func test_c1844_com_visto_gravado_ou_seam_a_aula_nao_abre_e_nao_ha_runner_ativo(
 	assert_false(forcado.tutorial_runner_ativo(), "C1844: ?tutorial=visto: nenhum runner ativo")
 
 
-# C1845 [mutacao] (D2 b): sem touchscreen e sem `?dica=1` a aula nao abre e `visto` nao grava
-func test_c1845_sem_touch_a_aula_nao_abre_visto_nao_grava_e_as_dicas_seguem() -> void:
-	Global.toque_detectado = false
+const ROTEIRO_TOQUE := "primeira_partida"
+const ROTEIRO_TECLADO := "primeira_partida_teclado"
+const IDS_DOS_PASSOS: Array[String] = ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "muda_cor", "pisca", "subir"]
+
+
+# Stage nova com o dispositivo pedido (`toque` = touchscreen disponivel; `detectado` = `Global.toque_detectado`)
+func _stage_do_dispositivo(toque: bool, detectado: bool = false) -> Node:
+	Global.toque_detectado = detectado
 	var stage := await _novo_stage()
-	stage.touchscreen_disponivel = func() -> bool: return false
+	stage.touchscreen_disponivel = func() -> bool: return toque
+	return stage
+
+
+# C1845 [mutacao] (D5, invertido pela f776 T5): sem touchscreen e sem `?dica=1` a aula abre, agora a de teclado
+func test_c1845_sem_touch_a_aula_de_teclado_abre_e_com_touchscreen_a_de_toque() -> void:
+	var stage := await _stage_do_dispositivo(false)
 	stage._on_Play_button_down()
 	assert_true(stage.started, "fixture: a partida iniciou")
-	assert_false(stage.aula_aberta(), "C1845: sem toque a aula nao abre")
-	assert_false(stage.aula_ativa, "C1845: sem toque a aula nao fica ativa")
-	assert_false(stage.palco_montado(), "C1845: sem toque nao ha palco")
-	assert_null(_valor_no_cfg("visto"), "C1845: sem toque visto nao grava")
-	assert_false(stage.tutorial_runner_ativo(), "C1845: sem aula nenhum runner ativo")
+	assert_true(stage.aula_aberta(), "C1845: sem toque a aula abre")
+	assert_true(stage.aula_ativa, "C1845: sem toque a aula fica ativa")
+	assert_true(stage.palco_montado(), "C1845: sem toque ha palco")
+	assert_null(_valor_no_cfg("visto"), "C1845: abrir a aula nao grava visto")
+	assert_true(stage.tutorial_runner_ativo(), "C1845: sem toque o runner da aula esta ativo")
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "C1845: o roteiro sem toque e o de teclado")
 	_liberar(stage)
-	Global.toque_detectado = false
-	var com_touchscreen := await _novo_stage()
-	com_touchscreen.touchscreen_disponivel = func() -> bool: return true
+	var com_touchscreen := await _stage_do_dispositivo(true)
 	com_touchscreen._on_Play_button_down()
 	assert_true(com_touchscreen.aula_aberta(), "controle: com touchscreen a aula abre")
+	assert_eq(com_touchscreen.aula_nome, ROTEIRO_TOQUE, "controle: com touchscreen o roteiro e o de toque")
+
+
+# C2010 [mutacao]: sem touchscreen, `toque_detectado=false`, `user://` limpo, Classico: abre `primeira_partida_teclado`
+func test_c2010_sem_touchscreen_em_classico_abre_a_aula_primeira_partida_teclado() -> void:
+	Global.set_modo_jogo(GameModes.ID_CLASSICO, false)
+	var stage := await _stage_do_dispositivo(false)
+	assert_false(FileAccess.file_exists(TEST_PATH), "fixture: user:// limpo")
+	assert_false(Global.toque_detectado, "fixture: sem toque detectado")
+	stage._on_Play_button_down()
+	assert_true(stage.aula_aberta(), "C2010: a aula abre")
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "C2010: o roteiro aberto em Classico e primeira_partida_teclado")
+	assert_eq(stage.tutorial_aula.frase.text, "Ande com setas", "C2010: a frase do 1o passo e a do teclado")
+	assert_eq(stage.tutorial_aula.teclas.size(), 2, "C2010: o 1o passo mostra as duas setas")
+
+
+# C2011 [mutacao]: idem em Puro
+func test_c2011_sem_touchscreen_em_puro_abre_a_aula_primeira_partida_teclado() -> void:
+	Global.set_modo_jogo(GameModes.ID_PURO, false)
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	assert_true(stage.aula_aberta(), "C2011: a aula abre em Puro")
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "C2011: o roteiro aberto em Puro e primeira_partida_teclado")
+
+
+# C2012 [mutacao] (D5): touchscreen disponivel OU toque detectado abre a de toque
+func test_c2012_com_touchscreen_ou_toque_detectado_abre_a_aula_de_toque() -> void:
+	var com_tela := await _stage_do_dispositivo(true)
+	com_tela._on_Play_button_down()
+	assert_true(com_tela.aula_aberta(), "C2012: com touchscreen a aula abre")
+	assert_eq(com_tela.aula_nome, ROTEIRO_TOQUE, "C2012: com touchscreen abre primeira_partida")
+	assert_eq(com_tela.tutorial_aula.teclas.size(), 0, "C2012: a aula de toque nao desenha teclas")
+	_liberar(com_tela)
+	var detectado := await _stage_do_dispositivo(false, true)
+	detectado._on_Play_button_down()
+	assert_true(detectado.aula_aberta(), "C2012: com toque detectado a aula abre")
+	assert_eq(detectado.aula_nome, ROTEIRO_TOQUE, "C2012: toque detectado sem touchscreen tambem abre primeira_partida")
+
+
+# C2013 [mutacao]: concluir a aula de teclado grava `visto`; depois disso nova partida sem touchscreen nao abre aula
+func test_c2013_concluir_a_aula_de_teclado_grava_visto_e_a_partida_seguinte_nao_abre_aula() -> void:
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "fixture: aula de teclado aberta")
+	_emitir(stage, AULA_ATE_SUBIR)
+	assert_null(_valor_no_cfg("visto"), "fixture: nada gravado antes do ultimo passo")
+	_emitir(stage, [&"pontuou_3"])
+	assert_eq(_valor_no_cfg("visto"), true, "C2013: concluir a aula de teclado grava tutorial/visto")
+	assert_false(stage.aula_aberta(), "C2013: a aula fecha")
+	_liberar(stage)
+	var nova := await _stage_do_dispositivo(false)
+	nova._on_Play_button_down()
+	assert_true(nova.started, "fixture: a partida seguinte iniciou")
+	assert_false(nova.aula_ativa, "C2013: depois de vista, sem touchscreen nao abre aula")
+	assert_false(nova.aula_aberta(), "C2013: depois de vista, sem touchscreen a aula nao abre")
+	assert_eq(nova.aula_nome, "", "C2013: nenhum roteiro aberto")
+
+
+# C2014 [mutacao]: Pular na aula de teclado grava `visto` (o Pular e o botao do HUD, nao a tecla `ESPAÇO`)
+func test_c2014_pular_na_aula_de_teclado_grava_visto() -> void:
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	_emitir(stage, [&"andou"])
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "pular", "fixture: passo pular (tem a tecla ESPAÇO)")
+	assert_eq(stage.tutorial_aula.rects_teclas().size(), 1, "fixture: o passo pular desenha a tecla ESPAÇO")
+	assert_null(_valor_no_cfg("visto"), "fixture: nada gravado antes do Pular")
+	var espaco := stage.tutorial_aula.rects_teclas()["tecla_espaco"] as Rect2
+	assert_ne(stage.tutorial_aula.rect_pular(), espaco, "C2014: o Pular nao e a tecla ESPAÇO")
+	stage.tutorial_aula.pular.pressed.emit()
+	assert_eq(_valor_no_cfg("visto"), true, "C2014: o Pular do HUD grava tutorial/visto")
+	assert_false(stage.aula_aberta(), "C2014: o Pular fecha a aula de teclado")
+	assert_null(stage._runner_aula, "C2014: o runner da aula e solto")
+
+
+# C2015 [mutacao] (D2): "Ver tutorial" sem touchscreen abre a de teclado mesmo com `visto`; com touchscreen, a de toque
+func test_c2015_ver_tutorial_abre_a_aula_do_dispositivo_mesmo_com_visto() -> void:
+	_semear("visto", true)
+	var sem_toque := await _stage_do_dispositivo(false)
+	sem_toque._ver_tutorial()
+	assert_true(sem_toque.started, "fixture: Ver tutorial inicia a partida")
+	assert_true(sem_toque.aula_aberta(), "C2015: Ver tutorial sem touchscreen abre a aula com visto=true")
+	assert_eq(sem_toque.aula_nome, ROTEIRO_TECLADO, "C2015: sem touchscreen abre a de teclado")
+	_liberar(sem_toque)
+	var com_toque := await _stage_do_dispositivo(true)
+	com_toque._ver_tutorial()
+	assert_true(com_toque.aula_aberta(), "C2015: Ver tutorial com touchscreen abre a aula com visto=true")
+	assert_eq(com_toque.aula_nome, ROTEIRO_TOQUE, "C2015: com touchscreen abre a de toque")
+
+
+func _soltar_acoes() -> void:
+	for acao: StringName in [&"ui_right", &"ui_left", &"jump"]:
+		Input.action_release(acao)
+
+
+# C2018 [mutacao]: `andou`/`pulou` saem do input real do jogo (`ui_right`, `jump`) e avancam o passo da aula de teclado
+func test_c2018_andou_e_pulou_do_runner_avancam_o_passo_por_ui_right_e_jump() -> void:
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "fixture: aula de teclado")
+	await wait_physics_frames(6)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "andar", "fixture: abre no passo andar")
+	Input.action_press(&"ui_right")
+	for i in 40:
+		if stage._runner_aula.passo_ativo()["id"] != "andar":
+			break
+		await wait_physics_frames(1)
+	_soltar_acoes()
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "pular", "C2018: ui_right segurado conclui o passo andar (andou)")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(stage.tutorial_aula.frase.text, "Aperte ESPAÇO", "fixture: palco do passo pular montado")
+	await wait_physics_frames(8)
+	Input.action_press(&"jump")
+	for i in 40:
+		if stage._runner_aula.passo_ativo()["id"] != "pular":
+			break
+		await wait_physics_frames(1)
+	_soltar_acoes()
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "borda", "C2018: jump conclui o passo pular (pulou)")
+
+
+# C2018: os 10 passos do JSON real de teclado completam em sequencia por eventos injetados (cada um com as teclas do passo)
+func test_c2018_os_10_passos_do_json_de_teclado_completam_em_sequencia_por_eventos() -> void:
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	var json := JSON.parse_string(FileAccess.get_file_as_string("res://assets/tutorial/primeira_partida_teclado.json")) as Dictionary
+	var passos := json["passos"] as Array
+	assert_eq(passos.size(), 10, "fixture: o JSON de teclado tem 10 passos")
+	for i in passos.size():
+		var id := String((passos[i] as Dictionary)["id"])
+		if i > 0:
+			_emitir(stage, [AULA_ATE_SUBIR[i - 1]])
+		assert_eq(stage._runner_aula.passo_ativo()["id"], IDS_DOS_PASSOS[i], "C2018: passo %d e %s" % [i, IDS_DOS_PASSOS[i]])
+		assert_eq(id, IDS_DOS_PASSOS[i], "C2018: o JSON de teclado segue a mesma ordem de ids")
+		var esperadas := 0
+		for no: Variant in ((passos[i] as Dictionary)["nos"] as Array):
+			if (no as Dictionary).get("peca") == "tecla":
+				esperadas += 1
+		assert_eq(stage.tutorial_aula.teclas.size(), esperadas, "C2018: %s: as teclas do passo estao na tela" % id)
+	_emitir(stage, [&"pontuou_3"])
+	assert_false(stage.aula_aberta(), "C2018: o ultimo passo conclui a aula")
+	assert_eq(_valor_no_cfg("visto"), true, "C2018: a aula de teclado concluida grava visto")
 
 
 # C1846 [mutacao]: o `check` aparece sobre o gecko ao concluir cada passo e some ao entrar no seguinte

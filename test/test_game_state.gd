@@ -193,6 +193,9 @@ func _nova_stage() -> Node:
 
 
 func test_stage_republica_so_quando_par_arredondado_muda() -> void:
+	# f776 T5: sem touchscreen a 1a partida abre a aula de teclado; o teste mede a ponte da partida, entao a aula ja foi vista
+	var visto_antes: bool = Global.tutorial_visto_espelho
+	Global.tutorial_visto_espelho = true
 	var stage: Node = _nova_stage()
 	stage._on_Play_button_down()
 	# y abaixo do limite de topo da camera (f489, 0,40 de 640 = 256): acima dele a Stage devolveria o gecko ao limite
@@ -213,6 +216,7 @@ func test_stage_republica_so_quando_par_arredondado_muda() -> void:
 	var jogador: Dictionary = stage.ultimo_estado["player"] as Dictionary
 	assert_eq(jogador["x"], 53, "republicou x")
 	assert_eq(jogador["y"], 361, "republicou y")
+	Global.tutorial_visto_espelho = visto_antes
 
 
 func test_stage_fora_de_partida_nao_publica_posicao() -> void:

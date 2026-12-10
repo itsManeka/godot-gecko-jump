@@ -256,3 +256,90 @@ func test_veu_na_zona_com_opacidade_e_cor_lidas_do_dado_do_passo() -> void:
 	assert_eq(Color(outro.veu.color, 1.0), Color.html("#102030"), "veu segue a cor do dado, nao constante")
 	assert_almost_eq(outro.veu.color.a, 0.5, 0.001, "veu segue a opacidade do dado, nao constante")
 	assert_eq(Rect2(outro.veu.position, outro.veu.size), Rect2(10, 20, 100, 200), "veu segue o retangulo do dado")
+
+
+# f776 T5: roteiro de teclado real (`primeira_partida_teclado.json`, 10 passos, nos `tecla` com `ancora: base`)
+const CAMINHO_TECLADO := "res://assets/tutorial/primeira_partida_teclado.json"
+
+
+func _passo_teclado(id: String) -> Dictionary:
+	var json := JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_TECLADO)) as Dictionary
+	for p: Variant in (json["passos"] as Array):
+		if (p as Dictionary)["id"] == id:
+			var r := TutorialPassoDados.de_passo(p as Dictionary)
+			assert_true(r["ok"], "passo de teclado %s vira dado: %s" % [id, str(r.get("erro", ""))])
+			return r.get("dado", {})
+	fail_test("passo de teclado %s nao existe no JSON" % id)
+	return {}
+
+
+func _nos_tecla(dado: Dictionary) -> Array[Dictionary]:
+	var saida: Array[Dictionary] = []
+	for no: Variant in (dado["nos"] as Array):
+		if (no as Dictionary).get("peca") == "tecla":
+			saida.append(no as Dictionary)
+	return saida
+
+
+# C2016 [mutacao]: o no `ESPAÇO` (`botao` com `texto`) nao vira Pular; o Pular fica no `botao_hud` e so ele recebe o clique
+func test_c2016_espaco_nao_vira_pular_o_pular_e_o_botao_hud_e_so_ele_fecha_a_aula() -> void:
+	var dado := _passo_teclado("pular")
+	assert_eq(_nos_tecla(dado).size(), 1, "fixture: o passo pular de teclado tem a tecla ESPAÇO")
+	assert_eq(String(_nos_tecla(dado)[0]["texto"]), "ESPAÇO", "fixture: a tecla do passo pular e a ESPAÇO")
+	var aula := _nova(dado)
+	assert_true(aula.pular.visible, "C2016: o passo de teclado tem Pular")
+	assert_eq(aula.rect_pular(), Rect2(264, 8, 88, 48), "C2016: o Pular fica em x 264 y 8 w 88 h 48 (nao na tecla ESPAÇO)")
+	var espaco := aula.rects_teclas()["tecla_espaco"] as Rect2
+	assert_ne(aula.rect_pular(), espaco, "C2016: o Pular nao e o retangulo da tecla ESPAÇO")
+	var fechou: Array[int] = []
+	aula.pular_pressionado.connect(func() -> void: fechou.append(1))
+	aula.pular.pressed.emit()
+	assert_eq(fechou.size(), 1, "C2016: o Pular emite o sinal que fecha a aula")
+	var todos: Array[Control] = [aula]
+	_controles(aula, todos)
+	for c: Control in todos:
+		if c != aula.pular and c.mouse_filter == Control.MOUSE_FILTER_STOP:
+			fail_test("C2016: so o Pular recebe clique, mas %s tambem e STOP" % c.get_class())
+
+
+# C2017: as teclas do passo vem do JSON real (contagem, posicao, estado `normal`) e nenhuma intercepta input
+func test_c2017_teclas_do_passo_vem_do_json_real_no_estado_normal_e_nao_interceptam_input() -> void:
+	var json := JSON.parse_string(FileAccess.get_file_as_string(CAMINHO_TECLADO)) as Dictionary
+	var total := 0
+	for p: Variant in (json["passos"] as Array):
+		var id := String((p as Dictionary)["id"])
+		var dado := _passo_teclado(id)
+		var esperadas := _nos_tecla(dado)
+		var aula := _nova(dado)
+		assert_eq(aula.teclas.size(), esperadas.size(), "C2017: %s: contagem de teclas = a do JSON" % id)
+		var rects := aula.rects_teclas()
+		for no: Dictionary in esperadas:
+			total += 1
+			# ancora base em viewport 360x640: o y do JSON vale como esta
+			assert_eq(rects[String(no["id"])], Rect2(float(no["x"]), float(no["y"]), float(no["w"]), float(no["h"])), "C2017: %s: %s na posicao do JSON" % [id, no["id"]])
+		for t: Control in aula.teclas:
+			assert_eq(t.get_meta(&"estado"), "normal", "C2017: %s: tecla no estado normal" % id)
+			assert_true(t.visible, "C2017: %s: tecla visivel" % id)
+			assert_eq(t.mouse_filter, Control.MOUSE_FILTER_IGNORE, "C2017: %s: a tecla nao intercepta input" % id)
+		var todos: Array[Control] = [aula]
+		_controles(aula, todos)
+		for c: Control in todos:
+			if c.mouse_filter == Control.MOUSE_FILTER_STOP:
+				assert_true(c == aula.pular, "C2017: %s: so o Pular e STOP" % id)
+	assert_gt(total, 10, "fixture: o JSON de teclado tem teclas em varios passos")
+
+
+# C2017: a base do JSON (ancora base) acompanha o fundo do viewport/safe maior; a tecla nunca sai da tela
+func test_c2017_teclas_ancoradas_na_base_acompanham_o_fundo_e_cabem_na_tela() -> void:
+	for vp: Vector2 in [Vector2(360, 640), Vector2(360, 800), Vector2(360, 924)]:
+		var aula := _nova(_passo_teclado("cor"), Vector2(96, 420), vp)
+		var tela := Rect2(Vector2.ZERO, vp)
+		for id: String in aula.rects_teclas():
+			var r := aula.rects_teclas()[id] as Rect2
+			assert_true(tela.encloses(r), "tecla %s dentro da viewport %s: %s" % [id, vp, r])
+			assert_eq(r.end.y, vp.y - 8.0, "tecla %s a 8 px do fundo em %s" % [id, vp])
+	var troca := _nova(_passo_teclado("andar"))
+	var antes := troca.teclas.size()
+	troca.montar(_passo_teclado("pular"), SEM_ALVO)
+	assert_eq(antes, 2, "fixture: andar tem 2 setas")
+	assert_eq(troca.teclas.size(), 1, "montar o passo seguinte troca as teclas (nao acumula)")

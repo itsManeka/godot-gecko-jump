@@ -21,6 +21,11 @@ const ESTILO_PULAR: String = "rotulo"
 ## So quando o passo nao traz o no de texto da frase (os do JSON da esteira trazem).
 const FRASE_Y_PADRAO: float = 84.0
 const FRASE_ALTURA_PADRAO: float = 40.0
+## f776 T5: teclas do roteiro de teclado (`tipo: botao`, `peca: tecla`): so arte, no estado do JSON (D1: `normal`).
+const PECA_TECLA: String = "tecla"
+const ESTILO_TECLA: String = "texto"
+const ESTILO_TECLA_RESERVA: String = "rotulo"
+const ANCORA_BASE: String = "base"
 
 static var _config_padrao: Dictionary = {}
 
@@ -30,6 +35,8 @@ var dedo: TextureRect
 var aponta: TextureRect
 var check: TextureRect
 var pular: Button
+## Teclas montadas do passo (f776 T5); cada uma guarda o `id` do JSON no meta `id` e o estado no meta `estado`.
+var teclas: Array[Control] = []
 var erro: String = ""
 
 var _area: Rect2 = Rect2(Vector2.ZERO, VIEWPORT_PADRAO)
@@ -96,6 +103,7 @@ func montar(dado: Dictionary, alvo: Variant = null, viewport: Vector2 = VIEWPORT
 	var ok := _montar_veu(dado, tela)
 	ok = _montar_frase(dado) and ok
 	_montar_pular(dado)
+	ok = _montar_teclas(dado) and ok
 	ok = _montar_dedo(dado, cfg) and ok
 	ok = _montar_aponta(alvo, cfg) and ok
 	ok = _montar_check(cfg) and ok
@@ -187,8 +195,102 @@ func _montar_frase(dado: Dictionary) -> bool:
 	return true
 
 
+# O Pular e o `botao` do HUD (`peca: botao_hud`) com texto; a tecla `ESPAÇO` tambem e `botao` com texto, mas de `peca: tecla`.
+func _no_pular(dado: Dictionary) -> Dictionary:
+	var nos: Variant = dado.get("nos", [])
+	if nos is Array:
+		for no: Variant in (nos as Array):
+			if not (no is Dictionary):
+				continue
+			var d := no as Dictionary
+			if d.get("tipo") == "botao" and String(d.get("peca", PECA_PULAR)) == PECA_PULAR and String(d.get("texto", "")) != "":
+				return d
+	return {}
+
+
+func _y_tecla(no: Dictionary) -> float:
+	if String(no.get("ancora", "topo")) == ANCORA_BASE:
+		return float(no["y"]) + _area.end.y - VIEWPORT_PADRAO.y
+	return _y_json(float(no["y"]))
+
+
+func _liberar_teclas() -> void:
+	for t: Control in teclas:
+		if is_instance_valid(t):
+			remove_child(t)
+			t.free()
+	teclas.clear()
+
+
+## Monta as teclas do passo (so arte, `MOUSE_FILTER_IGNORE`): estilo do kit pelo `estado` do no, icone ou texto no centro.
+func _montar_teclas(dado: Dictionary) -> bool:
+	_liberar_teclas()
+	var nos: Variant = dado.get("nos", [])
+	if not (nos is Array):
+		return true
+	var ok := true
+	var kit := UiHelpers.kit()
+	for item: Variant in (nos as Array):
+		if not (item is Dictionary):
+			continue
+		var no := item as Dictionary
+		if no.get("tipo") != "botao" or String(no.get("peca", "")) != PECA_TECLA:
+			continue
+		var estado := String(no.get("estado", "normal"))
+		var corpo := Panel.new()
+		_ignorar(corpo)
+		corpo.visible = true
+		var estilo := kit.estilo_peca(PECA_TECLA, estado)
+		if estilo == null:
+			ok = _falha("estado de tecla inexistente no kit: %s" % estado)
+		else:
+			corpo.add_theme_stylebox_override("panel", estilo)
+		var r := _dentro(Rect2(float(no["x"]), _y_tecla(no), float(no["w"]), float(no["h"])), _area)
+		corpo.position = r.position
+		corpo.size = r.size
+		corpo.set_meta(&"id", String(no.get("id", "")))
+		corpo.set_meta(&"estado", estado)
+		if String(no.get("texto", "")) != "":
+			var fonte := ESTILO_TECLA if kit.tem_estilo_texto(ESTILO_TECLA) else ESTILO_TECLA_RESERVA
+			var rotulo := UiHelpers.novo_rotulo_botao(String(no["texto"]), kit.tamanho_fonte(fonte))
+			rotulo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			rotulo.size = r.size
+			corpo.add_child(rotulo)
+			UiHelpers.repouso_com_sobe(rotulo, PECA_TECLA)
+		elif String(no.get("icone", "")) != "":
+			ok = _icone_da_tecla(corpo, String(no["icone"]), r.size) and ok
+		teclas.append(corpo)
+	return ok
+
+
+func _icone_da_tecla(corpo: Panel, icone: String, tamanho_tecla: Vector2) -> bool:
+	var kit := UiHelpers.kit()
+	var texturas := kit.icone_texturas(icone)
+	if texturas.is_empty():
+		return _falha("icone da tecla ausente no kit: %s" % icone)
+	var medidas := kit.icone(icone)
+	var imagem := TextureRect.new()
+	imagem.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	imagem.stretch_mode = TextureRect.STRETCH_KEEP
+	imagem.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	imagem.focus_mode = Control.FOCUS_NONE
+	imagem.texture = texturas[0]
+	imagem.size = Vector2(float(medidas["largura"]), float(medidas["altura"]))
+	imagem.position = ((tamanho_tecla - imagem.size) / 2.0).floor()
+	corpo.add_child(imagem)
+	return true
+
+
+## Retangulo de cada tecla montada, pelo `id` do JSON.
+func rects_teclas() -> Dictionary:
+	var saida: Dictionary = {}
+	for t: Control in teclas:
+		saida[String(t.get_meta(&"id", ""))] = Rect2(t.position, t.size)
+	return saida
+
+
 func _montar_pular(dado: Dictionary) -> void:
-	var no := _no_do_tipo(dado, "botao", true)
+	var no := _no_pular(dado)
 	pular.visible = not no.is_empty()
 	if no.is_empty():
 		return

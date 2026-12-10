@@ -197,6 +197,10 @@ var _pousos_seguidos: int = 0
 # f753 T6: runner da aula (`primeira_partida`, guiado), ADR 0019. O runner consome o barramento; a apresentacao da aula
 # (f754 T3) e `tutorial_aula`.
 const AULA_NOME: String = "primeira_partida"
+# f776 T5: roteiro da aula sem toque (teclado: setas e ESPACO); mesmos ids de passo e eventos
+const AULA_NOME_TECLADO: String = "primeira_partida_teclado"
+# f776 T5: roteiro da aula aberta nesta partida ("" = nenhuma)
+var aula_nome: String = ""
 # f754 T3: tempo (s) em que o `check` fica sobre o gecko ao concluir um passo, antes de trocar o palco e as pecas pelas do
 # passo seguinte (a Stage conta pelo `_process`: a pausa congela)
 const DURACAO_CHECK_S: float = 0.8
@@ -862,18 +866,20 @@ func _modo_com_aula() -> bool:
 	var modo: StringName = Global.get_modo_jogo()
 	return modo == GameModes.ID_CLASSICO or modo == GameModes.ID_PURO
 
-# f754 T3 (D2 b): so a aula de toque existe; sem touchscreen e sem `?dica=1` (Global.toque_detectado) ela nao abre e `visto`
-# nao grava (o teclado e da f776).
+# f776 T5 (D5): dispositivo com toque (touchscreen ou `?dica=1`/toque detectado) = aula de toque; sem = aula de teclado
 func _aula_com_toque() -> bool:
 	return Global.toque_detectado or _tem_touchscreen()
 
+func _nome_da_aula() -> String:
+	return AULA_NOME if _aula_com_toque() else AULA_NOME_TECLADO
+
 func _deve_abrir_aula() -> bool:
-	# f754 T6: "Ver tutorial" e pedido explicito e fura as tres guardas (visto gravado, modo sem aula, sem touchscreen)
+	# f754 T6: "Ver tutorial" e pedido explicito e fura as guardas (visto gravado, modo sem aula)
 	if _aula_reaberta:
 		return true
 	if tutorial_flag.visto():
 		return false
-	return _modo_com_aula() and _aula_com_toque()
+	return _modo_com_aula()
 
 # f753 T6: no inicio efetivo da partida decide a aula.`aula_ativa` setado antes (seam de teste) vale como esta.
 func _preparar_tutorial_da_partida() -> void:
@@ -898,9 +904,11 @@ func _runner_de(nome: String) -> TutorialRunner:
 
 # Aula: a regra efetiva e a do Zen (cair reposiciona, mundo parado, sem recorde) ate o passo `subir`
 func _iniciar_aula() -> void:
-	_runner_aula = _runner_de(AULA_NOME)
+	aula_nome = _nome_da_aula()
+	_runner_aula = _runner_de(aula_nome)
 	if _runner_aula == null:
 		aula_ativa = false
+		aula_nome = ""
 		return
 	if regra is ZenRule:
 		return
@@ -1031,6 +1039,7 @@ func _encerrar_aula(gravar: bool) -> void:
 	restaurar_mundo()
 	_restaurar_regra_do_modo()
 	_runner_aula = null
+	aula_nome = ""
 	aula_ativa = false
 	if gravar:
 		tutorial_flag.marcar()  # aula concluida

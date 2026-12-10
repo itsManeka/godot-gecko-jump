@@ -205,7 +205,9 @@ func test_c1861_ver_tutorial_abre_a_aula_de_toque_mesmo_sem_touchscreen() -> voi
 	var stage := await _stage_no_menu(reinicios)
 	stage.touchscreen_disponivel = func() -> bool: return false
 	stage._on_Play_button_down()
-	assert_false(stage.aula_aberta(), "controle: sem toque a abertura automatica nao abre a aula")
+	# f776 T5 (D5): a abertura automatica sem toque agora abre a aula de teclado (antes nao abria)
+	assert_true(stage.aula_aberta(), "controle: sem toque a abertura automatica abre a aula de teclado")
+	assert_eq(stage.aula_nome, "primeira_partida_teclado", "controle: sem toque a aula automatica e a de teclado")
 	_liberar(stage)
 	var pedido := await _stage_no_menu(reinicios)
 	pedido.touchscreen_disponivel = func() -> bool: return false
@@ -213,4 +215,5 @@ func test_c1861_ver_tutorial_abre_a_aula_de_toque_mesmo_sem_touchscreen() -> voi
 	pedido.options_screen.ver_tutorial.emit()
 	assert_true(pedido.started, "C1861: a partida inicia")
 	assert_true(pedido.aula_aberta(), "C1861: Ver tutorial abre a aula sem touchscreen")
+	assert_eq(pedido.aula_nome, "primeira_partida_teclado", "C1861: Ver tutorial sem touchscreen abre a aula de teclado (D2)")
 	assert_null(Global.opcoes.load_value("tutorial", "visto", null), "C1861: abrir a aula nao grava `visto`")
