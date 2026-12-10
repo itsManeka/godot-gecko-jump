@@ -74,9 +74,10 @@ const SUPERFICIE_MIOLO := {
 	Enums.COLOR.VERMELHO: 40,
 }
 
-# Distancia (px) da base desenhada do sprite do gecko abaixo da base da colisao do corpo (base do quadro 64 do gecko
-# menos a base do shape do Player). O teste a remede no PNG do gecko; e a unica constante que move as 4 familias.
-const FOLGA_PES_GECKO := 2.6
+# Distancia (px) da base cheia do pe do sprite do gecko (maior linha com >= 10 px opacos, sem os dedos soltos) abaixo da
+# base da colisao do corpo (base do quadro 64 do gecko menos a base do shape do Player: 30 - 27,396). O teste a remede
+# no PNG do gecko; e a unica constante que move as 4 familias. O Player ancora o sprite na superficie da fatia (f756 T5).
+const FOLGA_PES_GECKO := 2.604
 
 
 static func topo_desenho(cor: int) -> int:

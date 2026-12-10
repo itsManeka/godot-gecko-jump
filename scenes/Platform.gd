@@ -551,6 +551,14 @@ func _atualizar_fatias() -> void:
 	_posicionar_textura(_fatias[2] as TextureRect, Vector2(dir - PONTA_PX, y), QUADRO_PX - COL_PONTA_DIR, COL_PONTA_DIR)
 
 
+# f756 T5: y (espaco da Platform) da linha da superficie do miolo, sempre inteiro (a fatia e arredondada em
+# _atualizar_fatias). O Player ancora o sprite nessa linha para os dois arredondarem juntos na tela.
+func linha_superficie_pes() -> float:
+	if _fatias.is_empty():
+		return shape.position.y - (shape.shape as RectangleShape2D).size.y / 2.0 + PlatformVisuais.FOLGA_PES_GECKO
+	return visual.position.y + (_fatias[0] as Control).position.y + float(_superficie_miolo)
+
+
 # Repeticoes 1:1 do miolo (56 px de origem cada) ate cobrir miolo_w; sobra e recortada pelo Control
 func _ajustar_repeticoes(miolo_w: float) -> void:
 	var largura_rep := COL_MIOLO_FIM - COL_MIOLO

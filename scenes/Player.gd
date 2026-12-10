@@ -30,6 +30,7 @@ const EPSILON_ANDOU := 0.001
 var on_ground = false              # Se o jogador está no chão
 var can_change_color = false       # Se pode mudar de cor na próxima plataforma
 var actual_platform : Platform = null  # Plataforma atual em que o jogador está
+var _plataforma_chao: Platform = null  # f756 T5: plataforma pisada no ultimo tick de fisica (ancora do sprite); null no ar
 var jumping = true                 # Se o jogador está pulando
 var end = false                    # Se o jogo terminou para este jogador
 var _land_ativa := false             # o clipe land (pouso com troca de cor) esta tocando; idle espera o fim, walk/jump/fall e lose interrompem
@@ -67,7 +68,36 @@ func _exit_tree() -> void:
 
 # Atualiza o fantasma a cada frame (tambem apos game over, quando a animacao "lose" troca sem physics)
 func _process(_delta):
+	_ancorar_sprite_ao_chao()
 	_sync_ghost()
+
+# f756 T5: com o gecko no chao, o sprite (so ele; colisao, fisica e y de pouso nao mudam) ancora a base cheia do pe na
+# linha inteira da superficie da fatia em que pisa: os dois sao desenhados na mesma fracao de y e o arredondamento da
+# tela (camera rolando) nao os separa. No ar o sprite volta a origem do corpo.
+func _ancorar_sprite_ao_chao() -> void:
+	var deslocamento := 0.0
+	if is_instance_valid(_plataforma_chao) and _plataforma_chao.is_inside_tree() and is_on_floor():
+		deslocamento = offset_visual_no_chao(_plataforma_chao)
+	sprite.position.y = deslocamento
+
+# Deslocamento y do sprite que leva a base cheia do pe (base da colisao + FOLGA_PES_GECKO) para a linha da superficie da
+# fatia da plataforma. Limitado a 1 px: acima disso o corpo nao esta de fato sobre ela.
+func offset_visual_no_chao(plataforma: Platform) -> float:
+	var superficie: float = plataforma.to_global(Vector2(0.0, plataforma.linha_superficie_pes())).y
+	var base_colisao: float = collision.position.y + (collision.shape as RectangleShape2D).size.y / 2.0
+	var base_sprite: float = global_position.y + base_colisao + PlatformVisuais.FOLGA_PES_GECKO
+	return clampf(superficie - base_sprite, -1.0, 1.0)
+
+# Plataforma que o corpo pisa neste tick (normal de chao no ultimo move_and_slide); null no ar
+func _plataforma_do_chao() -> Platform:
+	if not is_on_floor():
+		return null
+	for i in get_slide_collision_count():
+		var colisao := get_slide_collision(i)
+		var plataforma := colisao.get_collider() as Platform
+		if plataforma != null and colisao.get_normal().y < -0.5:
+			return plataforma
+	return null
 
 # Copia animacao, frame, flip e cor do sprite real; o fantasma so aparece do outro lado da borda (sem colisao)
 func _sync_ghost() -> void:
@@ -78,10 +108,10 @@ func _sync_ghost() -> void:
 	ghost.flip_h = sprite.flip_h
 	ghost.modulate = sprite.modulate
 	if position.x < GHOST_HALF_WIDTH:
-		ghost.position = Vector2(PlayArea.LARGURA, 0.0)
+		ghost.position = Vector2(PlayArea.LARGURA, sprite.position.y)
 		ghost.visible = true
 	elif position.x > PlayArea.LARGURA - GHOST_HALF_WIDTH:
-		ghost.position = Vector2(-PlayArea.LARGURA, 0.0)
+		ghost.position = Vector2(-PlayArea.LARGURA, sprite.position.y)
 		ghost.visible = true
 	else:
 		ghost.visible = false
@@ -173,6 +203,7 @@ func _physics_process(delta):
 
 	# Aplica o movimento
 	move_and_slide()
+	_plataforma_chao = _plataforma_do_chao()
 
 	# Wrap horizontal: o centro que cruza uma borda reaparece do lado oposto (velocity intacta)
 	var x_antes_do_wrap: float = position.x

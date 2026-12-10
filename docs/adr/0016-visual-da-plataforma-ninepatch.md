@@ -83,8 +83,12 @@ Restricoes que moldam a decisao:
     `y_fatia = round(topo_colisao + FOLGA_PES_GECKO - SUPERFICIE_MIOLO[cor])`, onde `topo_colisao` vem do shape do corpo
     (`shape.position.y - size.y / 2`). A colisao nao muda; so o desenho desce ou sobe para os pes do gecko.
     Como `y_fatia` e inteiro, a superficie pode ficar ate `0.5` px fora do alvo (o teste aceita essa tolerancia).
-  - `PlatformVisuais.FOLGA_PES_GECKO = 2.6` px e a distancia da base desenhada do sprite do gecko abaixo da base do shape
-    do Player. E a unica constante que move as quatro familias ao mesmo tempo, e o teste a remede no PNG do gecko.
+  - `PlatformVisuais.FOLGA_PES_GECKO = 2.604` px e a distancia da base cheia do pe do sprite do gecko (maior linha com
+    10 px opacos ou mais, sem contar dedos soltos) abaixo da base do shape do Player (`30 - 27,396`). E a unica constante
+    que move as quatro familias ao mesmo tempo, e o teste a remede no PNG do gecko por essa base cheia.
+  - Com o gecko no chao, so o `AnimatedSprite2D` se desloca (menos de 1 px, colisao e y de pouso intactos) para a base
+    cheia cair na linha inteira da superficie da fatia (`Platform.linha_superficie_pes()`): os dois ficam na mesma
+    fracao de y e o arredondamento da tela, com a camera rolando, nao os separa.
 - **Export novo da esteira.** Trocar a arte de uma familia exige conferir `TOPO_DESENHO` e `SUPERFICIE_MIOLO` dela: o
   teste le o quadro `0` do `idle` de cada PNG e acusa offset diferente do valor guardado (o GUT acusa offset diferente
   do medido no PNG). Se a superficie da familia nova mudar, a ancora das fatias muda junto: nao ha ajuste manual por

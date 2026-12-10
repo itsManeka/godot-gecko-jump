@@ -4,7 +4,7 @@ extends GutTest
 # Os hashes sao fixos no teste porque a esteira nao esta no CI.
 const PNG_PATH := "res://assets/gecko/gecko.png"
 const JSON_PATH := "res://assets/gecko/gecko.json"
-const SHA256_PNG := "493424bb47b1d9aacfa9a2211d0d658f1f7a023f03fbaeeb6e95187526df5c7b"
+const SHA256_PNG := "eedc8e3e17bc897c02907561128c579828dd553d50a9a383b8584791e4876746"
 const SHA256_JSON := "425f73fdbaecbd21569f031bfe97de02f175ac47363633b5cf610a7d2955f2e7"
 
 
