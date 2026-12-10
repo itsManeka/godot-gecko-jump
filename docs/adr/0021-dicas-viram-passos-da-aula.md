@@ -28,9 +28,8 @@ ja esta sob pressao. Ensinar uma mecanica no meio da partida rouba a atencao do 
   quando o passo pede, o item de power-up e a plataforma que racha. O mundo real fica suspenso enquanto a aula roda, e
   a regra de queda e a do Zen (sem derrota e sem recorde).
 - **Flag unica.** So `tutorial/visto` sobrevive. A aula grava `visto` ao concluir ou pular; a partida seguinte nao reabre.
-- **Fora desta decisao:** as dicas "muda de cor" e "pisca" (roteiros novos, em outra feature) e o roteiro de teclado
-  (`primeira_partida_teclado`, entrou no adendo de 2026-12-09). Elas entram como passos da aula, nunca como dica em partida.
-  As duas ja entraram: ver o adendo abaixo (o texto acima e o estado da decisao original).
+- **Fora desta decisao (original):** as dicas "muda de cor" e "pisca" e o roteiro de teclado (`primeira_partida_teclado`).
+  Entrariam como passos da aula, nunca como dica em partida. Os tres ja entraram: ver o adendo de 2026-12-09 abaixo.
 
 ## Consequencias
 

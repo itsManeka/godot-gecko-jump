@@ -867,11 +867,11 @@ func _modo_com_aula() -> bool:
 	return modo == GameModes.ID_CLASSICO or modo == GameModes.ID_PURO
 
 # f776 T5 (D5): dispositivo com toque (touchscreen ou `?dica=1`/toque detectado) = aula de toque; sem = aula de teclado
-func _aula_com_toque() -> bool:
+func _dispositivo_tem_toque() -> bool:
 	return Global.toque_detectado or _tem_touchscreen()
 
 func _nome_da_aula() -> String:
-	return AULA_NOME if _aula_com_toque() else AULA_NOME_TECLADO
+	return AULA_NOME if _dispositivo_tem_toque() else AULA_NOME_TECLADO
 
 func _deve_abrir_aula() -> bool:
 	# f754 T6: "Ver tutorial" e pedido explicito e fura as guardas (visto gravado, modo sem aula)

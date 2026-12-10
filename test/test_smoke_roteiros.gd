@@ -176,8 +176,6 @@ func test_c1863_tutorial_e_reabertura_listados_sem_dica_toque_e_sem_dicas_em_par
 	assert_eq(pular_aula, 1, "C1863: o tutorial conclui pelo Pular da aula em (308,32), nunca o (272,112) do card")
 
 
-# C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
-# nome de ROTEIROS tem o seu arquivo
 # C2021 [mutacao]: o roteiro de teclado esta registrado, joga com `user://` limpo e sem seam de toque/visto, e o `expect` de
 # aula aberta depois do Play e o que o deixa vermelho se a aula de teclado nao abre
 func test_c2021_tutorial_teclado_esta_registrado_sem_seams_e_espera_a_aula_aberta() -> void:
@@ -215,6 +213,8 @@ func test_c2021_tutorial_teclado_esta_registrado_sem_seams_e_espera_a_aula_abert
 	assert_eq(pular_aula, 1, "C2021: conclui pelo Pular da aula em (308,32)")
 
 
+# C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
+# nome de ROTEIROS tem o seu arquivo
 func test_c1881_so_primeira_partida_em_assets_tutorial_e_sem_smokes_de_dica_em_partida() -> void:
 	assert_eq(_arquivos_com_sufixo("res://assets/tutorial/", ".json"), ["primeira_partida.json", "primeira_partida_teclado.json"], "assets/tutorial: so a aula de toque e a de teclado")
 	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")

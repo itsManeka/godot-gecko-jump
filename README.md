@@ -245,8 +245,8 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   nao impede quando a plataforma troca para outra cor).
 - `?moldura=fixa` deixa acesa a moldura de aviso de subida de estagio (sem o pulso, que acaba antes do print), usado
   pelo roteiro `estagio-aviso-fixa.smoke.json`; `estagio-aviso.smoke.json` joga sem ele e confere que o aviso acende e apaga.
-- `?dica=1` força a dica de toque sem aparelho de toque, usado pelos roteiros `dica-toque.smoke.json` (modo padrão) e
-  `dica-toque-a.smoke.json` (com `&toque=a`).
+- `?dica=1` trata a sessão como aparelho de toque, então a 1ª partida abre a aula de toque (e não a de teclado) sem
+  touchscreen, usado pelo roteiro `tutorial.smoke.json`.
 - `?toque=a|b` força o modo de toque da sessão (sem gravar a escolha; ignorado em release), usado pelos roteiros
   `toque-modo-{a,b}.smoke.json`, que jogam toque de verdade com os passos `tap`, `hold`, `drag` (arraste) e
   `touches` (vários dedos) e conferem a direção pelo `player.x`/`player.y`.
@@ -471,8 +471,8 @@ build (the published one) ignores the parameters below and publishes nothing. On
   not prevent when a platform switches to another color).
 - `?moldura=fixa` keeps the stage-up warning frame lit (no pulse, which ends before the shot), used by the
   `estagio-aviso-fixa.smoke.json` script; `estagio-aviso.smoke.json` plays without it and checks that the warning turns on and off.
-- `?dica=1` forces the touch hint without a touch device, used by the `dica-toque.smoke.json` (default mode) and
-  `dica-toque-a.smoke.json` (with `&toque=a`) scripts.
+- `?dica=1` treats the session as a touch device, so the first match opens the touch lesson (not the keyboard one)
+  without a touchscreen, used by the `tutorial.smoke.json` script.
 - `?toque=a|b` forces the session's touch mode (without saving the choice; ignored in release), used by the
   `toque-modo-{a,b}.smoke.json` scripts, which play real touch with the `tap`, `hold`, `drag` and `touches`
   (several fingers) steps and check the direction through `player.x`/`player.y`.

@@ -2,7 +2,7 @@
   "path": "index.html?seed=453",
   "viewport": [360, 640],
   "boot_ms": 6000,
-  "notes": "1a partida com user:// limpo, sem semderrota, sem `?dica=1` e sem `?tutorial=visto`: o navegador do smoke nao tem touchscreen e o Play e por click de mouse (nao toque), entao a aula que abre e a de TECLADO (primeira_partida_teclado). Joga por input real de teclado os passos que o bot web fecha: andar (seta direita), pular (Espaco), borda (anda a direita e pula ate o wrap), cor (pula para a plataforma da cor). Os 6 seguintes (troca, power_up, racha, subir ...) nao fecham no bot web de forma deterministica (SwiftShader); os 10 passos ficam no GUT (test_stage_tutorial_aula). O Pular da aula fica em (308,32), o mesmo da aula de toque; a partida seguinte (reload) nao reabre aula.",
+  "notes": "1a partida com user:// limpo, sem semderrota, sem `?dica=1` e sem `?tutorial=visto`: o navegador do smoke nao tem touchscreen e o Play e por click de mouse (nao toque), entao a aula que abre e a de TECLADO (primeira_partida_teclado). Joga por input real de teclado os passos que o bot web fecha: andar (seta direita), pular (Espaco), borda (anda a direita e pula ate o wrap), cor (pula para a plataforma da cor). Os 6 seguintes (troca, power_up, racha, subir ...) nao fecham no bot web de forma deterministica (SwiftShader); os 10 passos ficam no GUT (test_stage_tutorial_aula). O Pular da aula fica em (308,32), o mesmo da aula de toque; a partida seguinte (reload) nao reabre aula. Limite: so o `expect` de aula aberta reprova; as capturas `aula-*` mostram o avanco dos passos mas nao o conferem.",
   "steps": [
     { "expect": { "state": "menu", "tutorial": "fechado" }, "timeout_ms": 3000 },
     { "shots": 1, "every": 200, "name": "menu", "moving": false },

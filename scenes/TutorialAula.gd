@@ -236,6 +236,7 @@ func _montar_teclas(dado: Dictionary) -> bool:
 		var no := item as Dictionary
 		if no.get("tipo") != "botao" or String(no.get("peca", "")) != PECA_TECLA:
 			continue
+		# Tecla estatica: o JSON exportado traz so `normal`; `apertado` so aparece na demo do storyboard (o jogo nao le o input aqui)
 		var estado := String(no.get("estado", "normal"))
 		var corpo := Panel.new()
 		_ignorar(corpo)

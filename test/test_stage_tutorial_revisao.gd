@@ -198,8 +198,8 @@ func test_c1860_em_zen_tempo_e_diario_a_aula_roda_como_classico_e_o_modo_salvo_n
 		Global.set_modo_jogo(GameModes.ID_CLASSICO, false)
 
 
-# C1861 [mutacao]: pedido explicito abre a aula de toque mesmo sem touchscreen (D2 b vale so para a abertura automatica)
-func test_c1861_ver_tutorial_abre_a_aula_de_toque_mesmo_sem_touchscreen() -> void:
+# C1861 [mutacao]: pedido explicito ("Ver tutorial") sem touchscreen abre a aula de teclado, como a abertura automatica
+func test_c1861_ver_tutorial_sem_touchscreen_abre_a_aula_de_teclado() -> void:
 	Global.toque_detectado = false
 	var reinicios: Array[int] = [0]
 	var stage := await _stage_no_menu(reinicios)
