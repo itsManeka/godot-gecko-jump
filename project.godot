@@ -13,7 +13,6 @@ config_version=5
 
 config/name="Gecko Jump"
 run/main_scene="res://scenes/Stage.tscn"
-run/main_scene.lab_f765="res://lab/f765-luz/LabLuz.tscn"
 config/icon="res://icon.png"
 
 [audio]
