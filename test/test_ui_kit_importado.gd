@@ -8,7 +8,7 @@ const JERSEY_TTF := "res://fonts/Jersey15-Regular.ttf"
 const JERSEY_IMPORT := "res://fonts/Jersey15-Regular.ttf.import"
 const JERSEY_OFL := "res://fonts/Jersey15-OFL.txt"
 const ORIG_TROFEU := "res://assets/src/_orig/icone-trofeu.png"
-const PECAS: Array[String] = ["aba", "botao", "botao_hud", "campo", "cheio", "cta", "linha", "placa", "trilho"]
+const PECAS: Array[String] = ["aba", "botao", "botao_hud", "campo", "cheio", "cta", "linha", "placa", "tecla", "trilho"]
 const ESTADOS: Array[String] = ["normal", "apertado", "desligado", "foco"]
 const SHA_OFL := "436d5836064cec796c7ddde6fb4faeabdb6f2f17443a24a30d0c38b75d13f922"
 
@@ -78,11 +78,15 @@ const SHA_KIT := {
 	"placa-desligado.png": "033adda644523af3b160a365c98de28a54c4d539ab455100a231b04d443e02e3",
 	"placa-foco.png": "033adda644523af3b160a365c98de28a54c4d539ab455100a231b04d443e02e3",
 	"placa-normal.png": "033adda644523af3b160a365c98de28a54c4d539ab455100a231b04d443e02e3",
+	"tecla-apertado.png": "1a8f7ae5ec61721c6dc63f734cbba30d0c4e178fce86012a75860ffa061b438d",
+	"tecla-desligado.png": "9dd1d27fe251f9de731f456e97f34503a7bf4f2395fc64774a4f65834715f51e",
+	"tecla-foco.png": "0ad38515be147d685c3e88d593bf61e57aa8f83a66eaa3ea0014f9a096414c01",
+	"tecla-normal.png": "bb01f755eca4049a911304cc09c1cecd57cb0e0007838ebcc458d0478443dacc",
 	"trilho-apertado.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
 	"trilho-desligado.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
 	"trilho-foco.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
 	"trilho-normal.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
-	"ui.json": "d8d3d9c937db39fa8c4f0d4e3d0aaa65d609f50ef0b58c517563ac6b4474e226",
+	"ui.json": "1f83779c91fc26c9b1e9272f359d285c5a855f3cc73900ed278e7ee1501db84d",
 }
 const SHA_JERSEY_TTF := "dbe00479d62bb3b9fcf0d28f88a021ffc4bd7b01d6ad5c6f74b5fa371bb210ed"
 
@@ -107,7 +111,7 @@ func test_c1500_import_da_jersey_pixel_perfeita_chave_a_chave() -> void:
 
 func test_c1501_todo_png_do_kit_tem_import_sem_compressao_e_sem_mipmaps() -> void:
 	var pngs := _pngs_do_kit()
-	assert_eq(pngs.size(), 69, "36 pecas + 33 icones em assets/ui/kit/")
+	assert_eq(pngs.size(), 73, "40 pecas + 33 icones em assets/ui/kit/")
 	for nome in pngs:
 		var texto := FileAccess.get_file_as_string(PASTA_KIT + nome + ".import")
 		assert_true(texto.contains("compress/mode=0\n"), "%s: compress/mode=0" % nome)
@@ -115,27 +119,48 @@ func test_c1501_todo_png_do_kit_tem_import_sem_compressao_e_sem_mipmaps() -> voi
 
 
 func test_c1502_hash_de_pecas_icones_ui_json_e_ttf_igual_ao_export() -> void:
-	assert_eq(SHA_KIT.size(), 70, "tabela: 36 pecas + 33 icones + ui.json")
+	assert_eq(SHA_KIT.size(), 74, "tabela: 40 pecas + 33 icones + ui.json")
 	for nome in SHA_KIT:
 		assert_eq(FileAccess.get_sha256(PASTA_KIT + nome), SHA_KIT[nome], "%s difere do export da esteira" % nome)
 	assert_eq(FileAccess.get_sha256(JERSEY_TTF), SHA_JERSEY_TTF, "Jersey15-Regular.ttf difere do export")
 	assert_eq(FileAccess.get_sha256(JERSEY_OFL), SHA_OFL, "Jersey15-OFL.txt difere do export")
 
 
-func test_c1503_ui_json_parseia_com_9_pecas_e_36_png_de_peca() -> void:
+func test_c1503_ui_json_parseia_com_10_pecas_e_40_png_de_peca() -> void:
 	var texto := FileAccess.get_file_as_string(PASTA_KIT + "ui.json")
 	assert_ne(texto, "", "FileAccess le ui.json")
 	var dados: Variant = JSON.parse_string(texto)
 	assert_true(dados is Dictionary, "ui.json parseia como objeto")
 	var pecas: Dictionary = (dados as Dictionary).get("pecas", {})
-	assert_eq(pecas.size(), 9, "9 pecas no ui.json")
+	assert_eq(pecas.size(), 10, "10 pecas no ui.json")
 	var achados := 0
 	for peca in pecas:
 		assert_true(PECAS.has(peca), "peca inesperada: %s" % peca)
 		for estado in ESTADOS:
 			if FileAccess.file_exists("%s%s-%s.png" % [PASTA_KIT, peca, estado]):
 				achados += 1
-	assert_eq(achados, 36, "9 pecas x 4 estados = 36 PNG")
+	assert_eq(achados, 40, "10 pecas x 4 estados = 40 PNG")
+
+
+# C2008 [mutacao]: `ui.json` tem a peca `tecla` com os 4 estados do kit; os nos `tecla` do roteiro de teclado tem alvo >= 48
+func test_c2008_ui_json_tem_tecla_com_os_estados_do_kit_e_alvo_minimo_48() -> void:
+	var dados: Variant = JSON.parse_string(FileAccess.get_file_as_string(PASTA_KIT + "ui.json"))
+	assert_true(dados is Dictionary, "ui.json parseia como objeto")
+	var pecas: Dictionary = (dados as Dictionary).get("pecas", {})
+	assert_true(pecas.has("tecla"), "ui.json tem a peca tecla")
+	var estados: Array = (pecas.get("tecla", {}) as Dictionary).get("estados", [])
+	assert_eq(estados.size(), ESTADOS.size(), "tecla tem os 4 estados do kit")
+	for estado in ESTADOS:
+		assert_true(estados.has(estado), "tecla tem o estado %s" % estado)
+		assert_true(FileAccess.file_exists("%stecla-%s.png" % [PASTA_KIT, estado]), "tecla-%s.png existe" % estado)
+	var roteiro: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://assets/tutorial/primeira_partida_teclado.json"))
+	var contadas := 0
+	for passo in (roteiro as Dictionary).get("passos", []):
+		for no in (passo as Dictionary).get("nos", []):
+			if (no as Dictionary).get("peca", "") == "tecla":
+				contadas += 1
+				assert_gte(minf(float(no["w"]), float(no["h"])), 48.0, "alvo da tecla %s no passo %s >= 48" % [str(no.get("id", "")), str(passo["id"])])
+	assert_gt(contadas, 0, "o roteiro de teclado usa nos tecla")
 
 
 func test_c1505_original_do_icone_trofeu_24x24_preservado_em_orig() -> void:

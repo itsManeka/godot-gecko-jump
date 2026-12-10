@@ -60,6 +60,26 @@
    ],
    "estilo": "texto"
   },
+  "tecla": {
+   "largura": 40,
+   "altura": 44,
+   "folga": 3,
+   "rotulo_desce": 3,
+   "rotulo_sobe": 2,
+   "margens": {
+    "esquerda": 17,
+    "direita": 17,
+    "cima": 17,
+    "baixo": 19
+   },
+   "estados": [
+    "normal",
+    "apertado",
+    "desligado",
+    "foco"
+   ],
+   "estilo": "texto"
+  },
   "aba": {
    "largura": 40,
    "altura": 44,

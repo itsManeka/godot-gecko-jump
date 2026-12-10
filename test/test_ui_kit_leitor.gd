@@ -44,7 +44,7 @@ func _kit_adulterado(mutar: Callable) -> UiKit:
 
 func test_kit_padrao_carrega_com_9_pecas() -> void:
 	assert_true(_kit.ok, "kit carrega: %s" % _kit.erro)
-	assert_eq(_kit.pecas().size(), 9, "9 pecas")
+	assert_eq(_kit.pecas().size(), 10, "10 pecas")
 	assert_true(UiKit.padrao().ok, "kit padrao carrega")
 
 

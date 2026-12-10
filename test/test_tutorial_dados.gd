@@ -2,7 +2,8 @@ extends GutTest
 
 # f753 T2: roteiros do tutorial copiados da esteira para `res://assets/tutorial/` e carregados por `TutorialDados`.
 # Os valores esperados (passos, quando/conclui) estao escritos aqui a partir dos JSON da esteira, nao lidos do carregador.
-const NOMES: Array[String] = ["primeira_partida"]
+const NOMES: Array[String] = ["primeira_partida", "primeira_partida_teclado"]
+const CAMPOS_PARIDADE: Array[String] = ["id", "ensina", "quando", "conclui", "alvo", "alvos"]
 
 
 func _pasta_esteira() -> String:
@@ -154,6 +155,50 @@ func test_passo_com_quando_que_nao_e_texto_devolve_erro() -> void:
 
 func test_passo_com_conclui_que_nao_e_texto_devolve_erro() -> void:
 	_assert_campo_nao_texto("conclui")
+
+
+# C2006 [mutacao]: o roteiro de teclado tem 10 passos e a mesma sequencia id/ensina/quando/conclui/alvo(s) do de toque
+# (valores lidos do JSON de toque, nao de lista copiada aqui)
+func test_c2006_teclado_tem_10_passos_com_a_mesma_sequencia_do_toque() -> void:
+	var toque := _carregado("primeira_partida")
+	var teclado := _carregado("primeira_partida_teclado")
+	assert_eq(teclado.get("tipo"), "guiado", "teclado: tipo guiado")
+	assert_eq(teclado.get("controle"), "teclado", "teclado: controle teclado")
+	var p_toque: Array = toque.get("passos", [])
+	var p_teclado: Array = teclado.get("passos", [])
+	assert_eq(p_toque.size(), 10, "toque: 10 passos")
+	assert_eq(p_teclado.size(), p_toque.size(), "teclado: mesma quantidade de passos do toque")
+	for i in mini(p_toque.size(), p_teclado.size()):
+		for campo: String in CAMPOS_PARIDADE:
+			assert_eq((p_teclado[i] as Dictionary).get(campo), (p_toque[i] as Dictionary).get(campo), "passo %d: %s igual ao do toque" % [i, campo])
+
+
+# C2007: todo id de passo citado em `Stage.gd` (PASSOS_SEM_POUSO_NA_BASE) existe nos dois JSON
+func test_c2007_ids_de_passo_citados_na_stage_existem_nos_dois_json() -> void:
+	var texto := FileAccess.get_file_as_string("res://scenes/Stage.gd")
+	var re := RegEx.create_from_string("const PASSOS_SEM_POUSO_NA_BASE[^\\n]*\\[([^\\]]*)\\]")
+	var achado := re.search(texto)
+	assert_not_null(achado, "Stage.gd declara PASSOS_SEM_POUSO_NA_BASE")
+	if achado == null:
+		return
+	var ids: Array[String] = []
+	for parte in achado.get_string(1).split(","):
+		ids.append(parte.strip_edges().trim_prefix("\"").trim_suffix("\""))
+	assert_gt(ids.size(), 0, "a Stage cita ao menos um id de passo")
+	for nome: String in ["primeira_partida", "primeira_partida_teclado"]:
+		var existentes: Array[String] = []
+		for passo in _carregado(nome).get("passos", []):
+			existentes.append(str((passo as Dictionary).get("id", "")))
+		for id in ids:
+			assert_true(existentes.has(id), "%s tem o passo %s citado na Stage" % [nome, id])
+
+
+# C2009: todo roteiro real passa em `TutorialPassoDados.de_passo` (o de teclado sem `gestos`, so `aperta`/nos tecla)
+func test_c2009_todo_passo_dos_roteiros_reais_passa_em_de_passo() -> void:
+	for nome: String in NOMES:
+		for passo in _carregado(nome).get("passos", []):
+			var r := TutorialPassoDados.de_passo(passo as Dictionary)
+			assert_true(r["ok"], "%s/%s: de_passo ok: %s" % [nome, str((passo as Dictionary).get("id", "?")), str(r.get("erro", ""))])
 
 
 # C1745 [mutacao]: os arquivos de res://assets/tutorial/ tem os mesmos bytes dos da esteira (valor vem do arquivo da esteira)

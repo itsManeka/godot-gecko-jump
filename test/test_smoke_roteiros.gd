@@ -178,7 +178,7 @@ func test_c1863_tutorial_e_reabertura_listados_sem_dica_toque_e_sem_dicas_em_par
 # C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
 # nome de ROTEIROS tem o seu arquivo
 func test_c1881_so_primeira_partida_em_assets_tutorial_e_sem_smokes_de_dica_em_partida() -> void:
-	assert_eq(_arquivos_com_sufixo("res://assets/tutorial/", ".json"), ["primeira_partida.json"], "assets/tutorial: so a aula")
+	assert_eq(_arquivos_com_sufixo("res://assets/tutorial/", ".json"), ["primeira_partida.json", "primeira_partida_teclado.json"], "assets/tutorial: so a aula de toque e a de teclado")
 	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
 	for removido in ["dica-borda", "dica-power-up", "dica-racha"]:
 		assert_false(smokes.has(removido + ".smoke.json"), "C1881: o roteiro %s foi removido" % removido)
