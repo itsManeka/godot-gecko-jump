@@ -1,21 +1,42 @@
 {
-  "versao": 1,
-  "nota": "Imutavel depois da T2 da f765: mudar so registrando a mudanca. Limiares de O1/O2/custo ratificados pelo dono no G1 (2026-12-10); O3 fixado pela T2 com a captura de referencia `luz`, antes de qualquer medida de B.",
+  "versao": 2,
+  "nota": "Versao 2 (2026-12-10): imutavel de novo depois desta mudanca; mudar so registrando em `mudancas`. Limiares de O1/O2/O3/custo ratificados pelo dono no G1 (2026-12-10) e mantidos na v2.",
+  "mudancas": [
+    {
+      "versao": 2,
+      "data": "2026-12-10",
+      "decisao": "dono, G-EXCECAO pos-T4 (04-plan.md, secao Decisoes tomadas no plano)",
+      "motivo": "O1 e O2 da v1 reprovavam ate o baseline: a UI/HUD fica acima do shader (fora da LUT por desenho) e o lab escurecia a zona morta com CanvasModulate. A v1 media o quadro do menu com ambiente escuro.",
+      "alteracoes": [
+        "O1 e O2 excluem UI e HUD por mascara (diff baseline x baseline-semui, mesmo tick; botao de pausa, pontos e painel do power-up inclusos porque a camada deles e escondida de verdade)",
+        "O1 e O3 excluem tambem a regiao de tinta fria e de crossfade em b/c (diff baseline x baseline-semfundo); o O3 passa a excluir a UI (a v1 so excluia tinta/fade)",
+        "ambiente neutro: luz so soma, sem CanvasModulate; captura em partida (sem menu), por ticks de fisica",
+        "O3: captura_referencia vira a `luz` nova (estatica em partida, ambiente neutro) e o piso e recalculado; limiar max_delta_e_oklab_medio mantido em 0,08 (ratificado), o dobro do piso novo fica registrado ao lado sem trocar o limite",
+        "limiares O1 0,5 / O2 99,5 / O3 0,08 / custo inalterados"
+      ],
+      "v1": {
+        "piso_quantizacao_luz": 0.040626,
+        "captura_referencia": "lab/f765-luz/out/luz.png da v1 (quadro do menu, ambiente escuro; arquivo sobrescrito pela v2, copia em artifacts/f765-.../capturas-t4/v1/)"
+      }
+    }
+  ],
   "O1": {
-    "descricao": "% de pixels opacos fora da paleta (RGB exato), fora das regioes mascaradas de tinta/fade",
+    "descricao": "% de pixels opacos fora da paleta (RGB exato), fora de UI/HUD (mascara de UI) e das regioes mascaradas de tinta/fade (b/c)",
     "max_pct_fora_paleta": 0.5
   },
   "O2": {
-    "descricao": "% de pixels da zona morta (distancia > raio de todas as luzes) identicos ao baseline",
+    "descricao": "% de pixels da zona morta (distancia > raio de todas as luzes), fora de UI/HUD, identicos ao baseline",
     "min_pct_identico_zona_morta": 99.5
   },
   "O3": {
-    "descricao": "delta E OKLab (distancia euclidiana) medio entre B e a captura `luz`, nos pixels opacos fora das regioes mascaradas",
+    "descricao": "delta E OKLab (distancia euclidiana) medio entre B e a captura `luz`, nos pixels opacos fora de UI/HUD e das regioes mascaradas de tinta/fade",
     "max_delta_e_oklab_medio": 0.08,
     "regra": "2 x piso de quantizacao da captura luz (delta E OKLab medio entre cada pixel e a cor da paleta mais proxima); dither e peso de croma podem custar ate o dobro do piso",
-    "piso_quantizacao_luz": 0.040626,
-    "captura_referencia": "lab/f765-luz/out/luz.png (gl_compatibility nativo, quadro do menu, 360x640)",
-    "comando_do_piso": "<godot> --headless --path <repo> -s res://lab/f765-luz/oraculo.gd -- piso --img=res://lab/f765-luz/out/luz.png"
+    "piso_quantizacao_luz": 0.002288,
+    "dobro_do_piso_v2": 0.004576,
+    "nota_limite": "o limite 0,08 e o ratificado pelo dono; 2 x piso (0,004576) e so registro ao lado, nao troca o limite",
+    "captura_referencia": "lab/f765-luz/out/luz.png (gl_compatibility nativo, estatica em partida sem menu, ambiente neutro, 360x640)",
+    "comando_do_piso": "<godot> --headless --path <repo> -s res://lab/f765-luz/oraculo.gd -- piso --img=res://lab/f765-luz/out/luz.png --mascara=res://lab/f765-luz/out/mascara-ui.png"
   },
   "custo": {
     "descricao": "tempo de quadro de B sobre `luz`, export web gl_compatibility a 360x640",

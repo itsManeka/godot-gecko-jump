@@ -36,11 +36,12 @@ const PARAMS = {
   'B-off': { variante: 'B', tinta: '1' },
   // pos-T4: UI escondida (mascara de UI por diff com `baseline`) e ambiente neutro (CanvasModulate branco)
   'baseline-semui': { variante: 'baseline', semui: '1' },
+  'baseline-semfundo': { variante: 'baseline', semfundo: '1' }, // v2: mascara de efeito de tinta/fade = regiao do fundo
   'luz-branco': { variante: 'luz', ambiente: 'branco' },
   'B-branco': { variante: 'B', ambiente: 'branco' },
 };
 
-const destino = path.join(aqui, 'out', 't4', plat, cena);
+const destino = path.join(aqui, 'out', args.raiz || 't4', plat, cena); // v2 (partida, ambiente neutro): --raiz=t4v2
 fs.mkdirSync(destino, { recursive: true });
 let falhas = 0;
 
@@ -66,7 +67,7 @@ for (const nome of nomes) {
     console.log(`${plat}/${cena}/${nome}: exit ${r.status}${erros.length ? ` ERROS: ${erros.slice(0, 3).join(' | ')}` : ''}`);
     if (r.status !== 0 || erros.length) falhas++;
   } else {
-    const url = `index.html?${new URLSearchParams({ ...consulta, congelar: '1', quadros: '30' })}`;
+    const url = `index.html?${new URLSearchParams({ ...consulta, congelar: '1', quadros: '90' })}`; // 90 ticks de fisica (nativo: 90 quadros a 60 fps)
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'f765-web-'));
     const spec = path.join(tmp, 'spec.json');
     fs.writeFileSync(
