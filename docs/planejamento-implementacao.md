@@ -284,6 +284,7 @@ Features do epic (nomes usados na coluna "Dono" do mapa):
 | E9 telas opcoes, ranking e derrota | Opcoes, apelido, privacidade, apagar dados, ranking e derrota com as pecas e icones novos                  |
 | E9 tutorial eventos e runner       | Runner puro que le os JSON de tutorial e os eventos emitidos pelo jogo                                     |
 | E9 tutorial apresentacao           | Aula e dicas na tela, roteiro de teclado e remocao do cartao antigo                                        |
+| E9 spike de luz dinamica           | Luz 2D sem sair da paleta: medida e nao adotada, lab removido (ADR 0022)                                   |
 | E9 limpeza de docs                 | Reescrita das secoes 3 e 4 de `direcao-de-arte.md` e das citacoes da fonte antiga                          |
 | E9 QA final                        | Camada automatica verde no fim do epic, jogada do dono (sensacao, legibilidade, audio) e fechamento da #54 |
 

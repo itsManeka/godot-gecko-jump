@@ -6,14 +6,15 @@
 
 ## Contexto
 
-O jogo tem 4 cores de plataforma e 4 rampas de corpo do gecko (ADR 0015/0016). Uma luz 2D (`Light2D`) soma cor fora
+O jogo tem 4 cores de plataforma e 4 rampas de corpo do gecko (ADR [0015](0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md) e [0016](0016-visual-da-plataforma-ninepatch.md)). Uma luz 2D (`Light2D`) soma cor fora
 desse conjunto, e a pergunta foi se existe uma forma de ter luz dinamica sem sair da paleta. O spike mediu duas
 abordagens num lab isolado (pasta removida deste repo):
 
 - **A:** `WorldEnvironment` com `adjustment_color_correction` (LUT nativa do `Environment`), com filtro linear.
 - **B:** shader de tela numa `CanvasLayer` abaixo da UI, com LUT 3D em OKLab gerada da paleta, dither ordenado, zona
-  morta e peso de croma. O desligamento do shader durante a tinta fria do relogio e o crossfade de bioma era o previsto; a medicao cobriu o
-shader ligado e o desligado (`B-off`) nesses dois estados.
+  morta e peso de croma.
+- **B-off:** a mesma cena de B com o shader inteiro desligado (luz sem correcao). O previsto era desligar o shader
+  durante a tinta fria do relogio e o crossfade de bioma; por isso a medicao cobriu B ligado e B-off nesses dois estados.
 
 A medicao usou capturas 360x640 em partida (sem menu), 90 ticks de fisica, em `gl_compatibility` nativo e no export
 web. O oraculo tem quatro partes:
@@ -104,8 +105,6 @@ Leitura:
 
 O criterio de custo (tempo de quadro no export web) nao foi medido: a medicao foi interrompida pela decisao do dono.
 Nenhum numero de custo deste ADR vale como referencia.
-
-Relatorio da feature f765 (efemero; os numeros que decidem estao copiados neste ADR).
 
 ## Consequencias
 
