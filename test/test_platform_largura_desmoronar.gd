@@ -314,8 +314,8 @@ func test_sprite_do_gecko_pousado_ancora_na_linha_inteira_da_fatia_para_y_fracio
 		var base_sprite := gecko.global_position.y + base_colisao + PlatformVisuais.FOLGA_PES_GECKO + deslocamento
 		var superficie := p.to_global(Vector2(0.0, p.linha_superficie_pes())).y
 		assert_eq(p.linha_superficie_pes(), roundf(p.linha_superficie_pes()), "linha da fatia inteira no espaco da plataforma (y %s)" % p.position.y)
-		assert_almost_eq(base_sprite, superficie, 0.0001, "base do pe na linha da superficie (y %s)" % p.position.y)
-		assert_lt(absf(deslocamento), 1.0, "deslocamento do sprite menor que 1 px (y %s)" % p.position.y)
+		assert_almost_eq(base_sprite, roundf(superficie), 0.0001, "base do pe na linha inteira da superficie (y %s)" % p.position.y)
+		assert_lt(absf(deslocamento), 1.5, "deslocamento do sprite menor que 1,5 px (y %s)" % p.position.y)
 
 
 # C1971: a colisao nao muda com o visual novo: so o y do visual varia; o topo da colisao segue o do HEAD (-10,02)

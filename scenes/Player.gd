@@ -81,12 +81,14 @@ func _ancorar_sprite_ao_chao() -> void:
 	sprite.position.y = deslocamento
 
 # Deslocamento y do sprite que leva a base cheia do pe (base da colisao + FOLGA_PES_GECKO) para a linha da superficie da
-# fatia da plataforma. Limitado a 1 px: acima disso o corpo nao esta de fato sobre ela.
+# fatia da plataforma (arredondada). Limitado a 1,5 px: acima disso o corpo nao esta de fato sobre ela.
 func offset_visual_no_chao(plataforma: Platform) -> float:
 	var superficie: float = plataforma.to_global(Vector2(0.0, plataforma.linha_superficie_pes())).y
 	var base_colisao: float = collision.position.y + (collision.shape as RectangleShape2D).size.y / 2.0
 	var base_sprite: float = global_position.y + base_colisao + PlatformVisuais.FOLGA_PES_GECKO
-	return clampf(superficie - base_sprite, -1.0, 1.0)
+	# Alvo = a linha da superficie ja arredondada para pixel inteiro: o sprite cai num inteiro exato e arredonda sem
+	# empate (superficie em .5 + erro de float de 1e-5 no y do corpo separava os dois por 1 px)
+	return clampf(roundf(superficie) - base_sprite, -1.5, 1.5)
 
 # Plataforma que o corpo pisa neste tick (normal de chao no ultimo move_and_slide); null no ar
 func _plataforma_do_chao() -> Platform:
