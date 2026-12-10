@@ -47,6 +47,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"toque-modo-b": ["play"],
 	"camera-cruza-limite": ["play"],
 	"tutorial": ["play"],
+	"tutorial-teclado": ["play"],
 	"segunda-chance": ["play"],
 	"retrato-720x1280": ["play"],
 	"retrato-queda-720x1280": ["play"],
@@ -76,7 +77,7 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 }
 # Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
 const INICIAM_POR_TOQUE: Array[String] = [
-	"toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "tutorial",
+	"toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "tutorial", "tutorial-teclado",
 	"apagar-dados", "apelido", "derrota-ranking", "derrota-ver-ranking", "fundo-e3", "fundo-nevoa", "modo-diario", "modo-puro",
 	"modo-tempo", "modo-zen", "modos", "opcoes", "pausa-diario", "pausa-foco", "pausa-retomada", "pausa-sair-reiniciar",
 	"privacidade", "ranking",

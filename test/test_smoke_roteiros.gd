@@ -31,6 +31,7 @@ const ROTEIROS: Array[String] = [
 	"toque-modo-b",
 	"tutorial",
 	"tutorial-reabertura",
+	"tutorial-teclado",
 ]
 const ROTEIROS_LONGOS: Array[String] = [
 	"gecko",
@@ -177,6 +178,43 @@ func test_c1863_tutorial_e_reabertura_listados_sem_dica_toque_e_sem_dicas_em_par
 
 # C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
 # nome de ROTEIROS tem o seu arquivo
+# C2021 [mutacao]: o roteiro de teclado esta registrado, joga com `user://` limpo e sem seam de toque/visto, e o `expect` de
+# aula aberta depois do Play e o que o deixa vermelho se a aula de teclado nao abre
+func test_c2021_tutorial_teclado_esta_registrado_sem_seams_e_espera_a_aula_aberta() -> void:
+	var nome: String = "tutorial-teclado"
+	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
+	assert_true(smokes.has(nome + ".smoke.json"), "C2021: o roteiro %s existe" % nome)
+	assert_true(ROTEIROS.has(nome), "C2021: %s esta em ROTEIROS" % nome)
+	assert_false(ROTEIROS_SEMDERROTA.has(nome), "C2021: %s nao usa semderrota" % nome)
+	_checar_roteiro_com_seed(nome)
+	var caminho: String = str(_carregar(nome).get("path", ""))
+	assert_false("dica=1" in caminho, "C2021: sem `?dica=1` (a aula de teclado exige nao haver toque)")
+	assert_false("tutorial=visto" in caminho, "C2021: sem `?tutorial=visto` (user:// limpo)")
+	assert_false("semderrota" in caminho, "C2021: sem semderrota")
+	assert_eq(_erros_do_roteiro(nome), [], "C2021: todo passo e valido no contrato do runner")
+	var passos := _passos(nome)
+	var i_play: int = -1
+	for i in passos.size():
+		if _inicia_partida(passos, i):
+			i_play = i
+			break
+	assert_gte(i_play, 0, "C2021: o roteiro inicia a partida pelo Play")
+	var aberta_depois_do_play: bool = false
+	var teclas: int = 0
+	var pular_aula: int = 0
+	for i in range(maxi(i_play, 0), passos.size()):
+		var passo: Dictionary = passos[i]
+		if passo.has("expect") and passo["expect"].get("tutorial", null) == "aberto":
+			aberta_depois_do_play = true
+		if passo.has("down"):
+			teclas += 1
+		if passo.get("click", []) == [308.0, 32.0]:
+			pular_aula += 1
+	assert_true(aberta_depois_do_play, "C2021: espera `tutorial: aberto` depois do Play (vermelho se a aula de teclado nao abre)")
+	assert_gt(teclas, 0, "C2021: joga por teclado (down de seta/Espaco)")
+	assert_eq(pular_aula, 1, "C2021: conclui pelo Pular da aula em (308,32)")
+
+
 func test_c1881_so_primeira_partida_em_assets_tutorial_e_sem_smokes_de_dica_em_partida() -> void:
 	assert_eq(_arquivos_com_sufixo("res://assets/tutorial/", ".json"), ["primeira_partida.json", "primeira_partida_teclado.json"], "assets/tutorial: so a aula de toque e a de teclado")
 	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
