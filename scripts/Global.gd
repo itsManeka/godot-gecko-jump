@@ -107,6 +107,7 @@ func partida_de_debug() -> bool:
 		sem_derrota
 		or progresso_inicial > 0.0
 		or power_up_inicial != ""
+		or cor_inicial_nome != ""
 		or tempo_inicial_s > 0.0
 		or dia_inicial != ModoDiaInicial.SEM_OVERRIDE
 		or modos_teste_habilitado
@@ -150,6 +151,18 @@ var power_up_inicial: String = ""
 # Aplica o power-up inicial a partir do valor bruto do parametro e da flag de build.
 func aplicar_power_up_inicial(raw: Variant, is_debug: bool) -> void:
 	power_up_inicial = ModoPowerUpInicial.decide(raw, is_debug)
+
+# Cor inicial da partida (so smoke debug via `?cor=mel|grama|gelo|cogumelo`): "" em release e sem o parametro.
+var cor_inicial_nome: String = ""
+
+# Aplica a cor inicial a partir do valor bruto do parametro e da flag de build; o gecko ja parte dela.
+func aplicar_cor_inicial(raw: Variant, is_debug: bool) -> void:
+	cor_inicial_nome = ModoCorInicial.decide(raw, is_debug)
+	cor_gecko = cor_inicial_efetiva()
+
+# Fonte unica da cor de inicio (gecko, 1a linha e modo sem derrota): a do seam `?cor=` ou Enums.COR_INICIAL.
+func cor_inicial_efetiva() -> Enums.COLOR:
+	return ModoCorInicial.cor_de(cor_inicial_nome, Enums.COR_INICIAL) as Enums.COLOR
 
 # Duracao do Contra o tempo forcada (so smoke debug via `?tempo=<s>`): 0.0 = sem override (vale o `.tres`).
 var tempo_inicial_s: float = 0.0
@@ -229,6 +242,7 @@ func _ready():
 	aplicar_modo_tutorial(ModoTutorialVisto.read_raw(), OS.is_debug_build())
 	aplicar_progresso_inicial(ModoProgressoInicial.read_raw(), OS.is_debug_build())
 	aplicar_power_up_inicial(ModoPowerUpInicial.read_raw(), OS.is_debug_build())
+	aplicar_cor_inicial(ModoCorInicial.read_raw(), OS.is_debug_build())
 	aplicar_tempo_inicial(ModoTempoInicial.read_raw(), OS.is_debug_build())
 	aplicar_dia_inicial(ModoDiaInicial.read_raw(), OS.is_debug_build())
 	aplicar_moldura_fixa(ModoMolduraFixa.read_raw(), OS.is_debug_build())

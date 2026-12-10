@@ -59,12 +59,16 @@ func _ready():
 	motion_mode = MOTION_MODE_GROUNDED
 	floor_snap_length = 0.0
 	sprite.animation_finished.connect(_on_sprite_animation_finished)
+	if Global.cor_inicial_nome != "":
+		# Seam `?cor=` (so debug): o gecko nasce na cor pedida, a mesma da 1a linha de plataformas
+		color = Global.cor_inicial_efetiva()
+		Global.cor_gecko = color
 	_aplicar_visual_da_cor()
 
 # Partida acabou (Stage liberada): a cor guardada em Global volta ao inicio antes da Stage seguinte gerar plataformas.
 # O _ready do Player chegaria tarde: ScrollLevel/RunningPlatforms (antes dele na Stage) ja geram no proprio _ready.
 func _exit_tree() -> void:
-	Global.cor_gecko = Enums.COR_INICIAL
+	Global.cor_gecko = Global.cor_inicial_efetiva()
 
 # Atualiza o fantasma a cada frame (tambem apos game over, quando a animacao "lose" troca sem physics)
 func _process(_delta):
@@ -388,7 +392,7 @@ func change_color_random():
 	_descartar_plataforma_liberada()
 	if Global.sem_derrota:
 		# Modo sem derrota (smoke debug): sem sorteio, a cor fica COR_INICIAL
-		set_color(Enums.COR_INICIAL)
+		set_color(Global.cor_inicial_efetiva())
 		_iniciar_land()
 		return
 	# Janela de chegada: do pulo (dt_chegada, pelo scroll vigente) ate a espera maxima apos o pouso na linha de cima.

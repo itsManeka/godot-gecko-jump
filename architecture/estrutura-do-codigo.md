@@ -138,6 +138,8 @@ nunca aqui.
 ### `scripts/` — modos de debug dos smokes (so build debug)
 
 - DebugArgs.gd: args de usuario do nativo debug, `--nome=valor` depois de `--`.
+- ModoCorInicial.gd (`?cor=mel|grama|gelo|cogumelo`: cor inicial do gecko e da 1a linha, via `Global.cor_inicial_efetiva()`;
+  release ignora).
 - ModoTutorialVisto.gd (`?tutorial=`), ModoProgressoInicial.gd (`?progresso=`), ModoPowerUpInicial.gd (`?powerup=`:
   power-up ativo ao iniciar), ModoTempoInicial.gd (`?tempo=<s>`: duracao do Contra o tempo), ModoDiaInicial.gd
   (`?dia=<int>`: dia UTC forcado do Desafio diario via `Global.relogio_do_dia()`), ModoToqueInicial.gd (`?toque=`),

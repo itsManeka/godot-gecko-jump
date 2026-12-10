@@ -138,12 +138,12 @@ func create_static_platforms():
 	var planas: int = 0
 	var ultima_pisca: PlatformBlink = null
 	if garantir_cor_inicial:
-		cores = StaticPlatformColors.sortear(Enums.COR_INICIAL, rng)
+		cores = StaticPlatformColors.sortear(Global.cor_inicial_efetiva(), rng)
 	for i in 3:
 		var platform = pre_platform.instantiate()
 		if Global.sem_derrota:
 			# Modo sem derrota (smoke debug): cor unica, a plataforma de origem nunca desliga
-			platform.set_color(Enums.COR_INICIAL)
+			platform.set_color(Global.cor_inicial_efetiva())
 		else:
 			platform.set_color(cores[i] if not cores.is_empty() else Enums.get_random_color(rng))
 		platform.position.x = position_x
@@ -182,7 +182,7 @@ func _snapshot() -> DifficultySnapshot:
 # gerador; preencher_linha e new_platform passam por aqui, entao compartilham o historico
 func _cor_movel() -> int:
 	if Global.sem_derrota:
-		return Enums.COR_INICIAL
+		return Global.cor_inicial_efetiva()
 	var cor_gecko: int = Global.cor_gecko
 	if primeira_cor_gecko_lida < 0:
 		primeira_cor_gecko_lida = cor_gecko
