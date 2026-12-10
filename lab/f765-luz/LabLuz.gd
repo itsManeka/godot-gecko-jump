@@ -22,11 +22,26 @@ const POSICAO_LUZ_FIXA := Vector2(260.0, 150.0)
 const DESLOCAMENTOS_LUZ: Array[Vector2] = [Vector2.ZERO, Vector2(0.0, -70.0)]
 ## Camada da CanvasLayer do shader B: 1 = a do menu/HUD da Stage, e a dela e desenhada depois (a B vai antes na arvore).
 const CAMADA_SHADER := 1
+## T4: cenas de teste. estatica = menu parado; tinta = tinta fria do relogio cheia (partida iniciada, Desacelera);
+## crossfade = troca de bioma congelada no meio (opacidade 0,5); pocao = Camaleao ativo (gecko ciclando cor).
+## `--efeito=0` roda o mesmo protocolo da cena sem o efeito (base da mascara tinta/fade: diff com a captura com efeito).
+const CENAS := ["estatica", "tinta", "crossfade", "pocao"]
+const QUADRO_CENA := 10
+const QUADROS_APOS_EVENTO := 40
+const QUADROS_LIMITE_EXTRA := 900
+const DURACAO_LAB_S := 999.0
+const CONFIG_POWER_UPS := "res://ressources/power_ups.tres"
 
 var variante: String = "luz"
 var captura: String = ""
 var quadros_ate_captura: int = QUADROS_PADRAO
 var shader_ativo: bool = true
+var cena: String = "estatica"
+var com_efeito: bool = true
+## Web: no quadro da captura a arvore para (tela parada) e o Playwright tira o print; nativo: o lab grava o PNG e sai.
+var congelar: bool = false
+var _quadro_evento := -1
+var _congelado := false
 
 var _stage: Node
 var _textura_luz: GradientTexture2D
@@ -60,9 +75,15 @@ func _ready() -> void:
 	captura = String(args.get("captura", ""))
 	quadros_ate_captura = int(args.get("quadros", QUADROS_PADRAO))
 	shader_ativo = String(args.get("tinta", "0")) != "1"
+	cena = String(args.get("cena", cena))
+	com_efeito = String(args.get("efeito", "1")) != "0"
+	congelar = String(args.get("congelar", "0")) == "1"
 	if not VARIANTES.has(variante):
 		push_error("LabLuz: variante desconhecida '%s' (validas: %s)" % [variante, VARIANTES])
 		variante = "luz"
+	if not CENAS.has(cena):
+		push_error("LabLuz: cena desconhecida '%s' (validas: %s)" % [cena, CENAS])
+		cena = "estatica"
 	Global.aplicar_seed(SEED)
 	if variante == "B":
 		_montar_b()  # antes da Stage na arvore: com a mesma camada, a da Stage (menu/HUD) desenha por cima
@@ -75,7 +96,7 @@ func _ready() -> void:
 		_acender(self, false)
 	if variante == "A":
 		_montar_a()
-	print("LAB-F765 variante=%s shader_ativo=%s renderer=%s" % [variante, shader_ativo, RenderingServer.get_video_adapter_name()])
+	_log("LAB-F765 variante=%s cena=%s efeito=%s shader_ativo=%s metodo=%s renderer=%s" % [variante, cena, com_efeito, shader_ativo, RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
 
 
 func _fazer_textura() -> GradientTexture2D:
@@ -172,12 +193,90 @@ func _process(_delta: float) -> void:
 			var luz := presa["luz"] as PointLight2D
 			var base := _seguidor.get_global_transform_with_canvas().origin if presa["tela"] else _seguidor.global_position
 			luz.global_position = base + (presa["deslocamento"] as Vector2)
-	if captura != "" and _quadro >= quadros_ate_captura:
-		_capturar()
+	if _quadro == QUADRO_CENA:
+		_iniciar_cena()
+	if _congelado or not (captura != "" or congelar) or _quadro < quadros_ate_captura:
+		return
+	var pronto := _cena_pronta()
+	if not pronto and _quadro < quadros_ate_captura + QUADROS_LIMITE_EXTRA:
+		return
+	_log("LAB-F765 estado %s pronta=%s" % [_estado(), pronto])
+	if captura != "":
+		_capturar(pronto)
+	else:
+		_log("LAB-F765 luzes=%s" % _luzes())
+		get_tree().paused = true
+		_congelado = true
 
 
-func _capturar() -> void:
+## Estado que prova a cena (tinta, crossfade, efeito publicado), logado no quadro da captura.
+func _estado() -> String:
+	var fundo: Variant = _stage.get("fundo")
+	var partes := ["cena=%s" % cena, "variante=%s" % variante, "quadro=%d" % _quadro, "iniciado=%s" % Global.is_iniciado(), "efeito_publicado='%s'" % _stage.call("_efeito_publicado")]
+	if fundo != null:
+		partes.append("tinta=%.3f" % fundo.tinta_relogio())
+		partes.append("crossfade=%s opacidade=%.3f bioma=%d" % [fundo.crossfade_ativo(), fundo.opacidade(), fundo.bioma])
+	return " ".join(partes)
+
+
+## Posicao de tela (viewport 360x640) das luzes de todos os canvases + raio: base da mascara de zona morta do O2.
+func _luzes() -> String:
+	var pontos: PackedStringArray = []
+	var todas: Array[PointLight2D] = []
+	for presa in _presas:
+		todas.append(presa["luz"] as PointLight2D)
+	todas.append_array(_fixas)
+	for luz in todas:
+		if is_instance_valid(luz):
+			var p := luz.get_global_transform_with_canvas().origin
+			pontos.append("%.1f,%.1f" % [p.x, p.y])
+	return "%s raio=%.1f" % [";".join(pontos), RAIO_LUZ]
+
+
+func _iniciar_cena() -> void:
+	var fundo: Variant = _stage.get("fundo")
+	match cena:
+		"tinta", "pocao":
+			Global.set_iniciado(true)
+			if com_efeito:
+				var config: Variant = load(CONFIG_POWER_UPS)
+				var power_up: PowerUp = PowerUpDesacelera.new(config) if cena == "tinta" else PowerUpCamaleao.new(config)
+				power_up.duracao = DURACAO_LAB_S
+				(_stage.get("power_up_estado") as PowerUpState).coletar(power_up)
+				_quadro_evento = _quadro
+		"crossfade":
+			if com_efeito and fundo != null:
+				(fundo as Node).set_process(false)  # o lab conduz o crossfade: 0,6 s dos 1,2 s = opacidade 0,5
+				fundo.trocar_bioma((int(fundo.bioma) + 1) % 2)
+				fundo.avancar_crossfade(0.6)
+
+
+func _cena_pronta() -> bool:
+	var fundo: Variant = _stage.get("fundo")
+	if not com_efeito:
+		return true
+	match cena:
+		"tinta":
+			return fundo != null and fundo.tinta_relogio() >= 1.0 and str(_stage.call("_efeito_publicado")) == "relogio"
+		"crossfade":
+			return fundo != null and fundo.crossfade_ativo() and absf(fundo.opacidade() - 0.5) < 0.05
+		"pocao":
+			return _quadro_evento > 0 and _quadro - _quadro_evento >= QUADROS_APOS_EVENTO and str(_stage.call("_efeito_publicado")) == "pocao"
+	return true
+
+
+func _log(texto: String) -> void:
+	print(texto)
+	if OS.has_feature("web"):
+		push_warning(texto)  # o game-smoke so guarda no console.log as linhas WARNING:
+
+
+func _capturar(pronta: bool) -> void:
 	var imagem := get_viewport().get_texture().get_image()
 	var erro := imagem.save_png(captura)
+	var lateral := FileAccess.open(captura.get_basename() + ".txt", FileAccess.WRITE)
+	if lateral != null:
+		lateral.store_line("luzes=%s" % _luzes())
+		lateral.store_line("estado=%s pronta=%s" % [_estado(), pronta])
 	print("LAB-F765 captura=%s tamanho=%s erro=%d" % [captura, imagem.get_size(), erro])
-	get_tree().quit(0 if erro == OK else 1)
+	get_tree().quit(0 if (erro == OK and pronta) else 1)
