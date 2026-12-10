@@ -42,6 +42,11 @@ var com_efeito: bool = true
 var congelar: bool = false
 var _quadro_evento := -1
 var _congelado := false
+## Pos-T4: `--semui=1` esconde as CanvasLayers de UI (botao/texto/painel) para gerar a mascara de UI por diff no mesmo quadro;
+## `--ambiente=branco` troca o escuro do lab por CanvasModulate branco (luz sem escurecer a zona morta).
+var sem_ui: bool = false
+var ambiente_cor: Color = AMBIENTE
+var _camadas_ui: Array[CanvasLayer] = []
 
 var _stage: Node
 var _textura_luz: GradientTexture2D
@@ -78,6 +83,9 @@ func _ready() -> void:
 	cena = String(args.get("cena", cena))
 	com_efeito = String(args.get("efeito", "1")) != "0"
 	congelar = String(args.get("congelar", "0")) == "1"
+	sem_ui = String(args.get("semui", "0")) == "1"
+	if String(args.get("ambiente", "")) == "branco":
+		ambiente_cor = Color.WHITE
 	if not VARIANTES.has(variante):
 		push_error("LabLuz: variante desconhecida '%s' (validas: %s)" % [variante, VARIANTES])
 		variante = "luz"
@@ -96,7 +104,7 @@ func _ready() -> void:
 		_acender(self, false)
 	if variante == "A":
 		_montar_a()
-	_log("LAB-F765 variante=%s cena=%s efeito=%s shader_ativo=%s metodo=%s renderer=%s" % [variante, cena, com_efeito, shader_ativo, RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
+	_log("LAB-F765 variante=%s cena=%s efeito=%s semui=%s ambiente=%s shader_ativo=%s metodo=%s renderer=%s" % [variante, cena, com_efeito, sem_ui, ambiente_cor, shader_ativo, RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name()])
 
 
 func _fazer_textura() -> GradientTexture2D:
@@ -116,7 +124,7 @@ func _fazer_textura() -> GradientTexture2D:
 ## Escuro de ambiente + 2 luzes presas ao gecko + 1 fixa, no canvas de `pai`.
 func _acender(pai: Node, em_tela: bool) -> void:
 	var escuro := CanvasModulate.new()
-	escuro.color = AMBIENTE
+	escuro.color = ambiente_cor
 	pai.add_child(escuro)
 	for deslocamento in DESLOCAMENTOS_LUZ:
 		var luz := _nova_luz(pai, deslocamento)
@@ -139,13 +147,25 @@ func _nova_luz(pai: Node, posicao: Vector2) -> PointLight2D:
 func _acender_camadas_de_cenario() -> void:
 	var acesas := []
 	for camada: Node in _stage.find_children("*", "CanvasLayer", true, false):
-		if camada.find_children("*", "BaseButton", true, false).is_empty() \
-				and camada.find_children("*", "Label", true, false).is_empty() \
-				and camada.find_children("*", "Panel", true, false).is_empty() \
-				and not camada.find_children("*", "CanvasItem", true, false).is_empty():
+		if _e_cenario(camada):
 			_acender(camada, true)
 			acesas.append("%s(layer %d)" % [camada.name, (camada as CanvasLayer).layer])
 	print("LAB-F765 camadas_de_cenario_acesas=%s" % [acesas])
+
+
+## CanvasLayer sem widget de UI (botao, texto, painel) e com algo desenhado = cenario.
+func _e_cenario(camada: Node) -> bool:
+	return camada.find_children("*", "BaseButton", true, false).is_empty() \
+			and camada.find_children("*", "Label", true, false).is_empty() \
+			and camada.find_children("*", "Panel", true, false).is_empty() \
+			and not camada.find_children("*", "CanvasItem", true, false).is_empty()
+
+
+func _coletar_ui() -> void:
+	for camada: Node in _stage.find_children("*", "CanvasLayer", true, false):
+		if not _e_cenario(camada):
+			_camadas_ui.append(camada as CanvasLayer)
+	print("LAB-F765 camadas_de_ui_escondidas=%d" % _camadas_ui.size())
 
 
 func _montar_a() -> void:
@@ -188,6 +208,12 @@ func _process(_delta: float) -> void:
 	_quadro += 1
 	if _quadro == QUADRO_CAMADAS and variante != "baseline":
 		_acender_camadas_de_cenario()
+	if sem_ui:
+		if _quadro == QUADRO_CAMADAS:
+			_coletar_ui()
+		for camada_ui in _camadas_ui:
+			if is_instance_valid(camada_ui):
+				camada_ui.visible = false
 	if is_instance_valid(_seguidor):
 		for presa in _presas:
 			var luz := presa["luz"] as PointLight2D

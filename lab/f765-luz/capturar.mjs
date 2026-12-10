@@ -34,6 +34,10 @@ const PARAMS = {
   B: { variante: 'B' },
   'B-2': { variante: 'B' },
   'B-off': { variante: 'B', tinta: '1' },
+  // pos-T4: UI escondida (mascara de UI por diff com `baseline`) e ambiente neutro (CanvasModulate branco)
+  'baseline-semui': { variante: 'baseline', semui: '1' },
+  'luz-branco': { variante: 'luz', ambiente: 'branco' },
+  'B-branco': { variante: 'B', ambiente: 'branco' },
 };
 
 const destino = path.join(aqui, 'out', 't4', plat, cena);
