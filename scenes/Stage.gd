@@ -207,6 +207,18 @@ const DURACAO_CHECK_S: float = 0.8
 # Ids dos passos da aula (`assets/tutorial/primeira_partida.json`) que concluem em `pousou_na_cor` na plataforma-alvo;
 # nesses, voltar a plataforma de partida (base do palco) nao conclui
 const PASSOS_SEM_POUSO_NA_BASE: Array[String] = ["cor", "troca", "muda_cor", "pisca"]
+# f756 #67: passos que concluem em `pousou_na_cor` so no pouso em certas plataformas do palco (guarda `Player.so_pousou_na_cor_em`):
+# `racha` na ultima plataforma de `alvos` (a `proxima`); `subir` em qualquer plataforma da linha de cima do palco
+const PASSOS_POUSO_NO_ULTIMO_ALVO: Array[String] = ["racha"]
+const PASSOS_POUSO_NA_LINHA_DE_CIMA: Array[String] = ["subir"]
+# f756 #67 corr4: nestes passos a seta aponta, na linha acima da plataforma pousada, a de cor igual a do gecko (`alvos` = fallback por linha)
+const PASSOS_SETA_SEGUE_A_COR: Array[String] = ["subir"]
+# Passos cuja queda, depois de a racha quebrar (ou comecar a quebrar), remonta o palco do passo (racha inteira de novo)
+const PASSOS_QUE_REMONTAM_COM_A_RACHA_CAIDA: Array[String] = ["racha"]
+# Indice, em `alvos` do passo, do alvo para o qual a seta aponta (anda a cada pouso no alvo atual; volta ao cair)
+var _alvo_da_seta: int = 0
+# Id da plataforma que a seta aponta nos passos de PASSOS_SETA_SEGUE_A_COR ("" = ainda nao calculado: vale a linha 1)
+var _seta_da_cor: String = ""
 # Aula com apresentacao na tela (verdadeiro do 1o passo montado ate a conclusao, o Pular, a falha ou a derrota). Um
 # predicado so para zonas mortas, HUD de power-up e ponte: a pausa esconde a apresentacao mas a aula segue aberta.
 var _aula_aberta: bool = false
@@ -983,13 +995,15 @@ func _apresentar_passo(passo: Dictionary) -> void:
 	if not bool(montado["ok"]):
 		_abortar_aula(str(montado["erro"]))
 		return
+	_alvo_da_seta = 0
+	_seta_da_cor = ""
 	if not _montar_pecas(dado["dado"], palco, passo):
 		_abortar_aula(tutorial_aula.erro)
 		return
 	_passo_da_aula = str(passo["id"])
 	# f754 T20 corr1 (09 #6): em `cor`/`troca` voltar a plataforma de partida (a base do palco, de cor igual a do gecko) nao e
 	# pousar na cor. Guarda na fonte do evento (o `Player`): o pouso em si (ponto, sorteio de cor, coleta) segue como era.
-	_armar_guarda_do_passo(_passo_da_aula)
+	_armar_guarda_do_passo(_passo_da_aula, passo.get("alvos", []))
 	_aula_aberta = true
 	_atualizar_aula_visivel()
 	_atualizar_zonas_mortas()
@@ -998,13 +1012,104 @@ func _apresentar_passo(passo: Dictionary) -> void:
 # f754 T20 corr1 (09 #6) + f777 T2: nos passos de `PASSOS_SEM_POUSO_NA_BASE` voltar a plataforma de partida (a base do palco, de cor
 # igual a do gecko) nao e pousar na cor. Guarda na fonte do evento (o `Player`): o pouso em si (ponto, sorteio de cor, coleta) segue
 # como era. Chamada pela apresentacao do passo e pelos testes do palco (o palco sintetico nao passa pelo runner).
-func _armar_guarda_do_passo(id_passo: String) -> void:
+func _armar_guarda_do_passo(id_passo: String, alvos: Array = []) -> void:
 	player.sem_pousou_na_cor_em = _palco_base if PASSOS_SEM_POUSO_NA_BASE.has(id_passo) else null
+	# f756 #67: `racha` conclui so ao pousar na `proxima` (ultimo alvo) e `subir` so na linha de cima; o resto do palco nao emite
+	player.so_pousou_na_cor_em.clear()
+	if PASSOS_POUSO_NA_LINHA_DE_CIMA.has(id_passo):
+		player.so_pousou_na_cor_em.assign(_palco_aula.plataformas_da_linha_de_cima())
+	elif PASSOS_POUSO_NO_ULTIMO_ALVO.has(id_passo) and not alvos.is_empty():
+		player.so_pousou_na_cor_em.assign(_palco_aula.plataformas_de_ids([str(alvos.back())]))
+
+# Id do alvo para o qual a seta aponta: o `_alvo_da_seta`-esimo de `alvos` (passo com 1 alvo ou sem lista: o `alvo` do passo)
+func _id_da_seta(passo: Dictionary) -> Variant:
+	var alvos: Variant = passo.get("alvos", [])
+	if PASSOS_SETA_SEGUE_A_COR.has(str(passo.get("id", ""))) and alvos is Array:
+		if _seta_da_cor == "":
+			_seta_da_cor = _id_da_seta_pela_cor(null, alvos)
+		if _seta_da_cor != "":
+			return _seta_da_cor
+	if alvos is Array and not (alvos as Array).is_empty():
+		return (alvos as Array)[clampi(_alvo_da_seta, 0, (alvos as Array).size() - 1)]
+	return passo.get("alvo")
 
 func _montar_pecas(dado: Dictionary, palco: Dictionary, passo: Dictionary) -> bool:
-	var ponto: Dictionary = TutorialPalco.ponto_alvo(palco, passo.get("alvo"))
+	var id_alvo: Variant = _id_da_seta(passo)
+	var ponto: Dictionary = TutorialPalco.ponto_alvo(palco, id_alvo)
 	var alvo: Variant = ponto["ponto"] if bool(ponto["ok"]) else null
+	# f756 #67: o descritor do item traz o y da esteira; no jogo o icone flutua acima da plataforma e a seta fica acima dele
+	if alvo is Vector2:
+		for ator: Dictionary in palco["atores"]:
+			if str(ator["id"]) == str(id_alvo) and ator["tipo"] == TutorialPalco.TIPO_ITEM:
+				var topo: float = _palco_aula.topo_do_item(str(ator["plataforma"]))
+				if not is_nan(topo):
+					alvo = Vector2((alvo as Vector2).x, topo)
 	return tutorial_aula.montar(dado, alvo, _tamanho_visivel, safe_area)
+
+# f756 #67: pouso na aula (add_point): a seta anda para o alvo seguinte de `alvos` quando o gecko pousa no alvo atual (ou adiante)
+func _avancar_seta_ao_pousar() -> void:
+	if not _aula_aberta or _check_restante > 0.0 or _runner_aula == null:
+		return
+	var alvos: Array = _runner_aula.passo_ativo().get("alvos", [])
+	if PASSOS_SETA_SEGUE_A_COR.has(_passo_da_aula):
+		_seguir_a_cor_da_seta(player.actual_platform, alvos)
+		return
+	var j: int = alvos.find(_palco_aula.id_de(player.actual_platform))
+	if j >= _alvo_da_seta and j + 1 < alvos.size():
+		_alvo_da_seta = j + 1
+		_remontar_pecas_da_aula()
+
+# f756 #67: depois da queda a seta volta ao alvo seguinte ao da plataforma em que o gecko foi reposto (ou ao 1o, se ela nao e alvo)
+func _realinhar_seta_apos_queda() -> void:
+	if not _aula_aberta or _runner_aula == null:
+		return
+	var alvos: Array = _runner_aula.passo_ativo().get("alvos", [])
+	if PASSOS_SETA_SEGUE_A_COR.has(_passo_da_aula):
+		_seguir_a_cor_da_seta(_palco_aula.reposto_em, alvos)
+		return
+	var j: int = alvos.find(_palco_aula.id_de(_palco_aula.reposto_em))
+	var novo: int = j + 1 if j >= 0 and j + 1 < alvos.size() else 0
+	if novo != _alvo_da_seta:
+		_alvo_da_seta = novo
+		_remontar_pecas_da_aula()
+
+# f756 #67 corr4: a seta aponta, na linha acima de `referencia` (null = a base do palco), a plataforma de cor igual a do gecko;
+# nenhuma com a cor (camaleao) = o alvo de `alvos` daquela linha. "" = sem linha acima (a seta fica como esta).
+func _id_da_seta_pela_cor(referencia: Variant, alvos: Array) -> String:
+	var linhas: Array = _palco_aula.linhas()
+	var origem: Variant = referencia if is_instance_valid(referencia) else _palco_aula.base
+	if not is_instance_valid(origem):
+		return ""
+	var indice: int = -1
+	for i in linhas.size():
+		if (linhas[i] as Array).has(origem):
+			indice = i
+	if indice < 0 and is_instance_valid(referencia):
+		return _id_da_seta_pela_cor(null, alvos)
+	if indice < 0 or indice + 1 >= linhas.size():
+		return ""
+	for candidata: Platform in linhas[indice + 1]:
+		if int(candidata.color) == int(player.color):
+			return _palco_aula.id_de(candidata)
+	if alvos.is_empty():
+		return ""
+	return str(alvos[clampi(indice, 0, alvos.size() - 1)])
+
+# Pouso (ou queda) em `referencia`: a seta vai para a plataforma da linha acima com a cor do gecko; remonta so se mudou
+func _seguir_a_cor_da_seta(referencia: Variant, alvos: Array) -> void:
+	var novo: String = _id_da_seta_pela_cor(referencia, alvos)
+	if novo != "" and novo != _seta_da_cor:
+		_seta_da_cor = novo
+		_remontar_pecas_da_aula()
+
+# f756 #67: remonta o palco do passo ativo (racha inteira de novo, gecko na base, seta no 1o alvo)
+func _remontar_passo_da_aula() -> void:
+	if not _aula_aberta or _runner_aula == null or _check_restante > 0.0:
+		return
+	var passo: Dictionary = _runner_aula.passo_ativo()
+	if passo.is_empty() or str(passo["id"]) != _passo_da_aula:
+		return
+	_apresentar_passo(passo)
 
 # Layout novo com a aula aberta: refaz so as pecas do passo montado (o palco fica); nada durante o `check` pendente
 func _remontar_pecas_da_aula() -> void:
@@ -1034,6 +1139,7 @@ func _encerrar_aula(gravar: bool) -> void:
 	_aula_concluindo = false
 	_check_restante = 0.0
 	_passo_da_aula = ""
+	_alvo_da_seta = 0
 	tutorial_aula.esconder_check()
 	tutorial_aula.visible = false
 	restaurar_mundo()
@@ -1544,7 +1650,13 @@ func _disparar_recorde() -> void:
 # Sem candidata, vale a plataforma solida mais proxima; sem plataforma alguma nao ha o que fazer (o gecko segue caindo).
 func _reposicionar_na_ultima_plataforma(body) -> void:
 	# f754 T20: com palco montado o alvo e uma plataforma do palco (nunca do mundo suspenso)
+	# f756 #67: com a racha do passo `racha` quebrada (ou quebrando) a base pode nao alcancar a `proxima`: o passo remonta inteiro
+	# (adiado: o sinal de saida do corpo corre durante a consulta de fisica, que nao aceita montar plataforma)
+	if _mundo_suspenso and _aula_aberta and _check_restante <= 0.0 and PASSOS_QUE_REMONTAM_COM_A_RACHA_CAIDA.has(_passo_da_aula) and _palco_aula.racha_comprometida():
+		_remontar_passo_da_aula.call_deferred()
+		return
 	if _mundo_suspenso and _palco_aula.reposicionar(body):
+		_realinhar_seta_apos_queda()
 		return
 	var alvo: Platform = null
 	var cor: int = -1
@@ -1606,22 +1718,39 @@ func _tentar_reaparecimento(body) -> bool:
 		return false
 	var escolha: Dictionary = SegundaChanceAlvo.escolher(
 		ReachableColors.entradas_de_plataformas(Global.platforms),
-		body.global_position,
+		SegundaChanceAlvo.ponto_de_reaparicao(_tamanho_visivel.x, _tamanho_visivel.y),
 		int(Global.cor_gecko),
 		_tamanho_visivel.x,
 		_tamanho_visivel.y,
-		player.scroll_efetivo()
+		player.scroll_efetivo(),
+		SegundaChanceAlvo.JANELA_CENTRAL
 	)
 	if int(escolha["indice"]) < 0:
 		# Q3: sem candidata visivel a carga fica guardada e vale a derrota padrao
 		return false
 	body.reaparecer_sobre(escolha["entrada"]["plataforma"], int(escolha["cor"]))
 	power_up_estado.consumir_carga()
+	_conceder_camaleao_do_revive()
 	secondchancesaveaudio.play()
 	# f748 T8: clipe hurt do gecko ja sobre a plataforma alvo; so animacao (posicao/velocity do reaparecimento intactas)
 	body.tocar_hurt()
 	_publicar_estado(GameState.STATE_PLAYING, true) # f526 T5: carga 0 na ponte no mesmo frame do consumo
 	return true
+
+# f756 T8 corr1 (issue #66): depois de reviver o gecko ganha o camaleao existente por SegundaChanceAlvo.CAMALEAO_REVIVE_S.
+# Mesmo mecanismo da pocao (PowerUpState.coletar): o HUD, o espelho de cor livre e a expiracao ja existem. Um camaleao que
+# ja corre com tempo igual ou maior fica como esta (o revive nunca encurta); outro temporizado ativo e substituido, como
+# em qualquer coleta de temporizado (1 por partida).
+func _conceder_camaleao_do_revive() -> void:
+	var ativo: PowerUp = power_up_estado.ativo()
+	if ativo != null and ativo.nome == &"camaleao" and power_up_estado.restante() >= SegundaChanceAlvo.CAMALEAO_REVIVE_S:
+		return
+	var camaleao: PowerUp = PowerUps.resolver(&"camaleao")
+	if camaleao == null:
+		return
+	camaleao.duracao = SegundaChanceAlvo.CAMALEAO_REVIVE_S
+	power_up_estado.coletar(camaleao)
+
 
 # Encerra a partida (derrota por queda ou fim por regra): grava o recorde so se a regra do modo permite
 func _encerrar_partida(body) -> void:
@@ -1893,6 +2022,7 @@ func _on_player_add_point():
 	_ultima_plataforma = player.actual_platform
 	add_point()
 	_contar_pouso_seguido()
+	_avancar_seta_ao_pousar()
 
 
 # f753 T5: conta o pouso so com o scroll andando (mundo parado da aula nao conta); o 3o seguido emite `pontuou_3`

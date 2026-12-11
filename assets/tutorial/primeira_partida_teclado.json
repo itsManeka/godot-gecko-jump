@@ -596,7 +596,7 @@
    "id": "racha",
    "ensina": "racha",
    "quando": "passo_anterior",
-   "conclui": "saiu_da_que_racha",
+   "conclui": "pousou_na_cor",
    "texto": "Pule, vai cair",
    "alvo": "racha",
    "alvos": [
@@ -919,7 +919,7 @@
    "id": "subir",
    "ensina": "subir",
    "quando": "passo_anterior",
-   "conclui": "pontuou_3",
+   "conclui": "pousou_na_cor",
    "texto": "Suba sem cair",
    "alvo": "a",
    "alvos": [

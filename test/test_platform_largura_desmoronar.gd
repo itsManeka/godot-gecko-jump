@@ -13,8 +13,8 @@ const TOLERANCIA_ANCORA := 0.5
 const TOLERANCIA_FOLGA_PES := 0.05
 # Folga do quadro 128 que as pontas desenham para fora da borda do corpo
 const FOLGA := 16.0
-# Pixels opacos minimos da linha para ser a base cheia do pe do gecko (os dedos soltos tem 4 a 7)
-const PX_BASE_CHEIA := 10
+# Regra de "base cheia do pe" do gecko (PX_BASE_CHEIA e linha_base_cheia) compartilhada com test_gecko_pouso_base.gd
+const BaseCheiaDoPe := preload("res://test/support/BaseCheiaDoPe.gd")
 # Folga maxima do notifier alem do quadro 128: nao atrasa o screen_exited (e o queue_free) da plataforma
 const NOTIFIER_FOLGA_MAX := 16.0
 # Colunas do quadro 128: miolo 36..92 (valores da ilhota + folga de 16 px); pontas fora dele
@@ -88,19 +88,6 @@ func _topo_colisao(p: Platform) -> float:
 	return p.shape.position.y - (p.shape.shape as RectangleShape2D).size.y / 2.0
 
 
-# Maior linha do quadro com pelo menos PX_BASE_CHEIA pixels opacos (a base cheia do pe; os dedos soltos abaixo dela, com
-# menos pixels, nao contam); -1 = nenhuma
-func _linha_base_cheia(imagem: Image) -> int:
-	for y in range(imagem.get_height() - 1, -1, -1):
-		var opacos := 0
-		for x in imagem.get_width():
-			if imagem.get_pixel(x, y).a > 0.0:
-				opacos += 1
-		if opacos >= PX_BASE_CHEIA:
-			return y
-	return -1
-
-
 # Base cheia do sprite do gecko abaixo da base da colisao do corpo, medida no PNG do gecko (quadro 0 do idle; os quadros
 # idle e land tem a mesma base cheia) e na shape do Player.tscn: (linha da base cheia + 1) - metade do quadro - (centro y
 # + meia altura do shape)
@@ -108,14 +95,14 @@ func _folga_pes_gecko_medida() -> float:
 	var frames := GeckoFrames.da_cor(Enums.COLOR.VERDE)
 	var quadro := frames.get_frame_texture(&"idle", 0) as AtlasTexture
 	var imagem := quadro.atlas.get_image().get_region(Rect2i(quadro.region))
-	var linha_base := _linha_base_cheia(imagem)
+	var linha_base := BaseCheiaDoPe.linha_base_cheia(imagem)
 	for clipe in [&"idle", &"land"]:
 		if not frames.has_animation(clipe):
 			continue
 		for i in frames.get_frame_count(clipe):
 			var q := frames.get_frame_texture(clipe, i) as AtlasTexture
 			var img := q.atlas.get_image().get_region(Rect2i(q.region))
-			assert_eq(_linha_base_cheia(img), linha_base, "base cheia do pe igual no clipe %s quadro %d" % [clipe, i])
+			assert_eq(BaseCheiaDoPe.linha_base_cheia(img), linha_base, "base cheia do pe igual no clipe %s quadro %d" % [clipe, i])
 	var base_png := float(linha_base + 1) - float(imagem.get_height()) / 2.0
 	var player: Node = autofree(load("res://scenes/Player.tscn").instantiate())
 	var colisao := player.get_node("CollisionShape2D") as CollisionShape2D

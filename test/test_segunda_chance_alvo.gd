@@ -484,6 +484,91 @@ func test_movel_da_cor_do_gecko_nao_perde_para_estatica_de_outra_cor_faixa_da_co
 	assert_false(bool(res["fallback"]), "sem fallback: havia candidata da cor, so que movel")
 
 
+# --- f756 T8 corr1 (issue #66): o revive prefere a plataforma parada mais perto do CENTRO da tela ---------------------
+
+
+func test_ponto_de_reaparicao_e_o_centro_da_tela() -> void:
+	assert_eq(
+		SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA),
+		Vector2(LARGURA / 2.0, ALTURA / 2.0),
+		"o ponto de referencia do revive e o centro da area visivel, nao o ponto da queda"
+	)
+
+
+func test_com_o_centro_como_referencia_parada_perto_do_centro_vence_a_parada_baixa_perto_da_queda() -> void:
+	var centro: Vector2 = SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA)
+	var baixa: Dictionary = _entrada(300.0, 90.0, AZUL)
+	var perto_do_centro: Dictionary = _entrada(150.0, 90.0, AZUL)
+	var res: Dictionary = _escolher([baixa, perto_do_centro], AZUL, 0.0, centro)
+	assert_eq(int(res["indice"]), 1, "a parada perto do centro (y=150) vence a baixa (y=300) que fica perto da queda")
+	var pela_queda: Dictionary = _escolher([baixa, perto_do_centro], AZUL, 0.0, GECKO)
+	assert_eq(int(pela_queda["indice"]), 0, "controle: pelo ponto da queda a baixa venceria (o defeito do revive)")
+
+
+func test_sem_janela_o_zen_segue_com_estatica_antes_de_movel_mesmo_com_a_movel_no_centro() -> void:
+	# Regra sem janela (Zen, ponto da queda/centro como referencia): estatica antes de movel dentro da faixa. O revive
+	# usa a janela central (testes test_revive_* abaixo).
+	var centro: Vector2 = SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA)
+	var movel_no_centro: Dictionary = _entrada(160.0, 90.0, AZUL, false, false, false, true)
+	var parada_longe: Dictionary = _entrada(40.0, 90.0, AZUL)
+	var res: Dictionary = _escolher([movel_no_centro, parada_longe], AZUL, 0.0, centro)
+	assert_eq(int(res["indice"]), 1, "sem janela, havendo parada na faixa ela vence a movel mesmo no centro (Zen)")
+	var movel_baixa: Dictionary = _entrada(300.0, 90.0, AZUL, false, false, false, true)
+	var so_moveis: Dictionary = _escolher([movel_baixa, movel_no_centro], AZUL, 0.0, centro)
+	assert_eq(int(so_moveis["indice"]), 1, "sem parada, a movel perto do centro vence a movel baixa")
+
+
+# --- f756 T8 corr7 (issue #66): regra do dono no revive — parada na janela central; sem ela, a mais proxima do centro ---
+# ALTURA 320, janela 30-70% = y em [96, 224]; centro = (90, 160).
+
+
+func _escolher_revive(entradas: Array, cor_gecko: int = AZUL) -> Dictionary:
+	var centro: Vector2 = SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA)
+	return SegundaChanceAlvo.escolher(
+		_com_teto(entradas), centro, cor_gecko, LARGURA, ALTURA, 0.0, SegundaChanceAlvo.JANELA_CENTRAL
+	)
+
+
+func test_revive_parada_na_janela_central_vence_movel_mais_perto_do_centro() -> void:
+	var movel_no_centro: Dictionary = _entrada(160.0, 90.0, AZUL, false, false, false, true)
+	var parada_na_janela: Dictionary = _entrada(200.0, 90.0, AZUL)
+	var res: Dictionary = _escolher_revive([movel_no_centro, parada_na_janela])
+	assert_eq(int(res["indice"]), 1, "parada dentro da janela central vence a movel mais perto do centro")
+	assert_false(bool(res["entrada"].get("movel", false)), "a escolhida e a parada")
+
+
+func test_revive_sem_parada_na_janela_a_movel_do_centro_vence_a_parada_fora_da_janela() -> void:
+	var movel_no_centro: Dictionary = _entrada(160.0, 90.0, AZUL, false, false, false, true)
+	var parada_baixa: Dictionary = _entrada(280.0, 90.0, AZUL)
+	var parada_alta: Dictionary = _entrada(40.0, 90.0, AZUL)
+	var res: Dictionary = _escolher_revive([parada_baixa, movel_no_centro, parada_alta])
+	assert_eq(int(res["indice"]), 1, "sem parada na janela, a movel mais proxima do centro vence as paradas de fora")
+	assert_true(bool(res["entrada"].get("movel", false)), "a escolhida e a movel (nunca 'parada longe vence movel no centro')")
+
+
+func test_revive_sem_parada_na_janela_e_sem_movel_escolhe_a_parada_de_fora_mais_proxima_do_centro() -> void:
+	var baixa: Dictionary = _entrada(300.0, 90.0, AZUL)
+	var alta: Dictionary = _entrada(40.0, 90.0, AZUL)
+	var res: Dictionary = _escolher_revive([baixa, alta])
+	assert_eq(int(res["indice"]), 1, "fora da janela, a parada mais proxima do centro (y=40, 120 px) vence a y=300 (140 px)")
+
+
+func test_revive_sem_candidata_devolve_nenhuma_e_com_a_janela_ligada() -> void:
+	var vazio: Dictionary = _escolher_revive([])
+	assert_eq(int(vazio["indice"]), -1, "lista vazia: nenhuma (a carga fica guardada em quem chama)")
+	assert_null(vazio["entrada"], "sem entrada escolhida")
+	var so_fora: Dictionary = _escolher_revive([_entrada(ALTURA + 5.0, 90.0, AZUL), _entrada(160.0, 90.0, AZUL, true)])
+	assert_eq(int(so_fora["indice"]), -1, "so candidatas invalidas (abaixo da tela, desmoronando): nenhuma")
+
+
+func test_revive_a_faixa_da_cor_segue_antes_da_janela() -> void:
+	var parada_de_outra_cor_na_janela: Dictionary = _entrada(160.0, 90.0, VERDE)
+	var movel_da_cor_fora: Dictionary = _entrada(300.0, 90.0, AZUL, false, false, false, true)
+	var res: Dictionary = _escolher_revive([parada_de_outra_cor_na_janela, movel_da_cor_fora])
+	assert_eq(int(res["indice"]), 1, "a cor do gecko vem antes da janela: a movel AZUL vence a parada VERDE no centro")
+	assert_false(bool(res["fallback"]), "sem fallback: havia candidata da cor do gecko")
+
+
 func test_fallback_estatica_de_outra_cor_vence_movel_mais_proxima_de_outra_cor() -> void:
 	var entradas: Array = [
 		_entrada(310.0, 90.0, VERDE, false, false, false, true),

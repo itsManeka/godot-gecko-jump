@@ -92,7 +92,7 @@ func test_passo_racha_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -
 
 
 const EVENTOS_ATE_RACHA: Array[StringName] = [
-	&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"
+	&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"pousou_na_cor"
 ]
 
 

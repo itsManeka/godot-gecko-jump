@@ -9,7 +9,7 @@ const TEST_PATH := "user://test_stage_tutorial_revisao.cfg"
 const VISIVEL := Vector2(360.0, 640.0)
 const SAFE_TOTAL := Rect2(0.0, 0.0, 360.0, 640.0)
 const AULA_ATE_SUBIR: Array[StringName] = [
-	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha",
+	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"pousou_na_cor",
 	&"pousou_na_cor", &"pousou_na_cor"
 ]
 
@@ -122,7 +122,7 @@ func test_c1858_ver_tutorial_do_menu_fecha_opcoes_inicia_a_aula_e_concluir_nao_m
 	assert_eq(reinicios[0], 0, "C1858: em Classico a partida inicia no lugar, sem recarregar a Stage")
 	assert_eq(_flag_gravada(), true, "C1858: abrir a aula nao mexe em `visto`")
 	_emitir(stage, AULA_ATE_SUBIR)
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_false(stage.aula_aberta(), "C1858: concluir fecha a aula")
 	assert_eq(_flag_gravada(), true, "C1858: concluir deixa `visto` como estava")
 

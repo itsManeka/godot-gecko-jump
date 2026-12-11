@@ -404,7 +404,10 @@ func _physics_process(delta):
 	if Global.is_iniciado():
 		_atualizar_aviso(delta)
 	_atualizar_pisca(delta)
-	_avancar_clipe(delta)
+	# f756 T7: fora da partida o clipe de troca de cor (change_out/neutro/change_in) congela atras do overlay de derrota;
+	# idle, land, crack e break seguem como antes (idle parado so por `Global.idle_parado`)
+	if Global.is_iniciado() or not _em_troca():
+		_avancar_clipe(delta)
 	if !Global.is_iniciado():
 		return
 

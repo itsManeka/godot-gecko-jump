@@ -31,6 +31,8 @@ var on_ground = false              # Se o jogador está no chão
 var can_change_color = false       # Se pode mudar de cor na próxima plataforma
 var actual_platform : Platform = null  # Plataforma atual em que o jogador está
 var _plataforma_chao: Platform = null  # f756 T5: plataforma pisada no ultimo tick de fisica (ancora do sprite); null no ar
+var _plataforma_chao_anterior: Platform = null  # f756 T8 corr6: o `_plataforma_chao` de ANTES do ultimo tick de fisica (o gecko ja estava em pe nela); null = veio do ar
+var _clamp_avisado := false       # f756 T5 corr1: o aviso de debug do clamp do sprite ja saiu neste episodio (evita 1 por frame)
 var jumping = true                 # Se o jogador está pulando
 var end = false                    # Se o jogo terminou para este jogador
 var _land_ativa := false             # o clipe land (pouso com troca de cor) esta tocando; idle espera o fim, walk/jump/fall e lose interrompem
@@ -47,6 +49,9 @@ var tutorial_eventos: TutorialEventos = null
 # f754 T20 corr1: plataforma em que o pouso NAO emite `pousou_na_cor` (a de partida do passo `cor`/`troca` da aula, de cor
 # igual a do gecko); a Stage a arma ao montar o passo e a solta ao liberar o palco. null = todo pouso emite.
 var sem_pousou_na_cor_em: Platform = null
+# f756 #67: conjunto de plataformas em que o pouso EMITE `pousou_na_cor` (o passo `racha` conclui na `proxima`, o `subir` na linha
+# de cima do palco). Vazio = sem restricao; com itens, o pouso fora do conjunto nao emite. A Stage o arma ao montar o passo.
+var so_pousou_na_cor_em: Array[Platform] = []
 var _cor_visual: int = -1  # f774 T2: cor (Enums.COLOR) so visual do ciclo da pocao; -1 = sem override (frames de `color`)
 var _andou_acumulado: float = 0.0  # f753 T4: px percorridos por comando do jogador desde o ultimo `andou`
 var _pisou_na_rachada: bool = false  # f753 T5: pousou numa plataforma que ja comecou a rachar e ainda nao saiu dela
@@ -92,7 +97,16 @@ func offset_visual_no_chao(plataforma: Platform) -> float:
 	var base_sprite: float = global_position.y + base_colisao + PlatformVisuais.FOLGA_PES_GECKO
 	# Alvo = a linha da superficie ja arredondada para pixel inteiro: o sprite cai num inteiro exato e arredonda sem
 	# empate (superficie em .5 + erro de float de 1e-5 no y do corpo separava os dois por 1 px)
+	_avisar_se_clamp_atua(roundf(superficie) - base_sprite)
 	return clampf(roundf(superficie) - base_sprite, -1.5, 1.5)
+
+# f756 T5 corr1: so em build debug, avisa 1x por episodio quando o deslocamento bruto passa do limite do clamp (corpo nao
+# esta de fato sobre a plataforma: plataforma movel mal sincronizada). Nao muda o valor devolvido por offset_visual_no_chao.
+func _avisar_se_clamp_atua(bruto: float) -> void:
+	var estourou: bool = absf(bruto) > 1.5
+	if estourou and not _clamp_avisado and OS.is_debug_build():
+		push_warning("Player: offset visual no chao %.2f px passa do clamp de 1,5 px (plataforma mal sincronizada?)" % bruto)
+	_clamp_avisado = estourou
 
 # Plataforma que o corpo pisa neste tick (normal de chao no ultimo move_and_slide); null no ar
 func _plataforma_do_chao() -> Platform:
@@ -133,26 +147,11 @@ func _physics_process(delta):
 	# rearma a flag, mas o reaparecimento nao e pouso (Q2) - sem ponto, sem coleta e sem sorteio de cor.
 	if is_on_floor() && can_change_color && !_guarda_reaparecimento:
 		can_change_color = false
-		# Avisa a plataforma do pouso (com a cor do pouso) antes de sortear a nova cor; liberada = sem aviso
 		_descartar_plataforma_liberada()
-		if actual_platform != null:
-			# O pouso devolve o power-up da plataforma (coletado 1x, icone some); vazio = nao havia
-			var tipo: StringName = actual_platform.notificar_pouso()
-			# f753 T5: o pouso que dispara a rachadura arma o `saiu_da_que_racha` (so plataforma que racha, nunca a normal)
-			if actual_platform.esta_desmoronando():
-				_pisou_na_rachada = true
-				_rachada_pisada = actual_platform
-			if tipo != &"":
-				power_up_coletado.emit(tipo)
-				_emitir_tutorial(&"pegou_power_up")
-		# f769 T3: pouso real = o gecko estava sem chao no tick anterior. `on_ground` ainda guarda o estado do tick
-		# anterior aqui (so e reatribuido mais abaixo): true = ja estava no chao (andou para a plataforma vizinha ou a
-		# plataforma deslizou por baixo), e ai a troca de cor e o ponto seguem, mas sem a poeira do pouso.
-		_pouso_vindo_do_ar = not on_ground
-		change_color_random()
-		emit_signal("add_point")
-		if sem_pousou_na_cor_em == null or actual_platform != sem_pousou_na_cor_em:
-			_emitir_tutorial(&"pousou_na_cor")
+		if _pouso_em_plataforma_de_outra_cor():
+			_rejeitar_pouso_de_outra_cor()
+		else:
+			_processar_pouso()
 	
 	# Processa movimento horizontal
 	if Input.is_action_pressed("ui_right"):
@@ -209,6 +208,7 @@ func _physics_process(delta):
 
 	# Aplica o movimento
 	move_and_slide()
+	_plataforma_chao_anterior = _plataforma_chao
 	_plataforma_chao = _plataforma_do_chao()
 
 	# Wrap horizontal: o centro que cruza uma borda reaparece do lado oposto (velocity intacta)
@@ -216,6 +216,60 @@ func _physics_process(delta):
 	position.x = wrap_x(position.x, PlayArea.LARGURA)
 	if position.x != x_antes_do_wrap:
 		_emitir_tutorial(&"cruzou_a_borda")
+		_reavaliar_colisao_apos_wrap()
+
+# Pouso valido: avisa a plataforma (com a cor do pouso) antes de sortear a nova cor, coleta, troca de cor e da o ponto
+func _processar_pouso() -> void:
+	# Avisa a plataforma do pouso (com a cor do pouso) antes de sortear a nova cor; liberada = sem aviso
+	if actual_platform != null:
+		# O pouso devolve o power-up da plataforma (coletado 1x, icone some); vazio = nao havia
+		var tipo: StringName = actual_platform.notificar_pouso()
+		# f753 T5: o pouso que dispara a rachadura arma o `saiu_da_que_racha` (so plataforma que racha, nunca a normal)
+		if actual_platform.esta_desmoronando():
+			_pisou_na_rachada = true
+			_rachada_pisada = actual_platform
+		if tipo != &"":
+			power_up_coletado.emit(tipo)
+			_emitir_tutorial(&"pegou_power_up")
+	# f769 T3: pouso real = o gecko estava sem chao no tick anterior. `on_ground` ainda guarda o estado do tick
+	# anterior aqui (so e reatribuido mais abaixo): true = ja estava no chao (andou para a plataforma vizinha ou a
+	# plataforma deslizou por baixo), e ai a troca de cor e o ponto seguem, mas sem a poeira do pouso.
+	_pouso_vindo_do_ar = not on_ground
+	change_color_random()
+	emit_signal("add_point")
+	var fora_do_conjunto: bool = not so_pousou_na_cor_em.is_empty() and not so_pousou_na_cor_em.has(actual_platform)
+	if (sem_pousou_na_cor_em == null or actual_platform != sem_pousou_na_cor_em) and not fora_do_conjunto:
+		_emitir_tutorial(&"pousou_na_cor")
+
+# f756 T8 corr5 (issue #65, 09 #33): invariante do pouso. O gecko so pousa em plataforma da cor dele neste instante (a cor
+# antes do sorteio) ou de qualquer cor com o camaleao (Global.cor_livre): a mesma regra de Platform.player_color_changed.
+# Plataforma de outra cor so chega aqui solida por estado velho (travada do pouso anterior, ou nascida solida antes da
+# 1a reavaliacao). Modo sem derrota (smoke debug) NAO e isento (f756 T8 corr6, ADR 0010): a Platform nao tem ramo de
+# sem_derrota (outra cor = atravessavel) e o gecko fica na cor do nascimento, entao la o pouso so vale na plataforma dessa cor.
+# A base do palco da aula (`sem_pousou_na_cor_em`, null fora da aula) e isenta: o pouso nela conta (ponto) e so nao emite `pousou_na_cor`.
+func _pouso_em_plataforma_de_outra_cor() -> bool:
+	if Global.cor_livre or not is_instance_valid(actual_platform):
+		return false
+	if sem_pousou_na_cor_em != null and actual_platform == sem_pousou_na_cor_em:
+		return false
+	return int(actual_platform.color) != int(color)
+
+# Pouso rejeitado: sem ponto, sem coleta, sem sorteio. Reavalia a colisao pela cor vigente (como o pulo) para a plataforma
+# deixar de ser solida e o gecko cair.
+func _rejeitar_pouso_de_outra_cor() -> void:
+	actual_platform = null
+	Global.player_color_changed(color, actual_platform)
+
+# f756 T8 corr1 (issue #65): dar a volta na tela larga a plataforma e reavalia a colisao pela cor vigente, a mesma
+# reavaliacao do pulo (velocity.y < 0: actual_platform = null + player_color_changed). Sem isso a plataforma travada
+# (de outra cor, solida desde o pouso) seguia solida do outro lado. Camaleao (cor livre) a mantem solida pela Platform.
+func _reavaliar_colisao_apos_wrap() -> void:
+	# So reavalia quando a plataforma do gecko e de outra cor (a regra de colisao de Platform.player_color_changed) e o camaleao
+	# esta desligado. Mesma cor, camaleao ou sem plataforma: nada muda (actual_platform e a trava ficam como estao)
+	if not is_instance_valid(actual_platform) or int(actual_platform.color) == int(color) or Global.cor_livre:
+		return
+	actual_platform = null
+	Global.player_color_changed(color, actual_platform)
 
 # f753 T5: `saiu_da_que_racha` so depois de pisar numa plataforma que racha e deixar de estar nela (pulo, queda ou
 # plataforma liberada); sair de plataforma normal, ou sem nunca ter pisado na rachada, nao emite
@@ -245,6 +299,11 @@ func _acumular_andou(delta: float) -> void:
 func _on_DetectorPlataforma_body_entered(_body):
 	if _body is Platform:
 		actual_platform = _body
+		# f756 T8 corr6 (09 #36): re-entrada do detector na MESMA plataforma em que o gecko ja estava em pe (passo na borda,
+		# plataforma movel, flush da fisica) nao e pouso: sem ponto, sem sorteio, sem queda. O pouso vindo do ar tem o chao
+		# anterior null; outra plataforma (mesmo sem passar pelo ar) segue pela guarda da cor.
+		if is_instance_valid(_plataforma_chao_anterior) and _body == _plataforma_chao_anterior:
+			return
 		can_change_color = true
 
 # Define uma nova cor para o jogador e atualiza a visualização

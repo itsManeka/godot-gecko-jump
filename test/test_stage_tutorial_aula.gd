@@ -8,7 +8,7 @@ extends GutTest
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const TEST_PATH := "user://test_stage_tutorial_aula.cfg"
 const AULA_ATE_SUBIR: Array[StringName] = [
-	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha",
+	&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"pousou_na_cor",
 	&"pousou_na_cor", &"pousou_na_cor"
 ]
 # Variante (cor) do gecko de cada passo, na ordem do JSON (`variante` do ator gecko do `palco`)
@@ -139,7 +139,7 @@ func test_c1775_mundo_parado_ate_o_fim_da_aula_e_depois_a_regra_do_modo_volta() 
 	assert_eq(scroll_level.fator_forcado, 0.0, "no passo subir o mundo segue parado no ScrollLevel")
 	_perder(stage)
 	assert_ne(stage.ultimo_estado["state"], GameState.STATE_LOST, "no passo subir cair reposiciona (Zen)")
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_false(stage.regra is ZenRule, "concluida a aula a regra volta a do modo")
 	assert_eq(stage.player.fator_scroll_forcado, 1.0, "a tela desce (fator do Classico) no Player")
 	assert_eq(scroll_level.fator_forcado, 1.0, "a tela desce (fator do Classico) no ScrollLevel")
@@ -152,9 +152,9 @@ func test_c1776_concluir_a_aula_grava_visto() -> void:
 	stage._on_Play_button_down()
 	_emitir(stage, AULA_ATE_SUBIR)
 	assert_null(_valor_no_cfg("visto"), "antes do ultimo passo concluir nada foi gravado")
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
 	stage.avancar_check(stage.DURACAO_CHECK_S)
-	assert_eq(_valor_no_cfg("visto"), true, "pontuou_3 conclui a aula e grava tutorial/visto")
+	assert_eq(_valor_no_cfg("visto"), true, "pousou_na_cor no passo subir conclui a aula e grava tutorial/visto")
 	assert_false(stage.aula_ativa, "aula encerrada")
 	assert_false(stage.tutorial_runner_ativo(), "sem passo ativo depois da aula")
 
@@ -335,7 +335,7 @@ func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_
 		{"evento": &"pousou_na_cor", "frase": "Siga a cor nova", "gecko_x": 106.0, "plataformas": 3},
 		{"evento": &"pousou_na_cor", "frase": "Pouse no item", "gecko_x": 140.0, "plataformas": 2},
 		{"evento": &"pegou_power_up", "frase": "Pule, vai cair", "gecko_x": 140.0, "plataformas": 3},
-		{"evento": &"saiu_da_que_racha", "frase": "Espere a cor", "gecko_x": 140.0, "plataformas": 2},
+		{"evento": &"pousou_na_cor", "frase": "Espere a cor", "gecko_x": 140.0, "plataformas": 2},
 		{"evento": &"pousou_na_cor", "frase": "Pule ao voltar", "gecko_x": 140.0, "plataformas": 2},
 		{"evento": &"pousou_na_cor", "frase": "Suba sem cair", "gecko_x": 234.0, "plataformas": 7},
 	]
@@ -352,9 +352,9 @@ func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_
 		assert_eq(Global.platforms.size(), passo["plataformas"], "C1842: %s: plataformas do palco do passo seguinte" % passo["evento"])
 		frase_anterior = _frase(stage)
 		gecko_anterior = stage.player.global_position.x
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
 	stage.avancar_check(stage.DURACAO_CHECK_S)
-	assert_false(stage.aula_aberta(), "C1842: pontuou_3 conclui a aula")
+	assert_false(stage.aula_aberta(), "C1842: pousou_na_cor no subir conclui a aula")
 	assert_false(stage.palco_montado(), "C1842: o palco sai ao concluir")
 
 
@@ -404,10 +404,10 @@ func test_c1895_aula_por_eventos_reais_na_ordem_nova_e_evento_de_outro_passo_nao
 	assert_eq(_frase(stage), "Pule, vai cair", "C1895: a frase e a da racha")
 	assert_eq(_plataformas_que_racham().size(), 1, "C1895: a racha tem 1 plataforma que racha")
 	assert_eq(_plataformas_com_item().size(), 0, "C1895: a racha nao tem item")
-	_emitir(stage, [&"saiu_da_que_racha", &"pousou_na_cor", &"pousou_na_cor"])
+	_emitir(stage, [&"pousou_na_cor", &"pousou_na_cor", &"pousou_na_cor"])
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "C1895: depois da racha, muda_cor e pisca o passo e o subir")
 	assert_null(_valor_no_cfg("visto"), "C1895: antes de concluir o subir nada foi gravado")
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_eq(_valor_no_cfg("visto"), true, "C1895: ao fim do subir a aula grava visto")
 	assert_false(stage.aula_aberta(), "C1895: a aula fecha")
 	assert_false(stage.palco_montado(), "C1895: o mundo e restaurado")
@@ -459,7 +459,7 @@ func test_C1912_cadeia_de_variantes_muda_cor_pisca_subir_vem_do_json_e_o_subir_e
 	var cor_da_variante := {"azul": Enums.COLOR.AZUL, "vermelho": Enums.COLOR.VERMELHO}
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
-	_emitir(stage, [&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"saiu_da_que_racha"])
+	_emitir(stage, [&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up", &"pousou_na_cor"])
 	for id_passo: String in ["muda_cor", "pisca", "subir"]:
 		assert_eq(stage._runner_aula.passo_ativo()["id"], id_passo, "C1912: passo %s ativo" % id_passo)
 		assert_eq(int(stage.player.color), int(cor_da_variante[do_json[id_passo]]), "C1912: %s: o gecko monta com a variante do JSON" % id_passo)
@@ -478,7 +478,7 @@ func test_C1913_aula_por_eventos_reais_racha_muda_cor_pisca_subir_e_evento_de_ou
 	stage._on_Play_button_down()
 	_emitir(stage, [&"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor", &"pegou_power_up"])
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "fixture: no passo racha")
-	_emitir(stage, [&"saiu_da_que_racha"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "muda_cor", "C1913: depois da racha o palco e o do muda_cor")
 	assert_eq(_frase(stage), "Espere a cor", "C1913: a frase e a do muda_cor")
 	assert_eq(_plataformas_que_ciclam().size(), 1, "C1913: o muda_cor tem 1 plataforma que muda de cor")
@@ -499,7 +499,7 @@ func test_C1913_aula_por_eventos_reais_racha_muda_cor_pisca_subir_e_evento_de_ou
 	assert_eq(Global.platforms.size(), 7, "C1913: o subir tem as 7 plataformas")
 	assert_eq(_plataformas_que_ciclam().size() + _plataformas_que_piscam().size(), 0, "C1913: o subir nao cicla nem pisca")
 	assert_null(_valor_no_cfg("visto"), "C1913: antes de concluir o subir nada foi gravado")
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_eq(_valor_no_cfg("visto"), true, "C1913: ao fim do subir a aula grava visto")
 	assert_false(stage.aula_aberta(), "C1913: a aula fecha")
 	assert_false(stage.palco_montado(), "C1913: o mundo e restaurado")
@@ -712,7 +712,7 @@ func test_c2013_concluir_a_aula_de_teclado_grava_visto_e_a_partida_seguinte_nao_
 	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "fixture: aula de teclado aberta")
 	_emitir(stage, AULA_ATE_SUBIR)
 	assert_null(_valor_no_cfg("visto"), "fixture: nada gravado antes do ultimo passo")
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_eq(_valor_no_cfg("visto"), true, "C2013: concluir a aula de teclado grava tutorial/visto")
 	assert_false(stage.aula_aberta(), "C2013: a aula fecha")
 	_liberar(stage)
@@ -804,7 +804,7 @@ func test_c2018_os_10_passos_do_json_de_teclado_completam_em_sequencia_por_event
 			if (no as Dictionary).get("peca") == "tecla":
 				esperadas += 1
 		assert_eq(stage.tutorial_aula.teclas.size(), esperadas, "C2018: %s: as teclas do passo estao na tela" % id)
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_false(stage.aula_aberta(), "C2018: o ultimo passo conclui a aula")
 	assert_eq(_valor_no_cfg("visto"), true, "C2018: a aula de teclado concluida grava visto")
 
@@ -836,7 +836,7 @@ func test_c1849_regra_zen_vale_a_aula_inteira_e_volta_a_do_modo_ao_concluir() ->
 		assert_true(stage.regra is ZenRule, "C1849: %s: a regra segue Zen em todos os passos" % evento)
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "fixture: no passo subir")
 	assert_true(stage.regra is ZenRule, "C1849: a regra segue Zen no passo subir")
-	_emitir(stage, [&"pontuou_3"])
+	_emitir(stage, [&"pousou_na_cor"])
 	assert_same(stage.regra, regra_do_modo, "C1849: concluir devolve a regra do modo")
 
 
@@ -846,7 +846,7 @@ func test_c1876_ultimo_passo_mostra_o_check_e_so_depois_grava_visto_e_restaura_o
 	stage._on_Play_button_down()
 	_emitir(stage, AULA_ATE_SUBIR)
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "fixture: no ultimo passo")
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
 	assert_true(stage.tutorial_aula.check.visible, "C1876: o check do ultimo passo aparece")
 	assert_true(stage.aula_aberta(), "C1876: a aula segue aberta durante a janela do check")
 	assert_true(stage.palco_montado(), "C1876: o palco segue montado durante a janela do check")
@@ -866,7 +866,7 @@ func test_c1876_pular_dentro_da_janela_do_check_final_fecha_uma_vez_so() -> void
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
 	_emitir(stage, AULA_ATE_SUBIR)
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
 	assert_true(stage.tutorial_aula.check.visible, "fixture: janela do check final aberta")
 	stage.tutorial_aula.pular_pressionado.emit()
 	assert_false(stage.aula_aberta(), "C1876: Pular na janela fecha a aula")
@@ -887,7 +887,7 @@ func test_c1876_evento_durante_a_janela_do_check_final_e_ignorado() -> void:
 	var stage := await _novo_stage()
 	stage._on_Play_button_down()
 	_emitir(stage, AULA_ATE_SUBIR)
-	stage.tutorial_eventos.emitir(&"pontuou_3")
+	stage.tutorial_eventos.emitir(&"pousou_na_cor")
 	var restante: float = stage._check_restante
 	assert_gt(restante, 0.0, "fixture: janela do check final aberta")
 	var frase_antes: String = _frase(stage)
@@ -989,3 +989,319 @@ func test_C1908_passos_cor_e_troca_seguem_com_a_regra_6_pela_lista_de_passos() -
 	_emitir(stage, [&"pousou_na_cor"])
 	assert_eq(stage._runner_aula.passo_ativo()["id"], "troca", "fixture: passo troca")
 	assert_same(stage.player.sem_pousou_na_cor_em, stage._palco_base, "C1908: troca: a base do palco segue sem pouso na cor")
+
+
+# --- f756 #67: seta acima do item, seta que segue `alvos` e conclusao do `racha`/`subir` por pouso na plataforma certa ---
+
+
+# Passos ja concluidos pelos eventos de AULA_ATE_SUBIR ate o `id_passo` ficar ativo (Stage ja com a partida iniciada)
+func _ir_ao_passo(stage: Node, id_passo: String) -> void:
+	var i := 0
+	while stage._runner_aula.passo_ativo()["id"] != id_passo and i < AULA_ATE_SUBIR.size():
+		_emitir(stage, [AULA_ATE_SUBIR[i]])
+		i += 1
+	assert_eq(stage._runner_aula.passo_ativo()["id"], id_passo, "fixture: aula aberta no passo %s" % id_passo)
+
+
+# Plataforma do palco montado pelo `id` do descritor
+func _do_palco(stage: Node, id: String) -> Platform:
+	var achadas: Array[Platform] = stage._palco_aula.plataformas_de_ids([id])
+	assert_eq(achadas.size(), 1, "fixture: o palco tem a plataforma %s" % id)
+	return achadas[0] if achadas.size() == 1 else null
+
+
+# Pouso pelo caminho do sinal do Player (sem fisica): o ponto guarda a plataforma pisada e a Stage anda a seta
+func _pisar(stage: Node, plataforma: Platform) -> void:
+	stage.player.actual_platform = plataforma
+	stage.player.add_point.emit()
+
+
+# Pouso real (fisica): o gecko, da cor da plataforma, cai de 60 px acima ate o pouso; devolve a conta de pousos vistos
+func _pousar_em(stage: Node, plataforma: Platform) -> void:
+	var pousos: Array[int] = [0]
+	var contar := func() -> void: pousos[0] += 1
+	stage.player.add_point.connect(contar)
+	stage.player._guarda_reaparecimento = false
+	stage.player.set_color(int(plataforma.color))
+	stage.player.global_position = Vector2(plataforma.global_position.x, plataforma.topo_global() - 60.0)
+	stage.player.velocity = Vector2.ZERO
+	stage.player.can_change_color = false
+	for i in 300:
+		if pousos[0] > 0:
+			break
+		await wait_physics_frames(1)
+	stage.player.add_point.disconnect(contar)
+	assert_gt(pousos[0], 0, "fixture: o gecko pousou em %s" % plataforma.get_meta(PalcoDaAula.META_ID, "?"))
+
+
+# Retangulo visivel do icone do item (32 x 32 centrado no no do icone) e o da seta `aponta`
+func _rect_do_item(plataforma: Platform) -> Rect2:
+	var lado := float(PowerUpIcone.LADO_PX)
+	return Rect2(plataforma.icone_power_up.global_position - Vector2(lado, lado) / 2.0, Vector2(lado, lado))
+
+
+func _verifica_seta_acima_do_item(stage: Node, rotulo: String) -> void:
+	var com_item := _plataformas_com_item()
+	assert_eq(com_item.size(), 1, "%s: fixture: o palco tem 1 plataforma com item" % rotulo)
+	if com_item.size() != 1:
+		return
+	var item := _rect_do_item(com_item[0])
+	var aponta: TextureRect = stage.tutorial_aula.aponta
+	assert_true(aponta.visible, "%s: a seta esta visivel" % rotulo)
+	var seta := Rect2(aponta.position, aponta.size)
+	assert_false(seta.intersects(item), "%s: a seta nao cobre o item (seta %s, item %s)" % [rotulo, str(seta), str(item)])
+	assert_lte(seta.end.y, item.position.y, "%s: a seta fica acima do item" % rotulo)
+	assert_almost_eq(seta.get_center().x, item.get_center().x, 1.0, "%s: a seta esta centrada no item" % rotulo)
+
+
+# Bloco A (#67, linha 11): a seta `aponta` do passo power_up fica acima do item (que flutua acima da plataforma), sem cobri-lo
+func test_f756_a_seta_do_power_up_fica_acima_do_item_sem_cobri_lo_na_aula_de_toque() -> void:
+	var stage := await _abrir_no_passo("power_up")
+	_verifica_seta_acima_do_item(stage, "toque")
+
+
+func test_f756_a_seta_do_power_up_fica_acima_do_item_sem_cobri_lo_na_aula_de_teclado() -> void:
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "fixture: aula de teclado")
+	_ir_ao_passo(stage, "power_up")
+	_verifica_seta_acima_do_item(stage, "teclado")
+
+
+# Pouso do `subir` com a cor que o sorteio deu ao gecko (a Stage le a cor do gecko no `add_point`)
+func _pisar_com_cor(stage: Node, plataforma: Platform, cor: int) -> void:
+	stage.player.set_color(cor)
+	_pisar(stage, plataforma)
+
+
+# Bloco B (corr4, 09 #35): a seta do `subir` segue a cor do gecko; na montagem aponta a da linha 1 com a cor dele (azul -> a)
+func test_f756_seta_do_subir_comeca_na_plataforma_da_linha_1_com_a_cor_do_gecko() -> void:
+	var stage := await _abrir_no_passo("subir")
+	_aponta_sobre(stage, _do_palco(stage, "a"), "subir inicio")
+	_pisar_com_cor(stage, _do_palco(stage, "b"), int(_do_palco(stage, "d").color))
+	_aponta_sobre(stage, _do_palco(stage, "d"), "pouso em b com cor de d: a seta vai para a da linha 2 com a cor, d")
+
+
+func test_f756_pouso_em_a_com_cor_sorteada_de_d_aponta_a_seta_sobre_d() -> void:
+	var stage := await _abrir_no_passo("subir")
+	_pisar_com_cor(stage, _do_palco(stage, "a"), int(_do_palco(stage, "d").color))
+	_aponta_sobre(stage, _do_palco(stage, "d"), "pouso em a com cor de d: a seta vai para d")
+
+
+func test_f756_pouso_em_a_com_cor_sorteada_de_c_aponta_a_seta_sobre_c() -> void:
+	var stage := await _abrir_no_passo("subir")
+	_pisar_com_cor(stage, _do_palco(stage, "a"), int(_do_palco(stage, "c").color))
+	_aponta_sobre(stage, _do_palco(stage, "c"), "pouso em a com cor de c: a seta vai para c")
+
+
+func test_f756_pouso_em_c_ou_d_aponta_a_seta_sobre_a_da_linha_de_cima_com_a_cor_do_gecko() -> void:
+	var stage := await _abrir_no_passo("subir")
+	_pisar_com_cor(stage, _do_palco(stage, "c"), int(_do_palco(stage, "f").color))
+	_aponta_sobre(stage, _do_palco(stage, "f"), "pouso em c com cor de f: a seta vai para f")
+	_pisar_com_cor(stage, _do_palco(stage, "d"), int(_do_palco(stage, "e").color))
+	_aponta_sobre(stage, _do_palco(stage, "e"), "pouso em d com cor de e: a seta vai para e")
+
+
+func test_f756_camaleao_com_cor_que_a_linha_acima_nao_tem_aponta_o_alvo_de_alvos_da_linha() -> void:
+	var stage := await _abrir_no_passo("subir")
+	var livre_antes: bool = Global.cor_livre
+	Global.cor_livre = true
+	var cor_de_a: int = int(_do_palco(stage, "a").color)
+	_pisar_com_cor(stage, _do_palco(stage, "a"), cor_de_a)
+	_aponta_sobre(stage, _do_palco(stage, "c"), "camaleao em a, nenhuma da linha 2 tem a cor: o alvo de alvos da linha 2 (c)")
+	_pisar_com_cor(stage, _do_palco(stage, "c"), int(_do_palco(stage, "c").color))
+	_aponta_sobre(stage, _do_palco(stage, "e"), "camaleao em c, nenhuma da linha 3 tem a cor: o alvo de alvos da linha 3 (e)")
+	Global.cor_livre = livre_antes
+
+
+# Bloco B (#67, linha 13): no `racha` a seta fica na racha e, depois do pouso nela, passa para a `proxima`
+func test_f756_seta_do_racha_vai_da_racha_para_a_proxima_depois_do_pouso_na_racha() -> void:
+	var stage := await _abrir_no_passo("racha")
+	_aponta_sobre(stage, _do_palco(stage, "racha"), "racha inicio")
+	_pisar(stage, _do_palco(stage, "racha"))
+	_aponta_sobre(stage, _do_palco(stage, "proxima"), "pouso na racha: a seta vai para a proxima")
+
+
+# Bloco B (corr4): depois da queda a seta aponta, na linha acima da plataforma onde o gecko foi reposto, a de cor igual a dele;
+# reposto na base, a da linha 1 com a cor dele
+func test_f756_depois_da_queda_a_seta_aponta_a_linha_acima_do_reposto_com_a_cor_do_gecko() -> void:
+	var stage := await _abrir_no_passo("subir")
+	_pisar_com_cor(stage, _do_palco(stage, "c"), int(_do_palco(stage, "f").color))
+	_aponta_sobre(stage, _do_palco(stage, "f"), "fixture: a seta ja esta em f")
+	stage._ultima_plataforma = _do_palco(stage, "b")
+	_perder(stage)
+	assert_same(stage.player.actual_platform, _do_palco(stage, "b"), "fixture: o gecko foi reposto em b (mel)")
+	_aponta_sobre(stage, _do_palco(stage, "d"), "reposto em b (mel): a seta vai para d, a da linha 2 com a cor dele")
+	stage._ultima_plataforma = null
+	_perder(stage)
+	assert_same(stage.player.actual_platform, stage._palco_base, "fixture: sem ultima pisada o gecko volta a base")
+	_aponta_sobre(stage, _do_palco(stage, "a"), "reposto na base: a seta vai para a da linha 1 com a cor dele (a)")
+
+
+# Bloco C (#67, linha 12): o `subir` conclui ao pousar em `e` ou em `f` (linha de cima), com o check e depois `visto`
+func test_f756_subir_conclui_ao_pousar_em_e() -> void:
+	var stage := await _abrir_no_passo("subir")
+	await _armar_pouso(stage)
+	await _pousar_em(stage, _do_palco(stage, "e"))
+	assert_true(stage._aula_concluindo, "subir conclui ao pousar em e")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(_valor_no_cfg("visto"), true, "concluir o subir em e grava tutorial/visto")
+
+
+func test_f756_subir_conclui_ao_pousar_em_f() -> void:
+	var stage := await _abrir_no_passo("subir")
+	await _armar_pouso(stage)
+	await _pousar_em(stage, _do_palco(stage, "f"))
+	assert_true(stage._aula_concluindo, "subir conclui ao pousar em f")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(_valor_no_cfg("visto"), true, "concluir o subir em f grava tutorial/visto")
+
+
+# Bloco C: 3 pousos seguidos em plataformas de baixo (o `pontuou_3` antigo) nao concluem mais o `subir`
+func test_f756_subir_nao_conclui_com_pousos_em_a_b_c_e_d() -> void:
+	var stage := await _abrir_no_passo("subir")
+	var eventos: Array[StringName] = []
+	stage.tutorial_eventos.evento.connect(func(nome: StringName) -> void: eventos.append(nome))
+	await _armar_pouso(stage)
+	for id: String in ["a", "b", "c", "d"]:
+		await _pousar_em(stage, _do_palco(stage, id))
+	assert_true(eventos.has(&"pontuou_3"), "fixture: o jogo ainda emite pontuou_3 (3 pousos seguidos)")
+	assert_eq(eventos.count(&"pousou_na_cor"), 0, "pouso fora da linha de cima nao emite pousou_na_cor")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "subir", "3 pousos em a/b/c/d nao concluem o subir")
+	assert_false(stage._aula_concluindo, "sem conclusao pendente")
+	assert_null(_valor_no_cfg("visto"), "nada gravado")
+
+
+# Bloco C (#67, linha 13): sair da racha nao conclui mais o passo; pousar na racha tambem nao; pousar na `proxima` conclui
+func test_f756_racha_nao_conclui_ao_sair_da_racha_nem_ao_pousar_nela() -> void:
+	var stage := await _abrir_no_passo("racha")
+	var eventos: Array[StringName] = []
+	stage.tutorial_eventos.evento.connect(func(nome: StringName) -> void: eventos.append(nome))
+	await _armar_pouso(stage)
+	await _pousar_em(stage, _do_palco(stage, "racha"))
+	assert_eq(eventos.count(&"pousou_na_cor"), 0, "pouso na racha nao emite pousou_na_cor")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "pousar na racha nao conclui o passo")
+	stage.tutorial_eventos.emitir(&"saiu_da_que_racha")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "sair da racha nao conclui o passo")
+	assert_false(stage.tutorial_aula.check.visible, "sem check depois de sair da racha")
+
+
+func test_f756_racha_conclui_ao_pousar_na_proxima() -> void:
+	var stage := await _abrir_no_passo("racha")
+	await _armar_pouso(stage)
+	await _pousar_em(stage, _do_palco(stage, "proxima"))
+	assert_true(stage.tutorial_aula.check.visible, "pousar na proxima conclui o passo e mostra o check")
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "muda_cor", "depois do check o passo e o muda_cor")
+
+
+# Bloco C (#67, linha 13): a racha quebrou (ou quebra) e o gecko caiu: o palco do passo remonta (racha inteira, gecko na base, seta na racha)
+func test_f756_queda_depois_da_quebra_da_racha_remonta_o_palco_do_passo() -> void:
+	var stage := await _abrir_no_passo("racha")
+	var racha := _do_palco(stage, "racha")
+	_pisar(stage, racha)
+	_aponta_sobre(stage, _do_palco(stage, "proxima"), "fixture: a seta ja esta na proxima")
+	racha.iniciar_desmoronamento(0.01)
+	assert_true(racha.esta_desmoronando(), "fixture: a racha comecou a quebrar")
+	var id_da_racha_antiga: int = racha.get_instance_id()
+	stage._ultima_plataforma = racha
+	_perder(stage)
+	await wait_process_frames(2)
+	var nova := _do_palco(stage, "racha")
+	assert_ne(nova.get_instance_id(), id_da_racha_antiga, "o palco remontou: a racha e outra instancia")
+	assert_false(nova.esta_desmoronando(), "a racha do palco remontado esta inteira")
+	assert_false(nova.desmoronada, "a racha do palco remontado nao quebrou")
+	assert_true(nova.e_que_racha(), "a racha do palco remontado segue sendo a que racha")
+	assert_same(stage.player.actual_platform, stage._palco_base, "o gecko volta a base do palco")
+	assert_eq(stage.player.global_position.x, 140.0, "o gecko volta a posicao de partida do passo (130 + 10)")
+	_aponta_sobre(stage, nova, "palco remontado: a seta volta para a racha")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "o passo segue o racha")
+
+
+# Bloco C, caminho real: o gecko pousa na racha, ela quebra por completo (fisica e relogio do jogo), ele cai pelo CheckPlayer e o
+# palco do passo remonta sozinho (sem chamar o handler de queda a mao)
+func test_f756_racha_que_quebra_com_o_gecko_em_cima_remonta_o_palco_pela_queda_real() -> void:
+	var stage := await _abrir_no_passo("racha")
+	await _armar_pouso(stage)
+	var id_antigo: int = _do_palco(stage, "racha").get_instance_id()
+	await _pousar_em(stage, _do_palco(stage, "racha"))
+	var remontou := false
+	for i in 4000:
+		var atuais: Array[Platform] = stage._palco_aula.plataformas_de_ids(["racha"])
+		if atuais.size() == 1 and atuais[0].get_instance_id() != id_antigo:
+			remontou = true
+			break
+		await wait_physics_frames(1)
+	var atual_dbg: Array[Platform] = stage._palco_aula.plataformas_de_ids(["racha"])
+	var dbg := "n=%d y=%s ap=%s state=%s" % [atual_dbg.size(), str(stage.player.global_position), str(stage._palco_aula.id_de(stage.player.actual_platform)), str(stage.ultimo_estado["state"])]
+	if atual_dbg.size() == 1:
+		dbg += " desm=%s ando=%s shape_off=%s" % [str(atual_dbg[0].desmoronada), str(atual_dbg[0].esta_desmoronando()), str(atual_dbg[0].shape.disabled)]
+	assert_true(remontou, "a queda real depois da quebra remontou o palco do passo racha: %s" % dbg)
+	if not remontou:
+		return
+	var nova := _do_palco(stage, "racha")
+	assert_false(nova.esta_desmoronando(), "a racha do palco remontado esta inteira")
+	assert_false(nova.desmoronada, "a racha do palco remontado nao quebrou")
+	assert_ne(stage.ultimo_estado["state"], GameState.STATE_LOST, "a queda na aula nao derrota")
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "o passo segue o racha")
+
+
+# f756 T8 corr3 (bloco B, 06-rereview-1 Aviso 1): pouso pelo caminho real. Diferente de `_pousar_em`, NAO troca a cor do gecko antes
+# do pouso: a cor que ele assume vem do sorteio do Player (change_color_random -> ReachableColors.cor_no_pouso)
+func _pousar_pelo_sorteio_em(stage: Node, plataforma: Platform) -> void:
+	var pousos: Array[int] = [0]
+	var contar := func() -> void: pousos[0] += 1
+	stage.player.add_point.connect(contar)
+	stage.player._guarda_reaparecimento = false
+	stage.player.global_position = Vector2(plataforma.global_position.x, plataforma.topo_global() - 60.0)
+	stage.player.velocity = Vector2.ZERO
+	stage.player.can_change_color = false
+	for i in 300:
+		if pousos[0] > 0:
+			break
+		await wait_physics_frames(1)
+	stage.player.add_point.disconnect(contar)
+	assert_gt(pousos[0], 0, "fixture: o gecko pousou em %s" % plataforma.get_meta(PalcoDaAula.META_ID, "?"))
+
+
+# f756 T8 corr3 (bloco B): o pouso na racha sorteia a cor da proxima (a unica candidata da linha de cima), sem set_color previo
+func test_f756_pouso_na_racha_sorteia_a_cor_da_proxima_pelo_caminho_real() -> void:
+	var stage := await _abrir_no_passo("racha")
+	await _armar_pouso(stage)
+	var racha := _do_palco(stage, "racha")
+	var proxima := _do_palco(stage, "proxima")
+	await _pousar_pelo_sorteio_em(stage, racha)
+	assert_eq(int(stage.player.color), int(proxima.color), "pouso na racha: a cor do gecko e a sorteada, igual a da proxima")
+	_assert_seta_na_cor_do_gecko(stage, "pouso na racha")
+
+
+# f756 T8 corr3 (bloco B): no subir o gecko (azul) pousa em `a` (gelo) e o sorteio da a cor de `c` ou `d` (a linha de cima),
+# entao o caminho a -> c -> e e jogavel sem set_color previo
+func test_f756_pouso_em_a_no_subir_sorteia_cor_de_c_ou_d_pelo_caminho_real() -> void:
+	var stage := await _abrir_no_passo("subir")
+	await _armar_pouso(stage)
+	var a := _do_palco(stage, "a")
+	var cores_de_cima: Array[int] = [int(_do_palco(stage, "c").color), int(_do_palco(stage, "d").color)]
+	assert_eq(int(stage.player.color), int(a.color), "fixture: o gecko do subir tem a cor de a")
+	await _pousar_pelo_sorteio_em(stage, a)
+	assert_has(cores_de_cima, int(stage.player.color), "pouso em a: a cor sorteada e a de c ou d")
+	_assert_seta_na_cor_do_gecko(stage, "pouso em a")
+
+
+# f756 T8 corr6 (C, 09 #35): a regra do dono, a seta segue a cor do gecko. A plataforma sob a seta (a de x igual ao centro dela, a
+# de topo mais proximo abaixo da ponta) tem a cor que o gecko tem agora
+func _assert_seta_na_cor_do_gecko(stage: Node, rotulo: String) -> void:
+	var aponta: TextureRect = stage.tutorial_aula.aponta
+	var ponta_y: float = aponta.position.y + aponta.size.y
+	var centro_x: float = aponta.position.x + aponta.size.x / 2.0
+	var apontada: Platform = null
+	for item in Global.platforms:
+		var plataforma := item as Platform
+		if not is_instance_valid(plataforma) or absf(plataforma.global_position.x - centro_x) > 1.0:
+			continue
+		if plataforma.topo_global() < ponta_y:
+			continue
+		if apontada == null or plataforma.topo_global() < apontada.topo_global():
+			apontada = plataforma
+	assert_not_null(apontada, "%s: a seta aponta alguma plataforma" % rotulo)
+	assert_eq(int(apontada.color), int(stage.player.color), "%s: a plataforma apontada pela seta tem a cor do gecko" % rotulo)

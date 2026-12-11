@@ -6,12 +6,15 @@ extends GutTest
 # jogo monta (recolor por familia + SheetLoader): a mutacao que troca a constante por outro PNG e medida de fato.
 const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 const PLAYER_CENA := "res://scenes/Player.tscn"
-# Pixels opacos minimos da linha para ser a base cheia do pe (os dedos soltos tem 4 a 7)
-const PX_BASE_CHEIA := 10
+# Regra de "base cheia do pe" (PX_BASE_CHEIA e linha_base_cheia) compartilhada com test_platform_largura_desmoronar.gd
+const BaseCheiaDoPe := preload("res://test/support/BaseCheiaDoPe.gd")
 # Linha com ate este tanto de pixels opacos abaixo da base cheia e "dedos soltos" (defeito); acima, a propria base
 const PX_DEDOS_MAX := 6
 const CLIPES_PARADOS: Array[StringName] = [&"idle", &"land", &"powerup", &"hurt"]
 const LINHAS_POSE_NO_AR := 3
+# Unicos quadros com a pose toda no ar de proposito (o salto do powerup: gecko fora do chao nos quadros 2 a 4, ultima linha
+# opaca em y=58/53/53, medido no PNG); idle, land e hurt nunca saem do chao, e powerup 0, 1 e 5 a 7 tambem nao
+const QUADROS_NO_AR := {&"powerup": [2, 3, 4]}
 const LADO_QUADRO := 64
 const FAMILIAS_ESPERADAS := 4
 const PASSOS_FRACAO := 10
@@ -50,14 +53,6 @@ func _opacos_na_linha(imagem: Image, y: int) -> int:
 	return opacos
 
 
-# Maior linha com pelo menos PX_BASE_CHEIA pixels opacos (a base cheia do pe); -1 = nenhuma
-func _linha_base_cheia(imagem: Image) -> int:
-	for y in range(imagem.get_height() - 1, -1, -1):
-		if _opacos_na_linha(imagem, y) >= PX_BASE_CHEIA:
-			return y
-	return -1
-
-
 # Ultima linha com qualquer pixel opaco; -1 = quadro vazio
 func _ultima_linha_opaca(imagem: Image) -> int:
 	for y in range(imagem.get_height() - 1, -1, -1):
@@ -80,15 +75,16 @@ func _linha_base_esperada() -> int:
 
 # Defeitos de um quadro parado: fresta (linhas entre a base cheia e a linha esperada; negativa = afunda) e linhas opacas
 # soltas abaixo da base cheia
-func _defeitos_do_quadro(imagem: Image, linha_esperada: int) -> Array[String]:
+func _defeitos_do_quadro(imagem: Image, linha_esperada: int, pose_no_ar_permitida: bool = false) -> Array[String]:
 	var defeitos: Array[String] = []
 	# Pose no ar (salto do powerup): o gecko inteiro fora do chao, 3 linhas ou mais acima da linha esperada; nao e pe
-	# flutuando (o defeito do repro e de 1 a 2 linhas). Nunca isenta quadro que desce abaixo da linha esperada.
-	if _ultima_linha_opaca(imagem) <= linha_esperada - LINHAS_POSE_NO_AR:
+	# flutuando (o defeito do repro e de 1 a 2 linhas). So os quadros de QUADROS_NO_AR a isentam (o chamador decide:
+	# `hurt` ou `idle` com a pose no ar seguem acusados); nunca isenta quadro que desce abaixo da linha esperada.
+	if pose_no_ar_permitida and _ultima_linha_opaca(imagem) <= linha_esperada - LINHAS_POSE_NO_AR:
 		return defeitos
-	var base := _linha_base_cheia(imagem)
+	var base := BaseCheiaDoPe.linha_base_cheia(imagem)
 	if base < 0:
-		defeitos.append("sem base cheia (>= %d px)" % PX_BASE_CHEIA)
+		defeitos.append("sem base cheia (>= %d px)" % BaseCheiaDoPe.PX_BASE_CHEIA)
 		return defeitos
 	if base != linha_esperada:
 		defeitos.append("fresta %d px (base cheia y=%d, esperada y=%d)" % [linha_esperada - base, base, linha_esperada])
@@ -114,7 +110,7 @@ func _defeitos_do_walk(quadros: Array[Image], linha_base: int) -> Array[String]:
 		var bases: Array[int] = []
 		var ultimas: Array[int] = []
 		for quadro in quadros:
-			bases.append(_linha_base_cheia(quadro))
+			bases.append(BaseCheiaDoPe.linha_base_cheia(quadro))
 			ultimas.append(_ultima_linha_opaca(quadro))
 		defeitos.append("nenhum quadro de walk toca a linha-base y=%d (bases cheias: %s; ultimas linhas opacas: %s)" % [linha_base, bases, ultimas])
 	return defeitos
@@ -144,7 +140,8 @@ func test_base_cheia_na_linha_esperada_e_sem_dedos_soltos_nas_4_familias_e_clipe
 		for clipe in CLIPES_PARADOS:
 			assert_true(frames.has_animation(clipe), "clipe %s existe, cor %d" % [clipe, cor])
 			for i in frames.get_frame_count(clipe):
-				var defeitos := _defeitos_do_quadro(_imagem_do_quadro(frames, clipe, i), esperada)
+				var no_ar: bool = (QUADROS_NO_AR.get(clipe, []) as Array).has(i)
+				var defeitos := _defeitos_do_quadro(_imagem_do_quadro(frames, clipe, i), esperada, no_ar)
 				medidos += 1
 				assert_eq(defeitos, [] as Array[String], "cor %d clipe %s quadro %d: %s" % [cor, clipe, i, ", ".join(defeitos)])
 		assert_gt(medidos, 0, "cor %d mediu quadros" % cor)
@@ -155,7 +152,7 @@ func test_base_cheia_na_linha_esperada_e_sem_dedos_soltos_nas_4_familias_e_clipe
 func test_fresta_do_pouso_e_zero_nos_10_passos_de_y_fracionario_nas_4_familias() -> void:
 	var base_colisao := _base_colisao()
 	for cor in Enums.COLOR.values():
-		var linha_base := _linha_base_cheia(_imagem_do_quadro(_frames_da_cor(cor), &"idle", 0))
+		var linha_base := BaseCheiaDoPe.linha_base_cheia(_imagem_do_quadro(_frames_da_cor(cor), &"idle", 0))
 		var p: Platform = load(PLATAFORMA_CENA).instantiate()
 		p.set_color(cor)
 		add_child_autofree(p)
@@ -196,7 +193,7 @@ func test_detector_acusa_png_sintetico_com_dedos_uma_linha_abaixo_da_base_cheia(
 func test_walk_apoia_na_linha_base_e_nunca_abaixo_dela() -> void:
 	for cor in Enums.COLOR.values():
 		var frames := _frames_da_cor(cor)
-		var linha_base := _linha_base_cheia(_imagem_do_quadro(frames, &"idle", 0))
+		var linha_base := BaseCheiaDoPe.linha_base_cheia(_imagem_do_quadro(frames, &"idle", 0))
 		var quadros: Array[Image] = []
 		for i in frames.get_frame_count(&"walk"):
 			quadros.append(_imagem_do_quadro(frames, &"walk", i))

@@ -30,7 +30,7 @@ func test_primeira_partida_e_guiado_com_10_passos() -> void:
 	]
 	var conclui_esperados := [
 		"andou", "pulou", "cruzou_a_borda", "pousou_na_cor", "pousou_na_cor",
-		"pegou_power_up", "saiu_da_que_racha", "pousou_na_cor", "pousou_na_cor", "pontuou_3",
+		"pegou_power_up", "pousou_na_cor", "pousou_na_cor", "pousou_na_cor", "pousou_na_cor",
 	]
 	for i in passos.size():
 		var passo := passos[i] as Dictionary

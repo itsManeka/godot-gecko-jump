@@ -76,3 +76,13 @@ fixas na aula: sem sorteio e sem consumir a RNG global. Nenhum dos dois e dica d
   `tutorial/visto` gravado; com touchscreen continua abrindo a de toque.
 - **Gravacao:** concluir ou pular a aula de teclado grava `tutorial/visto`, como a de toque.
 - **Fora desta decisao:** a tecla apertada nao acende com o input real do jogador; as teclas ficam no estado `normal`.
+
+## Adendo (2026-12-10, #67): `racha` conclui ao pousar na `proxima`
+
+- **Conclusao do `racha`:** deixa de ser `saiu_da_que_racha` e passa a `pousou_na_cor` no pouso na `proxima` (ultimo
+  alvo do passo), como `muda_cor` e `pisca` (adendo de 2026-12-08), sem evento novo. Pousar na racha ou sair dela nao
+  conclui; `saiu_da_que_racha` continua emitido pelo jogo.
+- **Seta:** a seta fica na racha e, depois do pouso nela, passa para a `proxima` (`alvos`: `racha` -> `proxima`).
+- **Queda depois da quebra:** se a racha quebrou (ou comecou a quebrar) e o gecko cai, a base pode nao alcancar a
+  `proxima`; o palco do passo remonta (racha inteira de novo, gecko na base, seta na racha). Queda com a racha ainda
+  inteira reposiciona como antes.

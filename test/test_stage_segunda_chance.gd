@@ -16,6 +16,10 @@ const SAFE := Rect2(0.0, 0.0, 360.0, 640.0)
 const X_QUEDA := 40.0
 # Ponto da queda forcada (chamada direta do handler): abaixo da faixa de derrota
 const Y_QUEDA := 720.0
+# Seeds fixas do gerador real do fio de producao do revive (f756 corr7)
+const SEMENTES_DO_GERADOR := [1007, 1013, 1016, 1021]
+# Ticks de fisica (60/s) entre o inicio da partida e a queda forcada: 2 s de scroll, contados em ticks e nao em relogio
+const TICKS_ANTES_DO_REVIVE := 120
 
 var _stage: Node = null
 var _p: Node = null
@@ -378,6 +382,155 @@ func test_C664_ponte_carga_0_no_mesmo_frame_e_1_ao_coletar_de_novo() -> void:
 	assert_eq(
 		int(_stage.ultimo_estado["powerup"]["carga"]), 1, "C664: coletar de novo devolve 1 na ponte"
 	)
+
+
+# f756 T8 corr1 (issue #66): o revive mira o CENTRO da tela (parada antes de movel) e o gecko ganha um camaleao curto.
+func _movel(cor: Enums.COLOR, x: float, y: float) -> Platform:
+	var plat: Platform = _plataforma(cor, x, y)
+	plat.speed = 30.0
+	return plat
+
+
+func test_f756_revive_escolhe_a_parada_perto_do_centro_e_nao_a_mais_proxima_da_queda() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	var baixa := _plataforma(Global.cor_gecko, 180.0, 480.0)
+	var perto_do_centro := _plataforma(Global.cor_gecko, 180.0, 300.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	var pela_queda: Dictionary = _alvo_esperado(_p.global_position)
+	assert_eq(pela_queda["entrada"]["plataforma"], baixa, "fixture: pelo ponto da queda a baixa e a mais proxima (o defeito)")
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_eq(_p.actual_platform, perto_do_centro, "revive na parada mais perto do centro da tela, nao na baixa")
+
+
+func test_f756_revive_sem_parada_na_janela_a_movel_no_centro_vence_a_parada_longe() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	var no_centro := _movel(Global.cor_gecko, 180.0, 300.0)
+	_plataforma(Global.cor_gecko, 180.0, 100.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_eq(_p.actual_platform, no_centro, "sem parada na janela central, a movel no centro vence a parada longe")
+
+
+func test_f756_revive_parada_na_janela_vence_a_movel_mais_perto_do_centro() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	_movel(Global.cor_gecko, 180.0, 320.0)
+	var parada := _plataforma(Global.cor_gecko, 180.0, 400.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_eq(_p.actual_platform, parada, "parada dentro da janela (y 400 em 192-448) vence a movel mais perto do centro")
+
+
+# Fio de producao com o gerador real (ScrollLevel mantido): em seeds fixas, havendo parada candidata da cor do gecko
+# na janela central, o revive pela Stage real (_tentar_reaparecimento) nao cai no terco de baixo.
+func _stage_com_gerador(semente: int) -> Node:
+	_stage = load(STAGE_SCENE).instantiate()
+	_stage.semente_partida = semente
+	add_child_autofree(_stage)
+	await wait_frames(2)
+	_stage.apply_layout(VISIVEL, SAFE)
+	_p = _stage.get_node("Node2D/Player")
+	_p.set_physics_process(false)
+	_p.jumping = false
+	return _stage
+
+
+func _parada_candidata_na_janela_da_cor() -> bool:
+	var entradas: Array = ReachableColors.entradas_de_plataformas(Global.platforms)
+	var janela: Vector2 = SegundaChanceAlvo.JANELA_CENTRAL
+	for e in entradas:
+		var y: float = float(e["y"])
+		if bool(e.get("movel", false)) or int(e["cor"]) != int(Global.cor_gecko):
+			continue
+		if y < janela.x * VISIVEL.y or y > janela.y * VISIVEL.y:
+			continue
+		if SegundaChanceAlvo._e_candidata(e, entradas, VISIVEL.x, VISIVEL.y, _p.scroll_efetivo()):
+			return true
+	return false
+
+
+func test_f756_revive_com_o_gerador_real_reaparece_dentro_da_janela_central_quando_ha_candidata_na_janela() -> void:
+	var janela: Vector2 = SegundaChanceAlvo.JANELA_CENTRAL
+	for semente in SEMENTES_DO_GERADOR:
+		_stage = await _stage_com_gerador(semente)
+		_iniciar_partida()
+		_coletar_carga()
+		# Numero fixo de ticks de fisica (nao segundos de relogio): o scroll avanca por tick, as posicoes nao dependem do frame
+		await _fisica(TICKS_ANTES_DO_REVIVE)
+		assert_true(_parada_candidata_na_janela_da_cor(), "fixture: seed %d tem parada candidata da cor na janela" % semente)
+		_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+		_stage._on_CheckPlayer_body_exited(_p)
+		assert_eq(_estado().carga(), 0, "seed %d: o revive consumiu a carga" % semente)
+		var alvo: Platform = _p.actual_platform
+		assert_between(
+			alvo.global_position.y,
+			janela.x * VISIVEL.y,
+			janela.y * VISIVEL.y,
+			"seed %d: o gecko reaparece dentro da janela central, nao no terco de baixo (y=%s)" % [semente, alvo.global_position.y]
+		)
+		_p.end = true
+		_stage.queue_free()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		Global.platforms = []
+		Global.iniciado = false
+
+
+func test_f756_revive_sem_parada_escolhe_a_movel_perto_do_centro() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	_movel(Global.cor_gecko, 180.0, 480.0)
+	var no_centro := _movel(Global.cor_gecko, 180.0, 300.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_eq(_p.actual_platform, no_centro, "sem parada, revive na movel mais perto do centro")
+
+
+func test_f756_apos_reviver_o_gecko_ganha_camaleao_curto_que_expira() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	_plataforma(Global.cor_gecko, 180.0, 300.0)
+	assert_null(_estado().ativo(), "fixture: sem temporizado antes do revive")
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_not_null(_estado().ativo(), "o revive ativa um temporizado")
+	assert_eq(_estado().ativo().nome, &"camaleao", "o temporizado do revive e o camaleao (o mecanismo existente)")
+	assert_almost_eq(_estado().restante(), SegundaChanceAlvo.CAMALEAO_REVIVE_S, 0.01, "duracao curta da constante nomeada")
+	assert_lt(SegundaChanceAlvo.CAMALEAO_REVIVE_S, 5.0, "fixture: bem menor que o camaleao da pocao")
+	await _fisica(2)
+	assert_true(Global.cor_livre, "o espelho de cor livre liga: o gecko pisa em qualquer cor")
+	_estado().tick(SegundaChanceAlvo.CAMALEAO_REVIVE_S + 0.1)
+	assert_null(_estado().ativo(), "a protecao expira depois da duracao curta")
+
+
+func test_f756_camaleao_ja_ativo_mais_longo_nao_e_encurtado_pelo_revive() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	_stage.call("_coletar_power_up", &"camaleao")
+	var antes: float = _estado().restante()
+	assert_gt(antes, SegundaChanceAlvo.CAMALEAO_REVIVE_S, "fixture: o camaleao da pocao dura mais que o do revive")
+	_plataforma(Global.cor_gecko, 180.0, 300.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_almost_eq(_estado().restante(), antes, 0.01, "o revive nao encurta um camaleao que ja corre")
+
+
+func test_f756_sem_candidata_nao_ha_revive_nem_camaleao() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	_plataforma(Global.cor_gecko, 180.0, 800.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	assert_null(_estado().ativo(), "derrota padrao: nenhuma protecao concedida")
 
 
 # C665: teardown — liberar a Stage com carga guardada nao salva nem gera erro: com o sinal conectado o

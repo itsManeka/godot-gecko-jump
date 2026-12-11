@@ -9,6 +9,8 @@ extends RefCounted
 
 const PLATAFORMA_CENA: PackedScene = preload("res://scenes/Platform.tscn")
 const NO: String = "PalcoAula"
+# f756 #67: meta com o `id` do descritor em cada plataforma do palco (a seta da aula e a conclusao do passo falam por id)
+const META_ID: StringName = &"id_palco"
 # f754 T24: atraso (s) da plataforma que racha do palco (`ui.yaml`: "cai 1 s depois do pouso"); o palco nao tem DifficultySnapshot
 const ATRASO_RACHA_S: float = 1.0
 # f777 T1: plataforma que muda de cor / pisca no palco; valores do estagio final de `ressources/curva_dificuldade.tres`
@@ -25,10 +27,14 @@ var no: Node2D = null
 # Plataforma sob o gecko no palco (alvo da queda) e a cor da variante dele (a queda nao troca a cor por a da base)
 var base: Platform = null
 var cor_gecko: int = -1
+# Plataforma em que a ultima queda reposicionou o gecko (null = nenhuma desde a montagem)
+var reposto_em: Platform = null
 # Estado do mundo no instante da suspensao (plataformas, gecko, pontos, ultima plataforma pisada)
 var mundo_salvo: Dictionary = {}
 
 var _stage: Node2D = null
+# Plataformas que racham do palco montado (a quebrada se libera: o palco so a ve por esta lista)
+var _rachas: Array = []
 
 
 func _init(stage: Node2D) -> void:
@@ -55,6 +61,8 @@ func montar(descritores: Array) -> Dictionary:
 		_liberar()
 	# Cada palco comeca a contar os pousos do zero (os 3 do `subir` nao herdam o do `cor` nem o do `troca`)
 	_stage.zerar_pousos_seguidos()
+	reposto_em = null
+	_rachas = []
 	no = Node2D.new()
 	no.name = NO
 	_stage.add_child(no)
@@ -105,6 +113,7 @@ func reposicionar(body) -> bool:
 	var alvo: Platform = _alvo_solido()
 	if alvo == null:
 		return false
+	reposto_em = alvo
 	var cor: int = cor_gecko if alvo == base else int(alvo.color)
 	body.reaparecer_sobre(alvo, cor)
 	if alvo == base:
@@ -159,6 +168,7 @@ func _montar_plataforma(descritor: Dictionary, item: StringName = &"") -> Platfo
 		var racha := PlatformCrumble.new()
 		racha.atraso_fixo = ATRASO_RACHA_S
 		plataforma.acrescentar_modificador(racha)
+		_rachas.append(plataforma)
 	# f777 T1: muda de cor / pisca do palco, deterministicos (sequencia e fase fixas; rng local so para o `iniciar`, nunca o global)
 	var cicla: Array = descritor.get("cicla", [])
 	if not cicla.is_empty():
@@ -171,6 +181,7 @@ func _montar_plataforma(descritor: Dictionary, item: StringName = &"") -> Platfo
 		pisca.iniciar(RandomNumberGenerator.new(), DURACAO_VISIVEL_S, DURACAO_INVISIVEL_S, AVISO_PISCA_S)
 		pisca.definir_fase(FASE_PISCA_S)
 		plataforma.acrescentar_modificador(pisca)
+	plataforma.set_meta(META_ID, str(descritor.get("id", "")))
 	no.add_child(plataforma)
 	plataforma.set_largura(float(descritor["w"]))
 	plataforma.global_position = Vector2(float(descritor["x"]), float(descritor["y"]))
@@ -200,6 +211,9 @@ func _posicionar_gecko(x: float) -> void:
 func _liberar() -> void:
 	_stage.player.actual_platform = null
 	_stage.player.sem_pousou_na_cor_em = null
+	_stage.player.so_pousou_na_cor_em.clear()
+	reposto_em = null
+	_rachas = []
 	base = null
 	if no != null and is_instance_valid(no):
 		# remove_child dispara o _exit_tree das plataformas na hora: saem de Global.platforms sem esperar o queue_free
@@ -236,6 +250,86 @@ func _alvo_solido() -> Platform:
 			if filho is Platform and _solido(filho):
 				return filho as Platform
 	return null
+
+
+## Id do descritor da plataforma do palco ("" = nao e do palco)
+func id_de(plataforma: Variant) -> String:
+	if plataforma is Platform and is_instance_valid(plataforma):
+		return str((plataforma as Platform).get_meta(META_ID, ""))
+	return ""
+
+
+## Plataformas do palco (no proprio do palco) de ids em `ids`
+func plataformas_de_ids(ids: Array) -> Array[Platform]:
+	var achadas: Array[Platform] = []
+	if no == null or not is_instance_valid(no):
+		return achadas
+	for filho in no.get_children():
+		if filho is Platform and ids.has(id_de(filho)):
+			achadas.append(filho as Platform)
+	return achadas
+
+
+## Plataformas do palco com o menor topo (a linha de cima: onde o passo `subir` conclui)
+func plataformas_da_linha_de_cima() -> Array[Platform]:
+	var achadas: Array[Platform] = []
+	if no == null or not is_instance_valid(no):
+		return achadas
+	var menor: float = INF
+	for filho in no.get_children():
+		if filho is Platform:
+			menor = minf(menor, (filho as Platform).topo_global())
+	for filho in no.get_children():
+		if filho is Platform and is_equal_approx((filho as Platform).topo_global(), menor):
+			achadas.append(filho as Platform)
+	return achadas
+
+
+## Linhas do palco, de baixo para cima (maior topo primeiro): cada linha e o conjunto de plataformas de mesmo topo (a 1a e a
+## do chao). A seta da aula `subir` segue a cor do gecko pela linha acima da plataforma pousada.
+func linhas() -> Array:
+	var topos: Array[float] = []
+	if no == null or not is_instance_valid(no):
+		return []
+	for filho in no.get_children():
+		if not filho is Platform:
+			continue
+		var topo: float = (filho as Platform).topo_global()
+		var achado: bool = false
+		for existente in topos:
+			if is_equal_approx(existente, topo):
+				achado = true
+		if not achado:
+			topos.append(topo)
+	topos.sort()
+	topos.reverse()
+	var resultado: Array = []
+	for topo in topos:
+		var linha: Array[Platform] = []
+		for filho in no.get_children():
+			if filho is Platform and is_equal_approx((filho as Platform).topo_global(), topo):
+				linha.append(filho as Platform)
+		resultado.append(linha)
+	return resultado
+
+
+## y global do topo do icone do item preso a plataforma `id_plataforma` (o que o jogador ve; o descritor traz o y da esteira,
+## que o jogo desloca ao posicionar o icone acima da plataforma). NAN sem item.
+func topo_do_item(id_plataforma: String) -> float:
+	for plataforma in plataformas_de_ids([id_plataforma]):
+		var icone := plataforma.icone_power_up
+		if icone != null and is_instance_valid(icone):
+			return icone.global_position.y - PowerUpIcone.LADO_PX / 2.0
+	return NAN
+
+
+## A racha do palco ja quebrou ou esta quebrando: a queda depois disso deixa o passo sem como ser cumprido (o gecko volta a base)
+func racha_comprometida() -> bool:
+	# A racha que quebrou por completo sai do palco (libera-se): por isso guarda-se a referencia e "liberada" tambem vale
+	for racha: Variant in _rachas:
+		if not is_instance_valid(racha) or (racha as Platform).desmoronada or (racha as Platform).esta_desmoronando():
+			return true
+	return false
 
 
 func _solido(plataforma: Platform) -> bool:

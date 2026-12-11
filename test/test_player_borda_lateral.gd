@@ -217,3 +217,60 @@ func test_controle_plataforma_parada_sem_teleporte() -> void:
 	assert_eq(r["teleportes"], 0, "nenhum teleporte espurio")
 	assert_eq(r["fora"], 0, "x dentro de [0,360]")
 	assert_almost_eq(_p.position.x, 180.0, 5.0, "x estavel perto de 180")
+
+# f756 T8 corr1 (issue #65): gecko parado em plataforma de OUTRA cor (estado normal apos o pouso: troca de cor, a plataforma
+# do gecko fica travada e solida ate o proximo pulo/troca) que cruza a borda reavalia a colisao como o pulo faz: a plataforma
+# deixa de ser solida e o gecko larga `actual_platform`. Tick dirigido a mao (fisica da engine desligada) para o wrap ser exato.
+func _gecko_na_plataforma_de_outra_cor_na_borda(cor_da_plataforma: int = Enums.COLOR.VERDE) -> void:
+	_pl = add_child_autofree(load(PLATFORM).instantiate())
+	_pl.position = Vector2(300.0, 500.0)
+	_pl.color = cor_da_plataforma
+	_p = add_child_autofree(load(PLAYER).instantiate())
+	_p.set_physics_process(false)
+	_p.color = Enums.COLOR.AMARELO
+	_p.position = Vector2(359.0, 100.0)
+	await wait_physics_frames(1)
+	Global.platforms = [_pl]
+	# Estado pos-pouso: a plataforma do gecko fica solida e travada mesmo sendo de outra cor
+	_pl.definir_travada(true)
+	_pl.shape.disabled = false
+	_p.actual_platform = _pl
+	Input.action_press("ui_right")
+
+func test_wrap_com_gecko_em_plataforma_de_outra_cor_reavalia_e_larga_a_plataforma() -> void:
+	await _gecko_na_plataforma_de_outra_cor_na_borda()
+	for i in 3:
+		_p._physics_process(TICK)
+	assert_lt(_p.position.x, 20.0, "fixture: o gecko cruzou a borda direita")
+	assert_true(_pl.shape.disabled, "o wrap reavaliou a colisao: plataforma de outra cor deixa de ser solida")
+	assert_null(_p.actual_platform, "o gecko larga a plataforma ao dar a volta na tela")
+
+func test_wrap_com_camaleao_ativo_mantem_a_plataforma_solida() -> void:
+	await _gecko_na_plataforma_de_outra_cor_na_borda()
+	Global.cor_livre = true
+	for i in 3:
+		_p._physics_process(TICK)
+	Global.cor_livre = false
+	assert_lt(_p.position.x, 20.0, "fixture: o gecko cruzou a borda direita")
+	assert_false(_pl.shape.disabled, "com camaleao ativo a plataforma segue solida depois do wrap")
+
+# f756 T8 corr3 (06-rereview-1 Aviso 2): gecko em plataforma de MESMA cor cruza a borda: o wrap nao reavalia nada, o gecko segue
+# na plataforma (actual_platform) e ela segue travada e solida
+func test_wrap_com_gecko_em_plataforma_de_mesma_cor_mantem_a_plataforma() -> void:
+	await _gecko_na_plataforma_de_outra_cor_na_borda(Enums.COLOR.AMARELO)
+	for i in 3:
+		_p._physics_process(TICK)
+	assert_lt(_p.position.x, 20.0, "fixture: o gecko cruzou a borda direita")
+	assert_same(_p.actual_platform, _pl, "mesma cor: o wrap mantem actual_platform na plataforma")
+	assert_true(_pl.esta_travada(), "mesma cor: a plataforma segue travada depois do wrap")
+	assert_false(_pl.shape.disabled, "mesma cor: a plataforma segue solida depois do wrap")
+
+# f756 T8 corr3: com o camaleao ativo o wrap nao mexe em actual_platform (a plataforma do gecko continua a dele)
+func test_wrap_com_camaleao_ativo_mantem_actual_platform() -> void:
+	await _gecko_na_plataforma_de_outra_cor_na_borda()
+	Global.cor_livre = true
+	for i in 3:
+		_p._physics_process(TICK)
+	Global.cor_livre = false
+	assert_lt(_p.position.x, 20.0, "fixture: o gecko cruzou a borda direita")
+	assert_same(_p.actual_platform, _pl, "camaleao ativo: o wrap mantem actual_platform")

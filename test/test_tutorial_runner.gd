@@ -22,7 +22,7 @@ func test_primeira_partida_percorre_os_10_passos_e_conclui() -> void:
 	assert_eq(_id(runner), "", "antes do 1o evento nenhum passo ativo")
 	var eventos: Array[StringName] = [
 		&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor",
-		&"pegou_power_up", &"saiu_da_que_racha", &"pousou_na_cor", &"pousou_na_cor", &"pontuou_3",
+		&"pegou_power_up", &"pousou_na_cor", &"pousou_na_cor", &"pousou_na_cor", &"pousou_na_cor",
 	]
 	var esperado := ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "muda_cor", "pisca", "subir", ""]
 	for i in eventos.size():
@@ -83,6 +83,8 @@ func test_passo_ativo_expoe_id_texto_alvo_e_alvos_do_json() -> void:
 	assert_eq(racha["id"], "racha", "id do passo racha")
 	assert_eq(racha["ensina"], "racha", "ensina do passo racha chega ao palco (a plataforma que racha depende dele)")
 	runner.consumir(&"saiu_da_que_racha")
+	assert_eq(runner.passo_ativo()["id"], "racha", "saiu_da_que_racha nao conclui mais o passo racha (conclui ao pousar na proxima)")
+	runner.consumir(&"pousou_na_cor")
 	assert_eq(runner.passo_ativo()["id"], "muda_cor", "depois da racha o passo e o muda_cor")
 	runner.consumir(&"pousou_na_cor")
 	assert_eq(runner.passo_ativo()["id"], "pisca", "depois do muda_cor o passo e o pisca")
@@ -90,6 +92,8 @@ func test_passo_ativo_expoe_id_texto_alvo_e_alvos_do_json() -> void:
 	var subir := runner.passo_ativo()
 	assert_eq(subir["alvos"], ["a", "c", "e"], "alvos do passo subir")
 	runner.consumir(&"pontuou_3")
+	assert_true(runner.aberto(), "pontuou_3 nao conclui mais o passo subir (conclui ao pousar na linha de cima)")
+	runner.consumir(&"pousou_na_cor")
 	assert_false(runner.aberto(), "depois do ultimo passo fechada")
 	assert_true(runner.concluido(), "depois do ultimo passo concluida")
 

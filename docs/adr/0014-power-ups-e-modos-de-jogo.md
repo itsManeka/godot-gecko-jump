@@ -139,6 +139,16 @@ fallback 60 quando o recurso falta ou o valor e invalido.
 - **Puro herdando o recorde do Classico:** rejeitada; com o Classico ganhando power-ups, o recorde herdado muda de
   sentido, e o Puro comeca em 0 para guardar a regua sem power-ups.
 
+## Adendo (f756, #66): onde a Segunda chance reaparece o gecko
+
+Complementa a linha da Segunda chance na tabela de power-ups ("na plataforma mais proxima da cor dele"), sem a reescrever.
+No revive a referencia da escolha e o centro da tela (nao o ponto da queda, que fica abaixo dela). Dentro da faixa da cor
+do gecko (e, so sem nenhuma, a de qualquer cor), havendo plataforma **parada** na janela central da altura visivel
+(`SegundaChanceAlvo.JANELA_CENTRAL`, 30% a 70%) vence a mais proxima do centro; sem parada na janela, vence a mais proxima
+do centro de qualquer tipo, parada ou movel. A parada so tem preferencia sobre a movel dentro da janela. Depois de
+reviver o gecko ganha um camaleao de 2 s (`CAMALEAO_REVIVE_S`). O Zen (`Stage._reposicionar_na_ultima_plataforma`) nao
+usa a janela: segue com estatica antes de movel pelo ponto da queda.
+
 ## Emenda (2026-11-28): cor e identidade dos icones de power-up
 
 Esta emenda registra a arte dos power-ups; o restante do ADR segue valendo.

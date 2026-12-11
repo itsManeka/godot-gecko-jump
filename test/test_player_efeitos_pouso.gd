@@ -246,6 +246,8 @@ func test_c1926_andar_para_plataforma_vizinha_sem_poeira_com_cor_e_ponto() -> vo
 	var nova: int = _armar_linha_de_cima(player, _alvo)
 	# longe do detector: a chegada e a do handler (uma so, sem o body_entered fisico armar de novo)
 	var vizinha := _plataforma(Vector2(_alvo.position.x + 300.0, _alvo.position.y))
+	# f756 T8 corr5: o pouso so vale na plataforma da cor do gecko (a vizinha por onde ele anda e dessa cor)
+	vizinha.set_color(player.color)
 	_efeitos.child_entered_tree.connect(_on_efeito_registrar)
 	var pontos_antes: int = _posicoes_do_ponto.size()
 	player._on_DetectorPlataforma_body_entered(vizinha)
@@ -269,6 +271,8 @@ func test_c1927_plataforma_movel_por_baixo_do_gecko_parado_sem_poeira_com_cor_e_
 		filho.free()
 	var nova: int = _armar_linha_de_cima(player, _alvo)
 	var movel := _plataforma(Vector2(_alvo.position.x + 300.0, _alvo.position.y))
+	# f756 T8 corr5: o pouso so vale na plataforma da cor do gecko (a que desliza por baixo e dessa cor)
+	movel.set_color(player.color)
 	_efeitos.child_entered_tree.connect(_on_efeito_registrar)
 	var pontos_antes: int = _posicoes_do_ponto.size()
 	# a plataforma desliza ate ficar sob o gecko parado; o body_entered e o fisico do DetectorPlataforma

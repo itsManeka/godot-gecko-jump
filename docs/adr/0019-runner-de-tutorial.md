@@ -114,3 +114,22 @@ O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
 - **Runner dentro da cena `Stage`:** nao escolhida. Misturaria a logica de passos com o fluxo da partida e impediria teste GUT sem cena.
 - **Regra de queda propria para a aula:** nao escolhida. O Zen ja entrega mundo parado, queda que reposiciona e sem derrota.
 - **Uma flag unica para aula e dicas:** nao escolhida. A dica de uma mecanica nova precisa aparecer mesmo com a aula ja vista.
+
+## Adendo (2026-12-10, #67): `subir` conclui na linha de cima e a seta segue `alvos`
+
+- **Conclusao do `subir`:** deixa de ser `pontuou_3` (3 pousos quaisquer) e passa a `pousou_na_cor` no pouso em qualquer
+  plataforma da linha de cima do palco (a de menor topo: `e` ou `f`). Os pousos em `a`, `b`, `c` e `d` nao emitem o
+  evento no passo. O `pontuou_3` continua emitido pelo jogo, mas nao conclui mais este passo; ao concluir, a aula segue
+  gravando `tutorial/visto` como antes. A regra de queda segue a do Zen ate a conclusao (a queda reposiciona).
+- **Seta (`aponta`):** o campo `alvos` do passo deixa de ser ignorado. No `racha` a seta comeca no 1o alvo e, ao pousar
+  no alvo atual (ou adiante), vai para o seguinte; depois de uma queda ela aponta o alvo seguinte ao da plataforma onde o
+  gecko foi reposto, ou o 1o quando essa plataforma nao e alvo. No `subir` a seta segue a cor do gecko: na montagem aponta
+  a plataforma da linha 1 com a cor dele e, a cada pouso (e depois de cada queda, a partir da plataforma de reposicao;
+  na base, a linha 1), a plataforma da linha imediatamente acima da pousada cuja cor e a do gecko depois do sorteio. Se
+  nenhuma da linha acima tem a cor (camaleao), vale o alvo de `alvos` daquela linha (`a`, `c`, `e`): `alvos` e o
+  fallback por linha, nao a rota fixa. Passo com um alvo so nao muda.
+- **Mecanismo:** o `Player` ganha uma lista de plataformas em que o pouso emite `pousou_na_cor` (vazia = todas), armada
+  pela Stage ao montar o passo; sem evento novo, o `ui.yaml` nao muda. Os dois roteiros (toque e teclado) trocam so o
+  `conclui`.
+- **Item do passo `power_up`:** a seta fica acima do icone do item, medido no jogo, e nao no `y` do descritor da esteira
+  (o icone flutua acima da plataforma e a seta o cobria).
