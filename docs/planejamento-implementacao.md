@@ -56,7 +56,7 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)            |
 | E7. Publicacao                                      | Web no itch.io; build Android                                                                                                                     | #19, #20                                             | planejado                                  |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                                  |
-| E9. Arte manual pela esteira de sprites             | Arte final da esteira de sprites, feature por feature (bloco E9 abaixo)                                                                           | #54                                                  | QA final aprovado pelo dono em 2026-12-14   |
+| E9. Arte manual pela esteira de sprites             | Arte final da esteira de sprites, feature por feature (bloco E9 abaixo)                                                                           | #54                                                  | entregue em 2026-12-14 (PR do epic)        |
 | ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | concluido                                  |
 
 Herdadas do E2 no E3: #36 (EOL dos `.import`), #37 (enum `MOVE_TO_LEFT`/`MOVE_TO_RIGHT` invertido) e #39 (smoke
@@ -265,9 +265,9 @@ feature por feature. O mapa asset a asset, com um ID `M-<area>-<nn>` por linha, 
 [`planejamento-design/mapa-arte-esteira.md`](planejamento-design/mapa-arte-esteira.md); a coluna "Dono" dele usa os nomes
 abaixo. As decisoes estao nos ADRs [0015](adr/0015-direcao-de-arte-fonte-comercial-e-audio-dinamico.md) e
 [0016](adr/0016-visual-da-plataforma-ninepatch.md) (revisados no lugar) e nos ADRs
-[0018](adr/0018-carregador-de-folha-e-json.md) (aceito) e [0019](adr/0019-runner-de-tutorial.md) (proposto).
+[0018](adr/0018-carregador-de-folha-e-json.md) e [0019](adr/0019-runner-de-tutorial.md) (aceitos).
 
-**Estado: QA final aprovado pelo dono em 2026-12-14; #65 a #67 corrigidas** (branch `epic/gecko-e9-arte-manual`). O roteiro manual foi
+**Estado: entregue em 2026-12-14, QA final aprovado pelo dono; #61 a #67 corrigidas.** O roteiro manual foi
 executado pelo dono em 2026-12-10, no celular (S1) e no desktop (S2), com os achados #65 a #69 e chumgames#10; S3 nao
 aplicavel. O PNG do export entra no jogo sem edicao; ajuste de arte e spec na esteira e novo export.
 
@@ -290,7 +290,7 @@ Features do epic (nomes usados na coluna "Dono" do mapa):
 | E9 QA final                        | Camada automatica verde no fim do epic, jogada do dono (sensacao, legibilidade, audio) e fechamento da #54 |
 
 **E9 personagem: feito (2026-12-03).** O gecko usa a folha unica do export, sem edicao, montada pelo carregador de folha e
-JSON (ADR 0018); a troca de cor e por codigo, a partir das rampas da esteira. Pendente so o portao visual do dono.
+JSON (ADR 0018); a troca de cor e por codigo, a partir das rampas da esteira. Portao visual aprovado pelo dono no QA final.
 
 **E9 kit de UI e fonte: codigo feito (2026-12-04).** O kit novo (9 pecas em 4 estados, icones e movimento) vive em
 `assets/ui/kit/` e e lido do `ui.json` pelo `UiKit`; a fonte e a Jersey 15, com tamanho nativo 27 px e escalas 27/54/81.
@@ -308,7 +308,7 @@ segue para o QA final do epic e para o E7.
 game-bot nativo. Correcao do gecko pousado: o pe e corrigido na spec da esteira e o sprite ancora na linha da plataforma
 por `offset_visual_no_chao` em `scenes/Player.gd`; a colisao nao mudou. Andando, o pe levanta no quadro de passo e so o
 quadro de apoio toca a linha. Achados: #65, #66 e #67 corrigidas nesta entrega e aprovadas pelo dono no replay
-de 2026-12-14; #68, #69, #70 e chumgames#10 ficam como follow-up. O roteiro manual foi executado pelo dono em 2026-12-10, no celular (S1) e no desktop (S2); S3 nao aplicavel.
+de 2026-12-14; #52, #68, #69 e #70 seguem para o E7; chumgames#10 fica no repo do ChumGames. O roteiro manual foi executado pelo dono em 2026-12-10, no celular (S1) e no desktop (S2); S3 nao aplicavel.
 
 **E7. Depende de: gecko-e9-arte-manual** (epic E9).
 
