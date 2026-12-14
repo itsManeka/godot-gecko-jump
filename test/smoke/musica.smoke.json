@@ -6,9 +6,7 @@
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "expect": { "musica.estagio": { "eq": 0 }, "musica.atenuado": false }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "expect": { "musica.estagio": { "gte": 1 } }, "timeout_ms": 8000 },
     { "press": "KeyP" },

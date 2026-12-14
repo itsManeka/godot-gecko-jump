@@ -4,9 +4,7 @@
   "boot_ms": 6000,
   "steps": [
     { "expect": { "state": "menu", "powerup.ativo": "" }, "timeout_ms": 3000 },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [540, 1386] },
     { "expect": { "state": "playing", "powerup.ativo": "teste", "powerup.restante": { "gt": 0 } }, "timeout_ms": 3000 },
     { "shots": 3, "every": 200, "name": "power-up-ativo", "moving": true },
     { "expect": { "powerup.ativo": "" }, "timeout_ms": 5000 },

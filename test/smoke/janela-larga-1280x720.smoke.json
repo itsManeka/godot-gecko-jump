@@ -1,13 +1,11 @@
 {
-  "path": "index.html?seed=454&tutorial=visto",
+  "path": "index.html?seed=454&tutorial=visto&semderrota=1",
   "viewport": [1280, 720],
   "boot_ms": 6000,
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "larga-menu", "moving": false },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [640, 360] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 200, "name": "larga-inicio", "moving": true },
     { "down": "ArrowLeft" },

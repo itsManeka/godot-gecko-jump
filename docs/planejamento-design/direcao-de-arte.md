@@ -19,6 +19,8 @@ Base técnica evoluída (`ADR 0015` sobre `ADR 0002`): largura lógica fixa de *
 
 ### 1.2 Paleta de trabalho
 
+> **Nota (2026-12-03, E9): rampas e variantes do gecko.** Os tons por variante do gecko (rampa verde, amarelo e azul abaixo e a do vermelho) passam a vir de `jogo.variantes` em `esteira-sprites/jogos/gecko-jump/tela.yaml` (3 tons por cor: sombra, base e luz; linha `M-PER-04` de [`mapa-arte-esteira.md`](mapa-arte-esteira.md)), e não mais de `assets/src/palette.gpl` nem da ref mestra `gecko-idle-mestre`. As 4 âncoras de `scripts/Enums.gd` seguem como cor média de cada variante (ADR 0015 revisado). Sem mudança: o contorno `#052018`, os tokens de UI da tabela legada, a prova de contraste da seção 1.3 e a regra de matiz que acompanha a luminosidade. As rampas de terra, plataformas e menu abaixo descrevem o jogo atual; a arte nova delas vem dos exports da esteira, na feature dona de cada área (coluna "Dono" do mapa).
+
 A paleta é **aberta e organizada por rampas de material**, não por uma contagem fixa de cores: cada material (pele do gecko, barriga, olho, cobertura de cada variante, terra) tem uma rampa de **4–5 tons** em que o matiz muda junto com a luminosidade (sombras puxam para o frio/saturado, luzes para o quente/amarelado), em vez de só clarear e escurecer a mesma cor. O arquivo `assets/src/palette.gpl` (formato GIMP Palette) é a fonte das cores aceitas na quantização; rampa nova entra nele quando o material correspondente é pintado e aprovado.
 
 #### Rampa aprovada: gecko (pele, barriga, olho, rubor)
@@ -47,7 +49,7 @@ As 4 cores de gameplay seguem como âncoras exatas: são a identidade de cada va
 |---|---|---|
 | `AMARELO` | `#f6db61` | `Enums.gd:26` |
 | `VERDE` | `#79cf5a` | `Enums.gd:28` |
-| `AZUL` | `#5987e9` | `Enums.gd:30` |
+| `AZUL` | `#166bd4` | `Enums.gd:30` |
 | `VERMELHO` | `#ec4848` | `Enums.gd:32` |
 
 A rampa de 4–5 tons de cada variante (cobertura da plataforma e pele do gecko) parte da âncora acima como tom de base e é derivada seguindo a regra de matiz acima; o `palette.gpl` recebe os tons assim que a variante é pintada e aprovada. O verde do gecko (`#7fdb5a`) é a rampa aprovada da tabela anterior e não precisa coincidir com a âncora `#79cf5a` da plataforma verde.
@@ -95,7 +97,7 @@ Os tokens abaixo continuam válidos e são os usados na prova de contraste da se
 | | `verde_base` | `#79cf5a` | `0.4943` | `180` | Âncora `Enums.COLOR.VERDE`, cobertura de grama |
 | | `verde_sombra` | `#3f8f42` | `0.2110` | `120` | Token legado fora da paleta de trabalho. Sombra das vinhas/folhinhas e do gecko verde |
 | **Gameplay Azul (3)** | `azul_luz` | `#a6c8ff` | `0.5664` | `197` | Faceta iluminada dos micro-cristais/gelo e brilho do gecko azul |
-| | `azul_base` | `#5987e9` | `0.2533` | `132` | Âncora `Enums.COLOR.AZUL` |
+| | `azul_base` | `#166bd4` | `0.1544` | `94` | Âncora `Enums.COLOR.AZUL` |
 | | `azul_sombra` | `#3050a8` | `0.0919` | `80` | Token legado fora da paleta de trabalho. Sombra prismática do gelo/cristal e do gecko azul |
 | **Gameplay Vermelho (3)** | `vermelho_luz` | `#ff9b90` | `0.4672` | `175` | Token legado fora da paleta de trabalho. Brilho quente da cobertura vermelha, coração e gecko vermelho |
 | | `vermelho_base` | `#ec4848` | `0.2294` | `107` | Âncora `Enums.COLOR.VERMELHO`, cobertura/cogumelos e coração de `segunda_chance` |
@@ -139,13 +141,13 @@ Cálculo pela fórmula oficial WCAG 2.1 de luminância relativa `L = 0.2126·R_l
 
 #### Prova de composição alfa da faixa/overlay (`#052018` a `70%`) sobre plataformas e fundos claros
 
-Para superfícies translúcidas (`COR_FUNDO_OVERLAY = #052018` a `70%` de opacidade, usado em `PauseOverlay`, `TouchHint`, faixa de HUD sobre fundos claros e overlays sobre o jogo), cada cor composta resulta da mistura sRGB 8-bit `round(0.70 · fg + 0.30 · bg)` (arredondamento half-up; em empates `.5`, como `#f6db61` e `#eb8b54`, o half-to-even varia no máximo `0.1` na razão, mantendo folga ampla acima de `4.5:1`). Sobre fundos claros dos biomas luminosos (`e1` céu azul/nuvens, `e2` horizonte laranja do pôr do sol, `e0` água/cachoeira) — onde o contraste direto de `#fffdf5` cairia para `2.21:1`–`2.79:1` — a combinação de **contorno `#052018`** com a **faixa `#052018` a `70%`** garante folga acima de `4.5:1` inclusive sobre nuvem branca:
+Para o véu translúcido (`COR_VEU = #052018` a `70%` de opacidade, usado em `PauseOverlay` e nos overlays modais sobre o jogo; as faixas de `TouchHint`, `TutorialCard` e do HUD usam `COR_FAIXA`, preto a `60%`, fora desta prova), cada cor composta resulta da mistura sRGB 8-bit `round(0.70 · fg + 0.30 · bg)` (arredondamento half-up; em empates `.5`, como `#f6db61` e `#eb8b54`, o half-to-even varia no máximo `0.1` na razão, mantendo folga ampla acima de `4.5:1`). Sobre fundos claros dos biomas luminosos (`e1` céu azul/nuvens, `e2` horizonte laranja do pôr do sol, `e0` água/cachoeira) — onde o contraste direto de `#fffdf5` cairia para `2.21:1`–`2.79:1` — a combinação de **contorno `#052018`** com a **faixa `#052018` a `70%`** garante folga acima de `4.5:1` inclusive sobre nuvem branca:
 
 | Superfície atrás da faixa / overlay | Cor composta (`#052018` a `70%`) | Contraste com `#fffdf5` | Contraste com `#d4e0e6` | Status (`>= 4.5:1`) |
 |---|---|---:|---:|---|
 | Plataforma Amarelo (`#f6db61`, pior caso de plataforma) | `#4d582e` | **7.50:1** | **5.67:1** | PASS |
 | Plataforma Verde (`#79cf5a`) | `#28552c` | **8.50:1** | **6.43:1** | PASS |
-| Plataforma Azul (`#5987e9`) | `#1e3f57` | **10.83:1** | **8.20:1** | PASS |
+| Plataforma Azul (`#166bd4`) | `#0a3750` | **12.31:1** | **9.31:1** | PASS |
 | Plataforma Vermelho (`#ec4848`) | `#4a2c26` | **12.28:1** | **9.29:1** | PASS |
 | Bioma `e0` água/cachoeira (`#53a6a8`) | `#1c4843` | **10.02:1** | **7.58:1** | PASS |
 | Bioma `e1` céu azul (`#6db4e8`) | `#244c56` | **9.19:1** | **6.96:1** | PASS |
@@ -156,6 +158,8 @@ Para superfícies translúcidas (`COR_FUNDO_OVERLAY = #052018` a `70%` de opacid
 No menu remodelado, o cartão do placar `Last`/`Best` usa painel sólido `#1f2738` (ou `92%` sobre `#052018`, contraste mínimo `>= 13.0:1`), mantendo folga ainda maior sobre qualquer plataforma animada ou bioma luminoso ao fundo.
 
 ### 1.4 Pipeline oficial de produção de arte e catálogo de referências
+
+> **Nota (2026-12-03, E9): o pipeline oficial passa a ser a esteira de sprites.** O desenho vem da esteira (`esteira-sprites/`, spec 3D renderizada para pixel art; saída em `esteira-sprites/jogos/gecko-jump/export/`), e o agente `pixel-artist` com o Aseprite fica como histórico do que já foi feito. Regra de entrada: o PNG do export entra no jogo sem edição; ajuste de arte é spec na esteira e novo export, nunca edição do PNG; o original antigo vai para `assets/src/_orig/` antes de substituir. O acabamento manual do dono vira aprovação nos portões da esteira (ADR 0015 revisado, que supera o ADR 0004 no que depende do Aseprite como ferramenta de desenho). Os 3 passos e o catálogo de `assets/src/refs/` abaixo descrevem o pipeline anterior e ficam como registro; o mapa asset a asset é [`mapa-arte-esteira.md`](mapa-arte-esteira.md).
 
 Conforme `ADR 0004`, a arte é pixel art desenhada de verdade, na grade e na paleta de trabalho, e o acabamento final é do dono no Aseprite local (`assets/src/` permanece fora do `.pck` via `assets/src/.gdignore`):
 
@@ -186,6 +190,8 @@ O catálogo e a prova cinza das 4 variantes incluem o gecko vermelho promovido; 
 O arquivo `assets/src/direcao-arte.aseprite` foi removido: os arquivos de `assets/src/refs/` o substituem.
 
 ### 1.5 Guia de estilo: luz, rampas, contorno e proporções
+
+> **Nota (2026-12-03, E9): contorno e luz vêm das specs da esteira.** Contorno, direção de luz e rampas de cada peça passam a ser definidos nas specs da esteira (`esteira-sprites/`) e conferidos no export, não mais medidos contra `gecko-idle-mestre.aseprite`. Sem mudança de intenção: luz única vinda do alto à esquerda, contorno de `1 px` só na silhueta externa, linhas internas no menor tom da rampa do material e fundo sem contorno. A tabela de proporções abaixo (px sobre a ref mestra `64×64`) e os nomes de arquivo `gecko-<cor>.png` e `plataforma-<cor>.png` descrevem a arte antiga: o gecko novo é 1 folha `gecko.png` com célula `64×64` e as plataformas são folhas por família (linhas `M-PER-01` e `M-PLA-01` do [mapa](mapa-arte-esteira.md)).
 
 A ref mestra do estilo é **`assets/src/refs/gecko-idle-mestre.aseprite`** (idle `64×64` acabado pelo dono, export `gecko-idle-mestre.png` na mesma pasta). Toda variante, pose e peça nova é medida contra ela, não contra a rodada anterior.
 
@@ -233,7 +239,7 @@ Nenhuma informação essencial de gameplay depende exclusivamente de matiz. Cada
 |---|---|---|---|---|---|
 | **Amarelo** (`#f6db61`) | **Mel Dourado / Florzinhas** | Cobertura de **mel dourado pingando** pela borda da terra + **micro-florzinhas** discretas (`4–6 px`) no topo (sem confundir com obstáculo) | **Manchas solares** circulares sutis (`amarelo_sombra`) no flanco/dorso, preservando a silhueta chibi bípede | **Círculos / brilhos dourados** (`8×8 px` redondos + mini-estrelas) | Mini-ilhota mel `64×24` + mini-gecko manchas `24×32` + rótulo `"amarelo"` |
 | **Verde** (`#79cf5a`) | **Grama / Folhinhas** | Cobertura de **grama verde** derramando na borda + **folhinhas e vinhas** curtas caindo na terra e brotos discretos no topo | **Brotinho de 2 folhas** nascendo no topo da cabeça, preservando a silhueta chibi bípede | **Folhas / gotas suaves** (`10×6 px` inclinadas caindo em leve arco) | Mini-ilhota grama `64×24` + mini-gecko brotinho `24×32` + rótulo `"verde"` |
-| **Azul** (`#5987e9`) | **Gelo / Cristal** | Cobertura de **gelo azul** derramando na borda + **micro-cristais angulares** discretos (`6–8 px`, `azul_luz`) no topo | **Cristais de gelo** angulares sutis no dorso/cabeça sem deformar os olhões nem a cauda espiral | **Losangos / cristais** (`10×10 px` em diamante com núcleo `azul_luz`) | Mini-ilhota gelo `64×24` + mini-gecko cristais `24×32` + rótulo `"azul"` |
+| **Azul** (`#166bd4`) | **Gelo / Cristal** | Cobertura de **gelo azul** derramando na borda + **micro-cristais angulares** discretos (`6–8 px`, `azul_luz`) no topo | **Cristais de gelo** angulares sutis no dorso/cabeça sem deformar os olhões nem a cauda espiral | **Losangos / cristais** (`10×10 px` em diamante com núcleo `azul_luz`) | Mini-ilhota gelo `64×24` + mini-gecko cristais `24×32` + rótulo `"azul"` |
 | **Vermelho** (`#ec4848`) | **Rubro / Cogumelos** | Cobertura **vermelha** derramando na borda + **micro-cogumelos** vermelhos com pintas brancas (`6–8 px`) no topo | **Crista de lóbulos** vermelhos no topo e na nuca da cabeça (não espinhos dorsais), sem poluir a silhueta | **Triângulos / faíscas** (`8×8 px` triangulares subindo rapidamente) | Mini-ilhota cogumelos `64×24` + mini-gecko crista `24×32` + rótulo `"vermelho"` |
 
 ### Regras de preservação do `#41`
@@ -245,6 +251,8 @@ Nenhuma informação essencial de gameplay depende exclusivamente de matiz. Cada
 ---
 
 ## 3. Especificação de sprites e animações
+
+> **Nota (2026-12-03, E9): seção substituída pelo mapa e pela esteira.** Quadros, animações, dimensões, 9-slice, rachadura, pedaços e ícones desta seção descrevem a arte anterior (ADR 0015 e ADR 0016 revisados). Valem agora os exports da esteira, asset a asset em [`mapa-arte-esteira.md`](mapa-arte-esteira.md) (personagem `M-PER-*`, plataformas `M-PLA-*`, itens `M-ITE-*`, efeitos `M-EFE-*`). Nenhuma tabela de tamanho, FPS ou coordenada abaixo vale como alvo da arte nova. O corpo é reescrito pela feature dona de cada área, que remove a parte correspondente daqui (o que sobrar é limpo em `E9 limpeza de docs`).
 
 Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (`seção 1.4`, `ADR 0004`) ancorado nas referências oficiais de `assets/src/refs/` e na paleta de trabalho (`assets/src/palette.gpl`).
 
@@ -286,20 +294,20 @@ Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (
     - **Miolo repetível:** **`56 px`** de largura no mestre (`axis_stretch_horizontal = TILE`), renderizado com largura útil de **`80 px` (`120`), `72 px` (`112`), `60 px` (`100`) e `48 px` (`88`)** — repetem cobertura, micro-ornamentos e base de terra sem distorção. O miolo e cortado a direita (`x % 56`): a juncao com a ponta direita sai cortada e, no `88`, o unico tile sai cortado (48 de 56 colunas). Corte e repeticao visivel aceitos pelo dono ([ADR 0016](../adr/0016-visual-da-plataforma-ninepatch.md)).
     - **Ponta direita (endcap):** **`20 px`** de largura fixa (`patch_margin_right = 20`), fechando simetricamente a borda da ilhota.
 - **Desmoronamento em 3 estágios de rachadura e ilhota partida (`AVISO_TREMOR_S = 0.3`):**
-  - Sobreposição por um nó filho dedicado **`OverlayRachadura`** (`9-slice` horizontal com os mesmos `20 px` de margem lateral, desenhado em `ink_contorno` `#052018` + destaque `1–2 px` `terra_sombra`/`branco_texto` para leitura imediata na cobertura e na terra):
-    - **Estágio 0 (intacta):** `OverlayRachadura.visible = false`.
+  - Rachadura no proprio corpo: os estágios são quadros do clipe `crack` (3 quadros, parados); o nó de sobreposição `OverlayRachadura` saiu. Na arte, contorno `#052018` e destaque `1–2 px` `terra_sombra`/`branco_texto` para leitura imediata na cobertura e na terra:
+    - **Estágio 0 (intacta):** clipe `idle`, sem quadro de rachadura.
     - **Estágio 1 (início do desmoronamento, `_tempo_restante > AVISO_TREMOR_S`):** fissura capilar inicial descendo da cobertura para a terra, sinalizando imediatamente após o pouso que a ilhota vai ceder.
     - **Estágio 2 (janela de tremor, `0.10 s < _tempo_restante <= AVISO_TREMOR_S = 0.30 s`):** rachaduras ramificadas atravessando cobertura e terra + tremor horizontal `Visual.position.x = ±2.0 px` (`TREMOR_AMPLITUDE` proporcional `2×`, 20 ciclos/s).
     - **Estágio 3 (colapso iminente, `_tempo_restante <= 0.10 s`):** ilhota se partindo em **pedaços de terra separados** por lacunas abertas de `2–4 px` (2 a 3 blocos prestes a desabar).
-  - **Fragmentação ao cair (`_tempo_restante <= 0.0`):** antes do `queue_free()` da plataforma, emitir no container pai (`RunningPlatforms` / `Stage`, para sobreviver à liberação do nó) um burst one-shot de **6 a 8 pedaços de terra e cobertura** (`4×4`–`8×6 px` em `terra_base`/`terra_sombra` + cor da plataforma) caindo por `0.35 s` com gravidade (`440 px/s²`), sem colisão.
+  - **Fragmentação ao cair (`_tempo_restante <= 0.0`):** o clipe `break` (6 quadros, uma vez) no proprio corpo, com colisão desligada; so ao fim dele a plataforma sai da árvore. Sem burst de partículas por código.
 - **Compatibilidade e isolamento total de canais visuais (sem colisão entre modificadores):**
 
 | Mecânica / ADR | Propriedade visual exclusiva | Comportamento com outros modificadores ativos |
 |---|---|---|
-| **Cor e padrão `#41`** | Textura da variante no nó filho `Visual` (`NinePatchRect` / 3 fatias) | Nunca usa `sprite.modulate` para tingir cor |
+| **Cor e padrão `#41`** | Textura da variante no nó filho `Visual` (3 fatias por código) | Nunca usa `sprite.modulate` para tingir cor |
 | **`PlatformColorCycle` (`ADR 0010`)** | Troca de textura de `Visual` entre `color` e `proxima_cor()` + pulso de **`Visual.modulate.a`** (`1.0` ↔ `AVISO_ALFA_BAIXO = 0.55` a `12 fases/s`). Sem faixa arco-íris: fora de escopo ([ADR 0016](../adr/0016-visual-da-plataforma-ninepatch.md)) | Sinaliza ciclagem pela troca da textura inteira (padrão distinto por cor) e pelo pulso de alfa, sem tocar `self.modulate.a` |
 | **`PlatformBlink` (`ADR 0012`)** | Exclusivamente **`self.modulate.a`** no nó raiz `Platform` (`1.0` visível, `0.35` no flicker a `20 fases/s`, `0.20` fantasma) | Compõe multiplicativamente com `Visual.modulate.a` do `ColorCycle` sem nunca sobrescrever nem ser sobrescrito por ele |
-| **Desmoronamento (`AVISO_TREMOR_S = 0.3`)** | Frame de **`OverlayRachadura`** + deslocamento **`Visual.position.x`** (`±2.0 px`) + burst de pedaços de terra no pai | Ortogonal a `self.modulate.a`, `Visual.modulate.a` e troca de textura; uma plataforma que pisca, cicla e desmorona simultaneamente preserva todos os 3 sinais visuais sem conflito |
+| **Desmoronamento (`AVISO_TREMOR_S = 0.3`)** | Quadro do clipe **`crack`** + deslocamento **`Visual.position.x`** (`±2.0 px`) + clipe **`break`** no colapso | Ortogonal a `self.modulate.a`, `Visual.modulate.a` e troca de textura; uma plataforma que pisca, cicla e desmorona simultaneamente preserva todos os 3 sinais visuais sem conflito |
 
 ### 3.3 Power-ups (`PowerUpIcone`, `PowerUpHud`), Modos (`ModosScreen`) e Ícone (`icon.png`)
 
@@ -329,6 +337,8 @@ Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (
 ---
 
 ## 4. Cenário — 4 biomas luminosos, parallax, partículas e névoa reativa
+
+> **Nota (2026-12-03, E9): seção substituída pelo mapa e pela esteira.** O bioma `e0` deixa de ser "Floresta e Cachoeira" (4.1) e passa a `manha`; `e1` = `ceu`, `e2` = `por_do_sol`, `e3` = `noite`, com uma partícula por bioma e a névoa da base em duas fileiras de `80 px` (ADR 0015 revisado). As tabelas de camadas, cores e partículas abaixo descrevem o cenário anterior e perderam validade como alvo de arte; medidas e consumidores estão nas linhas `M-CEN-01` a `M-CEN-07` do [mapa](mapa-arte-esteira.md). Sem mudança: a alternância cíclica por distância e a regra da névoa no `Zen`. O corpo é reescrito pela feature `E9 cenario`.
 
 ### 4.1 Mapeamento dos 4 biomas aos estágios (`ressources/curva_dificuldade.tres`)
 
@@ -366,9 +376,11 @@ A névoa reativa saiu da entrega do fundo e HUD (decisão do dono em 2026-11-28:
 
 ### 5.1 Fonte comercial livre substituta
 
-A fonte do jogo é `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a distribuição comercial planejada (itch.io **E7** e anúncios/IAP na Play Store **E8**). Registro na seção 7.
+> **Revisado (2026-12-03, E9): a fonte do jogo passa a ser a Jersey 15.** `fonts/m5x7.ttf` (CC0 1.0) sai; entra `Jersey15-Regular.ttf` (de `esteira-sprites/jogos/gecko-jump/export/ui/`, com `Jersey15-OFL.txt`), licença **SIL OFL 1.1**, compatível com a distribuição comercial (E7 e E8). Tamanho nativo **`27 px`** (`UiHelpers.FONTE_NATIVO = 27`); `TAMANHOS_UI = [27, 54]` (texto e rótulo em `27 px`, escala `1`; título e rótulo do CTA em `54 px`, escala `2`), mais `81 px` (escala `3`) se `numero_placa` (pontos da derrota) entrar. Os mesmos tamanhos e a mesma licença estão no ADR 0015 revisado. Os 4 parâmetros do `.import` sem suavização (`antialiasing = 0`, `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0`) e `generate_mipmaps = false` valem para a fonte nova. As alternativas `m3x6`, `Tiny5` e `Silkscreen` deixam de valer. A atualização de `fonts/LICENSES.md`, do `.import` e dos testes é da feature `E9 kit de UI e fonte` (linhas `M-FON-01` a `M-FON-07` do [mapa](mapa-arte-esteira.md)). O texto abaixo descreve a escolha anterior (`m5x7`, `16 px`, `[32, 64]`) e fica como registro.
 
-- **Recomendação primária:** **`m5x7`** (autor: Daniel Linssen, licença **CC0 1.0 Universal** — domínio público, uso comercial irrestrito).
+A fonte do jogo até o E9 era `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a distribuição comercial planejada (itch.io **E7** e anúncios/IAP na Play Store **E8**). Registro na seção 7.
+
+- **Recomendação primária (anterior):** **`m5x7`** (autor: Daniel Linssen, licença **CC0 1.0 Universal** — domínio público, uso comercial irrestrito).
   - **Tamanho nativo:** **`16 px`** (`UiHelpers.FONTE_NATIVO = 16`), grade `5×7 px` por maiúscula (avanço típico `5–6 px` em `16 px`, `10–12 px` em `32 px` e `20–24 px` em `64 px`, compatível com `docs/fonte-pixel-tamanho-nativo.md`).
   - **Escala inteira exata em `360×640` (zero fração de pixel):** `UiHelpers.TAMANHOS_UI = [32, 64]` (ou `[16, 32, 64]` se algum detalhe auxiliar usar `16 px`), mantendo **texto principal em `32 px` (`2×` inteiro exato sobre `16 px`)** e **título / `"Play"` em `64 px` (`4×` inteiro exato sobre `16 px`)** — ambos múltiplos inteiros perfeitos de `UiHelpers.FONTE_NATIVO = 16`, atualizando de forma sincronizada o contrato de `test/test_ui_tamanhos.gd` na migração `360×640`.
   - **Parâmetros obrigatórios no `.import` (travados por `test/test_ui_tamanhos.gd:80-86`):**
@@ -383,6 +395,8 @@ A fonte do jogo é `fonts/m5x7.ttf` (licença **CC0 1.0**), compatível com a di
   2. **`Tiny5`** ou **`Silkscreen`** (**SIL OFL 1.1**, nativo `8 px`, portanto múltiplos inteiros exatos em **`32 px` = `4×`** e **`64 px` = `8×`**, preservando escala inteira perfeita com cobertura Latin-1 completa).
 
 ### 5.2 Kit UI em pixel art (reutilizável em E6, E5 e E8)
+
+> **Revisado (2026-12-03, E9): o kit vem de `export/ui/` da esteira.** São **9 peças em 4 estados** (`normal`, `apertado`, `desligado`, `foco`; o jogo hoje usa `pressed`, `disabled` e `focus`), mais ícones e `ui.json`, entrando por `UiHelpers` em 9-slice: `botao`, `cta`, `placa` (no lugar do painel), `trilho` e `cheio` (no lugar do trilho e do preenchimento do slider), `botao_hud` (peça nova: botão sobre a partida, mais escuro que o `botao`), `aba`, `campo` e `linha`; o cursor do slider é o ícone `puxador` (`24×32`, sem versão maior ao arrastar). Medidas canônicas (ex.: `botao` `40×44`, margens `17/17/17/19`) vêm de `ui.json`, não da tabela abaixo; o miolo é chapado e o jogo o estica até o slot da tela. O rótulo do botão passa de `#052018` a `#fffdf5` com sombra de `2 px` em `#3a1f10`; a placa é creme com texto `#3a1f10`. A tabela abaixo (peças `296×52`, `296×72`, painel `27/16/16/18`, trilho `296×12`, pausa circular `48×48`) descreve o kit anterior e perdeu validade como alvo; o que muda por peça está nas linhas `M-KIT-01` a `M-KIT-17` do [mapa](mapa-arte-esteira.md), dono `E9 kit de UI e fonte`. O `TutorialCard` com mini-sprites (última linha da tabela) sai: o tutorial vira a aula jogável e as dicas da esteira (ADR 0015 revisado). O slot `Remover anuncios` (E8) segue reservado e vazio; o `icone-ad` antigo fica sem uso até o E8 (`M-KIT-11`).
 
 Todos os controles (`assets/src/refs/_inspiracao-ia/menu-mockup-ref.jpg`) migram de `StyleBoxFlat` liso para `StyleBoxTexture` 9-slice em pixel art (`filter = Nearest`, sem antialiasing), garantindo alvos interativos `>= 48×48 px` em `360×640` (`2×` sobre `24×24` da base anterior) e pistas não-cor em todos os estados:
 
@@ -401,10 +415,12 @@ Ordem visual e de foco do menu: **Modo → Play → Opcoes**, foco inicial no `P
 | **Sliders (`OptionsScreen`)** | Trilho `296×12 px` em `ink_contorno` com borda `2 px` `ui_texto_sec`; preenchimento pixel art em `ui_btn_luz` `#5b8a4a`; cursor `24×32 px` (`28×40 px` ao arrastar) em `branco_texto` com 2 ranhuras verticais `ui_desabilitado` e contorno `ink_contorno` | Mantém proporção `2×` das medidas de `scenes/OptionsScreen.gd`, rótulo `"mudo"` em `0`, cursor alargado ao arrastar e moldura + `"> "` no foco |
 | **`PauseBotao` (`48×48`)** | Base circular `48×48` (`assets/ui/pausa-normal.png`, sem 9-slice) em `x[s_left + 4, s_left + 52]`, `y[s_top + 4, s_top + 52]` | Glifo pixel art de 2 barras `6×24 px` em `branco_texto` com contorno `ink_contorno` (`+2 px` em Y no `pressed`); oculto fora de partida ativa |
 | **`LevelUpFrame`** | Vinheta de borda (`PROFUNDIDADE = 40 px` dentro da `safe_area`); sem cantoneiras nesta etapa (`16×16 px`, adiadas) | Pulsa `N` vezes (`N = estagio novo`) em `amarelo_luz` / `branco_texto` (`ALPHA_PICO = 0.5`), sem texto, `MOUSE_FILTER_IGNORE` e congelado na pausa (`ADR 0008`) |
-| **`TouchHint`** | Linha divisória em `x = 180` (traço `4 px` liga / `4 px` desliga em `branco_texto` a `60%` com sombra `2 px` `ink_contorno`); setas direcionais pixel art `48×48` (`branco_texto` + contorno `ink_contorno`) | Faixa `COR_FUNDO_OVERLAY` atrás das 2 linhas de texto (`32 px`), preservando proporcionalmente `2×` os retângulos e regras de fade-out de `scenes/TouchHint.gd` |
+| **`TouchHint`** | Linha divisória em `x = 180` (traço `4 px` liga / `4 px` desliga em `branco_texto` a `60%` com sombra `2 px` `ink_contorno`); setas direcionais pixel art `48×48` (`branco_texto` + contorno `ink_contorno`) | Faixa `COR_FAIXA` (preto a `60%`) atrás das 2 linhas de texto (`32 px`), preservando proporcionalmente `2×` os retângulos e regras de fade-out de `scenes/TouchHint.gd` |
 | **`TutorialCard`** | Card `328 px` de largura (`296 px` de conteúdo útil em `360×640`) com 9-slice de painel e botão `Pular`/`Voltar` no estilo padrão | Amostras `=` / `X` e legenda `2×2` exibem mini-sprites acessíveis (`#41`, seção 2) com nomes por escrito, mantendo toda linha `<= 296 px` em `32 px` |
 
 ### 5.3 Remodelagem completa do menu (`360×640` e `360×800+`)
+
+> **Revisado (2026-12-03, E9): coordenadas.** Posição e tamanho do menu e das demais telas passam a vir de `esteira-sprites/jogos/gecko-jump/telas/*.yaml` (px lógicos de `360×640`; `ancora: meio` e `base` contam a partir do meio e da base da tela), e no menu **prevalece `telas/menu.yaml`** sobre a tabela de coordenadas abaixo e sobre a nota de 2026-11-30 do ADR 0015. Enquanto a feature `E9 telas jogo e menu` não conferir cada clique dos smokes, a geometria em código segue em `scripts/MenuLayout.gd`. A tabela, as fórmulas de ancoragem e a prova de pior caso abaixo descrevem o layout anterior; sem mudança: a ordem de foco, a regra do `Logo` e do `Pontos` no menu e o slot `Remover anuncios` reservado e vazio. O `Logo` novo tem duas linhas (GECKO verde e JUMP âmbar) e as ilustrações dos 5 modos vêm do export, com os tamanhos dele.
 
 #### Decisão de produto para o slot E8 ("Remover anúncios") e slot E5 ("Ranking")
 
@@ -505,11 +521,13 @@ O foco inicial é o `Play`; a ordem visual é `Modo` → `Play` → `Opcoes`. `u
 
 ### 5.4 Nota de impacto em testes e roteiros de smoke na entrega de UI/Menu
 
+> **Revisado (2026-12-03, E9): impacto na arte da esteira.** A lista de testes GUT e smokes que mudam por feature (inclusive os que travam o nome de PNG, a fonte `m5x7` e as coordenadas do menu) está no levantamento do [mapa](mapa-arte-esteira.md), na coluna "Testes e smokes afetados" de cada linha, na seção "Testes e smokes por feature" e na "Cliques dos smokes contra as telas". Os arquivos citados abaixo seguem corretos como inventário do que já existe; os valores esperados (`TAMANHOS_UI = [32, 64]`, `fonts/m5x7.ttf.import`, `Rect2` de `296×52`) mudam com a troca para Jersey 15 e para o kit da esteira.
+
 A migração para `360×640`, a remodelagem completa do menu e a troca da fonte `.ttf` nas entregas correspondentes do E6 têm impacto previsto e planejado sobre os seguintes artefatos de validação:
 
 - **Testes GUT de layout, fonte e contraste (`test/`):**
   - `test/test_stage_hud.gd` — atualizar expectativas de `Rect2` de `Play`, `Last`, `Best` (que seguem a tabela da seção 5.3 em `360×640`, com o `Play` como âncora) e validar ocultação de `Pontos` no menu / visibilidade na partida;
-  - `test/test_stage_faixa_placar.gd` — atualizar cor/estilo do card do placar (`painel_escuro` / `COR_FUNDO_OVERLAY`) e checagem de não-sobreposição com o novo layout;
+  - `test/test_stage_faixa_placar.gd` — atualizar cor/estilo do card do placar (`painel_escuro` / `COR_FAIXA`) e checagem de não-sobreposição com o novo layout;
   - `test/test_modo_botao.gd` e `test/test_opcoes_botao.gd` — atualizar constantes de `Rect2` de `ModoBotao` (`296×52`) e `OpcoesBotao` (`296×52`) e a fórmula do `play_top` na `safe_area`;
   - `test/test_ui_tamanhos.gd` — apontar `FONTE_IMPORT` para `fonts/m5x7.ttf.import` e os tamanhos escalados (`TAMANHOS_UI = [32, 64]` ou `[16, 32, 64]`, todos múltiplos inteiros de `FONTE_NATIVO = 16`), preservando todas as asserções de `hinting = 0`, `subpixel_positioning = 0`, `oversampling = 1.0` e `antialiasing = 0`.
 - **Roteiros de smoke (`test/smoke/*.smoke.json`):**
@@ -543,7 +561,7 @@ A migração para `360×640`, a remodelagem completa do menu e a troca da fonte 
 | **Derrota** | `lose.wav` + `lose.sfx.json` | `Stage._encerrar_partida` (`scenes/Stage.gd:806-810`, `LoseAudio`) | Descida chiptune expressiva de fim de partida, `0.50–0.65 s` | Máxima; interrompe `stage_up` caso coincidam | `INHERIT` (pausável) | Substitui `sounds/lose.wav` atual (sem registro de licença). Toca em derrota por queda ou por fim do relógio (`Contra o tempo`). **Não dispara** em `Sair` nem `Reiniciar` da pausa (`Stage._encerrar_pela_pausa`), resgate `Segunda chance` ou reposicionamento `Zen`. |
 | **Aviso de subida de estágio (`#43`)** | `stage_up.wav` + `stage_up.sfx.json` | `Stage._on_estagio_mudou(novo)` (`scenes/Stage.gd:468-471`), sincronizado a `level_up_frame.pulsar(novo)` | Arpejo retrô curto e celebratório (~**`0.50 s`**, faixa `0.45–0.55 s`) | Alta; `polyphony = 1`, interrompido se ocorrer derrota | `INHERIT` (pausável, congela junto com `LevelUpFrame`) | **Bloqueado em `STATE_LOST`:** deve respeitar a mesma guarda `ultimo_estado.get("state", "") == GameState.STATE_LOST` (`scenes/Stage.gd:469-470`) e nunca disparar após a derrota. |
 | **Plataforma rachando** | `platform_crack.wav` + `platform_crack.sfx.json` | `Platform.iniciar_desmoronamento` (`scenes/Platform.gd:133-138`, chamado por `PlatformCrumble.ao_pousar` em `scripts/PlatformCrumble.gd:14-16`) | Estalo percussivo seco de pedra/madeira rachando, `0.12–0.18 s` | Média; disparado **1x** por plataforma (guarda `_desmoronando or desmoronada`); `polyphony = 2` | `INHERIT` (pausável) | **Inerte em `Global.sem_derrota`:** o som é totalmente desativado quando `Global.sem_derrota == true` (alinhado à guarda de `scripts/PlatformCrumble.gd:14`). |
-| **Plataforma colapsando** *(complementar)* | `platform_break.wav` + `platform_break.sfx.json` | `_avancar_desmoronamento` quando `_tempo_restante <= 0.0` (`scenes/Platform.gd:142-147`) | Ruído curto de fragmentação/queda, `0.15–0.22 s` | Baixa–média; `polyphony = 2`; tocado em player fora da `Platform` (pois ela executa `queue_free()` no mesmo frame) | `INHERIT` (pausável) | **Inerte em `Global.sem_derrota`:** segue a mesma guarda de `platform_crack`. |
+| **Plataforma colapsando** *(complementar)* | `platform_break.wav` + `platform_break.sfx.json` | `_avancar_desmoronamento` quando `_tempo_restante <= 0.0` (`scenes/Platform.gd`) | Ruído curto de fragmentação/queda, `0.15–0.22 s` | Baixa–média; `polyphony = 2`; tocado no player do `Stage` pelo sinal `colapsou` (a plataforma sai da árvore so ao fim do clipe `break`) | `INHERIT` (pausável) | **Inerte em `Global.sem_derrota`:** segue a mesma guarda de `platform_crack`. |
 | **Coleta de power-up** | `powerup_collect.wav` + `powerup_collect.sfx.json` | `Stage._coletar_power_up(tipo)` (`scenes/Stage.gd:857-863`) | Fanfarra curta brilhante ascendente, `0.20–0.26 s` | Alta; sobrescreve/atenua `land_point` no mesmo frame para evitar saturação | `INHERIT` (pausável) | Só dispara com `power_ups_habilitados == true` e `PowerUps.resolver(tipo) != null` (nunca em `Puro`, `Zen`, `Diario` nem na injeção silenciosa de debug `_ativar_power_up_inicial`). |
 | **Expiração de power-up** | `powerup_expire.wav` + `powerup_expire.sfx.json` | Borda de expiração de efeito temporizado (`Camaleao` / `Desacelera`) em `PowerUpState` durante `STATE_PLAYING` | Tom curto suave descendente, `0.15–0.20 s` | Baixa–média; `polyphony = 1` | `INHERIT` (pausável) | Nunca dispara em `STATE_LOST`, no menu nem na liberação/recarga de cena; timbre claramente distinto de `lose.wav`. |
 | **Resgate `Segunda chance`** | `second_chance_save.wav` + `second_chance_save.sfx.json` | `Stage._tentar_reaparecimento(body)` (`scenes/Stage.gd:786-803`), no caminho de sucesso junto a `consumir_carga()` | Brilho heroico/teleporte ascendente, `0.28–0.38 s` | Muito alta; `polyphony = 1` | `INHERIT` (pausável) | Só toca quando há carga e candidata visível (`int(escolha["indice"]) >= 0`). Sem candidata visível cai na derrota padrão (`lose.wav`). Nunca dispara no reposicionamento `Zen`. |
@@ -624,7 +642,7 @@ Todo ativo embarcado no `.pck` (sprites, fontes, SFX, músicas) deve ser 100% co
 
 | Ativo atual no repositório | Tipo | Licença encontrada | Situação comercial (E7/E8) | Ação obrigatória no E6 |
 |---|---|---|---|---|
-| `fonts/m5x7.ttf` | Fonte | **CC0 1.0** (domínio público) | **Liberada** — uso comercial irrestrito | Nenhuma; registrada em `fonts/LICENSES.md` |
+| `fonts/m5x7.ttf` (sai no E9) → `Jersey15-Regular.ttf` | Fonte | **CC0 1.0** (`m5x7`); **SIL OFL 1.1** (`Jersey 15`, com `Jersey15-OFL.txt`) | **Liberada** — uso comercial irrestrito nas duas | Trocar a linha de `fonts/LICENSES.md` para a Jersey 15 na feature `E9 kit de UI e fonte`; até lá o inventário ainda lista a `m5x7` |
 | `sounds/jump.wav` | SFX | **Sem licença registrada** no repositório (provisório de game jam) | **BLOQUEADO** — ausência de licença impede distribuição comercial segura | Cópia histórica mantida em `assets/src/_orig/jump.wav` (isolada por `.gdignore`); substituir por síntese própria (`jsfxr`) + `jump.sfx.json` na entrega de SFX e registrar em `sounds/LICENSES.md` |
 | `sounds/lose.wav` | SFX | **Sem licença registrada** no repositório (provisório de game jam) | **BLOQUEADO** — ausência de licença impede distribuição comercial segura | Cópia histórica mantida em `assets/src/_orig/lose.wav` (isolada por `.gdignore`); substituir por síntese própria (`jsfxr`) + `lose.sfx.json` na entrega de SFX e registrar em `sounds/LICENSES.md` |
 | `assets/Gecko.png` (removido do jogo), `assets/GeckoPlataforma.png`, `icon.png` | Sprites | Autoral do projeto (provisórios de game jam) | Elegível (o gecko já foi substituído pelas folhas `assets/gecko-<cor>.png`; os demais o serão pela arte final E6) | Cópias históricas mantidas em `assets/src/_orig/`; arte final produzida no Aseprite (`ADR 0004`) |

@@ -266,10 +266,11 @@ func _entrada_valida(y: float, x: float = 90.0) -> Array:
 	return [_entrada(y, x, Enums.COLOR.AZUL), _entrada(y - InitialRows.ESPACAMENTO, x, Enums.COLOR.AZUL)]
 
 
-# Teto de uma entrada AZUL em y: plataforma AZUL na linha de cima, marcada desmoronada (nunca candidata)
+# Teto de uma entrada AZUL em y: plataforma AZUL na linha de cima, marcada oculta por piscar (nunca candidata; a
+# desmoronada em break nao conta como apoio na linha de cima)
 func _teto(y: float) -> Dictionary:
 	var e: Dictionary = _entrada(y - InitialRows.ESPACAMENTO, 90.0, Enums.COLOR.AZUL)
-	e["desmoronada"] = true
+	e["pisca_oculta"] = true
 	return e
 
 
@@ -396,9 +397,9 @@ func _novo_stage() -> Node:
 func _plataforma(cor: Enums.COLOR, x: float, y: float, com_teto := true) -> Platform:
 	var plat: Platform = _plataforma_solta(cor, x, y)
 	if com_teto:
-		# Teto: a cor na linha de cima (predicado de saida); desmoronada para nunca ser candidata nem colidir
+		# Teto: a cor na linha de cima (predicado de saida); oculta por piscar para nunca ser candidata nem colidir
 		var teto: Platform = _plataforma_solta(cor, x, y - InitialRows.ESPACAMENTO)
-		teto.desmoronada = true
+		teto.set("_pisca_oculta", true)
 	return plat
 
 

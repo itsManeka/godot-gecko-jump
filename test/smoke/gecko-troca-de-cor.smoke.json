@@ -1,0 +1,21 @@
+{
+  "path": "index.html?seed=27&tutorial=visto",
+  "notes": "Sem semderrota de proposito: o roteiro prova a troca de cor a cada pouso (nos prints), e com semderrota a cor fica fixa. Ele segura Space e nunca desvia de plataforma, entao passar depende da seed. Seed 27 escolhida por varredura com JUMP_POWER -520 (export debug, seeds 1-30 1x, candidatas 27 e 28 confirmadas 3/3); 7 e 10 reprovavam com -520. Mudou fisica, geracao ou sorteio de cor: varrer de novo.",
+  "viewport": [360, 640],
+  "boot_ms": 6000,
+  "steps": [
+    { "wait": 1500 },
+    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "down": "Space" },
+    { "expect": { "state": "playing" }, "timeout_ms": 3000 },
+    { "expect": { "state": "playing", "score": { "gte": 1 } }, "timeout_ms": 6000 },
+    { "shots": 2, "every": 120, "name": "pouso1" },
+    { "expect": { "state": "playing", "score": { "gte": 2 } }, "timeout_ms": 6000 },
+    { "shots": 2, "every": 120, "name": "pouso2" },
+    { "expect": { "state": "playing", "score": { "gte": 3 } }, "timeout_ms": 6000 },
+    { "shots": 2, "every": 120, "name": "pouso3" },
+    { "expect": { "state": "playing", "score": { "gte": 4 } }, "timeout_ms": 6000 },
+    { "up": "Space" },
+    { "expect": { "state": "playing" }, "timeout_ms": 3000 }
+  ]
+}

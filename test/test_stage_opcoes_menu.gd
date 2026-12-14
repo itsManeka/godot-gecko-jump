@@ -103,23 +103,23 @@ func test_voltar_restaura_o_menu_com_foco_no_botao_e_o_inicio_volta() -> void:
 	assert_true(stage.started, "jump volta a iniciar a partida")
 
 
-func test_toque_real_em_ver_tutorial_abre_o_tutorial_reaberto_sem_iniciar() -> void:
+func test_toque_real_em_ver_tutorial_fecha_opcoes_e_inicia_a_partida_em_aula() -> void:
+	Global.set_modo_jogo(GameModes.ID_CLASSICO, false)
 	var stage := await _novo_stage()
 	_abrir_pelo_botao(stage)
-	assert_true(stage.options_screen.rect_ver_tutorial() == Rect2(68, 392, 224, 56), "Ver tutorial y[392,448] em 360x640")
+	assert_eq(stage.options_screen.rect_ver_tutorial(), Rect2(36, 359, 288, 52), "Ver tutorial y[359,411] em 360x640 (placa B de 526 em y 57)")
 	var centro: Vector2 = stage.options_screen.rect_ver_tutorial().get_center()
 	await _toque_real(true, centro)
 	await _toque_real(false, centro)
-	assert_true(stage.tutorial_revisao.esta_aberto(), "Ver tutorial abre o card reaberto")
-	assert_false(stage.options_screen.esta_aberta(), "Opcoes some enquanto o tutorial esta aberto")
-	assert_false(stage.started, "o toque em Ver tutorial nao inicia a partida")
+	assert_false(stage.options_screen.esta_aberta(), "Opcoes fecha ao pedir o tutorial")
+	assert_true(stage.started, "o toque em Ver tutorial inicia a partida")
+	assert_true(stage.aula_aberta(), "Ver tutorial abre a aula sobre a partida")
 
 
-func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_rearma_so_a_dica() -> void:
+func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_nao_rearma_o_tutorial() -> void:
 	Global.set_touch_mode(TouchMode.Modo.A, false)
 	var stage := await _novo_stage()
 	_abrir_pelo_botao(stage)
-	Global.dica_toque_mostrada = true
 	var centro: Vector2 = stage.options_screen.rect_toque().get_center()
 	await _toque_real(true, centro)
 	await _toque_real(false, centro)
@@ -127,7 +127,6 @@ func test_c413_toque_no_seletor_no_menu_nao_inicia_aplica_o_modo_e_rearma_so_a_d
 	assert_false(Input.is_action_pressed("jump"), "o toque no seletor nao vaza ao jogo")
 	assert_true(stage.options_screen.esta_aberta(), "a tela segue aberta")
 	assert_eq(Global.get_touch_mode(), TouchMode.Modo.B, "o modo foi aplicado de imediato")
-	assert_false(Global.dica_toque_mostrada, "trocar o modo rearma a dica (Q8)")
 	assert_true(Global.tutorial_visto_espelho, "trocar o modo nao rearma o tutorial")
 
 
@@ -156,20 +155,17 @@ func test_botao_some_ao_iniciar_e_nao_aparece_apos_a_derrota() -> void:
 func test_retangulo_do_botao_bate_com_o_handoff_e_a_folga_ate_o_play() -> void:
 	var stage := await _novo_stage()
 	var r: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(r.position, Vector2(32.0, 356.0), "origem em 360x640")
-	assert_eq(r.end, Vector2(328.0, 408.0), "fim em 360x640")
-	assert_eq(r.position.y - 344.0, 12.0, "folga ate o Play (y 272..344)")
-	var play := Rect2(32.0, 272.0, 296.0, 72.0)
+	assert_eq(r.position, Vector2(32.0, 344.0), "origem em 360x640")
+	assert_eq(r.end, Vector2(328.0, 396.0), "fim em 360x640")
+	assert_eq(r.position.y - 332.0, 12.0, "folga ate o Play (y 260..332)")
+	var play := Rect2(32.0, 260.0, 296.0, 72.0)
 	assert_false(r.intersects(play), "sem sobrepor o Play")
 	var card := Rect2(16.0, 548.0, 328.0, 84.0)
 	assert_false(r.intersects(card), "sem sobrepor o card do placar")
-	var hint: TouchHint = stage.touch_hint
-	# A dica de toque (so durante a partida) nunca coexiste com o botao Opcoes: no menu ela nao aparece
-	assert_false(hint.visible, "dica de toque oculta no menu, onde o botao Opcoes esta")
 	stage.apply_layout(VISIVEL, SAFE_COM_TOPO)
 	var rs: Rect2 = stage.opcoes_botao.rect_botao()
-	assert_eq(rs.position, Vector2(32.0, 344.0), "origem com s_top 40")
-	assert_eq(rs.end, Vector2(328.0, 396.0), "fim com s_top 40")
+	assert_eq(rs.position, Vector2(32.0, 332.0), "origem com s_top 40")
+	assert_eq(rs.end, Vector2(328.0, 384.0), "fim com s_top 40")
 
 
 func test_toque_no_retangulo_do_botao_nao_inicia_a_partida() -> void:
@@ -231,7 +227,7 @@ func test_ui_down_leva_o_foco_para_opcoes_e_ui_accept_abre_a_tela() -> void:
 	var consumido: bool = stage.opcoes_botao.tratar_evento(_acao("ui_down"))
 	assert_true(consumido, "ui_down do Play consumido pelo Opcoes")
 	assert_true(stage.opcoes_botao.tem_foco(), "foco em Opcoes")
-	assert_eq(stage.opcoes_botao.texto(), "> Opcoes", "marcador > no botao")
+	assert_eq(stage.opcoes_botao.texto(), "> Opções", "marcador > no botao")
 	assert_false(stage.options_screen.esta_aberta(), "ainda nao abriu")
 	stage.opcoes_botao.tratar_evento(_acao("ui_accept"))
 	assert_true(stage.options_screen.esta_aberta(), "ui_accept abre a tela")

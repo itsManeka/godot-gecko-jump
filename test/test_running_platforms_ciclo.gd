@@ -94,7 +94,11 @@ func test_c251_proporcao_1_todas_as_moveis_tem_ciclo_e_com_0_nenhuma() -> void:
 	todas.new_platform()
 	var com: Array = _plataformas(todas)
 	assert_gt(com.size(), 1, "linha nasce preenchida")
-	assert_eq(_com_ciclo(com), com.size(), "proporcao 1.0: toda plataforma movel tem ciclo")
+	# f769 T4: ancora da cicladora (linha movel nunca tem cicladora logo depois de cicladora): com proporcao 1.0 as
+	# moveis alternam cicladora / fixa, na ordem de criacao, comecando pela cicladora
+	assert_eq(_com_ciclo(com), int(ceil(com.size() / 2.0)), "proporcao 1.0: toda movel elegivel pela ancora tem ciclo")
+	for i in com.size():
+		assert_eq(com[i].obter_ciclo() != null, i % 2 == 0, "proporcao 1.0: a movel %d alterna com a ancora" % i)
 
 	var nenhuma := _gerador(Enums.PLATFORM_TYPE.MOVE_TO_LEFT, _estado(0.0, 1.0))
 	nenhuma.new_platform()
@@ -110,7 +114,8 @@ func test_c252_proporcao_0_3_a_fracao_observada_fica_dentro_da_tolerancia() -> v
 	var filhas: Array = _plataformas(gerador)
 	assert_gte(filhas.size(), 200, "amostra com N >= 200")
 	var fracao: float = float(_com_ciclo(filhas)) / float(filhas.size())
-	assert_almost_eq(fracao, 0.3, TOLERANCIA_FRACAO, "fracao de cicladoras ~0.3 (tolerancia 0.08)")
+	# Com a ancora (f769 T4) a fracao estacionaria na linha movel e p / (1 + p): x = p * (1 - x)
+	assert_almost_eq(fracao, 0.3 / 1.3, TOLERANCIA_FRACAO, "fracao de cicladoras ~0.3 / 1.3 (tolerancia 0.08)")
 
 
 func test_c253_estagios_sem_a_mecanica_e_gerador_inicial_nunca_recebem_ciclo() -> void:
@@ -138,11 +143,13 @@ func test_c254_cicladoras_da_mesma_linha_tem_instancias_e_sequencias_independent
 	Global.cor_gecko = Enums.COLOR.AMARELO
 	var gerador := _gerador(Enums.PLATFORM_TYPE.MOVE_TO_LEFT, _estado(1.0, 1.0))
 	var filhas: Array = _plataformas(gerador)
-	assert_gte(filhas.size(), 2, "linha com ao menos 2 plataformas")
+	assert_gte(filhas.size(), 3, "linha com ao menos 3 plataformas")
+	# a ancora (f769 T4) deixa a 2a fixa: as cicladoras da linha sao a 1a e a 3a
 	var a: PlatformColorCycle = filhas[0].obter_ciclo()
-	var b: PlatformColorCycle = filhas[1].obter_ciclo()
+	var b: PlatformColorCycle = filhas[2].obter_ciclo()
 	assert_not_null(a, "1a e cicladora")
-	assert_not_null(b, "2a e cicladora")
+	assert_null(filhas[1].obter_ciclo(), "2a e fixa (ancora)")
+	assert_not_null(b, "3a e cicladora")
 	assert_ne(a, b, "instancias diferentes por plataforma")
 	assert_true(a.get_sequencia() != b.get_sequencia(), "sequencias diferentes com o rng que as distingue")
 
@@ -177,8 +184,11 @@ func test_c255_initial_xs_inalterado_e_sem_derrota_mantem_cor_inicial_com_ciclo(
 	var esperado: Array[float] = MovingRowFill.initial_xs(spawn_x, true, MovingRowFill.LARGURA_PADRAO, 120.0)
 	var gerador := _gerador(Enums.PLATFORM_TYPE.MOVE_TO_LEFT, _estado(1.0, 1.0))
 	var xs: Array = []
+	var ordem: int = 0
 	for p in _plataformas(gerador):
-		assert_not_null(p.obter_ciclo(), "ciclo ativo")
+		# a ancora (f769 T4) so deixa cicladora nas posicoes pares da ordem de criacao
+		assert_eq(p.obter_ciclo() != null, ordem % 2 == 0, "ciclo ativo nas posicoes pares (ancora)")
+		ordem += 1
 		if p.position.x < spawn_x:
 			xs.append(p.position.x)
 	xs.sort()
@@ -193,6 +203,11 @@ func test_c255_initial_xs_inalterado_e_sem_derrota_mantem_cor_inicial_com_ciclo(
 	var estatica := _gerador(Enums.PLATFORM_TYPE.STATIC, _estado(1.0, 1.0))
 	var todas: Array = _plataformas(sem_derrota) + _plataformas(estatica)
 	assert_gt(todas.size(), 3, "plataformas criadas")
+	for p in _plataformas(estatica):
+		assert_not_null(p.obter_ciclo(), "sem_derrota: ciclo ativo (estatica, sem ancora)")
+	var ordem_movel: int = 0
+	for p in _plataformas(sem_derrota):
+		assert_eq(p.obter_ciclo() != null, ordem_movel % 2 == 0, "sem_derrota: ciclo ativo nas posicoes pares (ancora)")
+		ordem_movel += 1
 	for p in todas:
-		assert_not_null(p.obter_ciclo(), "sem_derrota: ciclo ativo")
 		assert_eq(p.color, Enums.COR_INICIAL, "sem_derrota: cor inicial COR_INICIAL")

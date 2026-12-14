@@ -102,13 +102,30 @@ func test_c711_de_id_reconhece_zen_e_nunca_devolve_zen_para_id_invalido() -> voi
 func test_c759_de_id_reconhece_diario_e_invalidos_devolvem_classico() -> void:
 	assert_eq(GameModes.de_id("diario").id, &"diario", "C759: de_id(String diario) devolve o Diario")
 	assert_eq(GameModes.de_id(&"diario").id, &"diario", "C759: de_id(StringName diario) devolve o Diario")
-	assert_eq(GameModes.de_id("diario").rotulo, "Diario", "C759: rotulo curto do Diario")
-	assert_eq(GameModes.de_id("diario").nome, "Desafio diario", "C759: nome do Diario")
+	assert_eq(GameModes.de_id("diario").rotulo, "Diário", "C759: rotulo curto do Diario")
+	assert_eq(GameModes.de_id("diario").nome, "Desafio diário", "C759: nome do Diario")
 	assert_same(GameModes.de_id(&"diario"), GameModes.diario(), "C759: de_id devolve a instancia reusada")
 	assert_eq(GameModes.de_id("").id, &"classico", "C759: id vazio devolve o Classico")
 	assert_eq(GameModes.de_id(null).id, &"classico", "C759: id nulo devolve o Classico")
 	assert_eq(GameModes.de_id("xyz").id, &"classico", "C759: id desconhecido devolve o Classico")
 	assert_eq(GameModes.de_id("DIARIO").id, &"classico", "C759: caixa errada nao captura o Diario")
+
+
+# Acentos nos textos dos modos: todo caractere de rotulo, nome e descricao de todo modo tem glifo na fonte da tela
+# (UiHelpers.FONTE), e os acentos esperados estao de fato nos textos.
+func test_textos_acentuados_de_todos_os_modos_tem_glifo_na_fonte_da_tela() -> void:
+	var acentos: Dictionary = {}
+	for modo in GameModes.lista(true):
+		for texto: String in [modo.rotulo, modo.nome, modo.descricao]:
+			for i in texto.length():
+				var cp := texto.unicode_at(i)
+				assert_true(UiHelpers.FONTE.has_char(cp), "fonte sem glifo de '%s' em '%s' (%s)" % [texto[i], texto, modo.id])
+				if cp > 127:
+					acentos[texto[i]] = true
+	for letra in ["á", "é", "í", "ó", "ê", "ã", "ç"]:
+		assert_true(UiHelpers.FONTE.has_char(letra.unicode_at(0)), "fonte tem glifo de '%s'" % letra)
+	for letra in ["á", "é", "ó", "ê", "ã"]:
+		assert_true(acentos.has(letra), "algum texto de modo usa '%s'" % letra)
 
 
 func test_zen_regra_reune_os_hooks_do_modo() -> void:

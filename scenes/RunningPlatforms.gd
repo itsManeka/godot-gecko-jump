@@ -138,12 +138,12 @@ func create_static_platforms():
 	var planas: int = 0
 	var ultima_pisca: PlatformBlink = null
 	if garantir_cor_inicial:
-		cores = StaticPlatformColors.sortear(Enums.COR_INICIAL, rng)
+		cores = StaticPlatformColors.sortear(Global.cor_inicial_efetiva(), rng)
 	for i in 3:
 		var platform = pre_platform.instantiate()
 		if Global.sem_derrota:
 			# Modo sem derrota (smoke debug): cor unica, a plataforma de origem nunca desliga
-			platform.set_color(Enums.COR_INICIAL)
+			platform.set_color(Global.cor_inicial_efetiva())
 		else:
 			platform.set_color(cores[i] if not cores.is_empty() else Enums.get_random_color(rng))
 		platform.position.x = position_x
@@ -182,7 +182,7 @@ func _snapshot() -> DifficultySnapshot:
 # gerador; preencher_linha e new_platform passam por aqui, entao compartilham o historico
 func _cor_movel() -> int:
 	if Global.sem_derrota:
-		return Enums.COR_INICIAL
+		return Global.cor_inicial_efetiva()
 	var cor_gecko: int = Global.cor_gecko
 	if primeira_cor_gecko_lida < 0:
 		primeira_cor_gecko_lida = cor_gecko
@@ -270,7 +270,9 @@ func _aplicar_mecanicas(platform: Platform) -> void:
 		_ler_mecanicas(_snapshot())
 	var lista: Array = _modificadores
 	var cicladora: bool = false
-	if _ciclo_ligado and _sorteia_cicladora():
+	# O sorteio e sempre consumido; a ancora (f769 T4) so suprime: linha movel nunca tem cicladora logo depois de
+	# cicladora, para todo par consecutivo ter uma plataforma de cor fixa que cobre a janela de chegada do gecko.
+	if _ciclo_ligado and _sorteia_cicladora() and _ancora_ciclo_livre():
 		cicladora = true
 		lista = _modificadores.duplicate()
 		lista.append(_novo_ciclo(platform.color))
@@ -347,6 +349,11 @@ func _sorteia_piscante(cicladora: bool) -> PlatformBlink:
 	_piscantes_na_linha += 1
 	_ultima_pisca = pisca
 	return pisca
+
+# Ancora da cicladora: em linha movel, a plataforma logo depois de uma cicladora nunca e cicladora (_ciclo_anterior
+# vale a criada anterior deste gerador); linha estatica fica livre
+func _ancora_ciclo_livre() -> bool:
+	return platform_type == Enums.PLATFORM_TYPE.STATIC or not _ciclo_anterior
 
 # Ancora do piscar: estatica so pisca se ainda nao piscaram 2 da linha de 3; movel nao pisca logo depois de piscante
 # nem de cicladora
@@ -438,6 +445,11 @@ func start_generate_timer():
 
 # Gera nova plataforma quando a anterior sai da área
 func _on_CheckGenerate_area_exited(_area):
+	# f769 T13: o mundo suspenso pela aula (ScrollLevel.suspender, process_mode DISABLED) tira os corpos do espaco de fisica e o
+	# Godot avisa a saida de cada plataforma que estava na area: nao e a saida de uma plataforma andando, e gerar uma nova aqui
+	# sobrepoe a que ja existe. Linha que nao processa nao gera.
+	if is_inside_tree() and not can_process():
+		return
 	if platform_type != Enums.PLATFORM_TYPE.STATIC:
 		start_generate_timer()
 

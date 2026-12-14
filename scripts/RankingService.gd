@@ -33,8 +33,19 @@ const CODIGO_NAO_CONFIGURADO := "NOT_CONFIGURED"
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 const SEGUNDOS_POR_DIA := 86400
 
+# f752 T16: seam de debug `?ranking=falso` (`ModoRankingFalso`): liga com o transporte falso (`RankingBackendFalso`) mesmo
+# sob automacao, sem rede, sem o `ranking_local.cfg` e sem tocar os arquivos locais do jogador (caminhos proprios abaixo).
+const URL_FALSA := "https://ranking-falso.exemplo.test/api"
+const CHAVE_FALSA := "chave-falsa"
+const CAMINHO_FALSO_SESSAO := "user://ranking_falso_sessao.cfg"
+const CAMINHO_FALSO_FILA := "user://ranking_falso_fila.json"
+const CAMINHO_FALSO_APELIDO := "user://ranking_falso_apelido.cfg"
+const CAMINHO_FALSO_ENVIADO := "user://ranking_falso_enviado.cfg"
+
 # Seams de teste (valores de producao nos defaults).
 var fonte_sinais: Callable = Callable()
+# Valor bruto do parametro `ranking` (Callable() -> Variant); invalido = `ModoRankingFalso.read_raw()`.
+var fonte_modo_falso: Callable = Callable()
 var caminho_config: String = RankingConfigJogo.CAMINHO_PADRAO
 var is_debug: bool = OS.is_debug_build()
 var http_inicial: ChumGamesHttp = null
@@ -55,6 +66,8 @@ var flush_disparos: int = 0
 # f673 T3: codigo do erro do ultimo `envio_concluido` com estado ERROR ("" nos demais); gravado ANTES do sinal
 var ultimo_codigo_erro: String = ""
 var ready_concluido: bool = false
+# Ligado pelo seam `?ranking=falso` (transporte falso): o apagar nao mexe nos arquivos padrao do jogador.
+var ligado_falso: bool = false
 # Contador de apagares bem-sucedidos: `definir_apelido`/`carregar_apelido` em voo descartam a resposta se ele mudou.
 var _geracao_apagado: int = 0
 # Ultimo id entregue por `enviar_partida_sem_esperar` (1, 2, ...; 0 = chamada direta sem id).
@@ -64,6 +77,11 @@ var _ultimo_id_partida: int = 0
 func _ready() -> void:
 	ChumGames.score_flushed.connect(_on_score_flushed)
 	ChumGames.score_dropped.connect(_on_score_dropped)
+	var raw_falso: Variant = fonte_modo_falso.call() if fonte_modo_falso.is_valid() else ModoRankingFalso.read_raw()
+	if ModoRankingFalso.decide(raw_falso, is_debug):
+		_ligar_falso()
+		ready_concluido = true
+		return
 	var sinais: Dictionary = fonte_sinais.call() if fonte_sinais.is_valid() else RankingDesligamento.coletar()
 	motivo_desligado = RankingDesligamento.motivo(sinais)
 	if motivo_desligado.is_empty():
@@ -230,7 +248,9 @@ func _store_apelido() -> RankingApelidoStore:
 
 # Dados locais do ranking: lista de `RankingDadosLocais` + o arquivo do "ja enviado" deste servico (injetavel).
 func _limpar_dados_locais() -> void:
-	RankingDadosLocais.limpar()
+	# Seam falso: os arquivos padrao sao os do jogador e nao pertencem a esta sessao de debug.
+	if not ligado_falso:
+		RankingDadosLocais.limpar()
 	if caminho_apelido != "" and RankingDadosLocais.caminho_permitido(caminho_apelido):
 		_store_apelido().limpar()
 	if caminho_enviado != "":
@@ -269,6 +289,24 @@ func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) 
 	flush_disparos += 1
 	ChumGames.flush_queue()
 	return true
+
+
+# Liga com o transporte falso e caminhos isolados (os injetados pelo teste tem precedencia). Sem `await`, sem `push_error`.
+func _ligar_falso() -> void:
+	var backend := RankingBackendFalso.new()
+	var caminhos: Dictionary = caminhos_iniciais
+	if caminhos.is_empty():
+		caminhos = {"sessao": CAMINHO_FALSO_SESSAO, "fila": CAMINHO_FALSO_FILA}
+	if caminho_apelido == "":
+		caminho_apelido = CAMINHO_FALSO_APELIDO
+	if caminho_enviado == "":
+		caminho_enviado = CAMINHO_FALSO_ENVIADO
+	var config := ChumGamesConfig.for_dev(URL_FALSA, CHAVE_FALSA, RankingConfigJogo.GAME_ID)
+	if _ligar(config, backend, caminhos):
+		ligado_falso = true
+		motivo_desligado = ""
+	else:
+		backend.free()
 
 
 func _nao_configurado() -> ChumGamesClient.Result:

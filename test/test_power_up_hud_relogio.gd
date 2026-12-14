@@ -124,22 +124,36 @@ func test_c739_hud_nao_referencia_modo_tempo_nem_fonte_estado() -> void:
 	assert_eq(texto.find("fonte_estado"), -1, "C739: o HUD nao referencia fonte_estado")
 
 
-func test_c698_card_do_tutorial_oculta_o_relogio_e_fechar_mostra_sem_zerar_o_texto() -> void:
+func test_c698_aula_do_tutorial_oculta_o_relogio_e_fechar_mostra_sem_zerar_o_texto() -> void:
 	await _novo_stage()
 	Global.iniciado = true
 	_publicar("playing", 42)
 	_hud().atualizar()
-	assert_true(_hud().relogio_visivel(), "fixture: relogio visivel antes do card")
-	var card: TutorialCard = _stage.get("tutorial_card") as TutorialCard
-	card.abrir(TutorialCard.Variante.TECLADO)
-	assert_true(card.esta_aberto(), "fixture: card aberto")
+	assert_true(_hud().relogio_visivel(), "fixture: relogio visivel antes da aula")
+	var aula := {"aberta": true}
+	_hud().aula_aberta = func() -> bool: return aula["aberta"]
 	_hud().atualizar()
-	assert_false(_hud().relogio_visivel(), "C698: card aberto oculta o relogio")
-	card.fechar(true)
-	assert_false(card.esta_aberto(), "fixture: card fechado")
+	assert_false(_hud().relogio_visivel(), "C698: aula aberta oculta o relogio")
+	aula["aberta"] = false
 	_hud().atualizar()
-	assert_true(_hud().relogio_visivel(), "C698: fechar o card mostra o relogio de novo")
+	assert_true(_hud().relogio_visivel(), "C698: fechar a aula mostra o relogio de novo")
 	assert_eq(_hud().texto_relogio(), "0:42", "C698: o texto nao foi zerado")
+
+
+func test_relogio_usa_o_estilo_texto_do_kit_com_o_mesmo_contorno_dos_segundos() -> void:
+	var hud: PowerUpHud = PowerUpHud.new()
+	add_child_autofree(hud)
+	var esperado: LabelSettings = UiKit.padrao().label_settings("texto")
+	var obtido: LabelSettings = hud._relogio.label_settings
+	assert_not_null(obtido, "o relogio recebe o LabelSettings do kit")
+	if obtido == null:
+		return
+	assert_gt(esperado.outline_size, 0, "fixture: o estilo texto tem contorno")
+	assert_eq(obtido.outline_size, esperado.outline_size, "mesmo contorno do estilo texto")
+	assert_eq(obtido.font, esperado.font, "mesma fonte do estilo texto")
+	assert_eq(obtido.font_color, esperado.font_color, "mesma cor do estilo texto")
+	assert_eq(obtido.outline_size, hud._segundos.label_settings.outline_size, "mesmo contorno dos segundos")
+	assert_eq(hud._relogio.horizontal_alignment, HORIZONTAL_ALIGNMENT_LEFT, "relogio segue alinhado a esquerda")
 
 
 func test_c699_rect_relogio_nas_medidas_do_handoff_nas_duas_alturas() -> void:
@@ -148,7 +162,8 @@ func test_c699_rect_relogio_nas_medidas_do_handoff_nas_duas_alturas() -> void:
 	for altura in [640.0, 800.0]:
 		hud.aplicar_layout(Vector2(360.0, altura), Rect2(0.0, 0.0, 360.0, altura))
 		var r: Rect2 = hud.rect_relogio()
-		assert_eq(r.position, Vector2(276.0, 60.0), "C699: origem x 276, y 60 em 360x%d" % int(altura))
-		assert_eq(r.end, Vector2(356.0, 92.0), "C699: fim x 356, y 92 em 360x%d" % int(altura))
-		assert_false(r.intersects(hud.rect_segundos()), "C699: relogio nao cobre os segundos (x 132-164)")
-		assert_false(r.intersects(hud.rect_carga()), "C699: relogio nao cobre a carga (x 180-212)")
+		assert_eq(r.position, Vector2(8.0, 64.0), "C699: origem x 8, y 64 em 360x%d" % int(altura))
+		assert_eq(r.end, Vector2(88.0, 96.0), "C699: fim x 88, y 96 em 360x%d" % int(altura))
+		assert_false(r.intersects(hud.rect_pastilha()), "C699: relogio nao cobre a pastilha ativa (x 252-348)")
+		assert_false(r.intersects(hud.rect_pastilha_carga()), "C699: relogio nao cobre a pastilha da carga")
+		assert_false(r.intersects(hud.rect_segundos()), "C699: relogio nao cobre os segundos")

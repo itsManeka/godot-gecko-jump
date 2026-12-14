@@ -46,37 +46,37 @@ O toque tem dois modos, escolhidos em **Opções → Toque** (o padrão é Joy i
   de novo, pare o dedo ou desça um pouco antes do próximo flick.
 - **Joy invisivel — dois polegares:** a metade esquerda dirige pelo arraste; a metade direita pula ao tocar.
 
-No celular, uma dica discreta mostra como jogar no modo escolhido na primeira partida e some sozinha.
-
 A partida também pausa sozinha quando a janela ou a aba perde o foco, ou quando o app vai para segundo plano. Para
 voltar, use **Continuar**, `Esc` ou `P`. No desktop, o botão de pausa e o menu de pausa também aceitam clique do mouse.
 
 Na pausa há **Continuar**, **Reiniciar**, **Opções** e **Sair**. **Reiniciar** começa uma partida nova no mesmo modo, sem
 passar pelo menu. **Sair** volta ao menu. Nos modos Clássico, Puro e Contra o tempo, sair ou reiniciar grava o recorde
 com os pontos da partida, sem som de derrota; no Zen não grava nada. No Desafio diário não há **Reiniciar** (a tentativa
-já foi gasta no Play), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
+já foi gasta no **Jogar**), e **Sair** volta ao menu sem gravar: o resultado do dia fica em 0.
 
 Ao perder, aparece o **Fim de jogo**, com a pontuação, duas linhas sobre o envio ao ranking e três botões: **Jogar de novo** (não aparece no Desafio diário), **Ver ranking** (abre o ranking do dia) e **Menu**. A rede nunca segura os botões: se o envio demorar ou não houver conexão, o jogo segue normalmente. No Zen não há essa tela, porque a queda só devolve o gecko a uma plataforma.
 
-**Opções** (botão no menu inicial, entre Play e Last, ou no menu de pausa): volume da música e dos efeitos sonoros, de
+**Opções** (botão no menu inicial, entre **Jogar** e **Ranking**, ou no menu de pausa): volume da música e dos efeitos sonoros, de
 0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
 ficam salvos e continuam valendo quando você abre o jogo de novo.
 No menu, `↓` leva o foco até **Opções** e `Enter` abre a tela.
 
-Na primeira partida, um cartão mostra os controles e some no primeiro pouso (ou em **Pular**). Ele mostra o gecko e as
-plataformas do jogo, cada cor com a sua marca e o nome escrito, então dá para ler sem depender da cor. Para vê-lo de novo,
-use **Opções > Ver tutorial**.
+Na primeira partida, uma aula de 10 passos ensina o jogo: andar, pular, borda, cor, troca, power-up, plataforma que racha,
+plataforma que muda de cor, plataforma que pisca e subir. O mundo fica parado e não há derrota (cair só devolve o gecko a
+uma plataforma); no último passo a tela volta a descer e três pousos seguidos concluem a aula, que também pode ser
+encerrada em **Pular**. Sem touchscreen, a aula ensina com as teclas (setas e `Espaço`). Para vê-la de novo, use
+**Opções > Ver tutorial**.
 
-No menu inicial, o botão **Modo: <nome>** (logo acima do **Play**) abre a tela de modos. Cada modo tem uma ilustração
+No menu inicial, o botão **Modo: <nome>** (logo acima do **Jogar**) abre a tela de modos. Cada modo tem uma ilustração
 própria e a descrição inteira. Arraste para os lados ou use as setas para trocar o modo; **OK** confirma e a próxima partida usa o modo escolhido. Com o teclado, `↑` leva o foco ao botão, `Enter` abre a tela, `←`/`→` trocam o modo e `Enter`, `Esc` ou `P` confirmam. Hoje dá para jogar o **Clássico**, o **Puro**, o **Contra o tempo**, o **Zen** e o **Desafio diário**.
 
-O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as pílulas
-**Geral**, **Hoje** e **Semana** trocam o período (o Desafio diário mostra só **Hoje**; o Zen não tem ranking). A lista
-mostra o top 20 com a sua linha marcada como **Voce** e, se você estiver fora do top, a sua posição no rodapé. Sem rede, a
-tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, mostra a hora do próximo envio. O botão de apelido
-na tela troca o nome que aparece no ranking. Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; **Voltar**,
-`Esc` ou `P` fecham a tela.
+O botão **Ranking** (abaixo de **Opções** no menu inicial) abre a tela de ranking: as setas trocam o modo e as abas
+**Geral**, **Semana** e **Hoje** trocam o período (o Desafio diário mostra só **Hoje**; o Zen não tem ranking). A lista
+mostra o top 20 com a sua linha destacada como **Você** e, se você estiver fora do top, a sua posição no rodapé. Sem rede, a
+tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, o rodapé mostra quanto falta para o próximo envio. Quando
+o rodapé mostra o apelido, tocá-lo troca o nome que aparece no ranking (o apelido também se troca em **Opções > Privacidade**).
+Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; o **X** no canto, `Esc` ou `P` fecham a tela.
 
 ## ⚡ Modos e Power-ups
 
@@ -87,7 +87,7 @@ na tela troca o nome que aparece no ranking. Com o teclado, `↓` a partir de **
 | **Clássico** | A partida de sempre: pule, suba o máximo que puder e não caia. |
 | **Puro** | O Clássico sem power-ups: só você, o pulo e a cor. |
 | **Contra o tempo** | Pontue o máximo antes do relógio zerar (60 s). |
-| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem Best. |
+| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem **Melhor pontuação**. |
 | **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups e sem **Reiniciar** na pausa. |
 
 Cada modo guarda o seu próprio recorde (o melhor pouso), menos o Zen, que não grava recorde, e o Desafio diário, que
@@ -100,8 +100,8 @@ ele está ativo, o HUD mostra o ícone e uma barra com o tempo que resta:
 
 | Power-up | Efeito |
 | --- | --- |
-| **Camaleão** | Por 5 s, o gecko pousa em plataformas de qualquer cor. |
-| **Desacelera** | Por 5 s, a tela sobe (e a dificuldade avança) pela metade da velocidade. |
+| **Camaleão** | Por 5 s, o gecko pousa em plataformas de qualquer cor. Enquanto dura, ele pisca pelas quatro cores com brilhos em volta; no último segundo volta à cor real, avisando que vai acabar. |
+| **Desacelera** | Por 5 s, a tela sobe (e a dificuldade avança) pela metade da velocidade. Enquanto dura, o céu e as nuvens ficam num tom frio e as partículas do fundo caem mais devagar. |
 | **Segunda chance** | Uma carga única: se o gecko cair, ele volta em vez de acabar a partida. |
 
 No **Puro**, no **Zen** e no **Desafio diário** não há power-ups.
@@ -202,8 +202,9 @@ com ele invalido, o ranking fica desligado e o jogo funciona normalmente. Testes
 ranking sozinhos. As regras e armadilhas do ranking estao em [`architecture/ranking-online.md`](architecture/ranking-online.md).
 
 Os roteiros `ranking`, `privacidade`, `derrota-ranking` e `derrota-ver-ranking` (em `test/smoke/`) provam que a tela de
-ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Como o smoke roda
-com o ranking desligado, ele **nao** exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
+ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Os roteiros
+`apelido`, `apagar-dados` e `ranking-foco` ligam o ranking so em build debug com `?ranking=falso` (nativo: `-- --ranking=falso`),
+que troca o backend por um falso em memoria, sem rede; em release o parametro e ignorado. Nenhum smoke exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
 desenvolvimento, fora de automacao: com `ranking_local.cfg` em `dev`, jogue no Godot (janela) e no export web servido por
 `localhost` (outro navegador ou perfil = outra conta anonima), bata recordes nos modos Classico e Puro e confira a tela de
 ranking, o apelido, a fila offline (cortar a rede, perder uma partida, religar), o Diario ja enviado e, na Privacidade,
@@ -233,6 +234,8 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   `estagio.smoke.json` (conferir que a dificuldade sobe), pelos roteiros longos (`gecko` e os `retrato-*` de cada
   tamanho) e pelos de gesto (`toque`, `toque-modo-{a,b}`, `pausa-foco`), para o gecko nao morrer por cor errada entre
   os pulos (#39) nem por scroll quando a CPU esta disputada.
+- `?idleparado=1` congela so o clipe `idle` das plataformas no quadro 0 (pouso, rachadura, quebra e troca de cor seguem
+  animando), para os roteiros com `"still": true` nao verem as pontas dos pingentes animando atras do menu ou do overlay.
 - `toque.smoke.json` joga a partida so por toque (`tap` no Play, `tap` e `hold` na metade direita, cada um conferido
   por `player.y`); `pausa-foco.smoke.json` esconde a aba (`hidden`) e tira o foco da janela (`blur`), confere com
   rajadas `"still": true` que o jogo pausa e continua pausado com o foco de volta, e so retoma com Continuar.
@@ -242,13 +245,14 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   nao impede quando a plataforma troca para outra cor).
 - `?moldura=fixa` deixa acesa a moldura de aviso de subida de estagio (sem o pulso, que acaba antes do print), usado
   pelo roteiro `estagio-aviso-fixa.smoke.json`; `estagio-aviso.smoke.json` joga sem ele e confere que o aviso acende e apaga.
-- `?dica=1` força a dica de toque sem aparelho de toque, usado pelos roteiros `dica-toque.smoke.json` (modo padrão) e
-  `dica-toque-a.smoke.json` (com `&toque=a`).
+- `?dica=1` trata a sessão como aparelho de toque, então a 1ª partida abre a aula de toque (e não a de teclado) sem
+  touchscreen, usado pelo roteiro `tutorial.smoke.json`.
 - `?toque=a|b` força o modo de toque da sessão (sem gravar a escolha; ignorado em release), usado pelos roteiros
   `toque-modo-{a,b}.smoke.json`, que jogam toque de verdade com os passos `tap`, `hold`, `drag` (arraste) e
   `touches` (vários dedos) e conferem a direção pelo `player.x`/`player.y`.
-- `?tutorial=visto` marca o tutorial da primeira partida como já visto (sem gravar nada), para o cartão não cobrir a
-  tela. Todo roteiro leva o parâmetro, menos `tutorial.smoke.json`, que joga a primeira partida com o armazenamento limpo.
+- `?tutorial=visto` marca o tutorial da primeira partida como já visto (sem gravar nada), para a aula não cobrir a tela.
+  Todo roteiro leva o parâmetro, menos os de tutorial (`tutorial.smoke.json`, `tutorial-teclado.smoke.json` e
+  `tutorial-reabertura.smoke.json`), que jogam a aula de verdade.
 - `?modos=teste` inclui o modo de teste no seletor de modo (so no build de debug; no nativo, `-- --modos=teste`), usado pelo roteiro `modos.smoke.json`.
 - O jogo publica `window.__GAME_STATE__` com `score`, `best`, `state` (`menu`, `playing` ou `lost`), `modo` (id do modo: `classico`, ou `teste` so com o parametro acima; publicado em `menu` e em `playing`), `player.alive`,
   `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida) e
@@ -304,8 +308,9 @@ Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - u
 - **Música:** Juhani Junkala, pack [Chiptune Adventures](https://opengameart.org/content/4-chiptunes-adventure), licença
   [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (domínio público, sem atribuição obrigatória). Uma faixa
   por bioma; detalhes em [`sounds/LICENSES.md`](sounds/LICENSES.md).
-- **Fonte pixel:** m5x7, de Daniel Linssen (managore), disponível em [managore.itch.io/m5x7](https://managore.itch.io/m5x7),
-  licença CC0 1.0. Detalhes em [`fonts/LICENSES.md`](fonts/LICENSES.md).
+- **Fonte pixel:** Jersey 15, do The Soft Type Project, disponível em
+  [github.com/scfried/soft-type-jersey](https://github.com/scfried/soft-type-jersey), licença SIL OFL 1.1 (texto em
+  [`fonts/Jersey15-OFL.txt`](fonts/Jersey15-OFL.txt)). Detalhes em [`fonts/LICENSES.md`](fonts/LICENSES.md).
 - **Efeitos sonoros:** autorais, feitos para o jogo; licença em [`sounds/LICENSES.md`](sounds/LICENSES.md).
 
 ### 👨‍💻 Autor
@@ -355,29 +360,29 @@ Touch has two modes, chosen in **Opcoes → Toque** (the default is Joy invisive
   again, stop the finger or move it down a little before the next flick.
 - **Joy invisivel — two thumbs:** the left half steers by dragging; the right half jumps on touch.
 
-On phones, a subtle hint shows how to play the chosen mode in the first match and fades out on its own.
-
 The match also pauses on its own when the window or tab loses focus, or when the app goes to the background. To resume,
 use **Continuar**, `Esc` or `P`. On desktop, the pause button and the pause menu also accept mouse clicks.
 
 The pause screen has **Continuar**, **Reiniciar**, **Opcoes** and **Sair**. **Reiniciar** starts a new match in the same mode,
 without going through the menu. **Sair** goes back to the menu. In Classico, Puro and Contra o tempo, leaving or restarting
 records the score of the match, with no defeat sound; in Zen it records nothing. In the Desafio diario there is no
-**Reiniciar** (the attempt is already spent on Play), and **Sair** goes back to the menu without recording: the day's result stays at 0.
+**Reiniciar** (the attempt is already spent on **Jogar**), and **Sair** goes back to the menu without recording: the day's result stays at 0.
 
 When you lose, the **Fim de jogo** screen appears, with the score, two lines about the submission to the ranking and three buttons: **Jogar de novo** (not shown in the Desafio diario), **Ver ranking** (opens the day's ranking) and **Menu**. The network never holds the buttons: if the submission is slow or there is no connection, the game goes on. In Zen there is no such screen, because a fall only brings the gecko back to a platform.
 
-**Options** (button on the start menu, between Play and Last, or in the pause menu): music and sound effects volume,
+**Options** (button on the start menu, between **Jogar** and **Ranking**, or in the pause menu): music and sound effects volume,
 from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
 **Sensibilidade** (sensitivity) setting also shows up (0.5x to 2x; higher = a smaller gesture is enough). Volumes,
 mode and sensitivity are saved and still apply the next time you open the game.
 On the menu, `↓` moves the focus to **Opcoes** and `Enter` opens the screen.
 
-In the first match, a card shows the controls and fades out on the first landing (or on **Pular**). It shows the gecko
-and the game's platforms, each color with its own mark and written name, so it reads without relying on color. To see
-it again, use **Opcoes > Ver tutorial**.
+In the first match, a 10-step lesson teaches the game: walk, jump, edge, color, change, power-up, cracking platform,
+color-changing platform, flashing platform and climb. The world stays still and there is no defeat (falling only puts the
+gecko back on a platform); on the last step the screen goes down again and three landings in a row finish the lesson,
+which can also be ended with **Pular**. Without a touchscreen, the lesson teaches with the keys (arrows and `Space`). To
+see it again, use **Opcoes > Ver tutorial**.
 
-On the start menu, the **Modo: <name>** button (just above **Play**) opens the modes screen. Each mode has its own
+On the start menu, the **Modo: <name>** button (just above **Jogar**) opens the modes screen. Each mode has its own
 illustration and its full description. Drag sideways or use the arrows to change the mode; **OK** confirms and the next match uses the chosen mode. With the keyboard, `↑` moves the focus to the button, `Enter` opens the screen, `←`/`→` change the mode and `Enter`, `Esc` or `P` confirm. Today you can play **Classico**, **Puro**, **Contra o tempo**, **Zen** and **Desafio diario**.
 
 ### ⚡ Modes and Power-ups
@@ -389,7 +394,7 @@ illustration and its full description. Drag sideways or use the arrows to change
 | **Classico** | The usual run: jump, climb as high as you can and do not fall. |
 | **Puro** | Classico without power-ups: just you, the jump and the color. |
 | **Contra o tempo** | Score as much as you can before the clock runs out (60 s). |
-| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no Best. |
+| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no **Melhor pontuação**. |
 | **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups and no **Reiniciar** in the pause. |
 
 Each mode keeps its own best score (your best landing), except Zen, which does not keep one, and Desafio diario,
@@ -402,18 +407,19 @@ active, the HUD shows the icon and a bar with the time left:
 
 | Power-up | Effect |
 | --- | --- |
-| **Camaleao** | For 5 s the gecko lands on platforms of any color. |
-| **Desacelera** | For 5 s the screen (and the difficulty) climbs at half speed. |
+| **Camaleao** | For 5 s the gecko lands on platforms of any color. While it lasts, the gecko flashes through the four colors with sparkles around it; in the last second it goes back to its real color, as a warning that it is about to end. |
+| **Desacelera** | For 5 s the screen (and the difficulty) climbs at half speed. While it lasts, the sky and the clouds take a cold tint and the background particles fall more slowly. |
 | **Segunda chance** | A single charge: if the gecko falls, it comes back instead of ending the run. |
 
 **Puro**, **Zen** and **Desafio diario** have no power-ups.
 
 The **Ranking** button (below **Opcoes** on the start menu) opens the ranking screen: the arrows change the mode and the
-**Geral**, **Hoje** and **Semana** pills change the period (Desafio diario shows only **Hoje**; Zen has no ranking). The
-list shows the top 20 with your row marked as **Voce** and, if you are outside the top, your position in the footer. With
-no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario it shows the time of
-the next submission. The nickname button on the screen changes the name shown in the ranking. With the keyboard, `↓` from
-**Opcoes** leads to **Ranking**; **Voltar**, `Esc` or `P` close the screen.
+**Geral**, **Semana** and **Hoje** tabs change the period (Desafio diario shows only **Hoje**; Zen has no ranking). The
+list shows the top 20 with your row highlighted as **Você** and, if you are outside the top, your position in the footer. With
+no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario the footer shows how
+long until the next submission. When the footer shows your nickname, tapping it changes the name shown in the ranking (the
+nickname can also be changed in **Opcoes > Privacidade**). With the keyboard, `↓` from **Opcoes** leads to **Ranking**; the
+**X** in the corner, `Esc` or `P` close the screen.
 
 ### 🚀 How to Play
 
@@ -457,19 +463,22 @@ build (the published one) ignores the parameters below and publishes nothing. On
   edge still ends the match), used by the `retrato-pontua-1080x2772.smoke.json` script (to check that the gecko
   scores), the `estagio.smoke.json` script (to check that the difficulty rises) and the long scripts (`gecko` and the
   `retrato-*` of each size), so the gecko does not die by a wrong color between jumps (#39).
+- `?idleparado=1` freezes only the platforms' `idle` clip on frame 0 (landing, cracking, breaking and color change keep
+  animating), so the scripts with `"still": true` do not see the icicle tips animating behind the menu or the overlay.
 - `?progresso=<0 to 1>` starts the match at that point of the difficulty curve (an invalid value means 0), used by the
   `estagio.smoke.json` and `estagio-alto.smoke.json` scripts (stage 3, narrow platforms that change color; the script
   takes one shot before and one after a change and accepts the match ending by a fall, which the no-defeat mode does
   not prevent when a platform switches to another color).
 - `?moldura=fixa` keeps the stage-up warning frame lit (no pulse, which ends before the shot), used by the
   `estagio-aviso-fixa.smoke.json` script; `estagio-aviso.smoke.json` plays without it and checks that the warning turns on and off.
-- `?dica=1` forces the touch hint without a touch device, used by the `dica-toque.smoke.json` (default mode) and
-  `dica-toque-a.smoke.json` (with `&toque=a`) scripts.
+- `?dica=1` treats the session as a touch device, so the first match opens the touch lesson (not the keyboard one)
+  without a touchscreen, used by the `tutorial.smoke.json` script.
 - `?toque=a|b` forces the session's touch mode (without saving the choice; ignored in release), used by the
   `toque-modo-{a,b}.smoke.json` scripts, which play real touch with the `tap`, `hold`, `drag` and `touches`
   (several fingers) steps and check the direction through `player.x`/`player.y`.
-- `?tutorial=visto` marks the first-match tutorial as already seen (without saving anything), so the card does not
-  cover the screen. Every script carries it, except `tutorial.smoke.json`, which plays the first match with clean storage.
+- `?tutorial=visto` marks the first-match tutorial as already seen (without saving anything), so the lesson does not
+  cover the screen. Every script carries it, except the tutorial scripts (`tutorial.smoke.json`, `tutorial-teclado.smoke.json`
+  and `tutorial-reabertura.smoke.json`), which play the lesson for real.
 - `?modos=teste` adds the test mode to the mode selector (debug build only; on native, `-- --modos=teste`), used by the `modos.smoke.json` script.
 - The game publishes `window.__GAME_STATE__` with `score`, `best`, `state` (`menu`, `playing` or `lost`), `modo` (the mode id: `classico`, or `teste` only with the parameter above; published in `menu` and `playing`),
   `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match) and
@@ -501,7 +510,9 @@ and the file carries the Firebase web key). Copy `ranking_local.cfg.example` to 
 
 The `ranking`, `privacidade`, `derrota-ranking` and `derrota-ver-ranking` smoke scripts (in `test/smoke/`) prove that the
 ranking screen, the Privacy subscreen and the defeat overlay open and do not freeze with the ranking unavailable. Since the
-smoke runs with the ranking off, it does **not** exercise the network or CORS. To check the real ranking, run against the
+smoke runs with the ranking off, it does **not** exercise the network or CORS. The `apelido`, `apagar-dados` and
+`ranking-foco` scripts turn the ranking on only in a debug build with `?ranking=falso` (native: `-- --ranking=falso`), which
+swaps the backend for an in-memory fake, with no network; release builds ignore the parameter. To check the real ranking, run against the
 development backend, outside automation: with `ranking_local.cfg` on `dev`, play in Godot (window) and in the web export
 served on `localhost` (another browser or profile = another anonymous account), set records in Classico and Puro and check
 the ranking screen, the nickname, the offline queue (cut the network, lose a match, reconnect), Desafio diario already

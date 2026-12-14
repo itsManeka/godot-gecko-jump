@@ -9,7 +9,6 @@ const ROTEIROS: Array[String] = [
 	"camaleao",
 	"camera-cruza-limite",
 	"desacelera",
-	"dica-toque",
 	"estagio",
 	"estagio-alto",
 	"fundo-e3",
@@ -19,6 +18,8 @@ const ROTEIROS: Array[String] = [
 	"musica",
 	"pausa-foco",
 	"power-up",
+	"power-up-efeito",
+	"power-up-efeito-relogio",
 	"retrato-1080x2400",
 	"retrato-1080x2772",
 	"retrato-1170x2532",
@@ -28,6 +29,9 @@ const ROTEIROS: Array[String] = [
 	"toque",
 	"toque-modo-a",
 	"toque-modo-b",
+	"tutorial",
+	"tutorial-reabertura",
+	"tutorial-teclado",
 ]
 const ROTEIROS_LONGOS: Array[String] = [
 	"gecko",
@@ -44,7 +48,6 @@ const ROTEIROS_MODOS: Array[String] = ["modos", "modo-puro", "modo-tempo", "modo
 const ROTEIROS_SEMDERROTA: Array[String] = [
 	"camaleao",
 	"desacelera",
-	"dica-toque",
 	"retrato-pontua-1080x2772",
 	"estagio",
 	"estagio-alto",
@@ -52,13 +55,45 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"musica",
 	"pausa-foco",
 	"power-up",
+	"power-up-efeito",
+	"power-up-efeito-relogio",
 	"toque",
 	"toque-modo-a",
 	"toque-modo-b",
+	"tutorial-reabertura",
 	"retrato-1080x2400",
 	"retrato-1080x2772",
 	"retrato-1170x2532",
 	"retrato-720x1280",
+	"janela-larga-1280x720",
+]
+# Roteiros de test/smoke fora de ROTEIROS (sem as regras de orcamento/timeout/derrota dessa lista): o `expect` de cada um
+# e conferido contra as chaves e operadores do contrato (`test_expect_usa_so_chaves_e_operadores_do_contrato`) e a lista
+# serve ao C1863, que exige todo arquivo da pasta listado; roteiro novo entra numa lista, nao fica solto.
+const ROTEIROS_FORA_DAS_LISTAS: Array[String] = [
+	"apagar-dados",
+	"apelido",
+	"derrota-ranking",
+	"derrota-ver-ranking",
+	"estagio-1",
+	"estagio-2",
+	"estagio-aviso",
+	"estagio-aviso-3",
+	"estagio-aviso-fixa",
+	"estagio-aviso-fixa-1280x720",
+	"estagio-aviso-fixa-1920x1080",
+	"estagio-aviso-lenta",
+	"estagio-aviso-lenta-1280x720",
+	"estagio-aviso-lenta-1920x1080",
+	"gecko-troca-de-cor",
+	"opcoes",
+	"opcoes-persistencia",
+	"pausa-retomada",
+	"pausa-sair-reiniciar",
+	"privacidade",
+	"ranking",
+	"ranking-foco",
+	"segunda-chance",
 ]
 const OPERADORES: Array[String] = ["eq", "ne", "gt", "gte", "lt", "lte"]
 # Power-ups reais do registro de producao (ADR 0014); o roteiro de cada um passa `?powerup=<nome>` (so-debug).
@@ -102,6 +137,93 @@ func _checar_roteiro_com_seed(nome: String) -> void:
 	var caminho: String = str(spec.get("path", ""))
 	assert_true(caminho.begins_with("index.html?"), "o path deve ser index.html com query string")
 	assert_true("seed=" in caminho, "o path deve carregar seed=")
+
+
+func _arquivos_com_sufixo(pasta: String, sufixo: String) -> Array[String]:
+	var achados: Array[String] = []
+	for nome in DirAccess.get_files_at(pasta):
+		if nome.ends_with(sufixo):
+			achados.append(nome)
+	achados.sort()
+	return achados
+
+
+# C1863: a aula guiada tem os dois roteiros (1a partida e reabertura); a dica de toque (dica-toque*) e as dicas em partida
+# nao tem mais roteiro nem lista
+func test_c1863_tutorial_e_reabertura_listados_sem_dica_toque_e_sem_dicas_em_partida() -> void:
+	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
+	for nome in ["tutorial", "tutorial-reabertura"]:
+		assert_true(ROTEIROS.has(nome), "C1863: %s esta em ROTEIROS" % nome)
+		assert_true(smokes.has(nome + ".smoke.json"), "C1863: o roteiro %s existe" % nome)
+	assert_true(ROTEIROS_SEMDERROTA.has("tutorial-reabertura"), "C1863: a reabertura usa semderrota")
+	assert_false(ROTEIROS_SEMDERROTA.has("tutorial"), "C1863: o tutorial NAO usa semderrota (o passo racha nunca concluiria)")
+	for removido in ["dica-toque", "dica-toque-a", "dica-borda", "dica-power-up", "dica-racha"]:
+		assert_false(smokes.has(removido + ".smoke.json"), "C1863: o roteiro %s foi removido" % removido)
+		assert_false(ROTEIROS.has(removido), "C1863: %s fora de ROTEIROS" % removido)
+		assert_false(ROTEIROS_SEMDERROTA.has(removido), "C1863: %s fora de ROTEIROS_SEMDERROTA" % removido)
+	for arquivo in smokes:
+		var nome: String = arquivo.trim_suffix(".smoke.json")
+		assert_false(nome.begins_with("dica"), "C1863: nenhum roteiro de dica sobra em test/smoke (%s)" % nome)
+		assert_true(ROTEIROS.has(nome) or ROTEIROS_MODOS.has(nome) or ROTEIROS_COM_SELETOR.has(nome) or ROTEIROS_FORA_DAS_LISTAS.has(nome), "C1863: %s esta em alguma lista do validador" % nome)
+	var caminho: String = str(_carregar("tutorial").get("path", ""))
+	assert_true("seed=" in caminho and "dica=1" in caminho, "C1863: o tutorial tem seed e forca o toque (dica=1)")
+	assert_false("tutorial=visto" in caminho, "C1863: o tutorial roda com user:// limpo (sem o seam visto)")
+	assert_eq(_erros_do_roteiro("tutorial"), [], "C1863: todo passo do tutorial e valido no contrato do runner")
+	var pular_aula: int = 0
+	for passo in _passos("tutorial"):
+		if passo.get("click", []) == [308.0, 32.0]:
+			pular_aula += 1
+	assert_eq(pular_aula, 1, "C1863: o tutorial conclui pelo Pular da aula em (308,32), nunca o (272,112) do card")
+
+
+# C2021 [mutacao]: o roteiro de teclado esta registrado, joga com `user://` limpo e sem seam de toque/visto, e o `expect` de
+# aula aberta depois do Play e o que o deixa vermelho se a aula de teclado nao abre
+func test_c2021_tutorial_teclado_esta_registrado_sem_seams_e_espera_a_aula_aberta() -> void:
+	var nome: String = "tutorial-teclado"
+	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
+	assert_true(smokes.has(nome + ".smoke.json"), "C2021: o roteiro %s existe" % nome)
+	assert_true(ROTEIROS.has(nome), "C2021: %s esta em ROTEIROS" % nome)
+	assert_false(ROTEIROS_SEMDERROTA.has(nome), "C2021: %s nao usa semderrota" % nome)
+	_checar_roteiro_com_seed(nome)
+	var caminho: String = str(_carregar(nome).get("path", ""))
+	assert_false("dica=1" in caminho, "C2021: sem `?dica=1` (a aula de teclado exige nao haver toque)")
+	assert_false("tutorial=visto" in caminho, "C2021: sem `?tutorial=visto` (user:// limpo)")
+	assert_false("semderrota" in caminho, "C2021: sem semderrota")
+	assert_eq(_erros_do_roteiro(nome), [], "C2021: todo passo e valido no contrato do runner")
+	var passos := _passos(nome)
+	var i_play: int = -1
+	for i in passos.size():
+		if _inicia_partida(passos, i):
+			i_play = i
+			break
+	assert_gte(i_play, 0, "C2021: o roteiro inicia a partida pelo Play")
+	var aberta_depois_do_play: bool = false
+	var teclas: int = 0
+	var pular_aula: int = 0
+	for i in range(maxi(i_play, 0), passos.size()):
+		var passo: Dictionary = passos[i]
+		if passo.has("expect") and passo["expect"].get("tutorial", null) == "aberto":
+			aberta_depois_do_play = true
+		if passo.has("down"):
+			teclas += 1
+		if passo.get("click", []) == [308.0, 32.0]:
+			pular_aula += 1
+	assert_true(aberta_depois_do_play, "C2021: espera `tutorial: aberto` depois do Play (vermelho se a aula de teclado nao abre)")
+	assert_gt(teclas, 0, "C2021: joga por teclado (down de seta/Espaco)")
+	assert_eq(pular_aula, 1, "C2021: conclui pelo Pular da aula em (308,32)")
+
+
+# C1881: a dica em partida saiu: so a aula guiada em assets/tutorial e nenhum roteiro dica-borda/-power-up/-racha; cada
+# nome de ROTEIROS tem o seu arquivo
+func test_c1881_so_primeira_partida_em_assets_tutorial_e_sem_smokes_de_dica_em_partida() -> void:
+	assert_eq(_arquivos_com_sufixo("res://assets/tutorial/", ".json"), ["primeira_partida.json", "primeira_partida_teclado.json"], "assets/tutorial: so a aula de toque e a de teclado")
+	var smokes: Array[String] = _arquivos_com_sufixo(PASTA, ".smoke.json")
+	for removido in ["dica-borda", "dica-power-up", "dica-racha"]:
+		assert_false(smokes.has(removido + ".smoke.json"), "C1881: o roteiro %s foi removido" % removido)
+		assert_false(ROTEIROS.has(removido), "C1881: %s fora de ROTEIROS" % removido)
+		assert_false(ROTEIROS_SEMDERROTA.has(removido), "C1881: %s fora de ROTEIROS_SEMDERROTA" % removido)
+	for nome in ROTEIROS:
+		assert_true(smokes.has(nome + ".smoke.json"), "C1881: o roteiro %s de ROTEIROS existe em test/smoke" % nome)
 
 
 func test_gecko_parseia_e_tem_seed() -> void:
@@ -203,7 +325,7 @@ func test_expect_apos_queda_ou_animacao_tem_timeout_de_ao_menos_3s() -> void:
 
 
 func test_expect_usa_so_chaves_e_operadores_do_contrato() -> void:
-	for nome in ROTEIROS:
+	for nome in ROTEIROS + ROTEIROS_FORA_DAS_LISTAS:
 		for passo in _expects(nome):
 			var exigencia: Dictionary = passo["expect"]
 			assert_gt(exigencia.size(), 0, "expect nao pode ser vazio")
@@ -751,11 +873,11 @@ func test_roteiro_diario_valida_passos_e_seletor_com_6_entradas() -> void:
 	# menu bloqueado: clicar no Play desabilitado mantem state menu
 	var cliques_no_play: int = 0
 	for i in range(inicio_menu, passos.size()):
-		if not (passos[i].has("click") and passos[i]["click"] == [180.0, 308.0]):
+		if not (passos[i].has("click") and passos[i]["click"] == [180.0, 296.0]):
 			continue
 		cliques_no_play += 1
 		assert_eq(_estado_do_proximo_expect(passos, i), "menu", "clicar no Play desabilitado mantem state menu")
-	assert_gte(cliques_no_play, 1, "o roteiro clica no botao Play desabilitado (centro logico (180,308) do Play da Stage)")
+	assert_gte(cliques_no_play, 1, "o roteiro clica no botao Play desabilitado (centro logico (180,296) do Play da Stage)")
 	# o jump no menu bloqueado: um antes do reload e outro depois, ambos mantem state menu
 	var i_primeiro_jump: int = -1
 	var i_ultimo_jump: int = -1
@@ -878,7 +1000,7 @@ const LARGURA_LOGICA: float = 360.0
 
 
 func test_C840_drags_dos_roteiros_720x1280_respeitam_zona_morta_e_flick_2x() -> void:
-	for nome in ["dica-toque-a", "toque-modo-a", "toque-modo-b"]:
+	for nome in ["toque-modo-a", "toque-modo-b"]:
 		var spec := _carregar(nome)
 		var vp: Array = spec.get("viewport", [])
 		assert_eq(vp.size(), 2, "C840: %s declara viewport" % nome)
@@ -1091,8 +1213,8 @@ func test_C846_pausa_foco_pausa_em_hidden_e_blur_e_so_continuar_retoma() -> void
 		assert_lt(i_still_pausa, i_off, "C846: %s: a rajada still de pausa vem antes de %s false" % [nome, chave])
 		var i_still_volta: int = _indice_rajada(passos, i_off, "still")
 		assert_gt(i_still_volta, i_off, "C846: %s: o foco de volta (%s false) segue pausado (rajada still depois)" % [nome, chave])
-		var i_click: int = _indice_click_inteiro(passos, maxi(i_still_volta, i_off), Vector2i(180, 246))
-		assert_gt(i_click, i_still_volta, "C846: %s: Continuar (click 180,246) vem depois do still do foco de volta" % nome)
+		var i_click: int = _indice_click_inteiro(passos, maxi(i_still_volta, i_off), Vector2i(180, 242))
+		assert_gt(i_click, i_still_volta, "C846: %s: Continuar (click 180,242) vem depois do still do foco de volta" % nome)
 		var i_moving: int = _indice_rajada(passos, i_click, "moving")
 		assert_gt(i_moving, i_click, "C846: %s: a rajada moving vem depois de Continuar (%s)" % [nome, chave])
 		inicio = i_moving
@@ -1176,3 +1298,32 @@ func test_C1056_roteiro_musica_sobe_estagio_atenua_na_pausa_e_solta_na_retomada(
 	assert_gt(i_retoma, i_pausa, "C1056: musica.atenuado false (retomada) vem depois da pausa")
 	assert_true(CHAVES_PUBLICADAS.has("musica.estagio"), "C1056: musica.estagio e chave publicada")
 	assert_true(CHAVES_PUBLICADAS.has("musica.atenuado"), "C1056: musica.atenuado e chave publicada")
+
+
+# C1997 (f774): os roteiros do efeito visual ativam cada power-up real e provam `powerup.efeito` mudando ao ativar e voltando a ""
+func test_c1997_roteiros_power_up_efeito_provam_o_campo_ao_ativar_e_ao_expirar() -> void:
+	assert_true(CHAVES_PUBLICADAS.has("powerup.efeito"), "C1997: powerup.efeito e chave publicada")
+	var esperado: Dictionary = {"power-up-efeito": ["camaleao", "pocao"], "power-up-efeito-relogio": ["desacelera", "relogio"]}
+	for nome in esperado.keys():
+		assert_true(ROTEIROS.has(nome), "C1997: %s esta em ROTEIROS" % nome)
+		assert_true(ROTEIROS_SEMDERROTA.has(nome), "C1997: %s esta em ROTEIROS_SEMDERROTA" % nome)
+		_checar_roteiro_com_seed(nome)
+		var caminho: String = str(_carregar(nome).get("path", ""))
+		assert_eq(_nome_powerup(caminho), esperado[nome][0], "C1997: %s ativa o power-up %s" % [nome, esperado[nome][0]])
+		assert_true("tutorial=visto" in caminho, "C1997: %s pula o tutorial" % nome)
+		assert_eq(_erros_do_roteiro(nome), [], "C1997: todo passo de %s e valido no contrato do runner" % nome)
+		var i_ativo: int = -1
+		var i_volta: int = -1
+		var passos := _passos(nome)
+		for i in passos.size():
+			if not passos[i].has("expect"):
+				continue
+			var efeito: Variant = passos[i]["expect"].get("powerup.efeito", null)
+			if i_ativo < 0 and efeito == esperado[nome][1]:
+				i_ativo = i
+			elif i_ativo >= 0 and i_volta < 0 and efeito == "":
+				i_volta = i
+		assert_gte(i_ativo, 0, "C1997: %s espera powerup.efeito %s ao ativar" % [nome, esperado[nome][1]])
+		assert_gt(i_volta, i_ativo, "C1997: %s espera powerup.efeito vazio depois de expirar" % nome)
+		if i_volta >= 0:
+			assert_gte(int(passos[i_volta].get("timeout_ms", 0)), DURACAO_POWERUP_MS, "C1997: %s: a volta a vazio cobre a duracao de 5 s" % nome)

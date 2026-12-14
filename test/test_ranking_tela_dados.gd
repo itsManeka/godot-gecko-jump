@@ -65,7 +65,7 @@ func test_jogador_no_top_marca_so_a_linha_do_mesmo_rank() -> void:
 		if linha["voce"]:
 			marcadas += 1
 			assert_eq(linha["rank"], 5, "so o rank 5 e Voce")
-			assert_eq(linha["apelido"], "Voce", "linha do jogador mostra Voce")
+			assert_eq(linha["apelido"], "Você", "linha do jogador mostra Você")
 	assert_eq(marcadas, 1, "exatamente uma linha marcada")
 	assert_false(linhas[3]["voce"], "rank vizinho 4 nao e Voce")
 	assert_false(linhas[5]["voce"], "rank vizinho 6 nao e Voce")
@@ -177,19 +177,22 @@ func test_apelido_de_11_inteiro_12_corta_vazio_jogador() -> void:
 	assert_eq(RankingTelaDados.formatar_apelido("   "), "Jogador", "so espacos")
 
 
-func test_apelido_por_pixel_na_coluna_de_140() -> void:
-	var fonte := load("res://fonts/m5x7.ttf") as Font
+# C1516 [mutacao]: strings esperadas recalculadas por medicao na Jersey 15 em 27 px (nao as larguras da fonte antiga):
+# `W` 17 px e `...` 15 px, entao 7 `W` + `...` = 134 px cabe nos 140 e 8 `W` + `...` = 151 px nao cabe.
+func test_c1516_apelido_por_pixel_na_coluna_de_140_com_a_jersey() -> void:
+	var fonte := load("res://fonts/Jersey15-Regular.ttf") as Font
+	var tamanho := UiHelpers.TAMANHO_TEXTO
 	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
-	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijk", fonte, 32, larg), "abcdefghijk", "132 px fica inteiro")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "11 W cortam em 8 W")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "12 W cortam em 8 W")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, 32, larg), "WWWWWWWW...", "10 W (160 px) encurtam o prefixo")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, 32, 100.0), "WWWWW...", "largura menor encurta mais")
-	var misto := RankingTelaDados.formatar_apelido_px("WWWWWmmabcd", fonte, 32, larg)
-	assert_true(fonte.get_string_size(misto, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x <= larg, "misto nunca passa de 140 px")
-	assert_eq(misto, "WWWWWmma...", "misto largo: 8 caracteres + reticencias (136 px)")
-	assert_eq(RankingTelaDados.formatar_apelido_px("", fonte, 32, larg), "Jogador", "vazio")
-	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, 32, larg), "abcdefgh...", "regra de caracteres antes")
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijk", fonte, tamanho, larg), "abcdefghijk", "114 px fica inteiro")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "11 W cortam em 7 W")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "12 W cortam em 7 W")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "10 W (170 px) encurtam o prefixo")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, 100.0), "WWWWW...", "largura menor encurta mais")
+	var misto := RankingTelaDados.formatar_apelido_px("WWWWWmmabcd", fonte, tamanho, larg)
+	assert_true(fonte.get_string_size(misto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x <= larg, "misto nunca passa de 140 px")
+	assert_eq(misto, "WWWWWmm...", "misto largo: 7 caracteres + reticencias (134 px; com 'a' seriam 146 px)")
+	assert_eq(RankingTelaDados.formatar_apelido_px("", fonte, tamanho, larg), "Jogador", "vazio")
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, tamanho, larg), "abcdefgh...", "regra de caracteres antes")
 
 
 func _lista_com_apelido(apelido: String) -> ChumGamesClient.Result:
@@ -201,11 +204,11 @@ func _lista_com_apelido(apelido: String) -> ChumGamesClient.Result:
 
 # Cada entrada passa pelo item do servidor (`linhas`) e por `formatar_apelido_px`: os dois pontos de uso do filtro.
 func _confere_filtro(entrada: String, esperado: String, rotulo: String) -> void:
-	var fonte := load("res://fonts/m5x7.ttf") as Font
+	var fonte := load("res://fonts/Jersey15-Regular.ttf") as Font
 	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
 	var linhas := RankingTelaDados.linhas(_lista_com_apelido(entrada), _sem_posicao())
 	assert_eq(linhas[0]["apelido"], esperado, "%s: linha montada do item do servidor" % rotulo)
-	assert_eq(RankingTelaDados.formatar_apelido_px(entrada, fonte, 32, larg), esperado, "%s: formatar_apelido_px" % rotulo)
+	assert_eq(RankingTelaDados.formatar_apelido_px(entrada, fonte, UiHelpers.TAMANHO_TEXTO, larg), esperado, "%s: formatar_apelido_px" % rotulo)
 	assert_eq(RankingTelaDados.formatar_apelido(entrada), esperado, "%s: formatar_apelido" % rotulo)
 
 
@@ -338,19 +341,36 @@ func test_linhas_de_resposta_invalida_sao_vazias() -> void:
 func test_c1337_proximo_envio_em_hora_local_de_brasilia_com_fixture_de_dois_instantes() -> void:
 	# 2026-12-01 00:00 UTC = 1796083200. 02:59 UTC (23:59 local de 30/11) e 03:01 UTC (00:01 local de 01/12),
 	# um antes e um depois da virada local de Brasilia (-180): nos dois, o proximo 00:00 UTC cai as 21:00 local.
-	assert_eq(RankingTelaDados.texto_proximo_envio(1796093940, -180), "Proximo envio: 21:00", "antes da virada local")
-	assert_eq(RankingTelaDados.texto_proximo_envio(1796094060, -180), "Proximo envio: 21:00", "depois da virada local")
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796093940, -180), "Próximo envio: 21:00", "antes da virada local")
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796094060, -180), "Próximo envio: 21:00", "depois da virada local")
 
 
 func test_c1338_bias_entra_no_calculo_e_meia_noite_utc_projeta_o_proximo_dia() -> void:
 	# 2026-12-01 12:00 UTC = 1796126400: o mesmo instante com bias 0 e com bias +60 da horas diferentes.
-	assert_eq(RankingTelaDados.texto_proximo_envio(1796126400, 0), "Proximo envio: 00:00", "bias 0: meia-noite UTC")
-	assert_eq(RankingTelaDados.texto_proximo_envio(1796126400, 60), "Proximo envio: 01:00", "bias +60: uma hora a mais")
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796126400, 0), "Próximo envio: 00:00", "bias 0: meia-noite UTC")
+	assert_eq(RankingTelaDados.texto_proximo_envio(1796126400, 60), "Próximo envio: 01:00", "bias +60: uma hora a mais")
 	# Dia seguinte, em Unix: 2026-12-01 00:00 UTC (1796083200) projeta 2026-12-02 00:00 UTC (1796169600); um segundo
 	# antes (1796083199) projeta o proprio 2026-12-01 00:00 UTC.
 	assert_eq(RankingTelaDados.proximo_envio_utc(1796083200), 1796169600, "meia-noite exata projeta o dia seguinte")
 	assert_eq(RankingTelaDados.proximo_envio_utc(1796083199), 1796083200, "um segundo antes da meia-noite projeta ela")
 	assert_eq(RankingTelaDados.proximo_envio_utc(1796126400), 1796169600, "meio-dia projeta a meia-noite seguinte")
+
+
+func test_proximo_envio_em_minutos_arredonda_para_cima_e_nunca_zero() -> void:
+	# 1796126400 = meio-dia UTC (12h ate a meia-noite = 720 min); 1796169540 = 60 s antes da meia-noite; a meia-noite exata projeta o dia seguinte.
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796126400), "Próximo envio: 12h00", "12 h = 12h00")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169540), "Próximo envio: 1 min", "60 s = 1 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169541), "Próximo envio: 1 min", "59 s arredonda para 1 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600), "Próximo envio: 24h00", "meia-noite exata = 24 h")
+
+
+# C1874: o texto do proximo envio com o relogio injetado: ate 99 min em minutos, acima em `<h>h<mm>`. Instantes de
+# `1796169600` (meia-noite UTC) menos a falta desejada.
+func test_c1874_proximo_envio_em_horas_acima_de_99_min() -> void:
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 99 * 60), "Próximo envio: 99 min", "C1874: faltando 99 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 100 * 60), "Próximo envio: 1h40", "C1874: faltando 100 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 1420 * 60), "Próximo envio: 23h40", "C1874: faltando 1420 min")
+	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 125 * 60), "Próximo envio: 2h05", "C1874: minutos com 2 digitos")
 
 
 func test_c1339_texto_tem_no_maximo_20_caracteres() -> void:

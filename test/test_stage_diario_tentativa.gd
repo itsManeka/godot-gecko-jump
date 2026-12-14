@@ -141,9 +141,9 @@ func test_C776_segunda_tentativa_play_nao_inicia_sem_tutorial_e_sem_partida_inic
 	stage._on_Play_button_down()
 	assert_false(stage.started, "C776: 2a tentativa no mesmo dia: o Play nao inicia")
 	assert_eq(_inicios, 0, "C776: nenhum evento partida_iniciada")
-	assert_false(stage.tutorial_card.esta_aberto(), "C776: sem tutorial")
+	assert_false(stage.aula_aberta(), "C776: sem tutorial")
 	assert_true(stage.playbutton.disabled, "C776: o Play aparece desabilitado")
-	assert_eq(stage.playbutton.text, "Ja jogado hoje", "C776: com o texto do dia")
+	assert_eq(stage.texto_play(), "Já jogado hoje", "C776: com o texto do dia")
 	_liberar(stage)
 
 
@@ -170,7 +170,7 @@ func test_C778_segunda_tentativa_toque_no_fundo_nao_inicia() -> void:
 	_liberar(stage)
 
 
-# C1134: o toque sobre o Play desabilitado ("Ja jogado hoje") nao inicia a partida.
+# C1134: o toque sobre o Play desabilitado ("Já jogado hoje") nao inicia a partida.
 func test_c1134_toque_sobre_o_play_desabilitado_do_diario_nao_inicia() -> void:
 	_store().gastar_tentativa(DIA_BASE)
 	var stage := _stage_diario(DIA_BASE)
@@ -197,7 +197,7 @@ func test_c1134_acao_jump_no_diario_ja_jogado_segue_sem_iniciar() -> void:
 	_liberar(stage)
 
 
-# C779: Play desabilitado com o texto "Ja jogado hoje" quando _pode_iniciar() e falso; habilitado com o
+# C779: Play desabilitado com o texto "Já jogado hoje" quando _pode_iniciar() e falso; habilitado com o
 # rotulo original quando verdadeiro — o estado do botao e o MESMO predicado da acao nos dois lados, e o
 # texto do dia cabe no botao (legivel, dentro da tela: o que o gate visual C789 confere).
 func test_C779_play_desabilitado_com_texto_do_dia_seguindo_o_predicado_nos_dois_lados() -> void:
@@ -205,10 +205,21 @@ func test_C779_play_desabilitado_com_texto_do_dia_seguindo_o_predicado_nos_dois_
 	var stage := _stage_diario(DIA_BASE)
 	assert_false(stage._pode_iniciar(), "fixture: o dia gasto nega o inicio")
 	assert_true(stage.playbutton.disabled, "C779: Play desabilitado quando _pode_iniciar() e falso")
-	assert_eq(stage.playbutton.text, "Ja jogado hoje", "C779: com o texto do dia (D3)")
+	assert_eq(stage.texto_play(), "Já jogado hoje", "C779: com o texto do dia (D3)")
+	assert_eq(stage.playbutton.text, "", "C779: o Button nao desenha texto proprio (o Label do kit mostra o dia)")
+	assert_eq(
+		(stage._play_mov as Label).label_settings.font_color,
+		UiHelpers.kit().cor_desligado("rotulo_cta") as Color,
+		"C779: o texto do dia usa a cor do estado desligado do kit"
+	)
+	assert_eq(
+		(stage._play_mov as Label).label_settings.shadow_offset,
+		UiHelpers.kit().label_settings("rotulo_cta").shadow_offset,
+		"C779: o texto do dia mantem a sombra do rotulo_cta"
+	)
 	assert_eq(stage.playbutton.disabled, not stage._pode_iniciar(), "C779: o estado do botao e o mesmo predicado da acao")
 	var largura_texto: float = stage.playbutton.get_theme_font("font").get_string_size(
-		"Ja jogado hoje", HORIZONTAL_ALIGNMENT_LEFT, -1, 32
+		"Já jogado hoje", HORIZONTAL_ALIGNMENT_LEFT, -1, 32
 	).x
 	assert_true(
 		largura_texto <= stage.playbutton.size.x,
@@ -224,7 +235,7 @@ func test_C779_play_desabilitado_com_texto_do_dia_seguindo_o_predicado_nos_dois_
 	var nova := _stage_diario(DIA_BASE + 1)
 	assert_true(nova._pode_iniciar(), "fixture: o dia novo libera o inicio")
 	assert_false(nova.playbutton.disabled, "C779: habilitado quando _pode_iniciar() e verdadeiro")
-	assert_eq(nova.playbutton.text, "Play", "C779: o rotulo original volta com o dia liberado")
+	assert_eq(nova.texto_play(), "Jogar", "C779: o rotulo original volta com o dia liberado")
 	assert_eq(nova.playbutton.disabled, not nova._pode_iniciar(), "C779: mesmo predicado no lado habilitado")
 	_liberar(nova)
 
@@ -242,7 +253,7 @@ func test_C780_dia_seguinte_inicia_de_novo_e_best_do_menu_zera() -> void:
 	assert_eq(_store().resultado_do(DIA_BASE), 7, "fixture: o resultado do dia gravado")
 	# menu da Stage do dia novo: Best zerado pela virada (resultado_do(dia + 1) == 0)
 	var nova := _stage_diario(DIA_BASE + 1)
-	assert_eq(nova.bestscore.text, "Best Score: 0", "C780: Best do menu = 0 no dia novo (virada zera)")
+	assert_eq(nova.bestscore.text, "Melhor pontuação: 0", "C780: Best do menu = 0 no dia novo (virada zera)")
 	nova._on_Play_button_down()
 	assert_true(nova.started, "C780: inicia de novo no dia seguinte")
 	assert_false(_store().tentativa_disponivel(DIA_BASE + 1), "C780: gastou a tentativa do dia novo")
@@ -338,7 +349,7 @@ func test_C785_relogio_invalido_nada_inicia_e_play_desabilitado_com_texto_do_dia
 	assert_eq(stage._dia_da_stage, DiaUtc.DIA_INVALIDO, "fixture: relogio invalido guarda a sentinela")
 	assert_false(stage._pode_iniciar(), "C785: relogio invalido nega o inicio")
 	assert_true(stage.playbutton.disabled, "C785: Play desabilitado")
-	assert_eq(stage.playbutton.text, "Ja jogado hoje", "C785: com o texto do dia (mesmo texto de D3)")
+	assert_eq(stage.texto_play(), "Já jogado hoje", "C785: com o texto do dia (mesmo texto de D3)")
 	stage.partida_iniciada.connect(_contar_inicio)
 	stage._on_Play_button_down()
 	assert_false(stage.started, "C785: o Play nao inicia")
@@ -380,7 +391,7 @@ func _modo_inicia_como_hoje(id: StringName) -> void:
 	var por_play := _stage_de_modo(id)
 	assert_true(por_play._pode_iniciar(), "C786: %s pode iniciar como hoje" % nome)
 	assert_false(por_play.playbutton.disabled, "C786: %s: Play habilitado como hoje" % nome)
-	assert_eq(por_play.playbutton.text, "Play", "C786: %s: rotulo original do Play" % nome)
+	assert_eq(por_play.texto_play(), "Jogar","C786: %s: rotulo original do Play" % nome)
 	por_play._on_Play_button_down()
 	assert_true(por_play.started, "C786: %s: o Play inicia como hoje" % nome)
 	_liberar(por_play)
@@ -404,20 +415,20 @@ func test_C787_best_do_menu_mostra_resultado_do_dia_reavaliado_na_troca_de_modo_
 	store.gastar_tentativa(DIA_BASE)
 	store.gravar_resultado(DIA_BASE, 12)
 	var stage := _stage_diario(DIA_BASE)
-	assert_eq(stage.bestscore.text, "Best Score: 12", "C787: Best mostra resultado_do(dia) com a string do menu")
-	assert_eq(stage.lastscore.text, "Last Score: 12", "C787: Last = a partida do dia (D4)")
+	assert_eq(stage.bestscore.text, "Melhor pontuação: 12", "C787: Best mostra resultado_do(dia) com a string do menu")
+	assert_eq(stage.lastscore.text, "Última pontuação: 12", "C787: Last = a partida do dia (D4)")
 	# troca de modo: o placar reavalia pelo modo vigente
 	stage._abrir_modos_do_menu()
 	stage._fechar_modos(GameModes.classico())
 	assert_eq(
 		stage.bestscore.text,
-		"Best Score: " + str(Global.get_best_score()),
+		"Melhor pontuação: " + str(Global.get_best_score()),
 		"C787: no Classico o Best volta ao recorde do modo"
 	)
 	# voltar ao Diario: o placar reavalia o resultado do dia (mesma Stage — a recarga virou pedido na seam)
 	stage._abrir_modos_do_menu()
 	stage._fechar_modos(GameModes.diario())
-	assert_eq(stage.bestscore.text, "Best Score: 12", "C787: voltar ao Diario reavalia o resultado do dia")
+	assert_eq(stage.bestscore.text, "Melhor pontuação: 12", "C787: voltar ao Diario reavalia o resultado do dia")
 	_liberar(stage)
 
 

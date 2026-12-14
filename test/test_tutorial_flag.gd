@@ -8,11 +8,13 @@ const BAD_PATH := "user://naoexiste_tutorial/x.cfg"
 
 func before_each() -> void:
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	_limpar()
 
 
 func after_each() -> void:
 	Global.tutorial_visto_espelho = false
+	Global.tutorial_forcado_visto = false
 	_limpar()
 
 

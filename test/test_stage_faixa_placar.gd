@@ -4,7 +4,7 @@ extends GutTest
 const STAGE: String = "res://scenes/Stage.tscn"
 const LIMIAR_AA: float = 4.5
 # Paleta de plataformas (Enums.gd / CLAUDE.md do eco); amarelo e o pior caso
-const PLATAFORMAS: Array[String] = ["#f6db61", "#79cf5a", "#5987e9", "#ec4848"]
+const PLATAFORMAS: Array[String] = ["#f6db61", "#79cf5a", "#166bd4", "#ec4848"]
 
 var _stage: Node
 
@@ -56,7 +56,7 @@ func _composta(faixa: Color, plataforma: Color) -> Color:
 
 # Cor do miolo chapado do painel (pixel central do PNG do kit, lido da textura real)
 func _cor_do_painel() -> Color:
-	var img: Image = UiHelpers.TEX_PAINEL.get_image()
+	var img: Image = UiHelpers.kit().textura_peca("placa").get_image()
 	return img.get_pixel(img.get_width() / 2, img.get_height() / 2)
 
 
@@ -67,7 +67,7 @@ func test_c350_faixa_existe_como_painel_do_kit_e_cobre_last_e_best() -> void:
 	var estilo: StyleBox = faixa.get_theme_stylebox("panel") if faixa != null else null
 	assert_true(estilo is StyleBoxTexture, "estilo da faixa e StyleBoxTexture")
 	if estilo is StyleBoxTexture:
-		assert_eq((estilo as StyleBoxTexture).texture, UiHelpers.TEX_PAINEL, "textura da faixa = painel do kit")
+		assert_eq((estilo as StyleBoxTexture).texture, UiHelpers.kit().textura_peca("placa"), "textura da faixa = placa do kit")
 	var r: Rect2 = faixa.get_global_rect() if faixa != null else Rect2()
 	assert_true(r.encloses(_no("Last").get_global_rect()), "faixa cobre Last")
 	assert_true(r.encloses(_no("Best").get_global_rect()), "faixa cobre Best")
@@ -83,12 +83,21 @@ func test_c351_contraste_do_texto_sobre_a_faixa_em_cada_plataforma() -> void:
 		assert_gte(razao, LIMIAR_AA, "contraste %s (razao %.2f)" % [hex, razao])
 
 
-# C352: contorno do texto proporcional (2 px) a 32 px.
-func test_c352_contorno_do_placar_permanece_2px_a_32px() -> void:
+# C352 (f751 T2.corr1, D5): texto do card no estilo `placa` do kit: SEM contorno (menu.yaml), fonte 27 e as 2 linhas
+# separadas pelo passo do estilo `placa` (altura de linha da fonte do kit, nao literal), centradas no card de 84.
+func test_c352_texto_do_card_sem_contorno_e_com_o_passo_do_estilo_placa() -> void:
+	var placa: LabelSettings = UiHelpers.kit().label_settings("placa")
+	assert_eq(placa.outline_size, 0, "pre-condicao: o estilo placa do ui.json nao tem contorno")
 	for nome in ["Last", "Best"]:
 		var l := _no(nome)
-		assert_eq(l.get_theme_constant("outline_size"), 2, "%s outline 2 px" % nome)
-		assert_eq(l.get_theme_font_size("font_size"), 32, "%s fonte 32 px" % nome)
+		assert_eq(l.get_theme_constant("outline_size"), 0, "%s sem contorno (outline_size efetivo 0)" % nome)
+		assert_eq(l.get_theme_font_size("font_size"), UiHelpers.TAMANHO_TEXTO, "%s fonte 27 px" % nome)
+	var passo: float = placa.font.get_height(placa.font_size)
+	var card: Rect2 = _no("FaixaPlacar").get_global_rect()
+	var last: Rect2 = _no("Last").get_global_rect()
+	var best: Rect2 = _no("Best").get_global_rect()
+	assert_eq(best.position.y - last.position.y, passo, "passo entre as linhas = altura de linha do estilo placa (%s)" % passo)
+	assert_eq(last.position.y - card.position.y, card.end.y - best.end.y, "as 2 linhas ficam centradas no card de 84")
 
 
 # C353: a faixa nao intercepta toque e nao encosta no Play nem no botao Opcoes.
@@ -125,7 +134,7 @@ func test_c1114_logo_ignora_mouse_faixa_e_painel_e_button_tres_saiu() -> void:
 	var logo := _no("Logo") as TextureRect
 	assert_not_null(logo, "Logo e um TextureRect")
 	assert_eq(logo.mouse_filter, Control.MOUSE_FILTER_IGNORE, "Logo ignora mouse/toque")
-	assert_eq(logo.get_global_rect(), Rect2(24.0, 50.0, 312.0, 96.0), "Logo x[24,336] y[50,146]")
+	assert_eq(logo.get_global_rect(), MenuLayout.logo(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0)), "Logo = MenuLayout.logo (360x640, x[24,336] y[34,162])")
 	assert_false(_no("FaixaPlacar") is ColorRect, "FaixaPlacar nao e ColorRect")
 	assert_true(_no("FaixaPlacar").get_theme_stylebox("panel") is StyleBoxTexture, "FaixaPlacar e painel texturizado")
 	assert_false(FileAccess.get_file_as_string(STAGE).contains("Button.tres"), "Stage.tscn nao referencia Button.tres")
@@ -139,17 +148,24 @@ func test_c1114_play_do_menu_sem_stylebox_flat() -> void:
 		assert_true(estilo is StyleBoxTexture, "Play %s e StyleBoxTexture" % estado)
 
 
-# C1115: Zen sem Best: o card nao se move e Last/Best seguem 312x34 dentro do card 328x84, com os rotulos do codigo.
-func test_c1115_zen_nao_move_o_card_e_mantem_last_best_312x34() -> void:
+# C1115 / C1596 [mutacao]: Zen sem Best: o card nao se move e Last/Best seguem 280x27 dentro do card 296x84.
+func test_c1115_zen_nao_move_o_card_e_mantem_last_best_280x27() -> void:
 	var antes: Rect2 = _no("FaixaPlacar").get_global_rect()
 	_stage._fechar_modos(GameModes.de_id(GameModes.ID_ZEN))
-	assert_false(_stage.bestscore.visible, "Zen oculta Best")
-	assert_eq(_no("FaixaPlacar").get_global_rect(), antes, "o card nao se move no Zen")
-	assert_eq(antes.size, Vector2(328.0, 84.0), "card 328x84")
+	assert_false(_stage.bestscore.visible, "C1596: Zen oculta Melhor")
+	assert_eq(_no("FaixaPlacar").get_global_rect(), antes, "C1596: o card nao se move no Zen (identico ao dos outros modos)")
+	assert_eq(antes.size, Vector2(296.0, 84.0), "card 296x84")
 	for nome in ["Last", "Best"]:
 		var r: Rect2 = _no(nome).get_global_rect()
-		assert_eq(r.size, Vector2(312.0, 34.0), "%s 312x34" % nome)
+		assert_eq(r.size, Vector2(280.0, 27.0), "%s 280 de largura e 1 passo do estilo placa de altura (27)" % nome)
 		assert_true(antes.encloses(r), "%s dentro do card" % nome)
+
+
+# C1595 [mutacao]: textos do placar em portugues com acento, nunca "Last"/"Best"
+func test_c1595_texto_do_placar_em_portugues_sem_last_nem_best() -> void:
 	_stage._fechar_modos(GameModes.de_id(GameModes.ID_CLASSICO))
-	assert_true(_stage.lastscore.text.begins_with("Last Score: "), "rotulo Last Score: ")
-	assert_true(_stage.bestscore.text.begins_with("Best Score: "), "rotulo Best Score: ")
+	assert_true(_stage.lastscore.text.begins_with("Última pontuação: "), "C1595: rotulo 'Última pontuação: N'")
+	assert_true(_stage.bestscore.text.begins_with("Melhor pontuação: "), "C1595: rotulo 'Melhor pontuação: N'")
+	for texto in [_stage.lastscore.text, _stage.bestscore.text]:
+		assert_false(String(texto).contains("Last"), "C1595: sem 'Last' em '%s'" % texto)
+		assert_false(String(texto).contains("Best"), "C1595: sem 'Best' em '%s'" % texto)

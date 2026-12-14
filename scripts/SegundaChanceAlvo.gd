@@ -12,16 +12,36 @@ extends RefCounted
 # (mais alta), depois menor x, depois menor cor — a ordem da lista nunca decide. Sem nenhuma candidata:
 # "nenhuma" (Q3: quem chama segue para a derrota padrao, a carga nao se gasta aqui).
 #
-# Desempate de faixa (correcao 1 do PASSO 6.5, achado C1 do game-review): dentro de cada faixa (primeiro a da cor
-# do gecko, so no fallback a de qualquer cor), havendo ao menos uma candidata estatica ("movel" falso/ausente) a
-# escolha considera so as estaticas — plataforma movel sai de baixo do gecko (ele nao e carregado) e o
-# reaparecimento derrubaria de novo, gastando a carga sem salvar; so faixa sem nenhuma estatica considera as
-# moveis, pela mesma ordem de distancia. Movel da cor do gecko nunca perde para estatica de outra cor: a faixa da
-# cor vem antes, o desempate nunca troca de faixa.
+# Desempate de faixa sem janela (Zen; correcao 1 do PASSO 6.5, achado C1 do game-review): dentro de cada faixa
+# (primeiro a da cor do gecko, so no fallback a de qualquer cor), havendo ao menos uma candidata estatica ("movel"
+# falso/ausente) a escolha considera so as estaticas; so faixa sem nenhuma estatica considera as moveis, pela mesma
+# ordem de distancia. Movel da cor do gecko nunca perde para estatica de outra cor: a faixa da cor vem antes, o
+# desempate nunca troca de faixa. (A premissa antiga, "a movel sai de baixo do gecko, ele nao e carregado", e falsa:
+# a movel CARREGA o gecko, Player.gd move_and_slide + test_player_borda_lateral.gd test_wrap_arrasto_plataforma_*;
+# ela so o leva a borda lateral, onde ele cai.)
+#
+# Regra do revive (f756 #66, dono): com `janela` (fracao da altura visivel) vale a parada da janela central mais
+# proxima do ponto de referencia (o centro da tela); sem parada na janela, a mais proxima do centro de qualquer tipo.
 
 # Fisica do pulo lida do Player (nenhum literal novo): a janela minima soma a espera maxima apos o pouso na
 # linha de cima — o mesmo par de tempos do preditor de cor (ReachableColors.cor_no_pouso).
 const PlayerFisica := preload("res://scenes/Player.gd")
+
+# f756 T8 corr1 (issue #66): protecao pos-revive. Depois de reviver o gecko ganha um camaleao desta duracao (em segundos,
+# o mesmo camaleao do power-up, so mais curto) para se recuperar em qualquer plataforma. Quem concede e a Stage.
+const CAMALEAO_REVIVE_S := 2.0
+
+# f756 T8 corr7 (issue #66): janela central do revive, em fracao da altura visivel (x = topo, y = base). Valor ao dono
+# no G2. SEM_JANELA (x < 0) = regra antiga (estatica antes de movel pelo ponto da queda), que o Zen mantem.
+const JANELA_CENTRAL := Vector2(0.3, 0.7)
+const SEM_JANELA := Vector2(-1.0, -1.0)
+
+
+# f756 T8 corr1 (issue #66): ponto de referencia da escolha do revive = centro da area visivel. O ponto da queda fica
+# abaixo da tela, entao "a mais proxima da queda" era a mais baixa (sem tempo de recuperar); o centro prefere a parada
+# (e, sem parada, a movel) de altura confortavel. A regra de escolha em si (faixa da cor, parada antes de movel) nao muda.
+static func ponto_de_reaparicao(largura: float, altura_visivel: float) -> Vector2:
+	return Vector2(largura / 2.0, altura_visivel / 2.0)
 
 
 # Indice/entrada da plataforma de reaparicao entre `entradas` (modelo de ReachableColors.entradas_de_plataformas:
@@ -31,7 +51,13 @@ const PlayerFisica := preload("res://scenes/Player.gd")
 # "fallback" true = a escolhida nao tem a cor do gecko e "cor" e a cor a assumir. Sem candidata ("nenhuma"):
 # {"indice": -1, "entrada": null, "cor": -1, "fallback": false}.
 static func escolher(
-	entradas: Array, gecko: Vector2, cor_gecko: int, largura: float, altura_visivel: float, scroll: float
+	entradas: Array,
+	gecko: Vector2,
+	cor_gecko: int,
+	largura: float,
+	altura_visivel: float,
+	scroll: float,
+	janela: Vector2 = SEM_JANELA
 ) -> Dictionary:
 	var candidatas: Array = []
 	for i in range(entradas.size()):
@@ -39,10 +65,10 @@ static func escolher(
 			candidatas.append(i)
 	if candidatas.is_empty():
 		return _nenhuma()
-	var escolhida: int = _preferindo_estatica(entradas, candidatas, gecko, largura, cor_gecko)
+	var escolhida: int = _escolher_na_faixa(entradas, candidatas, gecko, largura, altura_visivel, cor_gecko, janela)
 	var fallback: bool = escolhida < 0
 	if fallback:
-		escolhida = _preferindo_estatica(entradas, candidatas, gecko, largura, -1)
+		escolhida = _escolher_na_faixa(entradas, candidatas, gecko, largura, altura_visivel, -1, janela)
 	var entrada: Dictionary = entradas[escolhida]
 	return {"indice": escolhida, "entrada": entrada, "cor": int(entrada["cor"]), "fallback": fallback}
 
@@ -122,11 +148,55 @@ static func _mais_proxima(entradas: Array, indices: Array, gecko: Vector2, largu
 	return melhor
 
 
+# Escolha dentro de uma faixa de cor: com `janela` (revive) a regra do dono; sem ela (Zen) a regra de estatica antes de movel.
+static func _escolher_na_faixa(
+	entradas: Array,
+	indices: Array,
+	gecko: Vector2,
+	largura: float,
+	altura_visivel: float,
+	cor_filtro: int,
+	janela: Vector2
+) -> int:
+	if janela.x < 0.0:
+		return _preferindo_estatica(entradas, indices, gecko, largura, cor_filtro)
+	return _preferindo_parada_na_janela(entradas, indices, gecko, largura, altura_visivel, cor_filtro, janela)
+
+
+# Regra do dono do revive (f756 #66): dentro da faixa de cor, havendo plataforma PARADA na janela central (y entre
+# janela.x e janela.y da altura visivel) vence a parada da janela mais proxima de `gecko` (o centro da tela); sem
+# parada na janela vale a mais proxima do centro de QUALQUER tipo (parada ou movel, dentro ou fora da janela).
+# A movel carrega o gecko e ele cai da borda em x (Player.gd:209-217, test_player_borda_lateral.gd:196-211), mas
+# o dono quer o reaparecimento perto do centro: so a janela decide, nao o tipo. Devolve -1 sem ninguem na faixa.
+static func _preferindo_parada_na_janela(
+	entradas: Array,
+	indices: Array,
+	gecko: Vector2,
+	largura: float,
+	altura_visivel: float,
+	cor_filtro: int,
+	janela: Vector2
+) -> int:
+	var da_faixa: Array = []
+	var paradas_na_janela: Array = []
+	for i in indices:
+		var e: Dictionary = entradas[i]
+		if cor_filtro >= 0 and int(e["cor"]) != cor_filtro:
+			continue
+		da_faixa.append(i)
+		var y: float = float(e["y"])
+		if not bool(e.get("movel", false)) and y >= janela.x * altura_visivel and y <= janela.y * altura_visivel:
+			paradas_na_janela.append(i)
+	if not paradas_na_janela.is_empty():
+		return _mais_proxima(entradas, paradas_na_janela, gecko, largura, -1)
+	return _mais_proxima(entradas, da_faixa, gecko, largura, -1)
+
+
 # Desempate de faixa (correcao 1 do PASSO 6.5): dentro da faixa de cor (`cor_filtro` < 0 = qualquer cor, faixa do
 # fallback), havendo ao menos uma candidata estatica ("movel" falso/ausente) a escolha considera so as estaticas —
 # movel sai de baixo do gecko (ele nao e carregado) e o reaparecimento derrubaria de novo, gastando a carga sem
 # salvar; so faixa sem nenhuma estatica considera as moveis, pela mesma ordem de _mais_proxima. Devolve -1 quando
-# nenhum passa no filtro de cor.
+# nenhum passa no filtro de cor. Vale so sem janela (Zen).
 static func _preferindo_estatica(
 	entradas: Array, indices: Array, gecko: Vector2, largura: float, cor_filtro: int
 ) -> int:

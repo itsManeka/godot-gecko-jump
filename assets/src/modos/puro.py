@@ -51,7 +51,7 @@ def glifo_x(tamanho=16):
 def main():
     tela = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     plat = abrir("assets/plataforma-verde.png")
-    gecko = abrir("assets/gecko-verde.png").crop((0, 0, 64, 64))
+    gecko = abrir("assets/src/_orig/gecko-verde.png").crop((0, 0, 64, 64))  # idle, quadro 0 (original versionado)
     # pes encostam na superficie: ultima linha opaca do gecko fica logo acima da linha da superficie
     gy = 84 + topo_superficie(plat) - (base_opaca(gecko) + 1)
     tela.alpha_composite(plat, (16, 84))

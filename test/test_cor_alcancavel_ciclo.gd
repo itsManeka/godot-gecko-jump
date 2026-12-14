@@ -91,8 +91,11 @@ func _cor_atual(p: Dictionary) -> int:
 
 
 # Como RunningPlatforms._novo_ciclo: sequencia sorteada a partir da cor e forcada a ter a cor do gecko.
-func _sorteia_ciclo(cor: int, cor_gecko: int, rng: RandomNumberGenerator, snap: DifficultySnapshot) -> PlatformColorCycle:
-	if rng.randf() >= snap.get_proporcao_cicladoras():
+func _sorteia_ciclo(
+	cor: int, cor_gecko: int, rng: RandomNumberGenerator, snap: DifficultySnapshot, ancora_livre: bool = true
+) -> PlatformColorCycle:
+	# Sorteio sempre consumido; a ancora (f769 T4: linha movel nunca tem cicladora logo depois de cicladora) so suprime
+	if rng.randf() >= snap.get_proporcao_cicladoras() or not ancora_livre:
 		return null
 	var periodo: float = snap.get_periodo_ciclo()
 	var ciclo := PlatformColorCycle.new()
@@ -114,7 +117,8 @@ func _criar_movel(
 	for h in linha["historico"]:
 		anteriores.append(h["cor"])
 	var cor: int = ReachableColors.cor_plataforma_movel(cor_gecko, anteriores, rng, snap.get_k())
-	var ciclo: PlatformColorCycle = _sorteia_ciclo(cor, cor_gecko, rng, snap)
+	var anterior_ciclo: bool = not linha["historico"].is_empty() and linha["historico"][-1]["ciclo"] != null
+	var ciclo: PlatformColorCycle = _sorteia_ciclo(cor, cor_gecko, rng, snap, not anterior_ciclo)
 	linha["historico"].append({"cor": cor, "gecko": cor_gecko, "ciclo": ciclo})
 	if viva:
 		linha["plataformas"].append(_plataforma(x, cor, ciclo, _idade_sorteada(ciclo, rng)))
@@ -363,7 +367,7 @@ func test_c264_cicladora_travada_nao_quebra_a_previsao_das_demais_linhas() -> vo
 		var linha_acima: Dictionary = {"y": _y_da_linha(1), "plataformas": acima}
 		(linha_pouso["plataformas"][0]["fake"] as FakaPlataforma).travada_fake = travar
 		mundos.append([linha_pouso, linha_acima])
-	# As linhas envelhecem 2,8 s antes do pouso: a troca (em 3 s) cai dentro da janela de chegada (tempo_pulo ~0,3 s).
+	# As linhas envelhecem 2,8 s antes do pouso: a troca (em 3 s) cai dentro da janela de chegada (tempo_pulo ~0,55 s).
 	for mundo in mundos:
 		_avancar(mundo, 0, roundi(2.8 * taxa))
 	var previstas: Array = []

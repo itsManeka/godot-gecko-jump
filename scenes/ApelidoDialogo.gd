@@ -3,7 +3,9 @@ extends CanvasLayer
 
 # Dialogo de apelido do ranking online (handoff 6): pede 3 a 24 caracteres e salva pelo servico. Montado por codigo, no
 # molde de `ApagarDadosDialogo`: camada 14 (acima de Apagar = 13), `process_mode = ALWAYS` (roda com a arvore pausada),
-# fundo COR_FUNDO_OVERLAY, painel do kit. Texto sem acento.
+# fundo COR_VEU, painel do kit. Texto sem acento.
+# Layout (f752 T3, `apelido.yaml`): placa 336x332 com titulo, dica (`3 a 24 caracteres`; Verificando, `OK` e erros de rede
+# trocam o texto da mesma linha), campo 288x52, Salvar `cta` 288x64 e Cancelar 288x52. Movimento (f752 T6): conteudo em `_raiz` (`entra_tela`/`sai_tela`).
 # Entrada de texto: um `LineEdit` real (so ele abre o teclado do sistema), entao o `_input` do dialogo NAO consome
 # toque/clique dentro do retangulo do campo; todo o resto e consumido e o fundo nao fecha nada. Botao aciona ao soltar
 # com o dedo dentro do retangulo. Com o campo focado so Esc cancela: a letra P (acao `pause`) e o Espaco (`ui_accept`)
@@ -22,43 +24,43 @@ enum Item { CAMPO, SALVAR, CANCELAR, OK }
 
 # Acima do Apagar dados (ApagarDadosDialogo.CAMADA = 13)
 const CAMADA: int = 14
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
-# Medidas em px logicos de 360x640 (handoff 6.2), relativas ao topo do bloco (y0)
+# Medidas em px logicos de 360x640 de `esteira-sprites/jogos/gecko-jump/telas/apelido.yaml` (y do yaml - (-166), o topo da
+# placa, = offset relativo ao topo da placa `y0`; `ancora: meio`; `x: centro` de 288 = 36, de 336 = 12).
 const LARGURA: float = 360.0
-const X: float = 32.0
-const CONTEUDO_LARGURA: float = 296.0
-const BLOCO_ALTURA: float = 314.0
-const TITULO_ALTURA: float = 60.0
-const LINHA_Y: float = 72.0
-const LINHA_ALTURA: float = 34.0
-const DICA_LARGURA: float = 220.0
-const CONTADOR_X: float = 264.0
-const CONTADOR_LARGURA: float = 64.0
-const CAMPO_Y: float = 118.0
-const MENSAGEM_Y: float = 182.0
-const MENSAGEM_ALTURA: float = 68.0
-const BOTOES_Y: float = 262.0
-const BOTAO_ALTURA: float = 52.0
-const BOTAO_LARGURA: float = 144.0
-const CANCELAR_X: float = 184.0
+const PLACA_X: float = 12.0
+const PLACA_LARGURA: float = 336.0
+const PLACA_ALTURA: float = 332.0
+const X: float = 36.0
+const CONTEUDO_LARGURA: float = 288.0
+const TITULO_Y: float = 16.0
+const TITULO_ALTURA: float = 48.0
+const DICA_Y: float = 68.0
+const DICA_ALTURA: float = 28.0
+const CAMPO_Y: float = 108.0
+const CAMPO_ALTURA: float = 52.0
+const SALVAR_Y: float = 176.0
+const SALVAR_ALTURA: float = 64.0
+const CANCELAR_Y: float = 256.0
+const CANCELAR_ALTURA: float = 52.0
 const MARGEM_CAMPO_H: int = 32
 const MARGEM_CAMPO_V: int = 6
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
-const CONTORNO_TEXTO: int = 2
-const CONTORNO_TITULO: int = 4
-# Se `"> Cancelar"` medir mais que isto (px, fonte 32), o rotulo focado sai sem o prefixo (handoff 6.5).
-const LARGURA_ROTULO_MAX: float = 130.0
+const TAMANHO_CTA: int = UiHelpers.TAMANHO_BOTAO
+# Se `"> Cancelar"` medir mais que isto (px, fonte 27), o rotulo focado sai sem o prefixo (botao de 288 px).
+const LARGURA_ROTULO_MAX: float = 256.0
 # Pontos de `Verificando...`: um passo a cada 0,4 s (`Verificando`, `.`, `..`, `...`).
 const INTERVALO_PONTOS: float = 0.4
 const PONTOS_MAX: int = 3
-# Layout com teclado virtual aberto (handoff 6.3): sem titulo, y0 = s_top + 24, conteudo de 242 px.
-const COMPACTO_Y0: float = 24.0
-const COMPACTO_ALTURA: float = 242.0
-const COMPACTO_CAMPO_Y: float = 46.0
-const COMPACTO_MENSAGEM_Y: float = 110.0
-const COMPACTO_BOTOES_Y: float = 190.0
+# Layout com teclado virtual aberto: sem titulo, placa em s_top + 8, mesmas pecas do yaml (placa de 268 px, acima do
+# teclado estimado de 300 px em 640 com safe area de ate 56 px).
+const COMPACTO_TOPO: float = 8.0
+const COMPACTO_ALTURA: float = 268.0
+const COMPACTO_DICA_Y: float = 16.0
+const COMPACTO_CAMPO_Y: float = 52.0
+const COMPACTO_SALVAR_Y: float = 116.0
+const COMPACTO_CANCELAR_Y: float = 192.0
 
 const TEXTO_TITULO: String = "Seu apelido"
 const TEXTO_DICA: String = "3 a 24 caracteres"
@@ -83,11 +85,11 @@ var _pedido: int = 0
 var _pontos: int = PONTOS_MAX
 var _acumulado: float = 0.0
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _painel: Panel
 var _titulo: Label
 var _dica: Label
-var _contador: Label
-var _mensagem: Label
 var _campo: LineEdit
 var _molduras: Array[Panel] = []
 var _botao_paineis: Array[Panel] = []
@@ -95,8 +97,6 @@ var _botao_rotulos: Array[Label] = []
 var _rects: Array[Rect2] = []
 var _rect_titulo: Rect2 = Rect2()
 var _rect_dica: Rect2 = Rect2()
-var _rect_contador: Rect2 = Rect2()
-var _rect_mensagem: Rect2 = Rect2()
 var _rect_painel: Rect2 = Rect2()
 var _tamanho: Vector2 = Vector2(LARGURA, 640.0)
 var _safe: Rect2 = Rect2(Vector2.ZERO, Vector2(LARGURA, 640.0))
@@ -120,29 +120,33 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = _novo_panel(UiHelpers.estilo_painel())
-	add_child(_painel)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
-	add_child(_titulo)
-	_dica = UiHelpers.novo_label(TEXTO_DICA, TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
-	add_child(_dica)
-	_contador = UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
-	add_child(_contador)
-	_mensagem = UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_CENTER)
-	add_child(_mensagem)
+	_raiz.add_child(_painel)
+	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
+	_raiz.add_child(_titulo)
+	_dica = UiHelpers.novo_label_placa(TEXTO_DICA, "placa_sec")
+	_raiz.add_child(_dica)
 	for i in 4:
-		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
-		add_child(moldura)
-		_molduras.append(moldura)
 		if i == Item.CAMPO:
+			# O estado `foco` do campo e o `normal` do proprio LineEdit trocado ao focar (sem moldura a parte)
 			_campo = _novo_campo()
-			add_child(_campo)
+			_raiz.add_child(_campo)
+			_molduras.append(null)
 			_botao_paineis.append(null)
 			_botao_rotulos.append(null)
 			continue
-		var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
-		add_child(painel)
-		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
+		var cta := _e_cta(i)
+		var moldura := _novo_panel(UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
+		_raiz.add_child(moldura)
+		_molduras.append(moldura)
+		var painel := _novo_panel(UiHelpers.estilo_cta("normal") if cta else UiHelpers.estilo_botao("normal"))
+		_raiz.add_child(painel)
+		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_CTA if cta else TAMANHO_TEXTO)
 		painel.add_child(rotulo)
 		_botao_paineis.append(painel)
 		_botao_rotulos.append(rotulo)
@@ -188,7 +192,7 @@ func tratar_evento(event: InputEvent) -> bool:
 	return false
 
 
-# Centra o bloco de 314 px na altura visivel da safe area: y0 = s_top + floor((U - 314) / 2) (640 -> 163).
+# Centra a placa de 332 px na altura visivel da safe area: y0 = s_top + floor((U - 332) / 2) (640 -> 154).
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
 	_safe = safe
@@ -197,35 +201,34 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var util := visible_size.y - s_top - s_bottom
 	var y0: float
 	var altura: float
-	var linha_y: float
+	var dica_y: float
 	var campo_y: float
-	var mensagem_y: float
-	var botoes_y: float
+	var salvar_y: float
+	var cancelar_y: float
 	if _teclado_ativo:
-		# Handoff 6.3: sem titulo, bloco ancorado no topo (y0 = s_top + 24, conteudo de 242 px).
-		y0 = s_top + COMPACTO_Y0
+		# Sem titulo, placa ancorada no topo (y0 = s_top + 8).
+		y0 = s_top + COMPACTO_TOPO
 		altura = COMPACTO_ALTURA
-		linha_y = 0.0
+		dica_y = COMPACTO_DICA_Y
 		campo_y = COMPACTO_CAMPO_Y
-		mensagem_y = COMPACTO_MENSAGEM_Y
-		botoes_y = COMPACTO_BOTOES_Y
+		salvar_y = COMPACTO_SALVAR_Y
+		cancelar_y = COMPACTO_CANCELAR_Y
 		_rect_titulo = Rect2()
 	else:
-		y0 = s_top + floorf((util - BLOCO_ALTURA) / 2.0)
-		altura = BLOCO_ALTURA
-		linha_y = LINHA_Y
+		y0 = s_top + floorf((util - PLACA_ALTURA) / 2.0)
+		altura = PLACA_ALTURA
+		dica_y = DICA_Y
 		campo_y = CAMPO_Y
-		mensagem_y = MENSAGEM_Y
-		botoes_y = BOTOES_Y
-		_rect_titulo = Rect2(X, y0, CONTEUDO_LARGURA, TITULO_ALTURA)
-	_rect_dica = Rect2(X, y0 + linha_y, DICA_LARGURA, LINHA_ALTURA)
-	_rect_contador = Rect2(CONTADOR_X, y0 + linha_y, CONTADOR_LARGURA, LINHA_ALTURA)
-	_rects[Item.CAMPO] = Rect2(X, y0 + campo_y, CONTEUDO_LARGURA, BOTAO_ALTURA)
-	_rect_mensagem = Rect2(X, y0 + mensagem_y, CONTEUDO_LARGURA, MENSAGEM_ALTURA)
-	_rects[Item.SALVAR] = Rect2(X, y0 + botoes_y, BOTAO_LARGURA, BOTAO_ALTURA)
-	_rects[Item.CANCELAR] = Rect2(CANCELAR_X, y0 + botoes_y, BOTAO_LARGURA, BOTAO_ALTURA)
-	_rects[Item.OK] = Rect2(X, y0 + botoes_y, CONTEUDO_LARGURA, BOTAO_ALTURA)
-	_rect_painel = UiHelpers.rect_painel(Rect2(X, y0, CONTEUDO_LARGURA, altura))
+		salvar_y = SALVAR_Y
+		cancelar_y = CANCELAR_Y
+		_rect_titulo = Rect2(PLACA_X, y0 + TITULO_Y, PLACA_LARGURA, TITULO_ALTURA)
+	_rect_dica = Rect2(PLACA_X, y0 + dica_y, PLACA_LARGURA, DICA_ALTURA)
+	_rects[Item.CAMPO] = Rect2(X, y0 + campo_y, CONTEUDO_LARGURA, CAMPO_ALTURA)
+	_rects[Item.SALVAR] = Rect2(X, y0 + salvar_y, CONTEUDO_LARGURA, SALVAR_ALTURA)
+	_rects[Item.CANCELAR] = Rect2(X, y0 + cancelar_y, CONTEUDO_LARGURA, CANCELAR_ALTURA)
+	# `OK` (sucesso) ocupa o lugar do Salvar, tambem `cta`
+	_rects[Item.OK] = _rects[Item.SALVAR]
+	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, altura)
 	if _fundo != null:
 		_posicionar()
 		_atualizar_visual()
@@ -272,14 +275,6 @@ func rect_titulo() -> Rect2:
 
 func rect_dica() -> Rect2:
 	return _rect_dica
-
-
-func rect_contador() -> Rect2:
-	return _rect_contador
-
-
-func rect_mensagem() -> Rect2:
-	return _rect_mensagem
 
 
 # Retangulo de um item (enum Item); o `OK` ocupa o lugar de Salvar+Cancelar so no sucesso.
@@ -331,6 +326,30 @@ func mensagem_linha2() -> String:
 
 func texto_contador() -> String:
 	return RankingApelido.contador(_texto_campo())
+
+
+# Linha de dica do yaml: `3 a 24 caracteres` ao editar; Verificando, sucesso e os erros (recusado, invalido, rede,
+# servidor) trocam o texto dela (linha 1 da mensagem), sem no novo.
+func texto_dica() -> String:
+	if _estado != Estado.EDITANDO:
+		return mensagem_linha1()
+	# Em repouso (campo vazio ou texto valido) a dica do yaml; texto invalido mostra a validacao local do baseline
+	var local := mensagem_linha1()
+	if _texto_campo().is_empty() or local.is_empty() or item_habilitado(Item.SALVAR):
+		return TEXTO_DICA
+	return local
+
+
+# `Salvar` e `OK` (mesmo lugar) sao `cta` 288x64; `Cancelar` e `botao` 288x52.
+func _e_cta(item: int) -> bool:
+	return item == Item.SALVAR or item == Item.OK
+
+
+# Estado do campo no kit: `foco` com o LineEdit focado, `normal` sem foco (`desligado` fica no `read_only`).
+func _atualizar_estilo_campo() -> void:
+	if _campo == null:
+		return
+	_campo.add_theme_stylebox_override("normal", _estilo_campo("foco" if _campo.has_focus() else "normal"))
 
 
 func texto_item(item: int) -> String:
@@ -391,15 +410,18 @@ func abrir(apelido_atual: String = "") -> void:
 	_foco = Item.CAMPO
 	_campo.text = apelido_atual
 	_campo.caret_column = _campo.text.length()
+	_parar_tweens()
 	visible = true
 	atualizar_teclado()
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberto`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-# Fecha por fora (a Stage encerra a pausa): so esconde, nao grava nada.
-func fechar() -> void:
+# Fecha por fora (a Stage encerra a pausa): so esconde, nao grava nada. `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	if _aberto:
-		_fechar(false, "")
+		_fechar(false, "", imediato)
 
 
 func _texto_campo() -> String:
@@ -413,11 +435,11 @@ func _linhas_mensagem() -> Array[String]:
 		Estado.SUCESSO:
 			return ["Apelido salvo!", ""]
 		Estado.RECUSADO:
-			return ["Apelido nao permitido.", "Escolha outro."]
+			return ["Apelido não permitido.", "Escolha outro."]
 		Estado.INVALIDO:
-			return ["Apelido invalido.", "Use letras e numeros."]
+			return ["Apelido inválido.", "Use letras e números."]
 		Estado.SEM_CONEXAO:
-			return ["Sem conexao.", "Conecte e salve de novo."]
+			return ["Sem conexão.","Conecte e salve de novo."]
 		Estado.ERRO_SERVIDOR:
 			return ["Servidor com problema", "Tente em instantes."]
 	return [RankingApelido.texto_estado(RankingApelido.estado_local(_texto_campo(), _atual)), ""]
@@ -440,15 +462,50 @@ func _mudar_estado(novo: int) -> void:
 	_atualizar_visual()
 
 
-func _fechar(salvo: bool, apelido: String) -> void:
+func _fechar(salvo: bool, apelido: String, imediato: bool = false) -> void:
+	var estava_visivel := visible
 	_aberto = false
 	_pedido += 1
 	_toques.clear()
 	_pressionado = -1
 	if _campo != null and _campo.has_focus():
 		_campo.release_focus()
-	visible = false
+	_sair(estava_visivel, imediato)
 	fechado.emit(salvo, apelido)
+
+
+# Saida: o conteudo e o veu apagam em `sai_tela.ms` sem deslocar nada; so depois o dialogo some.
+func _sair(estava_visivel: bool, imediato: bool) -> void:
+	_parar_tweens()
+	# O campo apagando nao pode tomar o foco de quem ja esta de volta no jogo
+	if _campo != null:
+		_campo.focus_mode = Control.FOCUS_NONE
+	if not estava_visivel:
+		visible = false
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberto:
+		return
+	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
 # Ao apertar Salvar: vai a `Verificando` e dispara o pedido no fim do frame (fire-and-forget de corrotina: o Godot nao
@@ -510,15 +567,13 @@ func _posicionar() -> void:
 	_titulo.visible = not _teclado_ativo
 	_colocar(_titulo, _rect_titulo)
 	_colocar(_dica, _rect_dica)
-	_colocar(_contador, _rect_contador)
-	_colocar(_mensagem, _rect_mensagem)
 	for i in 4:
 		var r: Rect2 = _rects[i]
-		_molduras[i].position = r.position
-		_molduras[i].size = r.size
 		if i == Item.CAMPO:
 			_colocar(_campo, r)
 			continue
+		_molduras[i].position = r.position
+		_molduras[i].size = r.size
 		_colocar(_botao_paineis[i], r)
 		_botao_rotulos[i].size = r.size
 
@@ -711,29 +766,34 @@ func _on_campo_foco() -> void:
 func _atualizar_visual() -> void:
 	if _molduras.is_empty():
 		return
-	var linhas := _linhas_mensagem()
-	_mensagem.text = linhas[0] + "\n" + linhas[1]
-	_contador.text = RankingApelido.contador(_texto_campo())
+	_dica.text = texto_dica()
 	var campo_ativo := item_habilitado(Item.CAMPO)
 	_campo.editable = campo_ativo
 	_campo.focus_mode = Control.FOCUS_ALL if campo_ativo else Control.FOCUS_NONE
-	_molduras[Item.CAMPO].visible = campo_ativo and _foco == Item.CAMPO
 	var com_prefixo := prefixo_cabe()
 	for i: int in [Item.SALVAR, Item.CANCELAR, Item.OK]:
+		var cta := _e_cta(i)
 		var visivel := item_visivel(i)
 		var habilitado := item_habilitado(i)
 		var estado := "normal"
 		if not habilitado:
-			estado = "disabled"
+			estado = "desligado"
 		elif _pressionado == i:
-			estado = "pressed"
+			estado = "apertado"
 		var focado := habilitado and _foco == i
 		_molduras[i].visible = focado
 		_botao_paineis[i].visible = visivel
-		_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
+		var estilo := UiHelpers.estilo_cta(estado) if cta else UiHelpers.estilo_botao(estado)
+		_botao_paineis[i].add_theme_stylebox_override("panel", estilo)
 		var prefixo := PREFIXO_FOCO if focado and (com_prefixo or i == Item.OK) else ""
 		_botao_rotulos[i].text = prefixo + texto_item(i)
-		_botao_rotulos[i].position = Vector2(0.0, 2.0 if estado == "pressed" else 0.0)
+		# Botao desligado (Salvar sem texto valido ou Verificando): cor `cor_desligado` do kit, sem cor nova
+		var cor := UiHelpers.cor_rotulo("rotulo_cta" if cta else "rotulo", not habilitado)
+		if _botao_rotulos[i].label_settings != null:
+			_botao_rotulos[i].label_settings.font_color = cor
+		_botao_rotulos[i].add_theme_color_override("font_color", cor)
+		UiHelpers.animar_pressao(_botao_rotulos[i], estado, "cta" if cta else "botao")
+	_atualizar_estilo_campo()
 	_sincronizar_foco_do_campo()
 
 
@@ -764,20 +824,23 @@ func _novo_campo() -> LineEdit:
 	c.mouse_filter = Control.MOUSE_FILTER_STOP
 	c.add_theme_font_override("font", UiHelpers.FONTE)
 	c.add_theme_font_size_override("font_size", TAMANHO_TEXTO)
-	c.add_theme_color_override("font_color", UiHelpers.COR_ROTULO_BOTAO)
-	c.add_theme_color_override("font_uneditable_color", UiHelpers.COR_ROTULO_BOTAO)
-	c.add_theme_color_override("caret_color", UiHelpers.COR_ROTULO_BOTAO)
+	# Texto escuro (estilo `placa` do kit) sobre a peca `campo`, clara
+	c.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
+	c.add_theme_color_override("font_uneditable_color", UiHelpers.cor_texto_campo())
+	c.add_theme_color_override("caret_color", UiHelpers.cor_texto_campo())
 	c.add_theme_stylebox_override("normal", _estilo_campo("normal"))
-	c.add_theme_stylebox_override("read_only", _estilo_campo("disabled"))
+	c.add_theme_stylebox_override("read_only", _estilo_campo("desligado"))
 	c.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 	c.text_changed.connect(_on_texto_mudou)
 	c.text_submitted.connect(_on_texto_enviado)
 	c.focus_entered.connect(_on_campo_foco)
+	c.focus_entered.connect(_atualizar_estilo_campo)
+	c.focus_exited.connect(_atualizar_estilo_campo)
 	return c
 
 
 func _estilo_campo(estado: String) -> StyleBoxTexture:
-	var s := UiHelpers.estilo_botao(estado)
+	var s := UiHelpers.estilo_campo(estado)
 	s.content_margin_left = MARGEM_CAMPO_H
 	s.content_margin_right = MARGEM_CAMPO_H
 	s.content_margin_top = MARGEM_CAMPO_V

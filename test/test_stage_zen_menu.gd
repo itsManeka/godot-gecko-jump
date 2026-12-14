@@ -74,5 +74,6 @@ func test_botao_modo_zen_cabe_em_224_px_e_mostra_zen() -> void:
 	var largura: float = ModoBotao.FONTE.get_string_size(
 		botao.texto(), HORIZONTAL_ALIGNMENT_LEFT, -1, ModoBotao.TAMANHO_TEXTO
 	).x
-	assert_lt(largura + 2.0 * ModoBotao.CONTORNO_TEXTO, ModoBotao.LARGURA, "C733: com foco cabe em 296 px")
+	var sombra: float = UiHelpers.kit().label_settings("rotulo").shadow_offset.y
+	assert_lt(largura + sombra, ModoBotao.LARGURA, "C733: com foco (e a sombra do rotulo do kit) cabe em 296 px")
 	assert_eq(ModoBotao.LARGURA, 296.0, "C733: o botao tem 296 px de largura (fonte 32)")

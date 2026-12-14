@@ -72,7 +72,7 @@ func test_player_2x_constantes_sprites_e_colisoes() -> void:
 	_spawn(360, 200.0)
 	assert_eq(_p.SPEED, 160, "SPEED 2x")
 	assert_eq(_p.GRAVITY, 20, "GRAVITY 2x")
-	assert_eq(_p.JUMP_POWER, -500, "JUMP_POWER 2x")
+	assert_eq(_p.JUMP_POWER, -520, "JUMP_POWER 2x")
 	var quadro: Vector2 = _p.sprite.sprite_frames.get_frame_texture("idle", 0).get_size()
 	assert_eq(quadro, Vector2(64, 64), "frame idle 0 nativo e 64x64")
 	assert_eq(_p.sprite.scale, Vector2.ONE, "AnimatedSprite2D sem escala extra (scale ONE)")

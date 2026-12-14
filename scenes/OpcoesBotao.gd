@@ -15,8 +15,7 @@ signal foco_por_tecla
 # `ui_down` com foco levou ao proximo botao da ordem (Ranking); a Stage faz `ranking.focar(true)`.
 signal foco_adiante
 
-const FONTE: Font = preload("res://fonts/m5x7.ttf")
-const COR_TEXTO: Color = UiHelpers.COR_ROTULO_BOTAO
+const FONTE: Font = preload("res://fonts/Jersey15-Regular.ttf")
 # Mesma camada do HUD da Stage
 const CAMADA: int = 1
 
@@ -26,13 +25,15 @@ const ALTURA: float = MenuLayout.OPCOES_TAMANHO.y
 const TOPO: float = MenuLayout.Y_OPCOES
 const LARGURA_TELA: float = 360.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TEXTO: int = UiHelpers.CONTORNO_ROTULO_BOTAO
-const TEXTO: String = "Opcoes"
+const TEXTO: String = "Opções"
+# Icone do kit (menu.yaml): agrupado com o rotulo no centro do botao
+const ICONE: String = "engrenagem"
 
 var _rect: Rect2 = MenuLayout.opcoes(Vector2(LARGURA_TELA, 640.0), Rect2(0.0, 0.0, LARGURA_TELA, 640.0))
 var _moldura: Panel
 var _painel: Panel
 var _rotulo: Label
+var _icone: TextureRect
 var _dedo: int = -1
 var _pressed: bool = false
 var _foco: bool = false
@@ -45,7 +46,7 @@ func _ready() -> void:
 	_moldura = Panel.new()
 	_moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_moldura.focus_mode = Control.FOCUS_NONE
-	_moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("focus"))
+	_moldura.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("foco"))
 	add_child(_moldura)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -53,6 +54,7 @@ func _ready() -> void:
 	add_child(_painel)
 	_rotulo = UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
 	_painel.add_child(_rotulo)
+	_icone = UiHelpers.novo_icone_botao(_painel, ICONE)
 	_aplicar_rect()
 
 
@@ -193,14 +195,15 @@ func _aplicar_rect() -> void:
 	_painel.size = _rect.size
 	_moldura.position = _rect.position
 	_moldura.size = _rect.size
-	_rotulo.size = _rect.size
 	_atualizar_visual()
 
 
 func _atualizar_visual() -> void:
 	if _painel == null:
 		return
-	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if _pressed else "normal"))
+	var estado := "apertado" if _pressed else "normal"
+	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_botao(estado))
 	_moldura.visible = _foco
 	_rotulo.text = ("> " if _foco else "") + TEXTO
-	_rotulo.position = Vector2(0.0, 2.0 if _pressed else 0.0)
+	UiHelpers.atualizar_grupo_icone(_rotulo, _icone, _rect.size, estado)
+	UiHelpers.animar_pressao(_rotulo, estado)

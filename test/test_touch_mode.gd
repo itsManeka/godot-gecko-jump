@@ -177,34 +177,29 @@ func test_c374_options_cfg_real_nao_muda() -> void:
 
 func test_c512_nome_e_rotulo_dos_modos_sao_os_aprovados() -> void:
 	assert_eq(TouchMode.nome(TouchMode.Modo.A), "Flick", "C512: nome A = Flick")
-	assert_eq(TouchMode.nome(TouchMode.Modo.B), "Joy invisivel", "C512: nome B = Joy invisivel")
+	assert_eq(TouchMode.nome(TouchMode.Modo.B), "Joy invisível", "C512: nome B = Joy invisível")
 	assert_eq(TouchMode.rotulo(TouchMode.Modo.A), "Toque: Flick", "C512: rotulo A")
-	assert_eq(TouchMode.rotulo(TouchMode.Modo.B), "Toque: Joy invisivel", "C512: rotulo B")
+	assert_eq(TouchMode.rotulo(TouchMode.Modo.B), "Toque: Joy invisível", "C512: rotulo B")
 
 
 func test_c513_nome_fora_da_faixa_cai_no_nome_do_padrao() -> void:
-	assert_eq(TouchMode.nome(-1), "Joy invisivel", "C513: -1 cai no nome do padrao (B)")
-	assert_eq(TouchMode.nome(2), "Joy invisivel", "C513: 2 cai no nome do padrao (B)")
-	assert_eq(TouchMode.nome(99), "Joy invisivel", "C513: 99 cai no nome do padrao (B)")
-	assert_eq(TouchMode.rotulo(99), "Toque: Joy invisivel", "C513: rotulo fora da faixa usa o padrao")
+	assert_eq(TouchMode.nome(-1), "Joy invisível", "C513: -1 cai no nome do padrao (B)")
+	assert_eq(TouchMode.nome(2), "Joy invisível", "C513: 2 cai no nome do padrao (B)")
+	assert_eq(TouchMode.nome(99), "Joy invisível", "C513: 99 cai no nome do padrao (B)")
+	assert_eq(TouchMode.rotulo(99), "Toque: Joy invisível", "C513: rotulo fora da faixa usa o padrao")
 
 
 func test_c514_de_valor_segue_int_e_nao_aceita_o_nome() -> void:
 	assert_eq(TouchMode.de_valor(0), TouchMode.Modo.A, "C514: 0 (save antigo) = A")
 	assert_eq(TouchMode.de_valor(1), TouchMode.Modo.B, "C514: 1 (save antigo) = B")
 	assert_eq(TouchMode.de_valor("Flick"), TouchMode.padrao(), "C514: nome novo do A como string cai no padrao")
-	assert_eq(TouchMode.de_valor("Joy invisivel"), TouchMode.padrao(), "C514: nome novo do B como string cai no padrao")
+	assert_eq(TouchMode.de_valor("Joy invisível"), TouchMode.padrao(), "C514: nome novo do B como string cai no padrao")
 
 
-# Fontes de texto visivel do toque: nomes, blocos da dica (A e B, todos os lados), linhas do card (A e B) e o seletor
-# de Opcoes (A e B). 2 + 6 + 6 + 2 = 16 fontes.
+# Fontes de texto visivel do toque: nomes e o seletor de Opcoes (A e B).
 func _fontes_texto_toque() -> Array[String]:
 	var fontes: Array[String] = []
 	fontes.append_array(TouchMode.NOMES)
-	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
-		for lado in [TouchHint.Lado.ESQUERDA, TouchHint.Lado.DIREITA, TouchHint.Lado.CENTRO]:
-			fontes.append_array(TouchHint.textos_bloco(modo, lado))
-		fontes.append_array(TutorialCard.linhas_controle_toque(modo))
 	var tela := OptionsScreen.new()
 	add_child_autofree(tela)
 	for modo in [TouchMode.Modo.A, TouchMode.Modo.B]:
@@ -231,7 +226,7 @@ func test_c517_nenhuma_fonte_do_toque_e_a_ou_b_isolado() -> void:
 
 func test_c518_guarda_nao_e_vacua_tem_fontes_nao_vazias_e_pega_a_ou_b() -> void:
 	var fontes := _fontes_texto_toque()
-	assert_eq(fontes.size(), 16, "C518: 16 fontes coletadas (nomes, dica, card, seletor nos 2 modos)")
+	assert_eq(fontes.size(), 4, "C518: 4 fontes coletadas (nomes, seletor nos 2 modos)")
 	for texto in fontes:
 		assert_ne(texto, "", "C518: nenhuma fonte vazia")
 	assert_not_null(_re_ab().search("Toque: A"), "C518: a regex pega A isolado")

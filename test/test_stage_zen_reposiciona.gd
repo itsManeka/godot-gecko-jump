@@ -64,11 +64,11 @@ func _novo_stage(regra: GameModeRule) -> Node:
 	return _stage
 
 
-# Plataforma estatica com um teto desmoronado na linha de cima (so cobre o predicado de saida da candidata)
+# Plataforma estatica com um teto oculto por piscar na linha de cima (so cobre o predicado de saida da candidata)
 func _plataforma(cor: Enums.COLOR, x: float, y: float) -> Platform:
 	var plat: Platform = _solta(cor, x, y)
 	var teto: Platform = _solta(cor, x, y - InitialRows.ESPACAMENTO)
-	teto.desmoronada = true
+	teto.set("_pisca_oculta", true)
 	return plat
 
 

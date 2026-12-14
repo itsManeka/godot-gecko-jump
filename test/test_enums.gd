@@ -12,7 +12,7 @@ func test_get_cor_verde_e_a_cor_da_paleta() -> void:
 
 
 func test_get_cor_azul_e_a_cor_da_paleta() -> void:
-	assert_eq(Enums.get_cor(Enums.COLOR.AZUL), Color("#5987e9"))
+	assert_eq(Enums.get_cor(Enums.COLOR.AZUL), Color("#166bd4"))
 
 
 func test_get_cor_vermelho_e_a_cor_da_paleta() -> void:

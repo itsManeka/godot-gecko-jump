@@ -11,7 +11,7 @@ enum Modo { A, B }
 const SECTION := "controle"
 const KEY := "toque_modo"
 # Nomes de apresentacao na ordem do enum (indice 0 = Modo.A, indice 1 = Modo.B). Nunca salvar o nome: o valor salvo e o int.
-const NOMES := ["Flick", "Joy invisivel"]
+const NOMES := ["Flick", "Joy invisível"]
 # Default de leitura do store: ConfigFile.get_value com default null acusa ERROR; -1 cai no padrao em de_valor.
 const SEM_VALOR := -1
 

@@ -5,8 +5,7 @@ extends RefCounted
 # e contagem de tiles. A altura da textura sempre vem de quem chama (get_height()); nada aqui fixa 960/1200/1440.
 # O ceu nao entra aqui: fica preso ao topo da tela (fator 0, sem offset, sem repeticao).
 
-# Fator de cada camada c0, c1, c2 (fracao do scroll acumulado)
-const FATORES: Array[float] = [0.05, 0.15, 0.30]
+# Os fatores de cada camada vem do `cena.json` (FundoBiomas.fatores), nao de constante daqui.
 
 
 # Offset da camada em [0, altura_tex): scroll acumulado x fator, com wrap. Scroll negativo ou textura sem altura = 0

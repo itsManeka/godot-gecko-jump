@@ -1,0 +1,43 @@
+{
+ "nome": "manha",
+ "largura": 360,
+ "ceu": {
+  "arquivo": "ceu.png",
+  "altura": 1034
+ },
+ "camadas": [
+  {
+   "arquivo": "c0.png",
+   "fator": 0.05,
+   "altura": 1100
+  },
+  {
+   "arquivo": "c1.png",
+   "fator": 0.15,
+   "altura": 1240
+  },
+  {
+   "arquivo": "c2.png",
+   "fator": 0.3,
+   "altura": 1420
+  }
+ ],
+ "particulas": {
+  "el": "folha",
+  "n": 9
+ },
+ "base": [
+  {
+   "arquivo": "base-0.png",
+   "velocidade": 6.0,
+   "altura": 80,
+   "periodo": 360
+  },
+  {
+   "arquivo": "base-1.png",
+   "velocidade": 14.0,
+   "altura": 80,
+   "periodo": 360
+  }
+ ]
+}

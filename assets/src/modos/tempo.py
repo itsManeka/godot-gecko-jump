@@ -41,7 +41,7 @@ def linha_superficie(img):
 def main():
     tela = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     plataforma = abrir("plataforma-vermelho.png")
-    gecko = abrir("gecko-vermelho.png").crop((0, 0, 64, 64))
+    gecko = abrir("src/_orig/gecko-vermelho.png").crop((0, 0, 64, 64))  # idle, quadro 0 (original versionado)
     relogio = abrir("powerup-desacelera.png")
     relogio = relogio.resize((relogio.width * 2, relogio.height * 2), Image.NEAREST)
     plat_y = 84
