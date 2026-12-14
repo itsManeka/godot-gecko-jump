@@ -403,6 +403,8 @@ func _ready():
 	_aplicar_fator_scroll_forcado()
 	_aplicar_visibilidade_recorde(true)
 	player.power_up_estado = power_up_estado
+	# f756 T8 corr9: o pouso inicial (points < 0, ver add_point) e isento da guarda de pouso em outra cor do Player
+	player.pouso_inicial_aberto = func() -> bool: return points < 0
 	player.visible = false
 	player.add_point.connect(_on_player_add_point)
 	player.power_up_coletado.connect(_coletar_power_up)

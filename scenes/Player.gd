@@ -41,6 +41,7 @@ var _guarda_reaparecimento := false # f526 T4: o reaparecimento (Segunda chance)
 var rng: RandomNumberGenerator = null  # Sorteio da cor no pouso; null usa o global (so teste fixa semente)
 var dificuldade: DifficultyState = null  # Injetada pela Stage (scroll vigente para a previsao); null = cena isolada
 var power_up_estado: PowerUpState = null  # Injetado pela Stage (fator do scroll efetivo na previsao, f522 T4); null = neutro
+var pouso_inicial_aberto: Callable = Callable()  # Injetado pela Stage (`points < 0`: o 1o pouso da partida ainda nao aconteceu); invalido = sem isencao (f756 T8 corr9)
 var efeitos: Node = null  # f748 T5: container `Efeitos` do mundo da Stage (injetado por ela); null = cena isolada, sem efeitos
 # Fator forcado pela regra do modo (f527: Zen = 0.0), o mesmo que a Stage entrega ao ScrollLevel; 1.0 = neutro
 var fator_scroll_forcado: float = 1.0
@@ -244,13 +245,18 @@ func _processar_pouso() -> void:
 # f756 T8 corr5 (issue #65, 09 #33): invariante do pouso. O gecko so pousa em plataforma da cor dele neste instante (a cor
 # antes do sorteio) ou de qualquer cor com o camaleao (Global.cor_livre): a mesma regra de Platform.player_color_changed.
 # Plataforma de outra cor so chega aqui solida por estado velho (travada do pouso anterior, ou nascida solida antes da
-# 1a reavaliacao). Modo sem derrota (smoke debug) NAO e isento (f756 T8 corr6, ADR 0010): a Platform nao tem ramo de
+# 1a reavaliacao; a de partida e isenta, abaixo). Modo sem derrota (smoke debug) NAO e isento (f756 T8 corr6, ADR 0010): a Platform nao tem ramo de
 # sem_derrota (outra cor = atravessavel) e o gecko fica na cor do nascimento, entao la o pouso so vale na plataforma dessa cor.
 # A base do palco da aula (`sem_pousou_na_cor_em`, null fora da aula) e isenta: o pouso nela conta (ponto) e so nao emite `pousou_na_cor`.
 func _pouso_em_plataforma_de_outra_cor() -> bool:
 	if Global.cor_livre or not is_instance_valid(actual_platform):
 		return false
 	if sem_pousou_na_cor_em != null and actual_platform == sem_pousou_na_cor_em:
+		return false
+	# f756 T8 corr9 (09 #39): o pouso inicial da partida e isento. A plataforma de partida nasce solida de qualquer cor ate a 1a
+	# reavaliacao (Platform.gd, por desenho): o gecko cai nela ao iniciar, e esse pouso (points -1 -> 0, nao conta) nao e estado velho.
+	# So a Stage sabe se ele ja aconteceu (`points < 0`); Player isolado (sem injecao) nao tem a isencao.
+	if pouso_inicial_aberto.is_valid() and bool(pouso_inicial_aberto.call()):
 		return false
 	return int(actual_platform.color) != int(color)
 
