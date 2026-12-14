@@ -17,3 +17,6 @@ assets/gecko/gecko.json -text
 
 # Copia byte a byte da esteira (f753 T2): a origem tem CRLF; o teste compara bytes com o arquivo da esteira.
 assets/tutorial/*.json -text
+
+# Copia byte a byte do export da esteira: o hash fixo de test_ui_kit_importado.gd exige o CRLF da origem.
+assets/ui/kit/ui.json -text
