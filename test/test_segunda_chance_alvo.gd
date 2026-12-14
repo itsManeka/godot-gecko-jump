@@ -74,12 +74,13 @@ func _entrada(
 	return entrada
 
 
-# Teto de cada entrada: plataforma da mesma cor na linha de cima (predicado de saida, Q6 c), marcada desmoronada
-# para nunca ser candidata. Acrescentada ao FIM da lista: os indices das entradas do teste nao mudam.
+# Teto de cada entrada: plataforma da mesma cor na linha de cima (predicado de saida, Q6 c), marcada oculta por piscar
+# (desmoronada nao serve: a desmoronada em break nao conta como apoio na linha de cima) para nunca ser candidata.
+# Acrescentada ao FIM da lista: os indices das entradas do teste nao mudam.
 func _com_teto(entradas: Array) -> Array:
 	var lista: Array = entradas.duplicate()
 	for e in entradas:
-		lista.append(_entrada(float(e["y"]) - InitialRows.ESPACAMENTO, 90.0, int(e["cor"]), false, true))
+		lista.append(_entrada(float(e["y"]) - InitialRows.ESPACAMENTO, 90.0, int(e["cor"]), false, false, true))
 	return lista
 
 
@@ -225,6 +226,63 @@ func test_c644_descarta_a_mais_proxima_com_tempo_ate_sair_abaixo_da_janela_minim
 	# Scroll 0 = tempo infinito: sem descarte (e sem divisao por zero), a mais proxima vence de volta.
 	var sem_scroll: Dictionary = _escolher([perto, longe], AZUL, 0.0)
 	assert_eq(int(sem_scroll["indice"]), 0, "scroll 0 nao descarta ninguem: a mais proxima vence")
+
+
+# --- C1936: a janela da Segunda chance parte do POUSO (descida), nao do cruzamento da linha na subida ------------
+
+
+# Simulacao independente (velocity += gravity por tick, sem ReachableColors): [tick em que o gecko cruza a linha de
+# cima na subida, tick em que pousa nela na descida], com a linha descendo `scroll` px/s.
+func _ticks_subida_e_pouso(scroll: float) -> Array:
+	var altura := 0.0
+	var velocidade := float(PlayerFisica.JUMP_POWER)
+	var subida := -1
+	for tick in range(1, 601):
+		velocidade += float(PlayerFisica.GRAVITY)
+		altura -= velocidade / 60.0
+		if altura >= float(InitialRows.ESPACAMENTO) - scroll * tick / 60.0:
+			if subida < 0:
+				subida = tick
+		elif subida >= 0:
+			return [subida, tick]
+	return [subida, -1]
+
+
+func test_c1936_janela_minima_de_vida_usa_o_pouso_e_descarta_quem_sai_entre_o_cruzamento_da_subida_e_o_pouso() -> void:
+	var ticks: Array = _ticks_subida_e_pouso(SCROLL)
+	assert_gt(ticks[1], ticks[0], "fixture: o pouso vem depois do cruzamento da subida")
+	var janela_subida: float = float(ticks[0]) / 60.0 + PlayerFisica.ESPERA_MAXIMA_S
+	var janela_pouso: float = float(ticks[1]) / 60.0 + PlayerFisica.ESPERA_MAXIMA_S
+	# Sai da tela no meio das duas janelas: valia com a janela da subida, nao vale com a do pouso
+	var no_meio: Dictionary = _entrada(ALTURA - (janela_subida + janela_pouso) / 2.0 * SCROLL, 90.0, AZUL)
+	var res: Dictionary = _escolher([no_meio], AZUL, SCROLL)
+	assert_eq(int(res["indice"]), -1, "sai antes de gecko pousar + espera: fora (a janela da subida a aceitaria)")
+	# Controle: sai depois da janela do pouso
+	var depois: Dictionary = _entrada(ALTURA - (janela_pouso + 0.1) * SCROLL, 90.0, AZUL)
+	var res_depois: Dictionary = _escolher([depois], AZUL, SCROLL)
+	assert_eq(int(res_depois["indice"]), 0, "controle: sai depois da janela do pouso e segue candidata")
+
+
+func test_c1936_cor_na_linha_de_cima_e_a_da_janela_do_pouso_e_nao_a_do_cruzamento_da_subida() -> void:
+	var ticks: Array = _ticks_subida_e_pouso(SCROLL)
+	var dt_pouso: float = float(ticks[1]) / 60.0
+	var troca_em: float = (float(ticks[0]) + float(ticks[1])) / 2.0 / 60.0
+	# Cicladora da linha de cima: troca X -> Y entre a subida e o pouso; a proxima so depois do fim da janela do pouso
+	var anfitria: Platform = _plataforma(AZUL, [])
+	var ciclo := PlatformColorCycle.new()
+	var periodo: float = dt_pouso + 1.0
+	ciclo.iniciar(AZUL, periodo, _rng(11))
+	ciclo.ao_processar(anfitria, periodo - troca_em)
+	var cor_nova: int = ciclo.cor_em(dt_pouso)
+	assert_ne(ciclo.cor_atual(), cor_nova, "fixture: a cicladora ja trocou quando o gecko pousa")
+	assert_eq(ciclo.cor_em(dt_pouso + PlayerFisica.ESPERA_MAXIMA_S), cor_nova, "fixture: a janela do pouso e toda da cor nova")
+	var y: float = 200.0
+	var apoio: Dictionary = _entrada(y, 90.0, cor_nova)
+	var teto: Dictionary = _entrada(y - InitialRows.ESPACAMENTO, 90.0, ciclo.cor_atual())
+	teto["ciclo"] = ciclo
+	var res: Dictionary = _escolher_cru([apoio, teto], cor_nova, SCROLL)
+	assert_eq(int(res["indice"]), 0, "a cor nova (a da janela do pouso) esta na linha de cima: o apoio e candidato")
+	assert_false(bool(res["fallback"]), "a escolhida tem a cor do gecko")
 
 
 # --- C645: distancia horizontal com wrap ----------------------------------------------------------------------
@@ -424,6 +482,91 @@ func test_movel_da_cor_do_gecko_nao_perde_para_estatica_de_outra_cor_faixa_da_co
 	assert_true(bool(escolhida.get("movel", false)), "a escolhida e a movel da cor do gecko")
 	assert_eq(int(res["cor"]), AZUL, "a cor devolvida e a cor do gecko")
 	assert_false(bool(res["fallback"]), "sem fallback: havia candidata da cor, so que movel")
+
+
+# --- f756 T8 corr1 (issue #66): o revive prefere a plataforma parada mais perto do CENTRO da tela ---------------------
+
+
+func test_ponto_de_reaparicao_e_o_centro_da_tela() -> void:
+	assert_eq(
+		SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA),
+		Vector2(LARGURA / 2.0, ALTURA / 2.0),
+		"o ponto de referencia do revive e o centro da area visivel, nao o ponto da queda"
+	)
+
+
+func test_com_o_centro_como_referencia_parada_perto_do_centro_vence_a_parada_baixa_perto_da_queda() -> void:
+	var centro: Vector2 = SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA)
+	var baixa: Dictionary = _entrada(300.0, 90.0, AZUL)
+	var perto_do_centro: Dictionary = _entrada(150.0, 90.0, AZUL)
+	var res: Dictionary = _escolher([baixa, perto_do_centro], AZUL, 0.0, centro)
+	assert_eq(int(res["indice"]), 1, "a parada perto do centro (y=150) vence a baixa (y=300) que fica perto da queda")
+	var pela_queda: Dictionary = _escolher([baixa, perto_do_centro], AZUL, 0.0, GECKO)
+	assert_eq(int(pela_queda["indice"]), 0, "controle: pelo ponto da queda a baixa venceria (o defeito do revive)")
+
+
+func test_sem_janela_o_zen_segue_com_estatica_antes_de_movel_mesmo_com_a_movel_no_centro() -> void:
+	# Regra sem janela (Zen, ponto da queda/centro como referencia): estatica antes de movel dentro da faixa. O revive
+	# usa a janela central (testes test_revive_* abaixo).
+	var centro: Vector2 = SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA)
+	var movel_no_centro: Dictionary = _entrada(160.0, 90.0, AZUL, false, false, false, true)
+	var parada_longe: Dictionary = _entrada(40.0, 90.0, AZUL)
+	var res: Dictionary = _escolher([movel_no_centro, parada_longe], AZUL, 0.0, centro)
+	assert_eq(int(res["indice"]), 1, "sem janela, havendo parada na faixa ela vence a movel mesmo no centro (Zen)")
+	var movel_baixa: Dictionary = _entrada(300.0, 90.0, AZUL, false, false, false, true)
+	var so_moveis: Dictionary = _escolher([movel_baixa, movel_no_centro], AZUL, 0.0, centro)
+	assert_eq(int(so_moveis["indice"]), 1, "sem parada, a movel perto do centro vence a movel baixa")
+
+
+# --- f756 T8 corr7 (issue #66): regra do dono no revive — parada na janela central; sem ela, a mais proxima do centro ---
+# ALTURA 320, janela 30-70% = y em [96, 224]; centro = (90, 160).
+
+
+func _escolher_revive(entradas: Array, cor_gecko: int = AZUL) -> Dictionary:
+	var centro: Vector2 = SegundaChanceAlvo.ponto_de_reaparicao(LARGURA, ALTURA)
+	return SegundaChanceAlvo.escolher(
+		_com_teto(entradas), centro, cor_gecko, LARGURA, ALTURA, 0.0, SegundaChanceAlvo.JANELA_CENTRAL
+	)
+
+
+func test_revive_parada_na_janela_central_vence_movel_mais_perto_do_centro() -> void:
+	var movel_no_centro: Dictionary = _entrada(160.0, 90.0, AZUL, false, false, false, true)
+	var parada_na_janela: Dictionary = _entrada(200.0, 90.0, AZUL)
+	var res: Dictionary = _escolher_revive([movel_no_centro, parada_na_janela])
+	assert_eq(int(res["indice"]), 1, "parada dentro da janela central vence a movel mais perto do centro")
+	assert_false(bool(res["entrada"].get("movel", false)), "a escolhida e a parada")
+
+
+func test_revive_sem_parada_na_janela_a_movel_do_centro_vence_a_parada_fora_da_janela() -> void:
+	var movel_no_centro: Dictionary = _entrada(160.0, 90.0, AZUL, false, false, false, true)
+	var parada_baixa: Dictionary = _entrada(280.0, 90.0, AZUL)
+	var parada_alta: Dictionary = _entrada(40.0, 90.0, AZUL)
+	var res: Dictionary = _escolher_revive([parada_baixa, movel_no_centro, parada_alta])
+	assert_eq(int(res["indice"]), 1, "sem parada na janela, a movel mais proxima do centro vence as paradas de fora")
+	assert_true(bool(res["entrada"].get("movel", false)), "a escolhida e a movel (nunca 'parada longe vence movel no centro')")
+
+
+func test_revive_sem_parada_na_janela_e_sem_movel_escolhe_a_parada_de_fora_mais_proxima_do_centro() -> void:
+	var baixa: Dictionary = _entrada(300.0, 90.0, AZUL)
+	var alta: Dictionary = _entrada(40.0, 90.0, AZUL)
+	var res: Dictionary = _escolher_revive([baixa, alta])
+	assert_eq(int(res["indice"]), 1, "fora da janela, a parada mais proxima do centro (y=40, 120 px) vence a y=300 (140 px)")
+
+
+func test_revive_sem_candidata_devolve_nenhuma_e_com_a_janela_ligada() -> void:
+	var vazio: Dictionary = _escolher_revive([])
+	assert_eq(int(vazio["indice"]), -1, "lista vazia: nenhuma (a carga fica guardada em quem chama)")
+	assert_null(vazio["entrada"], "sem entrada escolhida")
+	var so_fora: Dictionary = _escolher_revive([_entrada(ALTURA + 5.0, 90.0, AZUL), _entrada(160.0, 90.0, AZUL, true)])
+	assert_eq(int(so_fora["indice"]), -1, "so candidatas invalidas (abaixo da tela, desmoronando): nenhuma")
+
+
+func test_revive_a_faixa_da_cor_segue_antes_da_janela() -> void:
+	var parada_de_outra_cor_na_janela: Dictionary = _entrada(160.0, 90.0, VERDE)
+	var movel_da_cor_fora: Dictionary = _entrada(300.0, 90.0, AZUL, false, false, false, true)
+	var res: Dictionary = _escolher_revive([parada_de_outra_cor_na_janela, movel_da_cor_fora])
+	assert_eq(int(res["indice"]), 1, "a cor do gecko vem antes da janela: a movel AZUL vence a parada VERDE no centro")
+	assert_false(bool(res["fallback"]), "sem fallback: havia candidata da cor do gecko")
 
 
 func test_fallback_estatica_de_outra_cor_vence_movel_mais_proxima_de_outra_cor() -> void:

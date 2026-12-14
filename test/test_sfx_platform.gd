@@ -101,6 +101,8 @@ func test_c982_colapso_dispara_um_break_no_player_do_stage_que_sobrevive_a_plata
 	var plataforma: Platform = par[0]
 	_colapsar(plataforma)
 	assert_eq(break_espiao.plays, 1, "C982: o colapso dispara 1 platform_break")
+	assert_false(plataforma.is_queued_for_deletion(), "durante o break a plataforma segue viva")
+	plataforma._avancar_clipe(1.0)  # bem alem da soma das duracoes do break
 	await get_tree().process_frame
 	assert_false(is_instance_valid(plataforma) and plataforma.is_inside_tree(), "a plataforma foi liberada")
 	assert_true(is_instance_valid(break_espiao), "o player do break segue valido apos o queue_free")

@@ -29,19 +29,20 @@ func _free_stage() -> void:
 	_stage.queue_free()
 	await wait_frames(1)
 
-# C72: com safe.position.y = 0 o menu ocupa os y da tabela da spec 5.3 em 360x640 (Play y 272), valores literais da tabela.
+# C72: com safe.position.y = 0 o menu ocupa os y da tabela da spec 5.3 em 360x640 (Play y 260), valores literais da tabela.
 func test_menu_mantem_y_de_360x640_sem_safe_area() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	assert_eq(MenuLayout.PLAY_TAMANHO, Vector2(296.0, 72.0), "Play 296x72 da tabela")
-	assert_almost_eq(_rect("Play").position.y, 272.0, 0.001, "Play top")
-	assert_almost_eq(_rect("Play").end.y, 344.0, 0.001, "Play bottom (72 px, a margem de conteudo zerada nao deixa o texto crescer o botao)")
-	assert_almost_eq(_rect("Last").position.y, 554.0, 0.001, "Last top")
-	assert_almost_eq(_rect("Last").end.y, 588.0, 0.001, "Last bottom")
-	assert_almost_eq(_rect("Best").position.y, 592.0, 0.001, "Best top")
-	assert_almost_eq(_rect("Best").end.y, 626.0, 0.001, "Best bottom")
+	assert_almost_eq(_rect("Play").position.y, 260.0, 0.001, "Play top")
+	assert_almost_eq(_rect("Play").end.y, 332.0, 0.001, "Play bottom (72 px, a margem de conteudo zerada nao deixa o texto crescer o botao)")
+	# f751 T2: card 296x84 em base-168 (y 472); Last e Best 280x27 (passo do estilo `placa`) a 15 e 42 px do topo do card
+	assert_almost_eq(_rect("Last").position.y, 487.0, 0.001, "Last top")
+	assert_almost_eq(_rect("Last").end.y, 514.0, 0.001, "Last bottom")
+	assert_almost_eq(_rect("Best").position.y, 514.0, 0.001, "Best top")
+	assert_almost_eq(_rect("Best").end.y, 541.0, 0.001, "Best bottom")
 
 # C73: safe area com position.y = 60 (U = 580): Pontos desloca 60; o Play e o card, ancorados no fim da safe area em
-# 360x640, ficam onde estavam; o Logo, centrado no espaco acima do Modo, desloca 30.
+# 360x640, ficam onde estavam; o Logo (y=44 abaixo do topo, limitado pela folga ate o Modo) desloca 16 (de 44 para 60: vao de 8 ate o Modo).
 func test_safe_area_desloca_o_hud_e_o_logo_e_o_menu_fica_ancorado_no_play() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	var base := {}
@@ -51,7 +52,7 @@ func test_safe_area_desloca_o_hud_e_o_logo_e_o_menu_fica_ancorado_no_play() -> v
 	for nome in ["Pontos", "Logo", "Play", "Last", "Best"]:
 		var antes: Rect2 = base[nome]
 		var depois := _rect(nome)
-		var deslocamento: float = 60.0 if nome == "Pontos" else (30.0 if nome == "Logo" else 0.0)
+		var deslocamento: float = 60.0 if nome == "Pontos" else (16.0 if nome == "Logo" else 0.0)
 		assert_almost_eq(depois.position.y - antes.position.y, deslocamento, 0.001, "%s desloca %s" % [nome, deslocamento])
 		assert_almost_eq(depois.size.y, antes.size.y, 0.001, "%s mantem a altura" % nome)
 		assert_almost_eq(depois.position.x, antes.position.x, 0.001, "%s mantem x" % nome)
@@ -92,7 +93,7 @@ func test_play_centrado_na_largura_visivel() -> void:
 
 # C827 [mutacao]: Diario bloqueado: "Ja jogado hoje" na fonte 32 (medida, nao constante) cabe no Play estendido (296).
 func test_c827_texto_do_dia_na_fonte_32_cabe_em_play_width_dia() -> void:
-	assert_eq(STAGE_SCRIPT.TAMANHO_TEXTO_DIA, UiHelpers.TAMANHO_TEXTO, "texto do dia usa TAMANHO_TEXTO (32)")
+	assert_eq(STAGE_SCRIPT.TAMANHO_TEXTO_DIA, UiHelpers.TAMANHO_TEXTO, "texto do dia usa TAMANHO_TEXTO (27)")
 	assert_eq(MenuLayout.PLAY_TAMANHO_ESTENDIDO.x, 296.0, "Play estendido do dia tem 296 px")
 	var largura: float = UiHelpers.FONTE.get_string_size(
 		STAGE_SCRIPT.TEXTO_DIA_JA_JOGADO, HORIZONTAL_ALIGNMENT_LEFT, -1, STAGE_SCRIPT.TAMANHO_TEXTO_DIA
@@ -151,9 +152,11 @@ func test_c1132_logo_oculto_com_as_opcoes_do_menu_abertas() -> void:
 # C1132: no tutorial (aberto ao iniciar a 1a partida) o Logo segue oculto.
 func test_c1132_logo_oculto_no_tutorial() -> void:
 	Global.tutorial_visto_espelho = false
+	Global.toque_detectado = true
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
 	_stage._on_Play_button_down()
-	assert_true(_stage.tutorial_card.esta_aberto(), "fixture: o tutorial abriu")
+	Global.toque_detectado = false
+	assert_true(_stage.aula_aberta(), "fixture: o tutorial abriu")
 	assert_false(_logo().visible, "Logo oculto com o tutorial aberto")
 
 # C1132: depois do game over a Stage recarregada nasce no menu com o Logo visivel.
@@ -170,10 +173,10 @@ func test_c1132_logo_volta_ao_menu_apos_o_game_over() -> void:
 # C1112: Play 296x72 normal e com "Ja jogado hoje" (desabilitado) na Stage real, centrado na largura util.
 func test_c1112_play_da_stage_tem_296x72_normal_e_no_estado_do_dia() -> void:
 	_spawn_stage(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	assert_eq(_rect("Play"), Rect2(32.0, 272.0, 296.0, 72.0), "Play normal x[32,328] y[272,344]")
+	assert_eq(_rect("Play"), Rect2(32.0, 260.0, 296.0, 72.0), "Play normal x[32,328] y[260,332]")
 	_stage._ui_dia_bloqueada = true
 	_stage.apply_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
-	assert_eq(_rect("Play"), Rect2(32.0, 272.0, 296.0, 72.0), "Play estendido x[32,328] y[272,344]")
+	assert_eq(_rect("Play"), Rect2(32.0, 260.0, 296.0, 72.0), "Play estendido x[32,328] y[260,332]")
 
 # C829: faixa de derrota 360x40 em (180, 660) e a ponte publica a largura jogavel 360.
 func test_c829_check_player_2x_e_ponte_publica_largura_360() -> void:

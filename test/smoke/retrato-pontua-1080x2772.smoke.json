@@ -5,9 +5,7 @@
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 3, "every": 300, "name": "partida1-inicio", "moving": true },
     { "down": "Space" },

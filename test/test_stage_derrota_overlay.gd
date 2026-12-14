@@ -222,11 +222,27 @@ func test_c1406_sem_rede_o_overlay_segue_aberto_e_os_botoes_acionaveis() -> void
 	assert_eq(recargas.size(), 1, "C1406: Ver ranking aciona sem resposta do envio")
 
 
+func test_c1704_icones_de_recorde_seguem_o_predicado_do_efeito_recorde() -> void:
+	var com_recorde := _stage(GameModes.ID_CLASSICO)
+	_derrotar(com_recorde, 12)
+	com_recorde._on_animacao_derrota_terminou()
+	assert_true(com_recorde.derrota_overlay.icones_recorde_visiveis(), "C1704: pontos 12 > melhor 0 num modo que grava: 2 icones")
+	var zerado := _stage(GameModes.ID_CLASSICO)
+	_derrotar(zerado, 0)
+	zerado._on_animacao_derrota_terminou()
+	assert_false(zerado.derrota_overlay.icones_recorde_visiveis(), "C1704: 0 pontos nao e recorde: sem icones")
+	var diario := _stage(GameModes.ID_DIARIO)
+	_derrotar(diario, 4)
+	diario._on_animacao_derrota_terminou()
+	assert_false(diario.derrota_overlay.icones_recorde_visiveis(), "C1704: o Diario nao grava recorde: sem icones")
+
+
 func test_resumo_e_pontos_chegam_ao_overlay_e_diario_oculta_jogar_de_novo() -> void:
 	var stage := _stage(GameModes.ID_CLASSICO)
 	_derrotar(stage, 12)
 	stage._on_animacao_derrota_terminou()
-	assert_eq(stage.derrota_overlay._pontos.text, "Pontos: 12", "pontos formatados como o HUD")
+	assert_eq(stage.derrota_overlay._numero.text, "12", "pontos formatados como o HUD, sozinhos no numero")
+	assert_eq(stage.derrota_overlay._pontos.text, "Pontos", "o rotulo \"Pontos\" fica separado do numero")
 	stage._definir_resumo(RankingResumoDerrota.Estado.ENVIADO)
 	assert_eq(stage.derrota_overlay._linhas[0].text, "Enviado!", "mudanca do resumo chega ao overlay aberto")
 	assert_gt(stage.derrota_overlay.rect_jogar_de_novo().size.x, 0.0, "Classico mostra Jogar de novo")

@@ -193,6 +193,9 @@ func _nova_stage() -> Node:
 
 
 func test_stage_republica_so_quando_par_arredondado_muda() -> void:
+	# f776 T5: sem touchscreen a 1a partida abre a aula de teclado; o teste mede a ponte da partida, entao a aula ja foi vista
+	var visto_antes: bool = Global.tutorial_visto_espelho
+	Global.tutorial_visto_espelho = true
 	var stage: Node = _nova_stage()
 	stage._on_Play_button_down()
 	# y abaixo do limite de topo da camera (f489, 0,40 de 640 = 256): acima dele a Stage devolveria o gecko ao limite
@@ -213,6 +216,7 @@ func test_stage_republica_so_quando_par_arredondado_muda() -> void:
 	var jogador: Dictionary = stage.ultimo_estado["player"] as Dictionary
 	assert_eq(jogador["x"], 53, "republicou x")
 	assert_eq(jogador["y"], 361, "republicou y")
+	Global.tutorial_visto_espelho = visto_antes
 
 
 func test_stage_fora_de_partida_nao_publica_posicao() -> void:
@@ -304,6 +308,28 @@ func test_C1054_chaves_publicadas_incluem_musica_e_build_publica_cada_uma() -> v
 	assert_eq(musica["estagio"], 0, "C1054: musica.estagio padrao 0")
 	assert_eq(typeof(musica["estagio"]), TYPE_INT, "C1054: musica.estagio e int")
 	assert_eq(musica["atenuado"], false, "C1054: musica.atenuado padrao false")
+
+
+func _folhas(no: Dictionary, prefixo: String, saida: Array[String]) -> void:
+	for chave in no.keys():
+		var caminho: String = prefixo + str(chave)
+		if typeof(no[chave]) == TYPE_DICTIONARY:
+			_folhas(no[chave] as Dictionary, caminho + ".", saida)
+		else:
+			saida.append(caminho)
+
+
+func test_chaves_publicadas_sao_exatamente_as_folhas_do_build_e_validador_recusa_inventada() -> void:
+	var folhas: Array[String] = []
+	_folhas(GameState.build(0, 0, "menu", true), "", folhas)
+	for caminho in folhas:
+		assert_true(GameState.CHAVES_PUBLICADAS.has(caminho), "o build publica %s e CHAVES_PUBLICADAS nao lista" % caminho)
+	for chave in GameState.CHAVES_PUBLICADAS:
+		assert_true(folhas.has(chave), "CHAVES_PUBLICADAS lista %s e o build nao publica" % chave)
+	assert_eq(folhas.size(), GameState.CHAVES_PUBLICADAS.size(), "mesmas chaves nos dois lados, sem duplicata")
+	assert_true(GameState.chave_publicada("tutorial"), "tutorial e chave publicada")
+	assert_false(GameState.chave_publicada("inventada.xyz"), "o validador estrito recusa chave inventada")
+	assert_false(GameState.chave_publicada("volume"), "no intermediario nao e chave de expect")
 
 
 func test_C1055_build_publica_musica_com_os_valores_informados() -> void:

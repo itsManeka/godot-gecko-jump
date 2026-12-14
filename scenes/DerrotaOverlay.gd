@@ -14,40 +14,67 @@ signal menu
 
 enum Botao { JOGAR_DE_NOVO, VER_RANKING, MENU }
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_OVERLAY
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 
-# Medidas em px logicos (handoff 7.3): conteudo de 296 px, 12 px entre blocos
+# Layout de `derrota.yaml` (f752 T4), em px logicos. Offsets relativos ao topo da placa; a placa fica centrada na vertical
+# da safe area (640: y=92; 800: y=172) e na horizontal da largura util. Faixas largas (titulo, rotulo, numero, resumo) =
+# 344 px (x=8 em 360); botoes = 312 px (x=24).
 const LARGURA: float = 360.0
-const CONTEUDO_LARGURA: float = 296.0
-const FOLGA: float = 12.0
-const TITULO_ALTURA: float = 60.0
-const PONTOS_ALTURA: float = 34.0
-const RESUMO_LINHA_ALTURA: float = 34.0
+const PLACA_LARGURA: float = 336.0
+const FAIXA_LARGURA: float = 344.0
+const BOTAO_LARGURA: float = 312.0
+const PLACA_MARGEM_BASE: float = 20.0
+const TITULO_Y: float = 16.0
+const TITULO_ALTURA: float = 48.0
+const ROTULO_PONTOS_Y: float = 72.0
+const ROTULO_PONTOS_ALTURA: float = 24.0
+const NUMERO_Y: float = 96.0
+const NUMERO_ALTURA: float = 64.0
+const RESUMO_Y: float = 166.0
+const RESUMO_LINHA_ALTURA: float = 28.0
 const RESUMO_LINHAS: int = 2
+const BOTOES_Y: float = 236.0
+# Vao depois do CTA (16) e entre os botoes comuns (8)
+const VAO_CTA: float = 16.0
+const VAO_BOTAO: float = 8.0
 const CTA_ALTURA: float = float(UiHelpers.CTA_TAMANHO.y)
 const BOTAO_ALTURA: float = float(UiHelpers.BOTAO_TAMANHO.y)
-const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
+# Icones `recorde` (quadro 2 do kit) nos lados do numero: 56x56, x=48 e x=256 numa placa de 360 de largura util
+const ICONE_RECORDE: String = "recorde"
+const ICONE_RECORDE_QUADRO: int = 2
+const ICONE_RECORDE_LADO: float = 56.0
+const ICONE_RECORDE_X_ESQ: float = 48.0
+const ICONE_RECORDE_X_DIR: float = 256.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TITULO: int = 4
-const CONTORNO_TEXTO: int = 2
 # Acima do PauseOverlay (10) e abaixo das telas (12-14); nunca coexiste com outro overlay
 const CAMADA: int = 11
 
 const TEXTO_TITULO: String = "Fim de jogo"
-const PREFIXO_PONTOS: String = "Pontos: "
+const TEXTO_PONTOS: String = "Pontos"
 const TEXTOS: Array[String] = ["Jogar de novo", "Ver ranking", "Menu"]
+const ICONES: Array[String] = ["", "trofeu", "casa"]
 const TODOS: Array[int] = [Botao.JOGAR_DE_NOVO, Botao.VER_RANKING, Botao.MENU]
 
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
+# Pop do numero (`pop` do movimento) em curso e a posicao de repouso do numero no layout (ao que o pop sempre volta)
+var _pop_tween: Tween = null
+var _numero_repouso: Vector2 = Vector2.ZERO
 var _painel: Panel
 var _titulo: Label
 var _pontos: Label
+var _numero: Label
 var _linhas: Array[Label] = []
+var _icones_recorde: Array[TextureRect] = []
+var _recorde_novo: bool = false
 var _paineis: Array[Panel] = []
 var _rotulos: Array[Label] = []
+var _icones: Array[TextureRect] = []
 var _molduras: Array[Panel] = []
 var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2()]
 var _rect_titulo: Rect2 = Rect2()
+var _rect_rotulo_pontos: Rect2 = Rect2()
 var _rect_pontos: Rect2 = Rect2()
 var _rect_resumo: Rect2 = Rect2()
 var _conteudo: Rect2 = Rect2()
@@ -74,35 +101,60 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
-	add_child(_painel)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO)
-	add_child(_titulo)
-	_pontos = UiHelpers.novo_label(PREFIXO_PONTOS + "0", TAMANHO_TEXTO, CONTORNO_TEXTO)
-	add_child(_pontos)
+	_raiz.add_child(_painel)
+	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
+	_raiz.add_child(_titulo)
+	_pontos = UiHelpers.novo_label_placa(TEXTO_PONTOS, "placa_sec")
+	_raiz.add_child(_pontos)
+	_numero = UiHelpers.novo_label_placa("0", "numero_placa")
+	_raiz.add_child(_numero)
 	for i in RESUMO_LINHAS:
-		var linha := UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO)
-		add_child(linha)
+		var linha := UiHelpers.novo_label_placa("", "placa" if i == 0 else "placa_sec")
+		_raiz.add_child(linha)
 		_linhas.append(linha)
+	var quadros := UiHelpers.kit().icone_texturas(ICONE_RECORDE)
+	for i in 2:
+		var icone := TextureRect.new()
+		icone.texture = quadros[ICONE_RECORDE_QUADRO] if quadros.size() > ICONE_RECORDE_QUADRO else null
+		icone.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		icone.focus_mode = Control.FOCUS_NONE
+		icone.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		icone.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icone.size = Vector2(ICONE_RECORDE_LADO, ICONE_RECORDE_LADO)
+		icone.visible = _recorde_novo
+		_raiz.add_child(icone)
+		_icones_recorde.append(icone)
 	for b in TODOS:
 		var moldura := Panel.new()
 		moldura.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		moldura.focus_mode = Control.FOCUS_NONE
-		moldura.add_theme_stylebox_override("panel", _estilo(b, "focus"))
-		add_child(moldura)
+		moldura.add_theme_stylebox_override("panel", _estilo(b, "foco"))
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		var painel := Panel.new()
 		painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		painel.focus_mode = Control.FOCUS_NONE
 		painel.add_theme_stylebox_override("panel", _estilo(b, "normal"))
-		add_child(painel)
+		_raiz.add_child(painel)
 		_paineis.append(painel)
-		var rotulo := UiHelpers.novo_rotulo_botao(TEXTOS[b], TAMANHO_TEXTO)
+		var rotulo := UiHelpers.novo_rotulo_botao(
+			TEXTOS[b],
+			TAMANHO_TEXTO,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			"rotulo_cta" if b == Botao.JOGAR_DE_NOVO else "rotulo"
+		)
 		painel.add_child(rotulo)
 		_rotulos.append(rotulo)
+		_icones.append(UiHelpers.novo_icone_botao(painel, ICONES[b]))
 	if _tamanho_layout != Vector2.ZERO:
 		aplicar_layout(_tamanho_layout, _safe_layout)
 	_atualizar_visual()
@@ -135,48 +187,54 @@ func tratar_evento(event: InputEvent) -> bool:
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho_layout = visible_size
 	_safe_layout = safe
-	var altura := _altura_bloco()
+	var altura := _altura_placa()
 	var s_top := safe.position.y
 	var s_left := safe.position.x
 	var s_bottom := visible_size.y - safe.end.y
 	var s_right := visible_size.x - safe.end.x
 	var util := visible_size.y - s_top - s_bottom
 	var y0 := s_top + floorf((util - altura) / 2.0)
-	var x0 := s_left + (LARGURA - s_left - s_right - CONTEUDO_LARGURA) / 2.0
-	var y := y0
-	_rect_titulo = Rect2(x0, y, CONTEUDO_LARGURA, TITULO_ALTURA)
-	y += TITULO_ALTURA + FOLGA
-	_rect_pontos = Rect2(x0, y, CONTEUDO_LARGURA, PONTOS_ALTURA)
-	y += PONTOS_ALTURA + FOLGA
-	_rect_resumo = Rect2(x0, y, CONTEUDO_LARGURA, RESUMO_LINHA_ALTURA * RESUMO_LINHAS)
-	y += _rect_resumo.size.y + FOLGA
+	var cx := s_left + (LARGURA - s_left - s_right) / 2.0
+	var x_placa := cx - PLACA_LARGURA / 2.0
+	var x_faixa := cx - FAIXA_LARGURA / 2.0
+	var x_botao := cx - BOTAO_LARGURA / 2.0
+	_conteudo = Rect2(x_placa, y0, PLACA_LARGURA, altura)
+	_rect_titulo = Rect2(x_faixa, y0 + TITULO_Y, FAIXA_LARGURA, TITULO_ALTURA)
+	_rect_rotulo_pontos = Rect2(x_faixa, y0 + ROTULO_PONTOS_Y, FAIXA_LARGURA, ROTULO_PONTOS_ALTURA)
+	_rect_pontos = Rect2(x_faixa, y0 + NUMERO_Y, FAIXA_LARGURA, NUMERO_ALTURA)
+	_rect_resumo = Rect2(x_faixa, y0 + RESUMO_Y, FAIXA_LARGURA, RESUMO_LINHA_ALTURA * RESUMO_LINHAS)
+	var y := y0 + BOTOES_Y
 	for b in TODOS:
 		if _visivel(b):
 			var h := _altura_botao(b)
-			_rects[b] = Rect2(x0, y, CONTEUDO_LARGURA, h)
-			y += h + FOLGA
+			_rects[b] = Rect2(x_botao, y, BOTAO_LARGURA, h)
+			y += h + _vao_depois(b)
 		else:
 			_rects[b] = Rect2()
-	_conteudo = Rect2(x0, y0, CONTEUDO_LARGURA, altura)
 	if _fundo == null:
 		return
-	var caixa := UiHelpers.rect_painel(_conteudo)
-	_painel.position = caixa.position
-	_painel.size = caixa.size
+	_painel.position = _conteudo.position
+	_painel.size = _conteudo.size
 	_fundo.position = Vector2.ZERO
 	_fundo.size = visible_size
-	_titulo.position = _rect_titulo.position
-	_titulo.size = _rect_titulo.size
-	_pontos.position = _rect_pontos.position
-	_pontos.size = _rect_pontos.size
+	_centrar(_titulo, _rect_titulo)
+	_centrar(_pontos, _rect_rotulo_pontos)
+	_parar_pop()
+	_centrar(_numero, _rect_pontos)
+	_numero_repouso = _numero.position
 	for i in RESUMO_LINHAS:
-		_linhas[i].position = _rect_resumo.position + Vector2(0.0, RESUMO_LINHA_ALTURA * i)
-		_linhas[i].size = Vector2(CONTEUDO_LARGURA, RESUMO_LINHA_ALTURA)
+		_centrar(_linhas[i], rect_resumo_linha(i))
+	# Icones de recorde: centrados na vertical no numero, x relativo ao centro (48 e 256 numa largura de 360)
+	var y_icone := _rect_pontos.get_center().y - ICONE_RECORDE_LADO / 2.0
+	var x_icones: Array[float] = [ICONE_RECORDE_X_ESQ, ICONE_RECORDE_X_DIR]
+	for i in _icones_recorde.size():
+		_icones_recorde[i].position = Vector2(cx - LARGURA / 2.0 + x_icones[i], y_icone)
+		_icones_recorde[i].size = Vector2(ICONE_RECORDE_LADO, ICONE_RECORDE_LADO)
 	for b in TODOS:
 		var r: Rect2 = _rects[b]
 		_paineis[b].position = r.position
 		_paineis[b].size = r.size
-		# A moldura de foco desenha FOCO_FOLGA px alem do retangulo (expand margin do estilo)
+		# A moldura de foco desenha a folga do kit alem do retangulo (expand margin do estilo)
 		_molduras[b].position = r.position
 		_molduras[b].size = r.size
 		_rotulos[b].size = r.size
@@ -195,18 +253,35 @@ func rect_titulo() -> Rect2:
 	return _rect_titulo
 
 
+## Retangulo do numero de pontos (contrato do `recorde` da f748: `Stage._disparar_recorde` le o centro). Coordenadas da
+## CanvasLayer; os 2 icones de recorde ficam fora dele.
 func rect_pontos() -> Rect2:
 	return _rect_pontos
 
 
-# Retangulo das 2 linhas do resumo (68 px); fixo: trocar o texto nao move nada
+# Retangulo do rotulo "Pontos" (acima do numero)
+func rect_rotulo_pontos() -> Rect2:
+	return _rect_rotulo_pontos
+
+
+# Retangulo do icone de recorde `i` (0 = esquerdo, 1 = direito); existe mesmo oculto
+func rect_icone_recorde(i: int) -> Rect2:
+	return Rect2(_icones_recorde[i].position, _icones_recorde[i].size) if i >= 0 and i < _icones_recorde.size() else Rect2()
+
+
+# Os 2 icones de recorde estao visiveis (so com recorde novo)
+func icones_recorde_visiveis() -> bool:
+	return not _icones_recorde.is_empty() and _icones_recorde[0].visible and _icones_recorde[1].visible
+
+
+# Retangulo das 2 linhas do resumo (56 px); fixo: trocar o texto nao move nada
 func rect_resumo() -> Rect2:
 	return _rect_resumo
 
 
-# Retangulo de uma das 2 linhas do resumo (34 px cada)
+# Retangulo de uma das 2 linhas do resumo (28 px cada)
 func rect_resumo_linha(i: int) -> Rect2:
-	return Rect2(_rect_resumo.position + Vector2(0.0, RESUMO_LINHA_ALTURA * i), Vector2(CONTEUDO_LARGURA, RESUMO_LINHA_ALTURA))
+	return Rect2(_rect_resumo.position + Vector2(0.0, RESUMO_LINHA_ALTURA * i), Vector2(FAIXA_LARGURA, RESUMO_LINHA_ALTURA))
 
 
 # Vazio quando a regra do modo nao permite (Diario): botao oculto
@@ -239,10 +314,20 @@ func definir_resumo(linhas: Array[String]) -> void:
 		_linhas[i].text = linhas[i] if i < linhas.size() else ""
 
 
-# `texto` = pontuacao ja formatada como o HUD ("1.240"); o rotulo ganha o prefixo "Pontos: ".
+# `texto` = pontuacao ja formatada como o HUD ("1.240"); vai sozinha no numero (o rotulo "Pontos" e outro no).
 func definir_pontos(texto: String) -> void:
-	if _pontos != null:
-		_pontos.text = PREFIXO_PONTOS + texto
+	if _numero != null:
+		var mudou := _numero.text != texto
+		_numero.text = texto
+		if mudou and _aberto:
+			_pop_numero()
+
+
+# Recorde novo (mesmo predicado de `Stage._disparar_recorde`): mostra os 2 icones `recorde` ao lado do numero. Nao move nada.
+func definir_recorde_novo(valor: bool) -> void:
+	_recorde_novo = valor
+	for icone in _icones_recorde:
+		icone.visible = valor
 
 
 # Abre com o foco no primeiro botao visivel.
@@ -251,15 +336,68 @@ func abrir() -> void:
 	_foco = _primeiro_visivel()
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberto`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
+	_pop_numero()
 
 
-func fechar() -> void:
+# Fecha na hora (entrada, foco e toque param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
+# `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
+	var estava_visivel := visible
 	_aberto = false
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	_parar_pop()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberto:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+# Pop do numero de pontos: sempre parte do repouso do layout (pop em curso e encerrado antes) e termina nele; so move a
+# posicao do `Label` (nunca `rect_pontos()`, que e o retangulo do layout).
+func _pop_numero() -> void:
+	_parar_pop()
+	var mov := UiHelpers.movimento()
+	if _numero == null or not mov.pronto():
+		return
+	_pop_tween = mov.pop(_numero)
+	if _pop_tween != null:
+		_pop_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+
+
+func _parar_pop() -> void:
+	if _pop_tween != null and _pop_tween.is_valid():
+		_pop_tween.kill()
+	_pop_tween = null
+	if _numero != null:
+		_numero.position = _numero_repouso
 
 
 # A Stage injeta `regra.permite_reiniciar_pela_pausa()`; reaplica o layout (o bloco muda de altura e fica centrado).
@@ -353,11 +491,13 @@ func _atualizar_visual() -> void:
 		if not visivel:
 			_molduras[b].visible = false
 			continue
-		var pressed: bool = _pressionado == b
-		_paineis[b].add_theme_stylebox_override("panel", _estilo(b, "pressed" if pressed else "normal"))
+		var estado := "apertado" if _pressionado == b else "normal"
+		_paineis[b].add_theme_stylebox_override("panel", _estilo(b, estado))
 		_molduras[b].visible = _foco == b
 		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
-		_rotulos[b].position = Vector2(0.0, 2.0 if pressed else 0.0)
+		var peca := "cta" if b == Botao.JOGAR_DE_NOVO else "botao"
+		UiHelpers.atualizar_grupo_icone(_rotulos[b], _icones[b], (_rects[b] as Rect2).size, estado, peca)
+		UiHelpers.animar_pressao(_rotulos[b], estado, peca)
 
 
 # CTA (Jogar de novo) usa a pele do CTA; os demais, a do botao
@@ -371,14 +511,27 @@ func _altura_botao(b: int) -> float:
 	return CTA_ALTURA if b == Botao.JOGAR_DE_NOVO else BOTAO_ALTURA
 
 
-# Altura do conteudo (handoff 7.3): titulo + pontos + resumo + botoes visiveis, 12 px entre blocos: 398 com os 3
-# botoes, 314 sem `Jogar de novo`.
-func _altura_bloco() -> float:
-	var h := TITULO_ALTURA + FOLGA + PONTOS_ALTURA + FOLGA + RESUMO_LINHA_ALTURA * RESUMO_LINHAS
+# Um Label nao encolhe abaixo da altura da linha da fonte (o numero em 3x passa dos 64 px): o no cresce e fica centrado
+# no retangulo do layout, assim o texto cai no centro de `rect_pontos` e nao desce.
+func _centrar(rotulo: Label, r: Rect2) -> void:
+	rotulo.size = r.size
+	rotulo.position = (r.get_center() - rotulo.size / 2.0).floor()
+
+
+func _vao_depois(b: int) -> float:
+	return VAO_CTA if b == Botao.JOGAR_DE_NOVO else VAO_BOTAO
+
+
+# Altura da placa: do topo ate o fim do ultimo botao visivel + a margem de base. 456 com os 3 botoes, 368 sem
+# `Jogar de novo` (Diario: o bloco encolhe e re-centra).
+func _altura_placa() -> float:
+	var y := BOTOES_Y
+	var fim := y
 	for b in TODOS:
 		if _visivel(b):
-			h += FOLGA + _altura_botao(b)
-	return h
+			fim = y + _altura_botao(b)
+			y = fim + _vao_depois(b)
+	return fim + PLACA_MARGEM_BASE
 
 
 func _visivel(b: int) -> bool:

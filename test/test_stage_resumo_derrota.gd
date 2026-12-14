@@ -201,7 +201,7 @@ func test_c1389_sem_recorde_e_diario_ja_enviado_resolvem_na_hora_com_estado_prop
 	var diario := _stage(GameModes.ID_DIARIO)
 	_derrotar(diario, 10)
 	assert_eq(diario.resumo_derrota_estado(), Estado.DIARIO_JA_ENVIADO, "C1389: diario ja enviado -> estado proprio")
-	assert_eq(diario.resumo_derrota_linhas()[0], "Ja enviado hoje", "C1389: texto de diario ja enviado")
+	assert_eq(diario.resumo_derrota_linhas()[0], "Já enviado hoje","C1389: texto de diario ja enviado")
 
 
 func _esperado_por_envio() -> Array[Dictionary]:
@@ -269,7 +269,7 @@ func test_c1393_prazo_de_10_s_cai_em_na_fila_e_sinal_tardio_ainda_atualiza() -> 
 	stage._avancar_prazo_resumo(1.5)
 	assert_eq(stage.resumo_derrota_estado(), Estado.NA_FILA, "C1393: passados os 10 s cai em Na fila")
 	assert_eq(
-		stage.resumo_derrota_linhas(), ["Sem conexao", "Envio ao reconectar."] as Array[String], "C1393: textos de Na fila"
+		stage.resumo_derrota_linhas(), ["Sem conexão", "Envio ao reconectar."] as Array[String], "C1393: textos de Na fila"
 	)
 	_emitir(int(ChumGamesClient.SubmitState.SENT))
 	assert_eq(stage.resumo_derrota_estado(), Estado.ENVIADO, "C1393: SENT tardio ainda atualiza para Enviado")

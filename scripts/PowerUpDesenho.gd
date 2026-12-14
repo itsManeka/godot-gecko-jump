@@ -12,16 +12,52 @@ extends RefCounted
 const TAM: float = 32.0
 const COR_BRANCO: Color = UiHelpers.COR_TEXTO
 const COR_PRETO: Color = UiHelpers.COR_CONTORNO
-const TEXTURAS: Dictionary = {
-	&"camaleao": preload("res://assets/powerup-camaleao.png"),
-	&"desacelera": preload("res://assets/powerup-desacelera.png"),
-	&"segunda_chance": preload("res://assets/powerup-segunda-chance.png"),
+# Tipo de power-up -> item animado da esteira (`assets/itens/<item>/<item>.png` + `.json`, 32x32). O clipe `warn` dos
+# 3 itens fica carregado e sem gatilho no jogo (fora do contrato dos itens).
+const ITENS: Dictionary = {
+	&"camaleao": "pocao",
+	&"desacelera": "relogio",
+	&"segunda_chance": "coracao",
 }
+const CLIPE_IDLE: StringName = &"idle"
+
+# item -> SpriteFrames (ou null se a leitura falhou: erro logado 1x, tipo cai no glifo)
+static var _frames_por_item: Dictionary = {}
 
 
-static func comandos(nome: StringName) -> Array:
-	if TEXTURAS.has(nome):
-		return [_textura(TEXTURAS[nome] as Texture2D)]
+# SpriteFrames do item do tipo (cache); null para tipo sem item ou leitura falha
+static func frames_do_tipo(nome: StringName) -> SpriteFrames:
+	if not ITENS.has(nome):
+		return null
+	var item: String = ITENS[nome]
+	if not _frames_por_item.has(item):
+		var base := "res://assets/itens/%s/%s" % [item, item]
+		var r: Dictionary = SheetLoader.carregar(base + ".json", base + ".png")
+		if r["ok"]:
+			_frames_por_item[item] = r["frames"]
+		else:
+			push_error("PowerUpDesenho: item '%s' nao carregou: %s" % [item, r["erro"]])
+			_frames_por_item[item] = null
+	return _frames_por_item[item] as SpriteFrames
+
+
+# Duracao (ms) de cada quadro do clipe do item do tipo; vazio para tipo sem item/clipe
+static func duracoes_ms(nome: StringName, clipe: StringName = CLIPE_IDLE) -> Array[int]:
+	var resultado: Array[int] = []
+	var frames: SpriteFrames = frames_do_tipo(nome)
+	if frames == null or not frames.has_animation(clipe):
+		return resultado
+	for i in frames.get_frame_count(clipe):
+		resultado.append(roundi(frames.get_frame_duration(clipe, i)))
+	return resultado
+
+
+# `quadro` fora do clipe e reduzido por modulo (clipe em loop)
+static func comandos(nome: StringName, quadro: int = 0, clipe: StringName = CLIPE_IDLE) -> Array:
+	var frames: SpriteFrames = frames_do_tipo(nome)
+	if frames != null and frames.has_animation(clipe) and frames.get_frame_count(clipe) > 0:
+		var n: int = frames.get_frame_count(clipe)
+		return [_textura(frames.get_frame_texture(clipe, posmod(quadro, n)))]
 	var fundo: Dictionary = _rect(Rect2(0.0, 0.0, TAM, TAM), COR_PRETO)
 	var bits: int = nome.hash() & 0xFFFF
 	if bits == 0:

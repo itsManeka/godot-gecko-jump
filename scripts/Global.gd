@@ -7,6 +7,9 @@ var platforms = []
 # f665 T3: "iniciar ao nascer" — ligada pelo Reiniciar da pausa antes da recarga da cena e consumida (zerada) pela
 # Stage nova no fim do _ready, que entao inicia a partida pelo caminho do Play. Sobrevive a troca de cena (autoload).
 var iniciar_ao_nascer: bool = false
+# f754 T6: "aula ao nascer" — ligada por Opcoes > Ver tutorial (pausa, ou menu em modo sem aula) junto de `iniciar_ao_nascer`;
+# a Stage nova a consome (zera) no inicio do _ready e abre a aula por pedido explicito. Molde de `iniciar_ao_nascer`.
+var aula_ao_nascer: bool = false
 # f673 T5: "ver ranking ao nascer" — ligada por `Ver ranking` no overlay de derrota com o id do modo da partida; a Stage nova
 # a consome (zera) no fim do _ready e abre a tela de ranking no escopo do dia. Vazia = nao abre. Molde de `iniciar_ao_nascer`.
 var ranking_ao_nascer_modo: String = ""
@@ -104,6 +107,7 @@ func partida_de_debug() -> bool:
 		sem_derrota
 		or progresso_inicial > 0.0
 		or power_up_inicial != ""
+		or cor_inicial_nome != ""
 		or tempo_inicial_s > 0.0
 		or dia_inicial != ModoDiaInicial.SEM_OVERRIDE
 		or modos_teste_habilitado
@@ -112,10 +116,9 @@ func partida_de_debug() -> bool:
 		or seed_forcada
 	)
 
-# Dica de toque (TouchHint): so em memoria (volta a cada recarga da pagina). A Stage e recriada a cada partida,
-# entao o estado "ja detectei toque" e "ja mostrei a dica" vive aqui.
+# Toque detectado: so em memoria (volta a cada recarga da pagina). A Stage e recriada a cada partida,
+# entao o estado "ja detectei toque" vive aqui (escolhe a variante do tutorial).
 var toque_detectado: bool = false
-var dica_toque_mostrada: bool = false
 
 # Dica de toque forcada (so smoke debug via `?dica=1`): liga toque_detectado sem dispositivo de toque. Nunca liga em release.
 func aplicar_modo_dica(raw: Variant, is_debug: bool) -> void:
@@ -127,6 +130,13 @@ var sem_derrota: bool = false
 # Aplica o modo sem derrota a partir do valor bruto do parametro e da flag de build.
 func aplicar_modo_sem_derrota(raw: Variant, is_debug: bool) -> void:
 	sem_derrota = ModoSemDerrota.decide(raw, is_debug)
+
+# Modo idle parado (so smoke debug via `?idleparado=1`): o clipe `idle` das plataformas fica no quadro 0. Nunca liga em release.
+var idle_parado: bool = false
+
+# Aplica o modo idle parado a partir do valor bruto do parametro e da flag de build.
+func aplicar_modo_idle_parado(raw: Variant, is_debug: bool) -> void:
+	idle_parado = ModoIdleParado.decide(raw, is_debug)
 
 # Progresso inicial da dificuldade (so smoke debug via `?progresso=`): 0.0 em release e sem o parametro.
 var progresso_inicial: float = 0.0
@@ -141,6 +151,18 @@ var power_up_inicial: String = ""
 # Aplica o power-up inicial a partir do valor bruto do parametro e da flag de build.
 func aplicar_power_up_inicial(raw: Variant, is_debug: bool) -> void:
 	power_up_inicial = ModoPowerUpInicial.decide(raw, is_debug)
+
+# Cor inicial da partida (so smoke debug via `?cor=mel|grama|gelo|cogumelo`): "" em release e sem o parametro.
+var cor_inicial_nome: String = ""
+
+# Aplica a cor inicial a partir do valor bruto do parametro e da flag de build; o gecko ja parte dela.
+func aplicar_cor_inicial(raw: Variant, is_debug: bool) -> void:
+	cor_inicial_nome = ModoCorInicial.decide(raw, is_debug)
+	cor_gecko = cor_inicial_efetiva()
+
+# Fonte unica da cor de inicio (gecko, 1a linha e modo sem derrota): a do seam `?cor=` ou Enums.COR_INICIAL.
+func cor_inicial_efetiva() -> Enums.COLOR:
+	return ModoCorInicial.cor_de(cor_inicial_nome, Enums.COR_INICIAL) as Enums.COLOR
 
 # Duracao do Contra o tempo forcada (so smoke debug via `?tempo=<s>`): 0.0 = sem override (vale o `.tres`).
 var tempo_inicial_s: float = 0.0
@@ -195,24 +217,32 @@ func aplicar_moldura_lenta(raw: Variant, is_debug: bool) -> void:
 # e qualquer build sem o parametro. Modo `teste` salvo lido com a flag desligada cai no Classico.
 var modos_teste_habilitado: bool = false
 
-# Espelho em memoria do "tutorial visto" (TutorialFlag.marcar): impede o card de reaparecer na mesma sessao se a
+# Espelho em memoria do "tutorial visto" (TutorialFlag.marcar): impede a aula de reaparecer na mesma sessao se a
 # gravacao em disco falhar. Publico de proposito (seam de teste: before_each reseta).
 var tutorial_visto_espelho: bool = false
 
-# Tutorial forcado como visto (so smoke debug via `?tutorial=visto`): liga so o espelho em memoria, nunca grava o
-# `.cfg`. Nunca liga em release.
+# Seam `?tutorial=visto` (so smoke debug): a Stage desliga aula e dicas por esta flag propria, e nao pelo espelho (o
+# espelho tambem liga em `TutorialFlag.marcar()`, mesmo com a escrita falhando). Ligada so por `aplicar_modo_tutorial`;
+# nenhum evento a desliga no processo. Publico de proposito (seam de teste: before_each reseta).
+var tutorial_forcado_visto: bool = false
+
+# Tutorial forcado como visto (so smoke debug via `?tutorial=visto`): liga a flag do seam e o espelho em memoria (a aula
+# nao reaparece), nunca grava o `.cfg`. Nunca liga em release.
 func aplicar_modo_tutorial(raw: Variant, is_debug: bool) -> void:
 	if ModoTutorialVisto.decide(raw, is_debug):
 		tutorial_visto_espelho = true
+		tutorial_forcado_visto = true
 
 # Inicializa o gerador de números aleatórios e liga o recorde salvo ao ScoreKeeper
 func _ready():
 	aplicar_seed(SeedSource.decide(SeedSource.read_raw(), OS.is_debug_build()))
 	aplicar_modo_sem_derrota(ModoSemDerrota.read_raw(), OS.is_debug_build())
+	aplicar_modo_idle_parado(ModoIdleParado.read_raw(), OS.is_debug_build())
 	aplicar_modo_dica(ModoDicaToque.read_raw(), OS.is_debug_build())
 	aplicar_modo_tutorial(ModoTutorialVisto.read_raw(), OS.is_debug_build())
 	aplicar_progresso_inicial(ModoProgressoInicial.read_raw(), OS.is_debug_build())
 	aplicar_power_up_inicial(ModoPowerUpInicial.read_raw(), OS.is_debug_build())
+	aplicar_cor_inicial(ModoCorInicial.read_raw(), OS.is_debug_build())
 	aplicar_tempo_inicial(ModoTempoInicial.read_raw(), OS.is_debug_build())
 	aplicar_dia_inicial(ModoDiaInicial.read_raw(), OS.is_debug_build())
 	aplicar_moldura_fixa(ModoMolduraFixa.read_raw(), OS.is_debug_build())
@@ -253,7 +283,7 @@ func usar_options_store(store: OptionsStore) -> void:
 	)
 	touch_sensibilidade_changed.emit(_touch_sensibilidade)
 
-# Modo de toque (TouchMode): consultado por TouchControls/TouchHint; o sinal avisa a troca.
+# Modo de toque (TouchMode): consultado por TouchControls; o sinal avisa a troca.
 signal touch_mode_changed(modo: int)
 var _touch_mode: TouchMode.Modo = TouchMode.padrao()
 

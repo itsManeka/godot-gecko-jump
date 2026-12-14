@@ -1,34 +1,31 @@
 extends GutTest
 
 # Matematica pura do slider de volume (SliderMath): posicao -> valor, passo de teclado e rotulo.
+# Trilho do `opcoes.yaml`: x 48..312 (264 de largura).
 
 
-func test_c193_x_32_vale_0() -> void:
-	assert_eq(SliderMath.valor_de_x(32.0), 0, "x = 32 (borda esquerda da trilha) vale 0")
-
-
-func test_c194_x_328_vale_100() -> void:
-	assert_eq(SliderMath.valor_de_x(328.0), 100, "x = 328 (borda direita da trilha) vale 100")
-
-
-func test_c195_x_180_vale_50() -> void:
-	assert_eq(SliderMath.valor_de_x(180.0), 50, "x = 180 (meio da trilha) vale 50")
+# C1688 [mutacao]: x do toque -> 0..100 no trilho novo (48..312)
+func test_c1688_x_48_vale_0_x_312_vale_100_e_x_180_vale_50() -> void:
+	assert_eq(SliderMath.valor_de_x(48.0), 0, "C1688: x = 48 (borda esquerda da trilha) vale 0")
+	assert_eq(SliderMath.valor_de_x(312.0), 100, "C1688: x = 312 (borda direita da trilha) vale 100")
+	assert_eq(SliderMath.valor_de_x(180.0), 50, "C1688: x = 180 (meio da trilha) vale 50")
+	assert_eq(SliderMath.valor_de_x(114.0), 25, "C1688: x = 114 (1/4 da trilha) vale 25")
 
 
 func test_c196_x_fora_da_trilha_fica_limitado() -> void:
-	assert_eq(SliderMath.valor_de_x(-80.0), 0, "x < 32 vale 0")
-	assert_eq(SliderMath.valor_de_x(1000.0), 100, "x > 328 vale 100")
+	assert_eq(SliderMath.valor_de_x(-80.0), 0, "x < 48 vale 0")
+	assert_eq(SliderMath.valor_de_x(1000.0), 100, "x > 312 vale 100")
 
 
-# C830: bordas exatas da trilha em 360 px (margem de 32 nos dois lados: 32 + 296 + 32 = 360)
-func test_c830_bordas_exatas_da_trilha_x_32_vale_0_e_x_328_vale_100() -> void:
-	assert_eq(SliderMath.valor_de_x(32.0), 0, "C830: x = 32 vale 0")
-	assert_eq(SliderMath.valor_de_x(328.0), 100, "C830: x = 328 vale 100")
-	assert_eq(SliderMath.valor_de_x(31.0), 0, "C830: x = 31 continua em 0 (limitado)")
-	assert_eq(SliderMath.valor_de_x(329.0), 100, "C830: x = 329 continua em 100 (limitado)")
-	assert_eq(SliderMath.x_do_valor(0), 32.0, "C830: valor 0 no x 32.0")
-	assert_eq(SliderMath.x_do_valor(100), 328.0, "C830: valor 100 no x 328.0")
-	assert_eq(SliderMath.X_MIN + SliderMath.LARGURA_TRILHA + SliderMath.X_MIN, 360.0, "C830: margens simetricas somam 360")
+# C1688: fora da trilha (dentro da area de toque, que vai de 16 a 344) satura em 0/100, nunca negativo nem acima de 100
+func test_c1688_fora_do_trilho_dentro_da_area_de_toque_satura_em_0_e_100() -> void:
+	assert_eq(SliderMath.valor_de_x(47.0), 0, "C1688: x = 47 continua em 0 (limitado)")
+	assert_eq(SliderMath.valor_de_x(16.0), 0, "C1688: x = 16 (borda esquerda da area de toque) vale 0")
+	assert_eq(SliderMath.valor_de_x(313.0), 100, "C1688: x = 313 continua em 100 (limitado)")
+	assert_eq(SliderMath.valor_de_x(344.0), 100, "C1688: x = 344 (borda direita da area de toque) vale 100")
+	assert_eq(SliderMath.x_do_valor(0), 48.0, "C1688: valor 0 no x 48.0")
+	assert_eq(SliderMath.x_do_valor(100), 312.0, "C1688: valor 100 no x 312.0")
+	assert_eq(SliderMath.X_MIN + SliderMath.LARGURA_TRILHA + SliderMath.X_MIN, 360.0, "C1688: margens simetricas somam 360")
 
 
 func test_c197_passo_de_teclado_de_5_limitado_em_0_e_100() -> void:
@@ -45,6 +42,6 @@ func test_c198_rotulo_mudo_em_0_e_percentual_nos_demais() -> void:
 
 
 func test_x_do_valor_e_inverso_de_valor_de_x_nas_pontas_e_no_meio() -> void:
-	assert_eq(SliderMath.x_do_valor(0), 32.0, "valor 0 no x 32")
-	assert_eq(SliderMath.x_do_valor(100), 328.0, "valor 100 no x 328")
+	assert_eq(SliderMath.x_do_valor(0), 48.0, "valor 0 no x 48")
+	assert_eq(SliderMath.x_do_valor(100), 312.0, "valor 100 no x 312")
 	assert_eq(SliderMath.x_do_valor(50), 180.0, "valor 50 no x 180")

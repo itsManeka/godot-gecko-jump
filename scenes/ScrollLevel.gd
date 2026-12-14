@@ -122,6 +122,51 @@ func avancar_camera(player: Node2D, limite: float) -> void:
 	player.global_position.y += parcela
 	_criar_linhas_pendentes()
 
+# f754 T20 (D5): suspensao do mundo durante a aula. `process_mode = DISABLED` para a fisica (scroll, relogio das linhas, timers
+# de geracao, colisao: o corpo sai do espaco de fisica) e `visible = false` esconde o mundo; nada do gerador (rng, indices,
+# `_rows_spawned`, `position_scrolled`) e tocado, entao a retomada continua exatamente de onde parou. Esconder o mundo faz o
+# renderer avisar `screen_exited` de cada plataforma (que se libera nele): as saidas de tela ficam desligadas enquanto suspenso.
+var _suspenso: bool = false
+var _saidas_de_tela: Array[Dictionary] = []
+
+func esta_suspenso() -> bool:
+	return _suspenso
+
+func suspender() -> void:
+	if _suspenso:
+		return
+	_suspenso = true
+	_desligar_saidas_de_tela()
+	process_mode = Node.PROCESS_MODE_DISABLED
+	visible = false
+
+func retomar() -> void:
+	if not _suspenso:
+		return
+	_suspenso = false
+	process_mode = Node.PROCESS_MODE_INHERIT
+	visible = true
+	_religar_saidas_de_tela()
+
+# Guarda e desconecta toda ligacao de `screen_exited` dos notificadores do mundo (nos do .tscn e das linhas criadas em runtime)
+func _desligar_saidas_de_tela() -> void:
+	_saidas_de_tela.clear()
+	for no in find_children("*", "VisibleOnScreenNotifier2D", true, false):
+		var notificador := no as VisibleOnScreenNotifier2D
+		for conexao in notificador.get_signal_connection_list("screen_exited"):
+			var ouvinte: Callable = conexao["callable"]
+			_saidas_de_tela.append({"notificador": notificador, "ouvinte": ouvinte, "flags": int(conexao["flags"])})
+			notificador.screen_exited.disconnect(ouvinte)
+
+func _religar_saidas_de_tela() -> void:
+	for saida in _saidas_de_tela:
+		var bruto: Variant = saida["notificador"]
+		var ouvinte: Callable = saida["ouvinte"]
+		if not is_instance_valid(bruto) or not ouvinte.is_valid():
+			continue
+		(bruto as VisibleOnScreenNotifier2D).screen_exited.connect(ouvinte, int(saida["flags"]))
+	_saidas_de_tela.clear()
+
 # Cria as linhas que o scroll ja alcancou: uma a cada ESPACAMENTO px de position_scrolled, sem depender de altura nem de
 # colisao. EPSILON absorve o erro de ponto flutuante da soma de delta (49.99999 contaria como 1 frame a menos)
 func _criar_linhas_pendentes() -> void:

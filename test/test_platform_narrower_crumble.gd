@@ -15,6 +15,8 @@ func before_each() -> void:
 func after_each() -> void:
 	Global.sem_derrota = _sem_derrota_original
 	PlatformModifiers.restaurar_padrao()
+	# set_largura menor libera repeticoes do miolo com queue_free (fim do frame): sem este frame o GUT as conta como orfaos
+	await get_tree().process_frame
 
 
 func _snapshot(mecanicas: Array[StringName], largura: float = 44.0, atraso: float = 0.8) -> DifficultySnapshot:

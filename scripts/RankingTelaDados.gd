@@ -24,12 +24,14 @@ const ESCOPO_DIARIO: String = "daily"
 const ROTULO_ESCOPO_DIARIO: String = "Hoje"
 
 const TEXTO_JOGADOR: String = "Jogador"
-const TEXTO_VOCE: String = "Voce"
+const TEXTO_VOCE: String = "Você"
 const MARCA_VOCE: String = "+"
 const PREFIXO_POSICAO: String = "#"
-const PREFIXO_PROXIMO_ENVIO: String = "Proximo envio: "
+const PREFIXO_PROXIMO_ENVIO: String = "Próximo envio: "
 const SEGUNDOS_DIA: int = 86400
 const SEGUNDOS_HORA: int = 3600
+# Acima disto o proximo envio do rodape sai em horas (`1h40`) em vez de minutos.
+const LIMITE_MINUTOS_PROXIMO_ENVIO: int = 99
 
 # Regra 4.1: acima de 11 caracteres vira os 8 primeiros + "..." (total 11).
 const APELIDO_LINHA_MAX: int = 11
@@ -175,6 +177,16 @@ static func texto_proximo_envio(utc_unix: int, bias_min: int) -> String:
 	return PREFIXO_PROXIMO_ENVIO + "%02d:%02d" % [horas, minutos]
 
 
+# Tempo ate o proximo envio do Diario (minutos arredondados para cima), no rodape da tela: ate 99 min `Próximo envio: 99 min`;
+# acima, em horas `Próximo envio: 1h40` (hora sem zero a esquerda, minutos com 2 digitos) para caber em 344 px com a posicao.
+static func texto_proximo_envio_em_min(utc_unix: int) -> String:
+	var falta := proximo_envio_utc(utc_unix) - utc_unix
+	var minutos: int = ceili(float(falta) / 60.0)
+	if minutos <= LIMITE_MINUTOS_PROXIMO_ENVIO:
+		return PREFIXO_PROXIMO_ENVIO + "%d min" % minutos
+	return PREFIXO_PROXIMO_ENVIO + "%dh%02d" % [minutos / 60, minutos % 60]
+
+
 # Pontos com `.` de milhar (`1240` -> `1.240`).
 static func formatar_pontos(pontos: int) -> String:
 	var digitos := str(absi(pontos))
@@ -203,7 +215,7 @@ static func formatar_apelido(apelido: String) -> String:
 
 
 # Apelido na linha com corte por pixel: aplica `formatar_apelido` e, se o texto medido passar de `largura`, encurta o
-# prefixo ate `prefixo + "..."` caber (11 `W` = 176 px na m5x7 em 32 px, coluna de 140 px).
+# prefixo ate `prefixo + "..."` caber (11 `W` = 187 px na Jersey em 27 px, coluna de 140 px).
 static func formatar_apelido_px(apelido: String, fonte: Font, tamanho: int, largura: float) -> String:
 	var base := formatar_apelido(apelido)
 	if _largura_texto(base, fonte, tamanho) <= largura:

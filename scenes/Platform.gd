@@ -29,8 +29,6 @@ const PISCA_AVISO_FASES_POR_S := 20.0
 
 # Rachadura: estagio 1 ao iniciar (atraso > AVISO_TREMOR_S), 2 em _tempo_restante <= AVISO_TREMOR_S, 3 em <= 0.1
 const RACHADURA_ESTAGIO_3_S := 0.1
-# Rng do burst de pedacos (nulo = RandomNumberGenerator novo no colapso; o teste injeta a semente)
-var rng_pedacos: RandomNumberGenerator = null
 var _estagio_rachadura := 0
 # Verdadeiro depois que o desmoronamento termina (colisao desligada de vez)
 var desmoronada := false
@@ -42,6 +40,32 @@ var _desmoronando := false
 var _atraso_total := 0.0
 var _tempo_restante := 0.0
 var _modificadores: Array = []
+# Largura exibida (px logicos), fatias [ponta_L, miolo, ponta_R], quadro 0 do idle da cor atual e topo do desenho nele
+var _largura := LARGURA_PREFAB
+var _fatias: Array[Control] = []
+var _miolo: Control = null
+var _quadro: AtlasTexture = null
+var _topo_desenho := 0
+# Linha da superficie (1a linha opaca do miolo) no quadro da cor atual: ancora as fatias, nao o bbox
+var _superficie_miolo := 0
+# Clipe corrente da folha da cor (idle em loop; land toca uma vez e volta ao idle, ou ao estagio de rachadura se ha
+# um; break toca uma vez no colapso e libera o no), indice do quadro nele e tempo ja gasto no quadro (s)
+const CLIPE_IDLE := &"idle"
+const CLIPE_LAND := &"land"
+const CLIPE_CRACK := &"crack"
+const CLIPE_BREAK := &"break"
+# Troca real de cor: change_out (familia da cor antiga) -> neutro -> change_in (familia da cor nova) -> idle. O neutro
+# nao e clipe da folha: segura a silhueta (ultimo quadro do change_out, igual nas 4 cores) por NEUTRO_S entre as familias.
+const CLIPE_CHANGE_OUT := &"change_out"
+const CLIPE_CHANGE_IN := &"change_in"
+const CLIPE_NEUTRO := &"neutro"
+const NEUTRO_S := 0.04
+# Tolerancia da soma de duracoes em float (a soma de 5 quadros nao fecha exata)
+const EPS_QUADRO_S := 0.000001
+var _frames_atual: SpriteFrames = null
+var _clipe: StringName = CLIPE_IDLE
+var _idx_quadro := 0
+var _t_quadro := 0.0
 var _snapshot: DifficultySnapshot = null
 # Invisivel por piscar: a colisao fica desligada. _pisca_pendente = reaparecer adiado porque o gecko (mesma cor)
 # ainda sobrepoe o corpo; a colisao liga no frame em que ele sai.
@@ -51,16 +75,29 @@ var _tempo_aviso_pisca := 0.0
 # Tipo de power-up desta plataforma (&"" = nenhum) e o icone filho; o icone nunca entra em Global.platforms
 var tipo_power_up: StringName = &""
 var icone_power_up: Node2D = null
+# Icone ja coletado, tocando o `collect` (f748 T3): referencia separada, para `icone_power_up` ser null no pouso. Vira
+# null no fim do clipe (o icone se libera); plataforma liberada antes leva o icone junto (e filho dela).
+var icone_em_coleta: PowerUpIcone = null
 # Distancia (px) entre a base do icone e o topo da plataforma
 const ICONE_FOLGA := 4.0
 # Desvio horizontal (px/s, negativo = esquerda) somado a `speed` pelo modificador de movimento; 0 = sem efeito
 var desvio_vx: float = 0.0
 
-# Referencias aos nós filhos. Canais visuais, um dono cada: textura de `corpo` = cor (_aplicar_cor/aviso),
+# Desenho em 3 fatias por codigo (ponta_L, miolo, ponta_R) do quadro 128 da familia da cor. O quadro tem folga de 16 px
+# de cada lado da peca de 96: as pontas vem das colunas 0..36 e 92..128 (20 px do corpo + a folga, que passa para fora
+# da borda), o miolo repete 1:1 as colunas 36..92.
+const QUADRO_PX := 128.0
+const PONTA_PX := 20.0
+const FOLGA_PX := 16.0
+const COL_MIOLO := 36.0
+const COL_MIOLO_FIM := 92.0
+const COL_PONTA_DIR := 92.0
+# Largura nominal do prefab (colisao e visual)
+const LARGURA_PREFAB := 120.0
+
+# Referencias aos nós filhos. Canais visuais, um dono cada: textura das fatias = cor (_aplicar_cor/aviso),
 # Visual.modulate.a = pulso do aviso da cicladora, Platform.modulate.a = piscante, Visual.position.x = tremor.
 @onready var visual: Node2D = $Visual
-@onready var corpo: NinePatchRect = $Visual/Corpo
-@onready var overlay: NinePatchRect = $Visual/OverlayRachadura
 @onready var shape = $CollisionShape2D
 # f562 T5: cue da rachadura (sem tipo: o teste troca por um espiao)
 @onready var crackaudio = $CrackAudio
@@ -70,6 +107,7 @@ func _ready():
 	# Movimento livre (MOTION_MODE_FLOATING), sem logica de chao: a plataforma so desliza no eixo X
 	motion_mode = MOTION_MODE_FLOATING
 	Global.add_platform(self)
+	_criar_fatias()
 	_aplicar_textura(color)
 	# Os nos filhos so existem aqui: o ao_criar dos modificadores (ex.: set_largura) roda neste ponto
 	for modificador in _modificadores:
@@ -87,6 +125,10 @@ func definir_modificadores(lista: Array, snapshot: DifficultySnapshot) -> void:
 	_modificadores = lista
 	_snapshot = snapshot
 
+# Soma 1 modificador a lista (lista nova: a do gerador e compartilhada); antes do add_child. O palco da aula marca a racha assim.
+func acrescentar_modificador(modificador: PlatformModifier) -> void:
+	_modificadores = _modificadores + [modificador]
+
 # Power-up sorteado pelo gerador (vazio = nenhum). Com tipo, a plataforma ganha um icone filho (Node2D sem colisao);
 # o gerador chama antes do add_child e o icone se posiciona no _ready (o Visual so existe ali).
 func definir_power_up(tipo: StringName) -> void:
@@ -97,17 +139,31 @@ func definir_power_up(tipo: StringName) -> void:
 	icone.tipo = tipo
 	icone_power_up = icone
 	add_child(icone)
+	# Toca o spawn e entra em idle (o relogio so corre com o icone na tela)
+	icone.iniciar_spawn()
 
-# Topo real do NinePatchRect no espaco da Platform (inclui o offset vertical que alinha a superficie da peca ao topo da
-# colisao: hoje -16). O Visual nao tem scale.
+# Topo real do desenho (1a linha de pixels do quadro, com os enfeites) no espaco da Platform; varia por familia (a
+# ancora e a superficie do miolo, nao o bbox). O Visual nao tem scale.
 func topo_visual() -> float:
-	return visual.position.y + corpo.position.y
+	return visual.position.y + _fatias[0].position.y + _topo_desenho
+
+# f753 T5: y global do topo da colisao (a superficie onde o gecko pisa); a Stage decide "a vista" por ele (y >= 0 da area de jogo)
+func topo_global() -> float:
+	var forma: RectangleShape2D = shape.shape as RectangleShape2D
+	return global_position.y + shape.position.y - forma.size.y / 2.0
+
+# f753 T5: plataforma do tipo que racha (modificador de desmoronamento), antes e depois de o gecko pousar nela
+func e_que_racha() -> bool:
+	for modificador in _modificadores:
+		if modificador is PlatformCrumble:
+			return true
+	return false
 
 # Icone centrado no x da plataforma, com a base ICONE_FOLGA px acima do topo do visual
 func _posicionar_icone() -> void:
 	if icone_power_up == null:
 		return
-	icone_power_up.position = Vector2(0.0, topo_visual() - ICONE_FOLGA - PowerUpIcone.TAMANHO_PX / 2.0)
+	icone_power_up.position = Vector2(0.0, topo_visual() - ICONE_FOLGA - PowerUpIcone.LADO_PX / 2.0)
 
 
 # f522 T3 (C603): so com o efeito de cor livre ativo a regra vigente e aplicada no nascimento (piscar oculto
@@ -118,22 +174,32 @@ func _regra_de_cor_no_nascimento() -> void:
 		player_color_changed(Global.cor_gecko)
 
 # Pouso confirmado do jogador: despacha o hook aos modificadores e devolve o power-up da plataforma
-# (consumido aqui: o tipo zera e o icone sai da arvore; &"" = nao tinha ou ja foi coletado)
+# (consumido aqui: o tipo zera e o icone passa a `icone_em_coleta`, que toca o collect e se libera; &"" = nao tinha ou
+# ja foi coletado)
 func notificar_pouso() -> StringName:
+	_iniciar_land()
 	var tipo: StringName = _consumir_power_up()
 	for modificador in _modificadores:
 		modificador.ao_pousar(self, _snapshot)
 	return tipo
 
 
-# Coleta unica: devolve o tipo desta plataforma e limpa o seu power-up (o icone sai junto)
+# Coleta unica: devolve o tipo desta plataforma e limpa o seu power-up (o icone toca o collect e se libera ao fim)
 func _consumir_power_up() -> StringName:
 	var tipo: StringName = tipo_power_up
 	tipo_power_up = &""
 	if icone_power_up != null:
-		icone_power_up.queue_free()
+		var icone := icone_power_up as PowerUpIcone
 		icone_power_up = null
+		if is_instance_valid(icone):
+			icone_em_coleta = icone
+			icone.coleta_concluida.connect(_ao_fim_da_coleta, CONNECT_ONE_SHOT)
+			# Sem o clipe `collect` o icone se libera na hora (e o sinal limpa a referencia)
+			icone.iniciar_coleta()
 	return tipo
+
+func _ao_fim_da_coleta() -> void:
+	icone_em_coleta = null
 
 # Largura da colisao e do visual; o shape e duplicado por instancia (o sub_resource da cena e compartilhado).
 # Sem scale no corpo; AreaCheck fica como esta; o notifier so tem `scale.y` fixo na cena para cobrir a altura do visual (ADR 0016).
@@ -141,12 +207,9 @@ func set_largura(largura: float) -> void:
 	var forma: RectangleShape2D = (shape.shape as RectangleShape2D).duplicate()
 	forma.size.x = largura
 	shape.shape = forma
-	# O NinePatchRect (pontas 20/20, miolo TILE) cobre a largura pedida em px logicos, sem scale; fica centrado em x
-	corpo.size.x = largura
-	corpo.position.x = -largura / 2.0
-	# O overlay de rachadura acompanha a largura do corpo
-	overlay.size.x = largura
-	overlay.position.x = -largura / 2.0
+	# As 3 fatias cobrem a largura pedida em px logicos, sem scale; ficam centradas em x
+	_largura = largura
+	_atualizar_fatias()
 
 # Inicia a contagem do desmoronamento (uma vez); ao fim a colisao some de vez e a plataforma sai da arvore
 func iniciar_desmoronamento(atraso: float) -> void:
@@ -170,10 +233,10 @@ func _avancar_desmoronamento(delta: float) -> void:
 		desmoronada = true
 		shape.disabled = true
 		visual.position.x = 0.0
-		_emitir_pedacos()
+		# A plataforma toca o break (colisao ja desligada) e so e liberada ao fim do clipe (_fim_do_clipe)
+		_iniciar_break()
 		if not Global.sem_derrota:
 			colapsou.emit()
-		queue_free()
 		return
 	if _tempo_restante <= RACHADURA_ESTAGIO_3_S:
 		_definir_estagio_rachadura(3)
@@ -182,20 +245,145 @@ func _avancar_desmoronamento(delta: float) -> void:
 	if _tempo_restante <= minf(AVISO_TREMOR_S, _atraso_total):
 		visual.position.x = TREMOR_AMPLITUDE if int(_tempo_restante * 40.0) % 2 == 0 else -TREMOR_AMPLITUDE
 
-# Estagio da rachadura no overlay (0 = invisivel); o overlay e o unico dono desse canal visual
+# Estagio da rachadura = quadro do clipe crack do corpo (1..3 -> quadros 0..2, parado); 0 = sem rachadura (idle)
 func _definir_estagio_rachadura(estagio: int) -> void:
 	_estagio_rachadura = estagio
-	overlay.texture = PlatformVisuais.rachadura(estagio)
-	overlay.visible = estagio > 0
-
-# Burst one-shot de pedacos no pai (sobrevive a liberacao da plataforma); sem pai = sem burst
-func _emitir_pedacos() -> void:
-	var pai := get_parent()
-	if pai == null:
+	# Durante o land o estagio so e guardado: ao fim do land o clipe vira o crack desse estagio
+	if _clipe == CLIPE_LAND or _em_troca():
 		return
-	if rng_pedacos == null:
-		rng_pedacos = RandomNumberGenerator.new()
-	PlatformPedacos.emitir(pai, global_position, corpo.size.x, color, rng_pedacos)
+	if estagio > 0:
+		_definir_clipe(CLIPE_CRACK, estagio - 1)
+	elif _clipe == CLIPE_CRACK:
+		_definir_clipe(CLIPE_IDLE, 0)
+
+# Clipe corrente e quadro nele (leitura publica para teste e para os proximos clipes)
+func clipe_corrente() -> StringName:
+	return _clipe
+
+func quadro_corrente() -> int:
+	return _idx_quadro
+
+# Pouso confirmado: toca o land uma vez. Desmoronada (a quebra ja esta em curso) e invisivel por piscar nao o recebem;
+# pouso repetido durante o land nao empilha nem reinicia o clipe.
+func _iniciar_land() -> void:
+	if desmoronada or _pisca_oculta or _clipe == CLIPE_LAND or _em_troca():
+		return
+	_definir_clipe(CLIPE_LAND, 0)
+
+func _definir_clipe(clipe: StringName, indice: int) -> void:
+	_clipe = clipe
+	_idx_quadro = indice
+	_t_quadro = 0.0
+	_atualizar_quadro()
+
+# Fim do land: o estagio de rachadura (se ja nasceu) prevalece sobre o idle
+func _fim_do_clipe() -> void:
+	if _clipe == CLIPE_BREAK:
+		queue_free()
+		return
+	if _clipe == CLIPE_CHANGE_OUT:
+		_definir_clipe(CLIPE_NEUTRO, 0)
+		return
+	if _clipe != CLIPE_LAND and _clipe != CLIPE_CHANGE_IN:
+		return
+	if _estagio_rachadura >= 1:
+		_definir_clipe(CLIPE_CRACK, _estagio_rachadura - 1)
+	else:
+		_definir_clipe(CLIPE_IDLE, 0)
+
+# Avanca o relogio do clipe (idle em loop, land uma vez); os demais clipes seguem o estagio, nao o tempo
+func _avancar_clipe(delta: float) -> void:
+	if _clipe == CLIPE_NEUTRO:
+		_t_quadro += delta
+		if _t_quadro + EPS_QUADRO_S >= NEUTRO_S:
+			_iniciar_change_in()
+		return
+	# Modo idle parado (so smoke debug): o idle fica no quadro 0; os demais clipes avancam normalmente
+	if Global.idle_parado and _clipe == CLIPE_IDLE:
+		return
+	if _frames_atual == null or not [CLIPE_IDLE, CLIPE_LAND, CLIPE_BREAK, CLIPE_CHANGE_OUT, CLIPE_CHANGE_IN].has(_clipe):
+		return
+	var velocidade := _frames_atual.get_animation_speed(_clipe)
+	var total := _frames_atual.get_frame_count(_clipe)
+	if velocidade <= 0.0 or total == 0:
+		return
+	_t_quadro += delta
+	var mudou := false
+	while true:
+		var duracao := _frames_atual.get_frame_duration(_clipe, _idx_quadro) / velocidade
+		if duracao <= 0.0 or _t_quadro + EPS_QUADRO_S < duracao:
+			break
+		_t_quadro = maxf(_t_quadro - duracao, 0.0)
+		if _idx_quadro + 1 < total:
+			_idx_quadro += 1
+			mudou = true
+		elif _frames_atual.get_animation_loop(_clipe):
+			_idx_quadro = 0
+			mudou = true
+		else:
+			_fim_do_clipe()
+			return
+	if mudou:
+		_atualizar_quadro()
+
+# Recorte do quadro corrente da cor nas fatias
+func _atualizar_quadro() -> void:
+	if _frames_atual == null:
+		return
+	# O neutro mostra o ultimo quadro do change_out (a silhueta)
+	var clipe := CLIPE_CHANGE_OUT if _clipe == CLIPE_NEUTRO else _clipe
+	var total := _frames_atual.get_frame_count(clipe)
+	if total == 0:
+		return
+	_idx_quadro = clampi(_idx_quadro, 0, total - 1)
+	var indice := total - 1 if _clipe == CLIPE_NEUTRO else _idx_quadro
+	_quadro = _frames_atual.get_frame_texture(clipe, indice) as AtlasTexture
+	_atualizar_fatias()
+
+# Troca real de cor em curso (change_out, neutro ou change_in)
+func _em_troca() -> bool:
+	return _clipe == CLIPE_CHANGE_OUT or _clipe == CLIPE_NEUTRO or _clipe == CLIPE_CHANGE_IN
+
+# Familia da cor no desenho (folha e topo) sem tocar no quadro: cada fase da troca escolhe a sua
+func _usar_familia(cor: int) -> void:
+	var sf := PlatformVisuais.frames(cor)
+	if sf == null:
+		return
+	_frames_atual = sf
+	_topo_desenho = PlatformVisuais.topo_desenho(cor)
+	_superficie_miolo = PlatformVisuais.superficie_miolo(cor)
+
+# Sai do neutro: change_in na familia da cor nova (sem o clipe na folha, vai direto ao idle)
+func _iniciar_change_in() -> void:
+	_usar_familia(color)
+	var tem := _frames_atual != null and _frames_atual.has_animation(CLIPE_CHANGE_IN) and _frames_atual.get_frame_count(CLIPE_CHANGE_IN) > 0
+	_definir_clipe(CLIPE_CHANGE_IN if tem else CLIPE_IDLE, 0)
+
+# Inicio da troca visual: change_out na familia da cor antiga (a cor logica e a colisao ja mudaram). Break em curso nao
+# e interrompido; sem folha ou sem o clipe a textura da cor nova entra direto.
+func _iniciar_troca_visual(antiga: int) -> void:
+	if _clipe == CLIPE_BREAK:
+		return
+	# Desmoronada e rachando: o estagio da rachadura (pista de perigo) segue visivel; a familia nova entra direto no crack
+	if desmoronada or _clipe == CLIPE_CRACK:
+		_aplicar_textura(color)
+		return
+	var sf_antiga := PlatformVisuais.frames(antiga)
+	if sf_antiga == null or not sf_antiga.has_animation(CLIPE_CHANGE_OUT) or sf_antiga.get_frame_count(CLIPE_CHANGE_OUT) == 0:
+		_aplicar_textura(color)
+		return
+	_usar_familia(antiga)
+	_definir_clipe(CLIPE_CHANGE_OUT, 0)
+
+# Colapso: toca o break (6 quadros, uma vez). Sem folha carregada ou sem o clipe nao ha o que esperar: libera ja.
+func _iniciar_break() -> void:
+	# Colapso no meio da troca: o break e da familia da cor corrente
+	if _em_troca():
+		_usar_familia(color)
+	if _frames_atual == null or not _frames_atual.has_animation(CLIPE_BREAK) or _frames_atual.get_frame_count(CLIPE_BREAK) == 0:
+		queue_free()
+		return
+	_definir_clipe(CLIPE_BREAK, 0)
 
 # Processa o movimento da plataforma
 func _physics_process(delta):
@@ -207,9 +395,19 @@ func _physics_process(delta):
 		# O relogio do piscar so corre com a partida em andamento (o menu/derrota nao o avanca) e fora do modo sem derrota
 		if modificador is PlatformBlink and not _pisca_corre():
 			continue
+		# f795: o ciclo de cor so corre com a partida iniciada (overlay de derrota e menu zeram `iniciado`). Sem o termo
+		# do modo sem derrota: la `iniciado` segue verdadeiro e o ciclo continua.
+		if modificador is PlatformColorCycle and not Global.is_iniciado():
+			continue
 		modificador.ao_processar(self, delta)
-	_atualizar_aviso(delta)
+	# Aviso congelado junto do ciclo: parado mantem o visual que tinha (nao chama _limpar_aviso_visual)
+	if Global.is_iniciado():
+		_atualizar_aviso(delta)
 	_atualizar_pisca(delta)
+	# f756 T7: fora da partida o clipe de troca de cor (change_out/neutro/change_in) congela atras do overlay de derrota;
+	# idle, land, crack e break seguem como antes (idle parado so por `Global.idle_parado`)
+	if Global.is_iniciado() or not _em_troca():
+		_avancar_clipe(delta)
 	if !Global.is_iniciado():
 		return
 
@@ -277,17 +475,116 @@ func trocar_cor(nova: int) -> void:
 	_aplicar_cor(nova)
 
 func _aplicar_cor(nova: int) -> void:
+	var antiga := int(color)
 	color = nova as Enums.COLOR
 	_cor_pendente = -1
+	_limpar_aviso_visual()
+	player_color_changed(Global.cor_gecko)
+	_iniciar_troca_visual(antiga)
+
+# Fim do aviso (ou troca aplicada): alfa e relogio do aviso voltam ao normal
+func _limpar_aviso_visual() -> void:
 	_tempo_aviso = 0.0
 	_em_aviso_visual = false
-	_aplicar_textura(color)
 	visual.modulate = Color.WHITE
-	player_color_changed(Global.cor_gecko)
 
-# A cor da plataforma e a textura do corpo (peca propria por cor), nunca o modulate
+# A cor da plataforma e a familia da esteira (quadro 0 do idle nas fatias), nunca o modulate
 func _aplicar_textura(cor: int) -> void:
-	corpo.texture = PlatformVisuais.textura(cor)
+	var sf := PlatformVisuais.frames(cor)
+	if sf == null:
+		return
+	_frames_atual = sf
+	_topo_desenho = PlatformVisuais.topo_desenho(cor)
+	_superficie_miolo = PlatformVisuais.superficie_miolo(cor)
+	_atualizar_quadro()
+
+
+# Cria as 3 fatias (Controls inertes: o jogo e de toque, nada captura mouse nem foco)
+func _criar_fatias() -> void:
+	var ponta_esq := _nova_textura_rect("PontaEsq")
+	_miolo = Control.new()
+	_miolo.name = "Miolo"
+	_miolo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_miolo.focus_mode = Control.FOCUS_NONE
+	# O miolo repete a regiao de origem em escala 1:1; a ultima repeticao e recortada pelo proprio Control
+	_miolo.clip_contents = true
+	var ponta_dir := _nova_textura_rect("PontaDir")
+	_fatias = [ponta_esq, _miolo, ponta_dir]
+	for i in _fatias.size():
+		visual.add_child(_fatias[i])
+		visual.move_child(_fatias[i], i)
+	_atualizar_fatias()
+
+
+# TextureRect inerte com um AtlasTexture proprio (o recorte muda por quadro e por largura)
+func _nova_textura_rect(nome: String) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.name = nome
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rect.focus_mode = Control.FOCUS_NONE
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	var recorte := AtlasTexture.new()
+	recorte.filter_clip = true
+	rect.texture = recorte
+	return rect
+
+
+# Geometria (largura) e recorte (quadro da cor) das fatias. O corpo (ponta 20 + miolo + ponta 20) soma _largura; as
+# pontas passam FOLGA_PX para fora da borda do corpo (a folga do quadro e usada pelo break)
+func _atualizar_fatias() -> void:
+	if _fatias.is_empty():
+		return
+	# Visual em pixel inteiro: largura arredondada (.5 para longe de zero) e bordas inteiras, para as fatias encostarem
+	# sem vao (a fracao deixava um risco vazio). Com largura impar a borda direita fica 1 px alem da esquerda. A colisao
+	# segue a largura pedida, sem arredondar.
+	var largura := roundf(_largura)
+	var miolo_w := maxf(largura - 2.0 * PONTA_PX, 0.0)
+	var esq := -floorf(largura / 2.0)
+	var dir := esq + largura
+	# Ancora a superficie do miolo (nao o bbox, que traz enfeites) na base desenhada dos pes do gecko: topo da colisao
+	# (lido do shape) + FOLGA_PES_GECKO. Linha inteira (as fatias ja estao em pixel inteiro). A colisao nao muda.
+	var forma := shape.shape as RectangleShape2D
+	var topo_colisao: float = shape.position.y - forma.size.y / 2.0
+	var y: float = roundf(topo_colisao + PlatformVisuais.FOLGA_PES_GECKO - float(_superficie_miolo))
+	_posicionar_textura(_fatias[0] as TextureRect, Vector2(esq - FOLGA_PX, y), COL_MIOLO, 0.0)
+	_miolo.position = Vector2(esq + PONTA_PX, y)
+	_miolo.size = Vector2(miolo_w, QUADRO_PX)
+	_ajustar_repeticoes(miolo_w)
+	_posicionar_textura(_fatias[2] as TextureRect, Vector2(dir - PONTA_PX, y), QUADRO_PX - COL_PONTA_DIR, COL_PONTA_DIR)
+
+
+# f756 T5: y (espaco da Platform) da linha da superficie do miolo, sempre inteiro (a fatia e arredondada em
+# _atualizar_fatias). O Player ancora o sprite nessa linha para os dois arredondarem juntos na tela.
+func linha_superficie_pes() -> float:
+	if _fatias.is_empty():
+		return shape.position.y - (shape.shape as RectangleShape2D).size.y / 2.0 + PlatformVisuais.FOLGA_PES_GECKO
+	return visual.position.y + (_fatias[0] as Control).position.y + float(_superficie_miolo)
+
+
+# Repeticoes 1:1 do miolo (56 px de origem cada) ate cobrir miolo_w; sobra e recortada pelo Control
+func _ajustar_repeticoes(miolo_w: float) -> void:
+	var largura_rep := COL_MIOLO_FIM - COL_MIOLO
+	var quantas := int(ceilf(miolo_w / largura_rep))
+	while _miolo.get_child_count() > quantas:
+		var sobra := _miolo.get_child(_miolo.get_child_count() - 1)
+		_miolo.remove_child(sobra)
+		sobra.queue_free()
+	while _miolo.get_child_count() < quantas:
+		_miolo.add_child(_nova_textura_rect("Repeticao%d" % _miolo.get_child_count()))
+	for i in quantas:
+		_posicionar_textura(_miolo.get_child(i) as TextureRect, Vector2(i * largura_rep, 0.0), largura_rep, COL_MIOLO)
+
+
+# Posiciona o TextureRect e recorta o quadro da cor: `largura_origem` colunas a partir de `coluna`, exibidas 1:1
+func _posicionar_textura(rect: TextureRect, posicao: Vector2, largura_origem: float, coluna: float) -> void:
+	rect.position = posicao
+	rect.size = Vector2(largura_origem, QUADRO_PX)
+	if _quadro == null:
+		return
+	var recorte := rect.texture as AtlasTexture
+	recorte.atlas = _quadro.atlas
+	recorte.region = Rect2(_quadro.region.position + Vector2(coluna, 0.0), Vector2(largura_origem, QUADRO_PX))
 
 # Verdadeiro se a cor `nova` tornaria a plataforma solida para o gecko que ainda sobrepoe o corpo dela
 func _gecko_prenderia(nova: int) -> bool:
@@ -312,10 +609,8 @@ func _atualizar_aviso(delta: float) -> void:
 	var avisar := ciclo != null and ciclo.em_aviso() and not _travada and not desmoronada
 	if not avisar:
 		if _em_aviso_visual:
-			_em_aviso_visual = false
-			_tempo_aviso = 0.0
+			_limpar_aviso_visual()
 			_aplicar_textura(color)
-			visual.modulate = Color.WHITE
 		return
 	_em_aviso_visual = true
 	_tempo_aviso += delta

@@ -84,7 +84,7 @@ func test_stage_em_subviewport_reposiciona_pelo_size_changed_real() -> void:
 	_p = _stage.get_node("Node2D/Player")
 	_p.set_physics_process(false)
 	assert_almost_eq(_top_of_check(), 800.0, 0.001, "_ready posiciona a faixa em y=800 pelo viewport")
-	assert_almost_eq(_rect("Last").size.x, 312.0, 0.001, "HUD (Last 312 px da tabela 5.3) pelo _ready")
+	assert_almost_eq(_rect("Last").size.x, 280.0, 0.001, "HUD (Last 280 px dentro do card 296 do menu.yaml) pelo _ready")
 	assert_almost_eq(_rect("Last").get_center().x, 180.0, 0.001, "Last centrado na largura 360 pelo _ready")
 	sv.size = Vector2i(360, 640)
 	await wait_process_frames(2)

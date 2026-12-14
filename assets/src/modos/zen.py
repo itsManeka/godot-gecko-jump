@@ -42,7 +42,7 @@ def base_dos_pes(gecko):
 def main():
     tela = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     plataforma = abrir("plataforma-azul.png")
-    gecko = abrir("gecko-azul.png").crop((192, 0, 256, 64))  # quadro da piscada (4o da 1a linha)
+    gecko = abrir("src/_orig/gecko-azul.png").crop((192, 0, 256, 64))  # quadro da piscada (4o da 1a linha, original versionado)
     coracao = abrir("powerup-segunda-chance.png")
     assert plataforma.size == (96, 40) and coracao.size == (32, 32)
     plat_y = 84

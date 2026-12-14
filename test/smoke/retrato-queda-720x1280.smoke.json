@@ -1,13 +1,12 @@
 {
-  "path": "index.html?seed=455&tutorial=visto",
+  "path": "index.html?seed=455&tutorial=visto&idleparado=1",
   "viewport": [720, 1280],
   "boot_ms": 6000,
+  "notes": "Queda pela borda ate a derrota (expect lost) em retrato 720x1280: a derrota e o assunto, por isso sem semderrota. KeyP volta ao menu e o 2o inicio prova que a partida recomeca.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [360, 592] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 3, "every": 300, "name": "partida-inicio", "moving": true },
     { "down": "ArrowLeft" },
@@ -18,9 +17,7 @@
     { "press": "KeyP" },
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "menu-pos-derrota", "still": true },
-    { "down": "Space" },
-    { "wait": 150 },
-    { "up": "Space" },
+    { "click": [360, 592] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "shots": 3, "every": 300, "name": "partida2-inicio", "moving": true }
   ]

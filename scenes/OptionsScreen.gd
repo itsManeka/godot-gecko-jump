@@ -1,18 +1,20 @@
 class_name OptionsScreen
 extends CanvasLayer
 
-# Tela de Opcoes (handoff 10): fundo COR_FUNDO_TELA, sliders e botoes do kit, titulo "Opcoes", sliders Music e SFX e botao Voltar, num bloco
-# centrado na safe area. Montada por codigo; a Stage a instancia e injeta o layout (`aplicar_layout`).
+# Tela de Opcoes no layout de `opcoes.yaml` (f752): fundo COR_VEU, `placa` 328 de largura centrada na safe area, titulo "Opções"
+# (`titulo_placa`), sliders Musica/Efeitos/Sensibilidade, botoes do kit e Voltar `cta`. Montada por codigo; a Stage a instancia
+# e injeta o layout (`aplicar_layout`).
 # `process_mode = ALWAYS`: recebe entrada com a arvore pausada. Todo toque/clique e consumido (fundo nao faz nada).
 # O toque pertence ao slider desde o pressionar na area e se mantem fora dela, com x limitado (eixo vertical ignorado).
 # Voltar aciona ao soltar com o dedo dentro do retangulo. Esc/P (acao `pause`) = Voltar, nunca retoma a partida.
-# Layout por lista de itens (TIPOS/ESPACO_ANTES): acrescentar um item e inserir nas listas TIPOS/ESPACO_ANTES/NOMES,
-# no enum Item e em _valores; as contas de y seguem a lista visivel.
-# Sliders: Music, SFX e Sensibilidade (este so no modo A (Flick), decisao 2a do G1: em B (Joy invisivel) o bloco volta
-# a 512 px (602 com ele) e a ordem de foco pula o item).
-# Botoes: Toque (alterna o modo Flick <-> Joy invisivel pelo Global), Ver tutorial (sinal `ver_tutorial`), Privacidade
-# (sinal `privacidade`) e Voltar.
-# O painel (UiHelpers.rect_painel) envolve o bloco com margens iguais dos dois lados e cabe na safe area nos dois modos.
+# Layout por lista de itens (TIPOS/NOMES): as contas de y (`_calcular`) seguem a lista visivel, todas relativas ao topo da
+# placa (yaml: titulo +16, 1o slider +88, passo de slider 76, botoes 288x52 passo 60, Voltar 288x72, base +24).
+# Sliders: rotulo `placa_esq` e valor `placa` colados ao trilho (x 48..312, 12 de altura); a area de toque tem 48 de altura
+# centrada no trilho e 328 de largura. Sensibilidade so no modo A (Flick): em B (Joy invisivel) o bloco recompoe sem buraco
+# e a ordem de foco pula o item.
+# Botoes: Toque (alterna o modo Flick <-> Joy invisivel pelo Global; decisao P2 A da f752: fica entre o ultimo slider e Ver
+# tutorial, fora do yaml, a placa cresce 60), Ver tutorial (sinal `ver_tutorial`), Privacidade (sinal `privacidade`) e Voltar.
+# `rect_bloco()` = a propria placa.
 
 # Emitido por Voltar e pela acao `pause` com a tela aberta.
 signal voltar
@@ -24,40 +26,64 @@ signal privacidade
 enum Item { MUSIC, SFX, SENSIBILIDADE, TOQUE, VER_TUTORIAL, PRIVACIDADE, VOLTAR }
 enum Tipo { SLIDER, BOTAO }
 
-const COR_FUNDO: Color = UiHelpers.COR_FUNDO_TELA
+const COR_FUNDO: Color = UiHelpers.COR_VEU
 # Acima do overlay de pausa (PauseOverlay.CAMADA = 10)
 const CAMADA: int = 11
 
-# Itens na ordem de foco e de cima para baixo; espaco acima de cada item (handoff 10.2)
+# Itens na ordem de foco e de cima para baixo
 const TIPOS: Array[int] = [Tipo.SLIDER, Tipo.SLIDER, Tipo.SLIDER, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO]
-const ESPACO_ANTES: Array[float] = [16.0, 8.0, 8.0, 16.0, 8.0, 8.0, 8.0]
-const NOMES: Array[String] = ["Music", "SFX", "Sensibilidade", "Toque", "Ver tutorial", "Privacidade", "Voltar"]
+const NOMES: Array[String] = ["Música", "Efeitos", "Sensibilidade", "Toque", "Ver tutorial", "Privacidade", "Voltar"]
 
-# Medidas em px logicos de 360x640 (2x do handoff 10.2)
+# Medidas em px logicos de 360x640 (`opcoes.yaml`); os y sao relativos ao topo da placa (yaml: placa y 50, titulo 66, trilho 170)
 const LARGURA: float = 360.0
-const TITULO_ALTURA: float = 60.0
-const ROTULO_ALTURA: float = 32.0
-const ROTULO_ESPACO: float = 2.0
+const PLACA_X: float = 16.0
+const PLACA_LARGURA: float = 328.0
+const TITULO_Y: float = 16.0
+const TITULO_ALTURA: float = 56.0
+# Slider: grupo de 76 px de passo; rotulo/valor 24 de altura no topo do grupo, trilho 32 abaixo do topo
+const SLIDER_INICIO: float = 88.0
+const SLIDER_PASSO: float = 76.0
+const ROTULO_X: float = 36.0
+const ROTULO_LARGURA: float = 180.0
+const VALOR_X: float = 220.0
+const VALOR_LARGURA: float = 104.0
+const ROTULO_ALTURA: float = 24.0
+const TRILHA_DY: float = 32.0
+const TRILHA_ALTURA: float = 12.0
+# Area de toque do slider: 48 px (ADR 0015), centrada no trilho, 328 de largura (alcanca o puxador nas pontas)
 const AREA_X: float = 16.0
 const AREA_LARGURA: float = 328.0
-# Area de toque do slider: 48 px (ADR 0015)
 const AREA_ALTURA: float = 48.0
-const SLIDER_ALTURA: float = ROTULO_ALTURA + ROTULO_ESPACO + AREA_ALTURA
-const TRILHA_ALTURA: float = 12.0
-const BOTAO_X: float = 68.0
-const BOTAO_LARGURA: float = 224.0
-# Alvo interativo >= 48 px (ADR 0015); o 9-slice do botao tem margens de 26 px
-const BOTAO_ALTURA: float = 56.0
+const AREA_DY: float = TRILHA_DY + TRILHA_ALTURA / 2.0 - AREA_ALTURA / 2.0
+# Folga entre o ultimo slider e o 1o botao; botoes 288x52 passo 60; Voltar `cta` 288x72 (8 a mais de vao antes dele); base +24
+const SLIDER_VAO_FIM: float = 2.0
+const BOTAO_X: float = 36.0
+const BOTAO_LARGURA: float = 288.0
+# Alvo interativo >= 48 px (ADR 0015)
+const BOTAO_ALTURA: float = 52.0
+const BOTAO_PASSO: float = 60.0
+const CTA_ALTURA: float = 72.0
+const CTA_VAO_EXTRA: float = 8.0
+const PLACA_BASE: float = 24.0
+# Altura da placa: o yaml desenha 542 SEM o item Toque; a placa real tem o Toque (decisao P2 A da f752, +60) e mede 602 com os 3
+# sliders (modo A). Quando a safe area util e menor que a placa (aparelho com entalhe), `aplicar_layout` compacta os passos ate o
+# minimo de alvo 48 + vao 8 (medidas `*_COMPACTO`): 534 no modo A, 478 no modo B; sem entalhe a geometria acima nao muda.
+const SLIDER_PASSO_COMPACTO: float = 56.0
+# Passo compacto 56 + vao 14 = 70 = fim da area de toque do ultimo slider (14 + 48 = 62) + 8 ate o 1o botao
+const SLIDER_VAO_FIM_COMPACTO: float = 14.0
+const BOTAO_ALTURA_COMPACTO: float = 48.0
+const BOTAO_PASSO_COMPACTO: float = 56.0
+const CTA_VAO_EXTRA_COMPACTO: float = 0.0
+# Cursor = icone `puxador` 24x32 do kit, no repouso e arrastando (o `aperta` do movimento e a T6b)
 const CURSOR_NORMAL: Vector2 = Vector2(24.0, 32.0)
-const CURSOR_ARRASTANDO: Vector2 = Vector2(28.0, 40.0)
 const TAMANHO_TITULO: int = UiHelpers.TAMANHO_TITULO
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
-const CONTORNO_TITULO: int = 4
-const CONTORNO_TEXTO: int = 2
 
-const TEXTO_TITULO: String = "Opcoes"
+const TEXTO_TITULO: String = "Opções"
 
 var _fundo: ColorRect
+var _raiz: Control
+var _tweens: Array[Tween] = []
 var _painel: Panel
 var _titulo: Label
 var _molduras: Array[Panel] = []
@@ -71,6 +97,8 @@ var _botao_paineis: Array[Panel] = []
 var _botao_rotulos: Array[Label] = []
 # Area de toque do slider ou retangulo do botao, por item
 var _rects: Array[Rect2] = []
+# y do topo do grupo (rotulo e valor) de cada slider no ultimo layout, por item (0 nos botoes)
+var _topos: Array[float] = []
 # Valor 0-100 por item (so os sliders usam; Sensibilidade = posicao na faixa de TouchTuning)
 var _valores: Array[int] = [100, 100, 50, 0, 0, 0, 0]
 var _foco: int = Item.MUSIC
@@ -79,7 +107,7 @@ var _aberta: bool = false
 var _tamanho: Vector2 = Vector2.ZERO
 var _safe: Rect2 = Rect2()
 var _layout_aplicado: bool = false
-# Retangulo do bloco inteiro (titulo + itens) do ultimo layout; base do teste de safe area.
+# Retangulo da placa (= o bloco inteiro) do ultimo layout; base do teste de safe area.
 var _bloco: Rect2 = Rect2()
 # index do dedo -> item em que o toque comecou (-1 = fundo)
 var _toques: Dictionary = {}
@@ -95,6 +123,7 @@ func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for i in TIPOS.size():
 		_rects.append(Rect2())
+		_topos.append(0.0)
 
 
 func _ready() -> void:
@@ -105,39 +134,44 @@ func _ready() -> void:
 	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fundo.focus_mode = Control.FOCUS_NONE
 	add_child(_fundo)
+	# Conteudo (placa, titulo, sliders, botoes) numa raiz propria: a entrada sobe so ela (`entra_tela`), o veu fica parado
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
 	_painel = Panel.new()
 	_painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_painel.focus_mode = Control.FOCUS_NONE
 	_painel.add_theme_stylebox_override("panel", UiHelpers.estilo_painel())
-	add_child(_painel)
-	_titulo = UiHelpers.novo_label(TEXTO_TITULO, TAMANHO_TITULO, CONTORNO_TITULO, HORIZONTAL_ALIGNMENT_CENTER)
-	add_child(_titulo)
+	_raiz.add_child(_painel)
+	_titulo = UiHelpers.novo_label_placa(TEXTO_TITULO, "titulo_placa")
+	_raiz.add_child(_titulo)
 	for i in TIPOS.size():
-		var moldura := _novo_panel(UiHelpers.estilo_botao("focus"))
-		add_child(moldura)
+		var moldura := _novo_panel(_estilo_botao(i, "foco"))
+		_raiz.add_child(moldura)
 		_molduras.append(moldura)
 		_botao_paineis.append(null)
 		_botao_rotulos.append(null)
 		if TIPOS[i] == Tipo.SLIDER:
-			var nome := UiHelpers.novo_label(NOMES[i], TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_LEFT)
-			add_child(nome)
+			var nome := UiHelpers.novo_label_placa(NOMES[i], "placa_esq")
+			_raiz.add_child(nome)
 			_nomes.append(nome)
-			var valor := UiHelpers.novo_label("", TAMANHO_TEXTO, CONTORNO_TEXTO, HORIZONTAL_ALIGNMENT_RIGHT)
-			add_child(valor)
+			var valor := UiHelpers.novo_label_placa("", "placa", HORIZONTAL_ALIGNMENT_RIGHT)
+			_raiz.add_child(valor)
 			_valores_lbl.append(valor)
 			var trilha := _novo_panel(UiHelpers.estilo_trilho())
-			add_child(trilha)
+			_raiz.add_child(trilha)
 			_trilhas.append(trilha)
 			var fill := _novo_panel(UiHelpers.estilo_preenchimento())
-			add_child(fill)
+			_raiz.add_child(fill)
 			_preenchimentos.append(fill)
 			var cursor := _novo_panel(UiHelpers.estilo_cursor(false))
-			add_child(cursor)
+			_raiz.add_child(cursor)
 			_cursores.append(cursor)
 		else:
-			var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
-			add_child(painel)
-			var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], TAMANHO_TEXTO)
+			var painel := _novo_panel(_estilo_botao(i, "normal"))
+			_raiz.add_child(painel)
+			var rotulo := UiHelpers.novo_rotulo_botao(NOMES[i], _tamanho_rotulo(i))
 			painel.add_child(rotulo)
 			_botao_paineis[i] = painel
 			_botao_rotulos[i] = rotulo
@@ -170,7 +204,10 @@ func _exit_tree() -> void:
 
 func _input(event: InputEvent) -> void:
 	if tratar_evento(event):
-		get_viewport().set_input_as_handled()
+		# "Ver tutorial" da pausa recarrega a Stage dentro do proprio toque: a tela ja saiu da arvore e nao tem viewport
+		var viewport: Viewport = get_viewport()
+		if viewport != null:
+			viewport.set_input_as_handled()
 
 
 # Processa um evento de entrada; devolve true se foi consumido (tela aberta consome todo toque).
@@ -202,49 +239,34 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var altura := _altura_bloco()
-	var y0 := s_top + (util - altura) / 2.0
-	_bloco = Rect2(0.0, y0, LARGURA, altura)
-	var y := y0 + TITULO_ALTURA
-	var topo_rotulos: Array[float] = []
-	for i in TIPOS.size():
-		# Item escondido nao ocupa linha nem espaco: o bloco dos 5 itens do B termina nos mesmos 448 px do bloco B.
-		if not _visivel(i):
-			_rects[i] = Rect2()
-			continue
-		y += ESPACO_ANTES[i]
-		if TIPOS[i] == Tipo.SLIDER:
-			topo_rotulos.append(y)
-			_rects[i] = Rect2(AREA_X, y + ROTULO_ALTURA + ROTULO_ESPACO, AREA_LARGURA, AREA_ALTURA)
-			y += SLIDER_ALTURA
-		else:
-			_rects[i] = Rect2(BOTAO_X, y, BOTAO_LARGURA, BOTAO_ALTURA)
-			y += BOTAO_ALTURA
+	var altura := _calcular(0.0, false)
+	var compacto := altura > util
+	if compacto:
+		altura = _calcular(0.0, true)
+	# Nunca acima do topo da safe area (se nem compactada cabe, a placa comeca no topo e perde a base)
+	var y0 := maxf(s_top, s_top + (util - altura) / 2.0)
+	_calcular(y0, compacto)
+	_bloco = Rect2(PLACA_X, y0, PLACA_LARGURA, altura)
 	if _fundo == null:
 		return
-	var caixa := UiHelpers.rect_painel(_conteudo())
-	_painel.position = caixa.position
-	_painel.size = caixa.size
+	_painel.position = _bloco.position
+	_painel.size = _bloco.size
 	_fundo.position = Vector2.ZERO
 	_fundo.size = Vector2(LARGURA, visible_size.y)
-	_titulo.position = Vector2(0.0, y0)
-	_titulo.size = Vector2(LARGURA, TITULO_ALTURA)
+	_titulo.position = Vector2(PLACA_X, y0 + TITULO_Y)
+	_titulo.size = Vector2(PLACA_LARGURA, TITULO_ALTURA)
 	var s := 0
 	for i in TIPOS.size():
 		var r: Rect2 = _rects[i]
-		# A moldura de foco desenha FOCO_FOLGA px alem do retangulo (expand margin do estilo)
+		# A moldura de foco desenha a folga do kit alem do retangulo (expand margin do estilo)
 		_molduras[i].position = r.position
 		_molduras[i].size = r.size
 		if TIPOS[i] == Tipo.SLIDER:
 			# O indice s acompanha os sliders (inclusive o escondido); so o visivel tem topo para posicionar.
 			if _visivel(i):
-				var linha := Rect2(SliderMath.X_MIN, topo_rotulos[s], SliderMath.LARGURA_TRILHA, ROTULO_ALTURA)
-				_nomes[s].position = linha.position
-				_nomes[s].size = linha.size
-				_valores_lbl[s].position = linha.position
-				_valores_lbl[s].size = linha.size
-				var cy := r.position.y + r.size.y / 2.0
-				_trilhas[s].position = Vector2(SliderMath.X_MIN, cy - TRILHA_ALTURA / 2.0)
+				_alinhar_no_retangulo(_nomes[s], rect_rotulo(i))
+				_alinhar_no_retangulo(_valores_lbl[s], rect_valor(i))
+				_trilhas[s].position = Vector2(SliderMath.X_MIN, _topos[i] + TRILHA_DY)
 				_trilhas[s].size = Vector2(SliderMath.LARGURA_TRILHA, TRILHA_ALTURA)
 			s += 1
 		else:
@@ -254,23 +276,65 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_atualizar_visual()
 
 
+# Caixa do rotulo do slider (x 36, 180x24 do yaml; vazia com o item escondido). O `Label` nao encolhe abaixo da altura da linha da
+# fonte (27), entao fica centrado nessa caixa (`_alinhar_no_retangulo`).
+func rect_rotulo(canal: int) -> Rect2:
+	return Rect2(ROTULO_X, _topos[canal], ROTULO_LARGURA, ROTULO_ALTURA) if _visivel(canal) else Rect2()
+
+
+# Caixa do valor do slider (x 220, 104x24 do yaml, alinhado a direita); vazia com o item escondido.
+func rect_valor(canal: int) -> Rect2:
+	return Rect2(VALOR_X, _topos[canal], VALOR_LARGURA, ROTULO_ALTURA) if _visivel(canal) else Rect2()
+
+
+# Largura da caixa e centro vertical dela; a altura do no e a minima do texto (posicao inteira, para a fonte pixel nao borrar).
+static func _alinhar_no_retangulo(rotulo: Label, caixa: Rect2) -> void:
+	rotulo.size = caixa.size
+	rotulo.position = Vector2(caixa.position.x, floorf(caixa.position.y + (caixa.size.y - rotulo.size.y) / 2.0))
+
+
+# Preenche `_rects`/`_topos` da lista visivel com a placa comecando em `topo` e devolve a altura da placa (yaml: 542 sem o
+# Toque e sem o item escondido; cada slider visivel soma 76, o Toque 60). `compacto` usa os passos minimos (alvo 48 + vao 8).
+func _calcular(topo: float, compacto: bool) -> float:
+	var passo_slider := SLIDER_PASSO_COMPACTO if compacto else SLIDER_PASSO
+	var vao_fim := SLIDER_VAO_FIM_COMPACTO if compacto else SLIDER_VAO_FIM
+	var botao_altura := BOTAO_ALTURA_COMPACTO if compacto else BOTAO_ALTURA
+	var cta_vao := CTA_VAO_EXTRA_COMPACTO if compacto else CTA_VAO_EXTRA
+	var y := topo + SLIDER_INICIO
+	var ultimo_slider := false
+	for i in TIPOS.size():
+		# Item escondido nao ocupa linha nem espaco
+		if not _visivel(i):
+			_rects[i] = Rect2()
+			_topos[i] = 0.0
+			continue
+		if TIPOS[i] == Tipo.SLIDER:
+			_topos[i] = y
+			_rects[i] = Rect2(AREA_X, y + AREA_DY, AREA_LARGURA, AREA_ALTURA)
+			y += passo_slider
+			ultimo_slider = true
+			continue
+		if ultimo_slider:
+			y += vao_fim
+			ultimo_slider = false
+		if i == Item.VOLTAR:
+			y += cta_vao
+			_rects[i] = Rect2(BOTAO_X, y, BOTAO_LARGURA, CTA_ALTURA)
+			y += CTA_ALTURA
+		else:
+			_rects[i] = Rect2(BOTAO_X, y, BOTAO_LARGURA, botao_altura)
+			y += BOTAO_PASSO if not compacto else BOTAO_PASSO_COMPACTO
+	return y + PLACA_BASE - topo
+
+
 # Retangulo da area de toque do slider (0 = Music, 1 = SFX, 2 = Sensibilidade).
 func rect_slider(canal: int) -> Rect2:
 	return _rects[canal]
 
 
-# Retangulo do painel atras do bloco (conteudo + margens de `UiHelpers.rect_painel`).
+# Retangulo da placa atras do bloco.
 func rect_painel() -> Rect2:
 	return Rect2(_painel.position, _painel.size)
-
-
-# Bloco de conteudo: faixa vertical do bloco (titulo + itens visiveis) na largura da trilha dos sliders.
-func rect_conteudo() -> Rect2:
-	return _conteudo()
-
-
-func _conteudo() -> Rect2:
-	return Rect2(SliderMath.X_MIN, _bloco.position.y, SliderMath.LARGURA_TRILHA, _bloco.size.y)
 
 
 func rect_music() -> Rect2:
@@ -286,7 +350,7 @@ func rect_sensibilidade() -> Rect2:
 	return _rects[Item.SENSIBILIDADE]
 
 
-# Retangulo do bloco inteiro (titulo + itens visiveis) do ultimo layout.
+# Retangulo do bloco inteiro (a placa: titulo + itens visiveis) do ultimo layout.
 func rect_bloco() -> Rect2:
 	return _bloco
 
@@ -345,30 +409,51 @@ func abrir(foco: int = Item.MUSIC) -> void:
 	_valores[Item.MUSIC] = roundi(Global.get_volume_music() * SliderMath.VALOR_MAX)
 	_valores[Item.SFX] = roundi(Global.get_volume_sfx() * SliderMath.VALOR_MAX)
 	_valores[Item.SENSIBILIDADE] = valor_da_sensibilidade(Global.get_touch_sensibilidade())
+	_parar_tweens()
 	visible = true
 	_atualizar_visual()
+	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberta`)
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
 
 
-func fechar() -> void:
+# Fecha na hora (entrada, foco e toque param) e deixa o conteudo apagar em `sai_tela.ms`; so depois some.
+# `imediato` = some na hora, sem a saida.
+func fechar(imediato: bool = false) -> void:
 	_persistir_pendente()
+	var estava_visivel := visible
 	_aberta = false
 	_toques.clear()
 	_pressionado = -1
+	_parar_tweens()
+	if not estava_visivel:
+		return
+	if imediato:
+		_terminar_saida()
+		return
+	_tweens = UiHelpers.tela_sai(_raiz, _fundo)
+	if _tweens.is_empty():
+		_terminar_saida()
+	else:
+		_tweens[0].finished.connect(_terminar_saida)
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+func _terminar_saida() -> void:
+	if _aberta:
+		return
 	visible = false
+	UiHelpers.tela_repouso(_raiz, _fundo)
 
 
-func _altura_bloco() -> float:
-	var h := TITULO_ALTURA
-	for i in TIPOS.size():
-		if not _visivel(i):
-			continue
-		h += ESPACO_ANTES[i]
-		h += SLIDER_ALTURA if TIPOS[i] == Tipo.SLIDER else BOTAO_ALTURA
-	return h
-
-
-# Item aparece na tela: o slider de Sensibilidade so com o modo Flick (A) ativo (decisao 2a do G1). Em Joy invisivel (B) o bloco volta a
-# 448 px e a ordem de foco passa de SFX direto a Toque.
+# Item aparece na tela: o slider de Sensibilidade so com o modo Flick (A) ativo (decisao 2a do G1). Em Joy invisivel (B) a placa
+# encolhe 76 px sem vao e a ordem de foco passa de SFX direto a Toque.
 func _visivel(item: int) -> bool:
 	return item != Item.SENSIBILIDADE or Global.get_touch_mode() == TouchMode.Modo.A
 
@@ -514,7 +599,7 @@ func _acionar(item: int) -> void:
 		voltar.emit()
 
 
-# Alterna Flick <-> Joy invisivel (A <-> B): o Global grava no store e avisa (TouchControls cancela o gesto, TouchHint rearma a dica e o sinal
+# Alterna Flick <-> Joy invisivel (A <-> B): o Global grava no store e avisa (TouchControls cancela o gesto e o sinal
 # `touch_mode_changed` refaz o layout daqui, mostrando/ocultando a Sensibilidade).
 func _alternar_modo_toque() -> void:
 	var proximo := (int(Global.get_touch_mode()) + 1) % TouchMode.NOMES.size()
@@ -592,21 +677,37 @@ func _atualizar_visual() -> void:
 			_valores_lbl[s].text = SliderMath.rotulo(_valores[i])
 			var cx := SliderMath.x_do_valor(_valores[i])
 			var cy := r.position.y + r.size.y / 2.0
-			var tam := CURSOR_ARRASTANDO if arrastando else CURSOR_NORMAL
+			var tam := CURSOR_NORMAL
 			_cursores[s].add_theme_stylebox_override("panel", UiHelpers.estilo_cursor(arrastando))
 			_cursores[s].size = tam
-			_cursores[s].position = Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0)
+			# Q2: arrastando, o puxador usa o `aperta` do movimento. O puxador e um icone, nao uma peca do kit: nao tem
+			# `rotulo_desce` proprio, entao os 3 px de descida vem do `rotulo_desce` da peca `botao` (decisao Q2 do plano);
+			# soltar passa e assenta
+			UiHelpers.animar_pressao(_cursores[s], "apertado" if arrastando else "normal", "botao", Vector2(cx - tam.x / 2.0, cy - tam.y / 2.0))
 			_preenchimentos[s].position = Vector2(SliderMath.X_MIN, cy - TRILHA_ALTURA / 2.0)
 			_preenchimentos[s].size = Vector2(cx - SliderMath.X_MIN, TRILHA_ALTURA)
 			# Valor 0: preenchimento sem largura nao desenha (a 9-slice tem 12 px de margens)
 			_preenchimentos[s].visible = vis and cx > SliderMath.X_MIN
 			s += 1
 		else:
-			var pressed: bool = _pressionado == i
+			var estado := "apertado" if _pressionado == i else "normal"
 			_botao_paineis[i].visible = vis
-			_botao_paineis[i].add_theme_stylebox_override("panel", UiHelpers.estilo_botao("pressed" if pressed else "normal"))
+			_botao_paineis[i].add_theme_stylebox_override("panel", _estilo_botao(i, estado))
 			_botao_rotulos[i].text = ("> " if _foco == i else "") + _texto_item(i)
-			_botao_rotulos[i].position = Vector2(0.0, 2.0 if pressed else 0.0)
+			UiHelpers.animar_pressao(_botao_rotulos[i], estado, _peca_botao(i))
+
+
+# Peca do kit do botao: o Voltar e o `cta`, os demais `botao`.
+func _peca_botao(item: int) -> String:
+	return "cta" if item == Item.VOLTAR else "botao"
+
+
+func _estilo_botao(item: int, estado: String) -> StyleBoxTexture:
+	return UiHelpers.estilo_cta(estado) if item == Item.VOLTAR else UiHelpers.estilo_botao(estado)
+
+
+func _tamanho_rotulo(item: int) -> int:
+	return UiHelpers.kit().tamanho_fonte("rotulo_cta") if item == Item.VOLTAR else TAMANHO_TEXTO
 
 
 func _novo_panel(estilo: StyleBox) -> Panel:
