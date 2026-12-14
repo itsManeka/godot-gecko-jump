@@ -29,6 +29,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Fixed
 
+- Atravessar a borda da tela não faz mais o gecko pousar numa plataforma de outra cor; no começo da partida ele continua ficando de pé na plataforma inicial, seja qual for a cor dela (#65).
+- A Segunda chance devolve o gecko perto do centro da tela, de preferência numa plataforma parada, e não mais numa plataforma baixa (#66).
+- Aula da primeira partida: a seta fica acima da poção sem cobri-la e aponta para a próxima plataforma da cor do gecko nos passos de rachar e de subir (#67).
 - Gecko pousado encosta o pe na plataforma: a fresta de 1 a 2 px sumiu nas 4 cores, sem mudar a colisao. Andando, o pe levanta no quadro de passo e so o quadro de apoio toca a linha.
 - Poeira, brilho e salto acompanham a tela quando ela desce, em vez de ficarem parados no ar, e nascem nos pés do gecko, rente à plataforma.
 - A poeira de pouso aparece só quando o gecko pousa vindo de um pulo: andar para a plataforma vizinha e a derrota não levantam mais poeira.
