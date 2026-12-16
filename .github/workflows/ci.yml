@@ -121,20 +121,22 @@ jobs:
           REF_TYPE: ${{ github.ref_type }}
         run: |
           set -euo pipefail
-          pck=$(find export/web -maxdepth 1 -name '*.pck' -size +0 | head -n 1)
-          [ -n "$pck" ] || { echo "::error::Nenhum .pck para conferir"; exit 1; }
-          if [ "$REF_TYPE" = "tag" ]; then
-            grep -aq 'ambiente="prod"' "$pck" || { echo "::error::Tag sem ambiente=prod no .pck"; exit 1; }
-            grep -aq 'api_base_url="https://chumgames-prod.web.app/api"' "$pck" || { echo "::error::Tag sem o host de prod no .pck"; exit 1; }
-            grep -aqE 'firebase_api_key="AIza[0-9A-Za-z_-]{35}"' "$pck" || { echo "::error::Tag sem a chave no .pck"; exit 1; }
-            echo "Tag: .pck contem a config de prod"
-          else
-            if grep -aqE 'ambiente="|api_base_url="|firebase_api_key="|AIza[0-9A-Za-z_-]{35}' "$pck"; then
-              echo "::error::Build fora de tag vazou config de ranking no .pck"
-              exit 1
+          mapfile -t pcks < <(find export/web -maxdepth 1 -name '*.pck' -size +0)
+          [ "${#pcks[@]}" -gt 0 ] || { echo "::error::Nenhum .pck para conferir"; exit 1; }
+          for pck in "${pcks[@]}"; do
+            if [ "$REF_TYPE" = "tag" ]; then
+              grep -aq 'ambiente="prod"' "$pck" || { echo "::error::Tag sem ambiente=prod no .pck"; exit 1; }
+              grep -aq 'api_base_url="https://chumgames-prod.web.app/api"' "$pck" || { echo "::error::Tag sem o host de prod no .pck"; exit 1; }
+              grep -aqE 'firebase_api_key="AIza[0-9A-Za-z_-]{35}"' "$pck" || { echo "::error::Tag sem a chave no .pck"; exit 1; }
+              echo "Tag: $pck contem a config de prod"
+            else
+              if grep -aqE 'ambiente="|api_base_url="|firebase_api_key="|AIza[0-9A-Za-z_-]{35}' "$pck"; then
+                echo "::error::Build fora de tag vazou config de ranking no .pck"
+                exit 1
+              fi
+              echo "Fora de tag: $pck sem config de ranking"
             fi
-            echo "Fora de tag: .pck sem config de ranking"
-          fi
+          done
 
       # D3: export de tag leva a chave em claro; nunca como artifact comum (a release consome o export).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

@@ -25,7 +25,10 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
   ausente e o caso normal de quem clona o repo.
 - O `ranking_local.cfg` de `prod` e gerado por `.github/scripts/gerar-ranking-cfg.mjs`: no CI so em tag `v*`, com a chave de
   um secret do Environment `prod`; localmente, a partir de variavel de ambiente ou arquivo fora do git. Em pull request e na
-  `main` o export sai sem o arquivo.
+  `main` o export sai sem o arquivo. O secret e `GECKO_FIREBASE_API_KEY`, no Environment `prod` restrito a tags `v*`.
+- O gerador nunca ecoa a chave (nem em erro), recusa sobrescrever um `ranking_local.cfg` existente sem `--force`, recusa
+  `--out`/`--root` fora da raiz do projeto tambem pelo caminho real (symlink ou junction que aponta para fora) e recusa
+  `--key-file` maior que 1 KiB ou que nao seja arquivo regular, sem le-lo.
 - A chave web do Firebase vai em claro no `.pck` publicado: e publica por desenho. Isso vale tambem para o export de tag, que
   leva a chave de prod em claro. A protecao real e a restricao da chave no console do Firebase (a chave dev so aceita as APIs
   de autenticacao anonima; a chave nativa de prod, so `identitytoolkit` e `securetoken`) e a validacao do servidor.

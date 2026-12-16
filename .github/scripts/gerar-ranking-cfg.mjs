@@ -26,6 +26,35 @@ export function dentroDaRaiz(raiz, alvo) {
   return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
 
+// Confinamento pelo caminho real: sobe ate o ancestral existente mais proximo do alvo (link pendente conta como
+// existente e e resolvido; se nao resolve, recusa), resolve-o e reanexa o resto. Symlink/junction que escapa = false.
+export function dentroDaRaizReal(raiz, alvo) {
+  try {
+    const raizReal = fs.realpathSync.native(raiz);
+    const resto = [];
+    let atual = alvo;
+    for (;;) {
+      let existe = true;
+      try {
+        fs.lstatSync(atual);
+      } catch (e) {
+        if (e.code !== 'ENOENT') return false;
+        existe = false;
+      }
+      if (existe) break;
+      const pai = path.dirname(atual);
+      if (pai === atual) return false;
+      resto.unshift(path.basename(atual));
+      atual = pai;
+    }
+    return dentroDaRaiz(raizReal, path.join(fs.realpathSync.native(atual), ...resto));
+  } catch {
+    return false;
+  }
+}
+
+const LIMITE_KEY_FILE = 1024;
+
 function lerArgs(argv) {
   const r = { force: false };
   for (const a of argv) {
@@ -50,6 +79,14 @@ export function gerar({ argv, env, defaultRoot }) {
   let chave = env[ENV_CHAVE];
   if (args.keyFile !== undefined) {
     try {
+      const st = fs.statSync(path.resolve(args.keyFile));
+      if (!st.isFile() || st.size > LIMITE_KEY_FILE) {
+        return {
+          code: 2,
+          stdout: '',
+          stderr: 'gerar-ranking-cfg: --key-file deve ser arquivo regular de ate 1024 bytes\n',
+        };
+      }
       chave = fs.readFileSync(path.resolve(args.keyFile), 'utf8');
     } catch {
       return { code: 2, stdout: '', stderr: 'gerar-ranking-cfg: nao foi possivel ler --key-file\n' };
@@ -57,6 +94,9 @@ export function gerar({ argv, env, defaultRoot }) {
   }
   const motivo = validarChave(chave);
   if (motivo) return { code: 2, stdout: '', stderr: `gerar-ranking-cfg: ${motivo}\n` };
+  if (!dentroDaRaizReal(raiz, alvo)) {
+    return { code: 2, stdout: '', stderr: 'gerar-ranking-cfg: caminho de saida fora da raiz do projeto\n' };
+  }
   if (fs.existsSync(alvo) && !args.force) {
     return {
       code: 2,

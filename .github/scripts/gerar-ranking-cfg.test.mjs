@@ -109,6 +109,65 @@ describe('gerar-ranking-cfg', () => {
     assert.deepEqual(fs.readdirSync(raiz), []);
   });
 
+  it('saida com a/../../x (normaliza para fora) falha e nada e escrito fora', () => {
+    const r = rodar([`--out=a/../../${path.basename(fora)}-x.cfg`], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /fora da raiz/);
+    assert.ok(!fs.existsSync(path.join(path.dirname(raiz), `${path.basename(fora)}-x.cfg`)));
+    assert.deepEqual(fs.readdirSync(raiz), []);
+  });
+
+  it('--out= vazio (aponta a propria raiz) falha sem escrever', () => {
+    const r = rodar(['--out='], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /fora da raiz/);
+    assert.deepEqual(fs.readdirSync(raiz), []);
+  });
+
+  it('diretorio-link dentro da raiz apontando para fora falha e nada e escrito fora', () => {
+    fs.symlinkSync(fora, path.join(raiz, 'link'), 'junction');
+    for (const out of ['link/x.cfg', 'link/sub/x.cfg']) {
+      const r = rodar([`--out=${out}`], { GECKO_FIREBASE_API_KEY: CHAVE });
+      assert.notEqual(r.code, 0, out);
+      assert.match(r.err, /fora da raiz/);
+      assert.ok(!(r.out + r.err).includes(CHAVE));
+    }
+    assert.deepEqual(fs.readdirSync(fora), []);
+  });
+
+  it('cfg existente que e link para arquivo fora da raiz falha com --force e o de fora fica intacto', (t) => {
+    const alvoFora = path.join(fora, 'dono.cfg');
+    fs.writeFileSync(alvoFora, 'original');
+    try {
+      fs.symlinkSync(alvoFora, path.join(raiz, 'ranking_local.cfg'), 'file');
+    } catch (e) {
+      if (e.code !== 'EPERM') throw e;
+      t.skip('symlink de arquivo exige privilegio neste Windows (EPERM)');
+      return;
+    }
+    const r = rodar(['--force'], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /fora da raiz/);
+    assert.equal(fs.readFileSync(alvoFora, 'utf8'), 'original');
+  });
+
+  it('--key-file com 2 KiB e recusado sem ler nem criar arquivo', () => {
+    const arq = path.join(fora, 'grande.txt');
+    fs.writeFileSync(arq, `${CHAVE}${' '.repeat(2048)}`);
+    const r = rodar([`--key-file=${arq}`]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /1024 bytes/);
+    assert.ok(!(r.out + r.err).includes(CHAVE));
+    assert.deepEqual(fs.readdirSync(raiz), []);
+  });
+
+  it('--key-file que nao e arquivo regular e recusado sem criar arquivo', () => {
+    const r = rodar([`--key-file=${fora}`]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /arquivo regular/);
+    assert.deepEqual(fs.readdirSync(raiz), []);
+  });
+
   it('execucao bem-sucedida imprime so o ambiente gerado, nunca a chave', () => {
     const r = rodar([], { GECKO_FIREBASE_API_KEY: CHAVE });
     assert.equal(r.code, 0);
