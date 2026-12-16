@@ -1,0 +1,1080 @@
+class_name ContaTela
+extends CanvasLayer
+
+# Telas de conta do ranking online: menu de entrada (Conta), Entrar, Criar conta e Recuperar senha. Passo sem desenho
+# proprio em `definicao` cai no minimo (titulo e Voltar). Montada por codigo, no molde
+# de `ApelidoDialogo`: placa, titulo, campos e botoes do kit, medidas de `esteira-sprites/jogos/gecko-jump/telas/{conta,
+# entrar,criar_conta,recuperar_senha}.yaml` (360x640, `ancora: meio`: placa centrada na altura visivel). Camada 12, abaixo do
+# dialogo de apelido (14). `process_mode = ALWAYS` (roda com a arvore pausada, como a derrota).
+# A maquina de passos e a validacao local sao do `ContaFluxo` (puro); o texto de cada erro e do `ContaErros`: o `message` do
+# addon nunca e exibido. A senha so existe no campo `secret` e na chamada ao servico: nunca em texto de tela, sinal, log ou
+# estado do fluxo, e o campo e esvaziado a cada resposta de erro, ao trocar de passo e ao fechar.
+# Voltar ("continuar sem conta" no menu) nunca fica `desligado`, nem com envio pendente nem com o ranking desligado: a
+# resposta tardia de um pedido abandonado e ignorada pelo contador `_pedido`. O jogo nunca espera a rede para voltar.
+# Entrar nao avisa de recorde nao enviado: o servico reenvia o recorde local ao entrar em conta existente.
+# Entrada: um `LineEdit` real por campo (so ele abre o teclado do sistema), entao o `_input` da tela NAO consome toque/clique
+# dentro de um campo habilitado; todo o resto e consumido. Botao aciona ao soltar com o dedo dentro do retangulo.
+
+# `concluida` = true quando o fluxo terminou com a conta pronta; false = o jogador voltou (continuar sem conta).
+signal fechado(concluida: bool)
+# O fluxo foi a um passo sem desenho nesta tela (Verificar e-mail, Apelido): quem integra decide o destino.
+signal passo_alterado(passo: int)
+# O jogador pediu um passo sem desenho nesta tela (Google); a tela nao muda de passo.
+signal passo_pedido(passo: int)
+
+enum Item { CAMPO_EMAIL, CAMPO_SENHA, BOTAO_0, BOTAO_1, BOTAO_2, BOTAO_3 }
+enum Acao { IR_ENTRAR, IR_CRIAR, GOOGLE, SUBMETER, ESQUECI, VOLTAR }
+
+const CAMADA: int = 12
+const COR_FUNDO: Color = UiHelpers.COR_VEU
+# `placa_erro` do `ui.json` da esteira (vermelho escuro, 6,3:1 sobre a placa); o `ui.json` do jogo ainda nao o traz.
+const COR_ERRO: Color = Color("a01818")
+
+# Medidas de `esteira-sprites/jogos/gecko-jump/telas/*.yaml`, em px logicos de 360x640 (y relativo ao topo da placa).
+const LARGURA: float = 360.0
+const PLACA_X: float = 16.0
+const PLACA_LARGURA: float = 328.0
+const X: float = 36.0
+const CONTEUDO_LARGURA: float = 288.0
+const TITULO_Y: float = 16.0
+const BOTAO_ALTURA: float = 52.0
+const CTA_ALTURA: float = 64.0
+const CAMPO_ALTURA: float = 52.0
+const ROTULO_ALTURA: float = 24.0
+const LINHA_ALTURA: float = 28.0
+# Erro de 2 linhas (mensagem mais larga que a placa): sobe 12 px e usa 54 de altura (2 x 27), entre o campo e a acao principal.
+const ERRO_SOBE: float = 12.0
+const ERRO_ALTURA_2_LINHAS: float = 54.0
+const MARGEM_CAMPO_H: int = 16
+const MARGEM_CAMPO_V: int = 6
+const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
+const TAMANHO_CTA: int = UiHelpers.TAMANHO_BOTAO
+const LARGURA_ROTULO_MAX: float = 256.0
+const COMPACTO_TOPO: float = 8.0
+const DICA_FONTE_MIN: int = 12
+const EMAIL_MAX: int = 254
+const SENHA_MAX: int = 128
+
+const PREFIXO_FOCO: String = "> "
+const PREFIXO_ERRO: String = "! "
+const TEXTO_VOLTAR: String = "Voltar"
+const TEXTO_ENVIANDO: String = "Enviando..."
+const TEXTO_DICA_RECUPERAR: String = "E-mail da sua conta"
+# Resposta de Recuperar senha: a mesma para e-mail com conta e sem conta (o servidor nao pode ser usado para descobrir quem tem conta).
+const TEXTO_RESPOSTA_RECUPERAR: String = "Pronto! Confira seu e-mail."
+const TEXTO_AVISO_RECUPERAR: String = "O link chega por e-mail.\nEle abre uma página\nfora do jogo."
+# Falha do servidor que equivale a "esse e-mail nao tem conta": recebe a mesma resposta do sucesso.
+const CODIGOS_RECUPERAR_NEUTROS: Array[String] = ["EMAIL_NOT_FOUND"]
+
+# Seam de teste: objeto com a fachada de conta do `RankingService` (`entrar_email`, `criar_conta_email`, `recuperar_senha`,
+# opcionais `conta()` e `carregar_apelido()`) e a propriedade `ligado`; null = autoload `RankingService`.
+var servico: Object = null
+# Seam de teste do teclado virtual: `func() -> bool`; invalido = `DisplayServer.virtual_keyboard_get_height() > 0`.
+var teclado_aberto: Callable = Callable()
+var fluxo: ContaFluxo = ContaFluxo.new()
+
+var _aberto: bool = false
+var _foco: int = Item.BOTAO_0
+var _pedido: int = 0
+var _teclado_ativo: bool = false
+var _tamanho: Vector2 = Vector2(LARGURA, 640.0)
+var _safe: Rect2 = Rect2(Vector2.ZERO, Vector2(LARGURA, 640.0))
+var _toques: Dictionary = {}
+var _pressionado: int = -1
+var _tweens: Array[Tween] = []
+
+var _fundo: ColorRect
+var _raiz: Control
+var _painel: Panel
+var _titulo: Label
+var _rot_email: Label
+var _rot_senha: Label
+var _dica: Label
+var _dica_tamanho_base: int = 0
+var _erro: Label
+var _aviso: Label
+var _campo_email: LineEdit
+var _campo_senha: LineEdit
+var _molduras: Array[Panel] = []
+var _botao_paineis: Array[Panel] = []
+var _botao_rotulos: Array[Label] = []
+
+# Resultado do ultimo `_calcular` (layout do passo atual).
+var _rects: Array[Rect2] = []
+var _visivel: Array[bool] = []
+var _acoes: Array[int] = []
+var _ctas: Array[bool] = []
+var _textos_botao: Array[String] = []
+var _rect_painel: Rect2 = Rect2()
+var _rect_titulo: Rect2 = Rect2()
+var _rect_rot_email: Rect2 = Rect2()
+var _rect_rot_senha: Rect2 = Rect2()
+var _rect_dica: Rect2 = Rect2()
+var _rect_erro: Rect2 = Rect2()
+var _rect_aviso: Rect2 = Rect2()
+var _texto_titulo: String = ""
+var _com_aviso: bool = false
+var _com_erro_na_dica: bool = false
+
+
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for i in 6:
+		_rects.append(Rect2())
+		_visivel.append(false)
+		_acoes.append(-1)
+		_ctas.append(false)
+		_textos_botao.append("")
+	aplicar_layout(Vector2(LARGURA, 640.0), Rect2(Vector2.ZERO, Vector2(LARGURA, 640.0)))
+
+
+func _ready() -> void:
+	layer = CAMADA
+	visible = false
+	_fundo = ColorRect.new()
+	_fundo.color = COR_FUNDO
+	_fundo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fundo.focus_mode = Control.FOCUS_NONE
+	add_child(_fundo)
+	_raiz = Control.new()
+	_raiz.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_raiz.focus_mode = Control.FOCUS_NONE
+	add_child(_raiz)
+	_painel = _novo_panel(UiHelpers.estilo_painel())
+	_raiz.add_child(_painel)
+	_titulo = UiHelpers.novo_label_placa("", "titulo_placa")
+	_raiz.add_child(_titulo)
+	_rot_email = UiHelpers.novo_label_placa("E-mail", "placa_esq")
+	_raiz.add_child(_rot_email)
+	_rot_senha = UiHelpers.novo_label_placa("Senha", "placa_esq")
+	_raiz.add_child(_rot_senha)
+	_dica = UiHelpers.novo_label_placa(TEXTO_DICA_RECUPERAR, "placa_sec")
+	_raiz.add_child(_dica)
+	_erro = _novo_label_erro()
+	_raiz.add_child(_erro)
+	_aviso = UiHelpers.novo_label_placa(TEXTO_AVISO_RECUPERAR, "placa")
+	_raiz.add_child(_aviso)
+	_campo_email = _novo_campo(false)
+	_raiz.add_child(_campo_email)
+	_campo_senha = _novo_campo(true)
+	_raiz.add_child(_campo_senha)
+	for i in 4:
+		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
+		_raiz.add_child(moldura)
+		_molduras.append(moldura)
+		var painel := _novo_panel(UiHelpers.estilo_botao("normal"))
+		_raiz.add_child(painel)
+		var rotulo := UiHelpers.novo_rotulo_botao("", TAMANHO_TEXTO)
+		painel.add_child(rotulo)
+		_botao_paineis.append(painel)
+		_botao_rotulos.append(rotulo)
+	_aplicar()
+
+
+func _process(_delta: float) -> void:
+	if not _aberto:
+		return
+	atualizar_teclado()
+
+
+func _input(event: InputEvent) -> void:
+	if tratar_evento(event):
+		get_viewport().set_input_as_handled()
+
+
+# ---- API ----
+
+
+# Abre no passo pedido (menu de Conta por padrao); reinicia fluxo e campos.
+func abrir(passo: int = ContaFluxo.Passo.CONTA) -> void:
+	_pedido += 1
+	fluxo = ContaFluxo.new()
+	if passo != ContaFluxo.Passo.CONTA:
+		fluxo.escolher(passo)
+	_limpar_campos()
+	_aberto = true
+	_toques.clear()
+	_pressionado = -1
+	_parar_tweens()
+	visible = true
+	atualizar_teclado()
+	_foco = _foco_inicial()
+	_aplicar()
+	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
+
+
+# Fecha sem esperar a rede: o pedido em voo e abandonado (a resposta tardia nao muda nada).
+func fechar(concluida: bool = false) -> void:
+	if not _aberto:
+		return
+	_aberto = false
+	_pedido += 1
+	_toques.clear()
+	_pressionado = -1
+	_limpar_campos()
+	_soltar_foco_dos_campos()
+	_parar_tweens()
+	visible = false
+	fechado.emit(concluida)
+
+
+func esta_aberta() -> bool:
+	return _aberto
+
+
+func passo() -> int:
+	return fluxo.passo
+
+
+func estado() -> int:
+	return fluxo.estado
+
+
+func foco_atual() -> int:
+	return _foco
+
+
+# Centra a placa na altura visivel da safe area: y0 = s_top + floor((util - altura) / 2).
+func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
+	_tamanho = visible_size
+	_safe = safe
+	if _painel != null:
+		_aplicar()
+
+
+# Reavalia o teclado virtual (seam ou o do sistema); so refaz o layout quando ele abriu ou fechou.
+func atualizar_teclado() -> void:
+	var aberto := _consultar_teclado()
+	if aberto != _teclado_ativo:
+		_teclado_ativo = aberto
+		_aplicar()
+
+
+func teclado_ativo() -> bool:
+	return _teclado_ativo
+
+
+func rect_painel() -> Rect2:
+	return _rect_painel
+
+
+func rect_titulo() -> Rect2:
+	return _rect_titulo
+
+
+func rect_dica() -> Rect2:
+	return _rect_dica
+
+
+func rect_erro() -> Rect2:
+	return _rect_erro
+
+
+func rect_aviso() -> Rect2:
+	return _rect_aviso
+
+
+func rect_item(item: int) -> Rect2:
+	return _rects[item]
+
+
+# Retangulo do botao que dispara a acao no passo atual (Rect2() se o passo nao a tem).
+func rect_acao(acao: int) -> Rect2:
+	var slot := slot_da_acao(acao)
+	return _rects[Item.BOTAO_0 + slot] if slot != -1 else Rect2()
+
+
+func slot_da_acao(acao: int) -> int:
+	for i in 4:
+		if _visivel[Item.BOTAO_0 + i] and _acoes[Item.BOTAO_0 + i] == acao:
+			return i
+	return -1
+
+
+func campo_email() -> LineEdit:
+	return _campo_email
+
+
+func campo_senha() -> LineEdit:
+	return _campo_senha
+
+
+func titulo_visivel() -> bool:
+	return _titulo != null and _titulo.visible
+
+
+func texto_titulo() -> String:
+	return _texto_titulo
+
+
+func texto_botao(acao: int) -> String:
+	var slot := slot_da_acao(acao)
+	return _botao_rotulos[slot].text if slot != -1 else ""
+
+
+# Texto base do botao da acao (sem o prefixo de foco); "" se o passo nao a tem.
+func texto_base_botao(acao: int) -> String:
+	var slot := slot_da_acao(acao)
+	return _textos_botao[Item.BOTAO_0 + slot] if slot != -1 else ""
+
+
+# Linha de erro desenhada ("! " + texto do jogo para o `error_code`); "" sem erro.
+func texto_erro() -> String:
+	if fluxo.estado != ContaFluxo.Estado.ERRO or fluxo.error_code.is_empty():
+		return ""
+	return PREFIXO_ERRO + ContaErros.texto(fluxo.error_code)
+
+
+func erro_visivel() -> bool:
+	return _erro != null and _erro.visible
+
+
+func erro_em_duas_linhas() -> bool:
+	return erro_visivel() and _largura_erro(texto_erro()) > CONTEUDO_LARGURA
+
+
+# Dica de Recuperar senha: a pergunta, ou a resposta (igual para e-mail com conta e sem) depois do envio.
+func texto_dica() -> String:
+	if fluxo.passo == ContaFluxo.Passo.RECUPERAR and fluxo.estado == ContaFluxo.Estado.SUCESSO:
+		return TEXTO_RESPOSTA_RECUPERAR
+	return TEXTO_DICA_RECUPERAR
+
+
+func dica_visivel() -> bool:
+	return _dica != null and _dica.visible
+
+
+func texto_aviso() -> String:
+	return _aviso.text if _aviso != null and _aviso.visible else ""
+
+
+func item_visivel(item: int) -> bool:
+	return _visivel[item]
+
+
+# Campo aceita texto fora do envio; botao aceita acao fora do envio, menos Voltar, que nunca fica desabilitado.
+func item_habilitado(item: int) -> bool:
+	if not _visivel[item]:
+		return false
+	if item == Item.CAMPO_EMAIL or item == Item.CAMPO_SENHA:
+		return fluxo.estado != ContaFluxo.Estado.ENVIANDO
+	if _acoes[item] == Acao.VOLTAR:
+		return true
+	return fluxo.estado != ContaFluxo.Estado.ENVIANDO
+
+
+# Dispara a acao do passo atual como o toque no botao dela (so se visivel e habilitada).
+func acionar_acao(acao: int) -> void:
+	var slot := slot_da_acao(acao)
+	if slot != -1:
+		_acionar(Item.BOTAO_0 + slot)
+
+
+# Processa um evento de entrada; true se consumiu (tela aberta consome tudo, menos o toque dentro de um campo habilitado).
+func tratar_evento(event: InputEvent) -> bool:
+	if not _aberto:
+		return false
+	if event is InputEventScreenTouch:
+		var toque := event as InputEventScreenTouch
+		return _tratar_ponteiro(toque.index, toque.pressed, toque.position)
+	if event is InputEventScreenDrag:
+		return _item_campo_em((event as InputEventScreenDrag).position) == -1
+	if event is InputEventMouseButton:
+		return _tratar_mouse(event as InputEventMouseButton)
+	if event is InputEventMouseMotion:
+		var mov := event as InputEventMouseMotion
+		return mov.device != InputEvent.DEVICE_ID_EMULATION and _toques.has(UiHelpers.DEDO_MOUSE)
+	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventAction:
+		return _tratar_acao(event)
+	return false
+
+
+# ---- layout ----
+
+
+# Passo -> o que desenha. `y` relativo ao topo da placa (yaml - y da placa). Passo sem desenho proprio (Verificar e-mail,
+# Apelido, Google) cai no minimo: titulo e Voltar.
+static func definicao(passo_alvo: int) -> Dictionary:
+	match passo_alvo:
+		ContaFluxo.Passo.CONTA:
+			return {
+				"altura": 344.0,
+				"titulo": "Conta",
+				"titulo_h": 56.0,
+				"botoes": [
+					_botao(Acao.IR_ENTRAR, "Entrar com e-mail", 88.0, false),
+					_botao(Acao.IR_CRIAR, "Criar conta", 148.0, false),
+					_botao(Acao.GOOGLE, "Entrar com Google", 208.0, false),
+					_botao(Acao.VOLTAR, TEXTO_VOLTAR, 276.0, false),
+				],
+			}
+		ContaFluxo.Passo.ENTRAR:
+			return {
+				"altura": 498.0,
+				"titulo": "Entrar",
+				"titulo_h": 48.0,
+				"rot_email": 72.0,
+				"campo_email": 98.0,
+				"rot_senha": 160.0,
+				"campo_senha": 186.0,
+				"erro": 250.0,
+				"botoes": [
+					_botao(Acao.SUBMETER, "Entrar", 294.0, true),
+					_botao(Acao.ESQUECI, "Esqueci a senha", 370.0, false),
+					_botao(Acao.VOLTAR, TEXTO_VOLTAR, 430.0, false),
+				],
+			}
+		ContaFluxo.Passo.CRIAR:
+			return {
+				"altura": 438.0,
+				"titulo": "Criar conta",
+				"titulo_h": 48.0,
+				"rot_email": 72.0,
+				"campo_email": 98.0,
+				"rot_senha": 160.0,
+				"campo_senha": 186.0,
+				"erro": 250.0,
+				"botoes": [
+					_botao(Acao.SUBMETER, "Criar", 294.0, true),
+					_botao(Acao.VOLTAR, TEXTO_VOLTAR, 370.0, false),
+				],
+			}
+		ContaFluxo.Passo.RECUPERAR:
+			return {
+				"altura": 448.0,
+				"titulo": "Recuperar",
+				"titulo_h": 48.0,
+				"dica": 70.0,
+				"campo_email": 106.0,
+				"aviso": 260.0,
+				"botoes": [
+					_botao(Acao.SUBMETER, "Enviar", 174.0, true),
+					_botao(Acao.VOLTAR, TEXTO_VOLTAR, 372.0, false),
+				],
+			}
+	return {
+		"altura": 156.0,
+		"titulo": "Conta",
+		"titulo_h": 56.0,
+		"botoes": [_botao(Acao.VOLTAR, TEXTO_VOLTAR, 88.0, false)],
+	}
+
+
+static func _botao(acao: int, texto: String, y: float, cta: bool) -> Dictionary:
+	return {"acao": acao, "texto": texto, "y": y, "cta": cta}
+
+
+func _calcular() -> void:
+	var d := definicao(fluxo.passo)
+	var tem_campo := d.has("campo_email")
+	var compacto := _teclado_ativo and tem_campo
+	var altura: float = d["altura"]
+	var dy := 0.0
+	var s_top := _safe.position.y
+	var s_bottom := _tamanho.y - _safe.end.y
+	var util := _tamanho.y - s_top - s_bottom
+	var y0: float
+	if compacto:
+		# Sem titulo, placa no topo e o conteudo sobe ate o lugar dele: o teclado cobre a parte de baixo.
+		dy = float(d.get("rot_email", d.get("dica", TITULO_Y + 48.0))) - TITULO_Y
+		altura -= dy
+		y0 = s_top + COMPACTO_TOPO
+	else:
+		y0 = s_top + floorf((util - altura) / 2.0)
+	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, altura)
+	_texto_titulo = String(d["titulo"])
+	_rect_titulo = Rect2() if compacto else Rect2(PLACA_X, y0 + TITULO_Y, PLACA_LARGURA, float(d["titulo_h"]))
+	_rect_rot_email = _faixa(d, "rot_email", y0, dy, ROTULO_ALTURA)
+	_rect_rot_senha = _faixa(d, "rot_senha", y0, dy, ROTULO_ALTURA)
+	_rect_aviso = _faixa(d, "aviso", y0, dy, 84.0)
+	_com_aviso = d.has("aviso")
+	_rects[Item.CAMPO_EMAIL] = _faixa(d, "campo_email", y0, dy, CAMPO_ALTURA)
+	_rects[Item.CAMPO_SENHA] = _faixa(d, "campo_senha", y0, dy, CAMPO_ALTURA)
+	_visivel[Item.CAMPO_EMAIL] = d.has("campo_email")
+	_visivel[Item.CAMPO_SENHA] = d.has("campo_senha")
+	# Erro: linha propria nos passos com senha; em Recuperar ocupa o lugar da dica (que some enquanto ha erro).
+	_com_erro_na_dica = d.has("dica")
+	var tem_erro := not texto_erro().is_empty()
+	_rect_dica = _faixa(d, "dica", y0, dy, LINHA_ALTURA)
+	if _com_erro_na_dica:
+		_rect_erro = _rect_dica
+	elif d.has("erro"):
+		var erro_y: float = float(d["erro"]) - dy
+		if tem_erro and _largura_erro(texto_erro()) > CONTEUDO_LARGURA:
+			_rect_erro = Rect2(X, y0 + erro_y - ERRO_SOBE, CONTEUDO_LARGURA, ERRO_ALTURA_2_LINHAS)
+		else:
+			_rect_erro = Rect2(X, y0 + erro_y, CONTEUDO_LARGURA, LINHA_ALTURA)
+	else:
+		_rect_erro = Rect2()
+	var botoes: Array = d["botoes"]
+	for i in 4:
+		var item := Item.BOTAO_0 + i
+		if i < botoes.size():
+			var b: Dictionary = botoes[i]
+			var cta: bool = b["cta"]
+			_visivel[item] = true
+			_acoes[item] = int(b["acao"])
+			_ctas[item] = cta
+			_textos_botao[item] = String(b["texto"])
+			_rects[item] = Rect2(X, y0 + float(b["y"]) - dy, CONTEUDO_LARGURA, CTA_ALTURA if cta else BOTAO_ALTURA)
+		else:
+			_visivel[item] = false
+			_acoes[item] = -1
+			_ctas[item] = false
+			_textos_botao[item] = ""
+			_rects[item] = Rect2()
+
+
+func _faixa(d: Dictionary, chave: String, y0: float, dy: float, altura: float) -> Rect2:
+	if not d.has(chave):
+		return Rect2()
+	return Rect2(X, y0 + float(d[chave]) - dy, CONTEUDO_LARGURA, altura)
+
+
+func _aplicar() -> void:
+	if _painel == null:
+		return
+	_calcular()
+	_painel.position = _rect_painel.position
+	_painel.size = _rect_painel.size
+	_fundo.position = Vector2.ZERO
+	_fundo.size = Vector2(LARGURA, _tamanho.y)
+	_titulo.text = _texto_titulo
+	_titulo.visible = _rect_titulo.size != Vector2.ZERO
+	_colocar(_titulo, _rect_titulo)
+	var com_email := _visivel[Item.CAMPO_EMAIL]
+	var com_senha := _visivel[Item.CAMPO_SENHA]
+	_rot_email.visible = com_email and _rect_rot_email.size != Vector2.ZERO
+	_colocar(_rot_email, _rect_rot_email)
+	_rot_senha.visible = com_senha
+	_colocar(_rot_senha, _rect_rot_senha)
+	var texto_de_erro := texto_erro()
+	_erro.text = texto_de_erro
+	_erro.visible = not texto_de_erro.is_empty() and _rect_erro.size != Vector2.ZERO
+	_colocar(_erro, _rect_erro)
+	_ajustar_erro()
+	var placeholder_email := "voce@exemplo.com" if fluxo.passo == ContaFluxo.Passo.RECUPERAR else "nome@exemplo.com"
+	_campo_email.placeholder_text = placeholder_email
+	_dica.visible = _rect_dica.size != Vector2.ZERO and not (_com_erro_na_dica and _erro.visible)
+	_dica.text = texto_dica()
+	_ajustar_fonte(_dica, _dica_tamanho_base_valor(), CONTEUDO_LARGURA - 8.0)
+	_colocar(_dica, _rect_dica)
+	_aviso.visible = _com_aviso
+	_colocar(_aviso, _rect_aviso)
+	var campos_ativos := fluxo.estado != ContaFluxo.Estado.ENVIANDO
+	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
+		var campo := _campo_do_item(item)
+		campo.visible = _visivel[item]
+		_colocar(campo, _rects[item])
+		campo.editable = campos_ativos
+		campo.focus_mode = Control.FOCUS_ALL if item_habilitado(item) else Control.FOCUS_NONE
+	if not item_visivel(_foco) or not item_habilitado(_foco):
+		_foco = _foco_inicial()
+	var com_prefixo := largura_texto(PREFIXO_FOCO + "Entrar com Google") <= LARGURA_ROTULO_MAX
+	for i in 4:
+		var item := Item.BOTAO_0 + i
+		var visivel_botao := _visivel[item]
+		var habilitado := item_habilitado(item)
+		var cta := _ctas[item]
+		var estado_visual := "normal"
+		if not habilitado:
+			estado_visual = "desligado"
+		elif _pressionado == item:
+			estado_visual = "apertado"
+		var focado := habilitado and _foco == item
+		_molduras[i].visible = visivel_botao and focado
+		_botao_paineis[i].visible = visivel_botao
+		_molduras[i].position = _rects[item].position
+		_molduras[i].size = _rects[item].size
+		_colocar(_botao_paineis[i], _rects[item])
+		_botao_rotulos[i].size = _rects[item].size
+		var estilo := UiHelpers.estilo_cta(estado_visual) if cta else UiHelpers.estilo_botao(estado_visual)
+		_molduras[i].add_theme_stylebox_override("panel", UiHelpers.estilo_cta("foco") if cta else UiHelpers.estilo_botao("foco"))
+		_botao_paineis[i].add_theme_stylebox_override("panel", estilo)
+		var base := _textos_botao[item]
+		if cta and fluxo.estado == ContaFluxo.Estado.ENVIANDO:
+			base = TEXTO_ENVIANDO
+		var prefixo := PREFIXO_FOCO if focado and (com_prefixo or cta) else ""
+		_botao_rotulos[i].text = prefixo + base if visivel_botao else ""
+		var tamanho := TAMANHO_CTA if cta else TAMANHO_TEXTO
+		if _botao_rotulos[i].label_settings != null:
+			_botao_rotulos[i].label_settings.font_size = tamanho
+		_botao_rotulos[i].add_theme_font_size_override("font_size", tamanho)
+		var cor := UiHelpers.cor_rotulo("rotulo_cta" if cta else "rotulo", not habilitado)
+		if _botao_rotulos[i].label_settings != null:
+			_botao_rotulos[i].label_settings.font_color = cor
+		_botao_rotulos[i].add_theme_color_override("font_color", cor)
+		UiHelpers.animar_pressao(_botao_rotulos[i], estado_visual, "cta" if cta else "botao")
+	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
+		_atualizar_estilo_campo(item)
+	_sincronizar_foco_dos_campos()
+
+
+# A mensagem tem de caber no retangulo do erro (1 linha na dica de Recuperar, 2 nas telas com senha): a fonte encolhe ate
+# o texto quebrado caber (mensagem curta fica no tamanho do kit).
+func _ajustar_erro() -> void:
+	var ls := _erro.label_settings
+	if ls == null or not _erro.visible:
+		return
+	var tamanho := TAMANHO_TEXTO
+	while tamanho > DICA_FONTE_MIN and _altura_texto(_erro.text, tamanho) > _rect_erro.size.y:
+		tamanho -= 1
+	ls.font_size = tamanho
+	_erro.add_theme_font_size_override("font_size", tamanho)
+
+
+func tamanho_fonte_erro() -> int:
+	return _erro.label_settings.font_size if _erro != null and _erro.label_settings != null else TAMANHO_TEXTO
+
+
+# Altura (px) do texto quebrado na largura do conteudo, na fonte do jogo.
+static func _altura_texto(texto: String, tamanho: int) -> float:
+	var quebra := TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	return UiHelpers.FONTE.get_multiline_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, CONTEUDO_LARGURA, tamanho, -1, quebra).y
+
+
+# Altura que o texto de erro ocupa na fonte do jogo (para os testes conferirem contra `rect_erro`).
+func altura_texto_erro() -> float:
+	return _altura_texto(texto_erro(), tamanho_fonte_erro())
+
+
+func _dica_tamanho_base_valor() -> int:
+	if _dica_tamanho_base == 0 and _dica.label_settings != null:
+		_dica.label_settings = _dica.label_settings.duplicate() as LabelSettings
+		_dica_tamanho_base = _dica.label_settings.font_size
+	return _dica_tamanho_base
+
+
+# Encolhe a fonte do rotulo ate o texto caber na largura (texto curto fica no tamanho do kit).
+func _ajustar_fonte(rotulo: Label, base: int, util: float) -> void:
+	var ls := rotulo.label_settings
+	if ls == null or base == 0:
+		return
+	var fonte: Font = ls.font if ls.font != null else UiHelpers.FONTE
+	var largura := fonte.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, base).x
+	ls.font_size = base if largura <= util else maxi(DICA_FONTE_MIN, floori(base * util / largura))
+
+
+# Largura (px) de um texto na fonte do jogo, tamanho de texto (27).
+static func largura_texto(texto: String) -> float:
+	return UiHelpers.FONTE.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1.0, TAMANHO_TEXTO).x
+
+
+func _largura_erro(texto: String) -> float:
+	return largura_texto(texto)
+
+
+# ---- fluxo ----
+
+
+func _alvo() -> Object:
+	return servico if servico != null else RankingService
+
+
+func _foco_inicial() -> int:
+	if _visivel[Item.CAMPO_EMAIL]:
+		return Item.CAMPO_EMAIL
+	return Item.BOTAO_0
+
+
+func _limpar_campos() -> void:
+	if _campo_email != null:
+		_campo_email.text = ""
+	_limpar_senha()
+
+
+func _limpar_senha() -> void:
+	if _campo_senha != null:
+		_campo_senha.text = ""
+
+
+func _ir_ao_passo(destino: int) -> void:
+	_pedido += 1
+	_limpar_senha()
+	_toques.clear()
+	_pressionado = -1
+	var email_digitado := _campo_email.text
+	fluxo.voltar_a_conta()
+	if destino != ContaFluxo.Passo.CONTA:
+		fluxo.escolher(destino)
+	_campo_email.text = email_digitado
+	_foco = _foco_inicial()
+	_aplicar()
+
+
+func _executar_acao(acao: int) -> void:
+	match acao:
+		Acao.IR_ENTRAR:
+			_ir_ao_passo(ContaFluxo.Passo.ENTRAR)
+		Acao.IR_CRIAR:
+			_ir_ao_passo(ContaFluxo.Passo.CRIAR)
+		Acao.GOOGLE:
+			# Sem desenho de Google aqui: avisa quem integra, que decide o destino.
+			passo_pedido.emit(ContaFluxo.Passo.GOOGLE)
+		Acao.ESQUECI:
+			_ir_ao_passo(ContaFluxo.Passo.RECUPERAR)
+		Acao.SUBMETER:
+			_submeter()
+		Acao.VOLTAR:
+			if fluxo.passo == ContaFluxo.Passo.CONTA:
+				fechar(false)
+			else:
+				_ir_ao_passo(ContaFluxo.Passo.CONTA)
+
+
+func _submeter() -> void:
+	if fluxo.estado == ContaFluxo.Estado.ENVIANDO:
+		return
+	var email := _campo_email.text.strip_edges()
+	var senha := _campo_senha.text if fluxo.passo != ContaFluxo.Passo.RECUPERAR else ""
+	if not fluxo.iniciar_envio(email, senha):
+		_aplicar()
+		return
+	_pedido += 1
+	_toques.clear()
+	_pressionado = -1
+	_aplicar()
+	# Fire-and-forget (como `ApelidoDialogo._pedir`): o Godot nao deixa chamar corrotina sem `await` fora do motor.
+	_executar.call_deferred(_pedido, fluxo.passo, email, senha)
+
+
+func _executar(id: int, passo_enviado: int, email: String, senha: String) -> void:
+	var alvo := _alvo()
+	var resultado: ChumGamesAuth.AccountResult = null
+	match passo_enviado:
+		ContaFluxo.Passo.ENTRAR:
+			if alvo.has_method("entrar_email"):
+				resultado = await alvo.entrar_email(email, senha)
+		ContaFluxo.Passo.CRIAR:
+			if alvo.has_method("criar_conta_email"):
+				resultado = await alvo.criar_conta_email(email, senha)
+		ContaFluxo.Passo.RECUPERAR:
+			if alvo.has_method("recuperar_senha"):
+				resultado = await alvo.recuperar_senha(email)
+	if id != _pedido or fluxo.estado != ContaFluxo.Estado.ENVIANDO:
+		return
+	var ok := resultado != null and resultado.ok
+	var codigo := "" if ok else (resultado.error_code if resultado != null else "UNKNOWN")
+	if passo_enviado == ContaFluxo.Passo.RECUPERAR and codigo in CODIGOS_RECUPERAR_NEUTROS:
+		ok = true
+		codigo = ""
+	var tem_apelido := true
+	if ok and passo_enviado == ContaFluxo.Passo.ENTRAR and alvo.has_method("carregar_apelido"):
+		# Conta existente: o apelido vem do perfil no servidor; o cache local decide se falta escolher um.
+		await alvo.carregar_apelido()
+		if id != _pedido or fluxo.estado != ContaFluxo.Estado.ENVIANDO:
+			return
+	if ok and passo_enviado != ContaFluxo.Passo.RECUPERAR:
+		tem_apelido = _tem_apelido(alvo, passo_enviado)
+	var verificado := _email_verificado(alvo) if ok else true
+	fluxo.resultado(ok, codigo, verificado, tem_apelido)
+	# A senha nunca fica na tela: erro (ou conta que ja existe) esvazia o campo; o e-mail digitado fica.
+	if not ok or fluxo.passo != passo_enviado:
+		_limpar_senha()
+	_foco = _foco_inicial()
+	_aplicar()
+	match fluxo.passo:
+		ContaFluxo.Passo.CONCLUIDO:
+			fechar(true)
+		ContaFluxo.Passo.VERIFICAR_EMAIL, ContaFluxo.Passo.APELIDO:
+			passo_alterado.emit(fluxo.passo)
+
+
+func _tem_apelido(alvo: Object, passo_enviado: int) -> bool:
+	# Conta nova nasce sem apelido; conta existente le o cache do servico.
+	if passo_enviado == ContaFluxo.Passo.CRIAR:
+		return false
+	if alvo.has_method("apelido_local"):
+		return not String(alvo.apelido_local()).is_empty()
+	return true
+
+
+func _email_verificado(alvo: Object) -> bool:
+	if not alvo.has_method("conta"):
+		return true
+	var dados: Variant = alvo.conta()
+	if dados is Dictionary:
+		return bool((dados as Dictionary).get("email_verified", false))
+	return true
+
+
+# ---- entrada ----
+
+
+func _consultar_teclado() -> bool:
+	if teclado_aberto.is_valid():
+		return bool(teclado_aberto.call())
+	if not DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
+		return false
+	return DisplayServer.virtual_keyboard_get_height() > 0
+
+
+func _campo_do_item(item: int) -> LineEdit:
+	return _campo_email if item == Item.CAMPO_EMAIL else _campo_senha
+
+
+func _item_campo_em(pos: Vector2) -> int:
+	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
+		if item_habilitado(item) and _rects[item].has_point(pos):
+			return item
+	return -1
+
+
+func _item_botao_em(pos: Vector2) -> int:
+	for i in 4:
+		var item := Item.BOTAO_0 + i
+		if _visivel[item] and _rects[item].has_point(pos):
+			return item
+	return -1
+
+
+func _tratar_mouse(mouse: InputEventMouseButton) -> bool:
+	if mouse.device == InputEvent.DEVICE_ID_EMULATION or mouse.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	return _tratar_ponteiro(UiHelpers.DEDO_MOUSE, mouse.pressed, mouse.position)
+
+
+# true se consumiu o evento: o toque dentro de um campo habilitado segue para o `LineEdit` (foco e teclado do sistema).
+func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> bool:
+	if pressionado:
+		if _item_campo_em(pos) != -1:
+			return false
+		var item := _item_botao_em(pos)
+		_toques[dedo] = item
+		_pressionado = item if item != -1 and item_habilitado(item) else -1
+		_aplicar()
+		return true
+	if not _toques.has(dedo) and _item_campo_em(pos) != -1:
+		return false
+	var inicio: int = _toques.get(dedo, -1)
+	_toques.erase(dedo)
+	_pressionado = -1
+	_aplicar()
+	if inicio != -1 and _rects[inicio].has_point(pos):
+		_acionar(inicio)
+	return true
+
+
+func _acionar(item: int) -> void:
+	if item < Item.BOTAO_0 or not item_habilitado(item):
+		return
+	UiSfx.click()
+	_executar_acao(_acoes[item])
+
+
+func _tratar_acao(event: InputEvent) -> bool:
+	var key := event as InputEventKey
+	if key != null:
+		if not key.pressed:
+			return false
+		if (_foco == Item.CAMPO_EMAIL or _foco == Item.CAMPO_SENHA) and item_habilitado(_foco):
+			return _tratar_tecla_no_campo(key)
+		if key.echo:
+			return false
+	if event.is_action_pressed("pause"):
+		_voltar_pelo_teclado()
+		return true
+	if event.is_action_pressed("ui_down"):
+		_mover_foco(1)
+		return true
+	if event.is_action_pressed("ui_up"):
+		_mover_foco(-1)
+		return true
+	if event.is_action_pressed("ui_accept"):
+		_acionar(_foco)
+		return true
+	return false
+
+
+# Com o campo focado so Esc volta; Enter avanca (e-mail -> senha) ou envia; cima/baixo trocam o foco; P e Espaco entram no
+# texto (a tela de baixo consumiria a acao antes do `LineEdit`).
+func _tratar_tecla_no_campo(key: InputEventKey) -> bool:
+	if key.keycode == KEY_ESCAPE or key.physical_keycode == KEY_ESCAPE:
+		if not key.echo:
+			_voltar_pelo_teclado()
+		return true
+	if key.keycode == KEY_ENTER or key.keycode == KEY_KP_ENTER:
+		if not key.echo:
+			if _foco == Item.CAMPO_EMAIL and item_habilitado(Item.CAMPO_SENHA):
+				_definir_foco(Item.CAMPO_SENHA)
+			else:
+				_executar_acao(Acao.SUBMETER)
+		return true
+	if key.is_action_pressed("ui_down"):
+		if not key.echo:
+			_mover_foco(1)
+		return true
+	if key.is_action_pressed("ui_up"):
+		if not key.echo:
+			_mover_foco(-1)
+		return true
+	if key.is_action_pressed("pause") or key.keycode == KEY_SPACE:
+		_inserir_no_campo(_campo_do_item(_foco), key)
+		return true
+	return false
+
+
+func _voltar_pelo_teclado() -> void:
+	_executar_acao(Acao.VOLTAR)
+
+
+func _inserir_no_campo(campo: LineEdit, key: InputEventKey) -> void:
+	var letra: String = ""
+	if key.unicode > 0:
+		letra = String.chr(key.unicode)
+	elif key.keycode == KEY_SPACE:
+		letra = " "
+	elif key.keycode >= KEY_A and key.keycode <= KEY_Z:
+		letra = String.chr(key.keycode)
+		if not key.shift_pressed:
+			letra = letra.to_lower()
+	if letra.is_empty():
+		return
+	if campo.has_selection():
+		var de: int = campo.get_selection_from_column()
+		var ate: int = campo.get_selection_to_column()
+		campo.delete_text(de, ate)
+		campo.caret_column = de
+	campo.insert_text_at_caret(letra)
+	# `insert_text_at_caret` nao emite `text_changed`: o estado se refaz aqui.
+	_on_texto_mudou(campo.text)
+
+
+func _itens_foco() -> Array[int]:
+	var itens: Array[int] = []
+	for item in 6:
+		if item_habilitado(item):
+			itens.append(item)
+	return itens
+
+
+func _mover_foco(passo_foco: int) -> void:
+	var itens := _itens_foco()
+	if itens.is_empty():
+		return
+	var indice := itens.find(_foco)
+	_definir_foco(itens[posmod(indice + passo_foco, itens.size())] if indice != -1 else itens[0])
+
+
+func _definir_foco(novo: int) -> void:
+	if novo != _foco:
+		_foco = novo
+		UiSfx.focus()
+	_aplicar()
+
+
+# Editar o texto limpa o erro (e a resposta de Recuperar): o formulario volta a repouso.
+func _on_texto_mudou(_texto: String) -> void:
+	if fluxo.estado == ContaFluxo.Estado.ENVIANDO:
+		return
+	if fluxo.estado == ContaFluxo.Estado.ERRO or fluxo.estado == ContaFluxo.Estado.SUCESSO:
+		fluxo.estado = ContaFluxo.Estado.OCIOSO
+		fluxo.error_code = ""
+		_aplicar()
+
+
+func _on_campo_foco(item: int) -> void:
+	if _aberto and _foco != item and item_habilitado(item):
+		_foco = item
+		_aplicar()
+
+
+func _atualizar_estilo_campo(item: int) -> void:
+	var campo := _campo_do_item(item)
+	if campo == null:
+		return
+	campo.add_theme_stylebox_override("normal", _estilo_campo("foco" if campo.has_focus() else "normal"))
+
+
+func _sincronizar_foco_dos_campos() -> void:
+	if not _aberto:
+		return
+	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
+		var campo := _campo_do_item(item)
+		if not campo.is_inside_tree():
+			continue
+		if _foco == item and item_habilitado(item):
+			if not campo.has_focus() and campo.is_visible_in_tree():
+				campo.grab_focus()
+		elif campo.has_focus():
+			campo.release_focus()
+
+
+func _soltar_foco_dos_campos() -> void:
+	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
+		var campo := _campo_do_item(item)
+		if campo != null and campo.has_focus():
+			campo.release_focus()
+
+
+func _parar_tweens() -> void:
+	for t in _tweens:
+		if t != null and t.is_valid():
+			t.kill()
+	_tweens.clear()
+	UiHelpers.tela_repouso(_raiz, _fundo)
+
+
+# ---- nos ----
+
+
+func _colocar(no: Control, r: Rect2) -> void:
+	no.position = r.position
+	no.size = r.size
+
+
+func _novo_panel(estilo: StyleBox) -> Panel:
+	var p := Panel.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.focus_mode = Control.FOCUS_NONE
+	p.add_theme_stylebox_override("panel", estilo)
+	return p
+
+
+# Linha de erro: estilo `placa_esq` do kit com a cor `placa_erro` da esteira; quebra em 2 linhas quando a mensagem passa da placa.
+func _novo_label_erro() -> Label:
+	var l := UiHelpers.novo_label_placa("", "placa_esq")
+	if l.label_settings != null:
+		l.label_settings = l.label_settings.duplicate() as LabelSettings
+		l.label_settings.font_color = COR_ERRO
+	l.add_theme_color_override("font_color", COR_ERRO)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	l.visible = false
+	return l
+
+
+# Campo de texto: pilula do kit, fonte do jogo. A senha e `secret`: o texto nunca e desenhado.
+func _novo_campo(secreto: bool) -> LineEdit:
+	var c := LineEdit.new()
+	c.max_length = SENHA_MAX if secreto else EMAIL_MAX
+	c.virtual_keyboard_enabled = true
+	c.context_menu_enabled = false
+	c.secret = secreto
+	c.secret_character = "*"
+	c.mouse_filter = Control.MOUSE_FILTER_STOP
+	c.add_theme_font_override("font", UiHelpers.FONTE)
+	c.add_theme_font_size_override("font_size", TAMANHO_TEXTO)
+	c.add_theme_color_override("font_color", UiHelpers.cor_texto_campo())
+	c.add_theme_color_override("font_uneditable_color", UiHelpers.cor_texto_campo())
+	c.add_theme_color_override("caret_color", UiHelpers.cor_texto_campo())
+	# Exemplo dentro do campo na cor `placa_sec` do kit (como nos yaml); some ao digitar.
+	c.add_theme_color_override("font_placeholder_color", UiHelpers.kit().label_settings("placa_sec").font_color)
+	c.add_theme_stylebox_override("normal", _estilo_campo("normal"))
+	c.add_theme_stylebox_override("read_only", _estilo_campo("desligado"))
+	c.add_theme_stylebox_override("focus", StyleBoxEmpty.new())
+	var item := Item.CAMPO_SENHA if secreto else Item.CAMPO_EMAIL
+	c.text_changed.connect(_on_texto_mudou)
+	c.focus_entered.connect(_on_campo_foco.bind(item))
+	c.focus_entered.connect(_atualizar_estilo_campo.bind(item))
+	c.focus_exited.connect(_atualizar_estilo_campo.bind(item))
+	return c
+
+
+func _estilo_campo(estado_campo: String) -> StyleBoxTexture:
+	var s := UiHelpers.estilo_campo(estado_campo)
+	s.content_margin_left = MARGEM_CAMPO_H
+	s.content_margin_right = MARGEM_CAMPO_H
+	s.content_margin_top = MARGEM_CAMPO_V
+	s.content_margin_bottom = MARGEM_CAMPO_V
+	return s

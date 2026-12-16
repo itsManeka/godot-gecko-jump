@@ -19,7 +19,7 @@ extends CanvasLayer
 # Emitido ao fechar: `salvo` e true so quando o jogador fechou o sucesso; `apelido` = o devolvido pelo servidor ("" sem salvar).
 signal fechado(salvo: bool, apelido: String)
 
-enum Estado { EDITANDO, VALIDANDO, SUCESSO, RECUSADO, INVALIDO, SEM_CONEXAO, ERRO_SERVIDOR }
+enum Estado { EDITANDO, VALIDANDO, SUCESSO, RECUSADO, INVALIDO, SEM_CONEXAO, ERRO_SERVIDOR, EM_USO }
 enum Item { CAMPO, SALVAR, CANCELAR, OK }
 
 # Acima do Apagar dados (ApagarDadosDialogo.CAMADA = 13)
@@ -68,6 +68,11 @@ const TEXTO_SALVAR: String = "Salvar"
 const TEXTO_CANCELAR: String = "Cancelar"
 const TEXTO_OK: String = "OK"
 const PREFIXO_FOCO: String = "> "
+# Margem interna (px) e fonte minima da dica ao encolher um texto longo.
+const DICA_MARGEM: float = 16.0
+const DICA_FONTE_MIN: int = 12
+# Contexto de `abrir` quando o servidor barrou o envio por falta de apelido (`NICKNAME_REQUIRED`): troca a dica em repouso.
+const CONTEXTO_RANKING: String = "Escolha um apelido para entrar no ranking"
 
 # Seam de teste: objeto com `definir_apelido(nome) -> int` (enum `RankingApelido.ResultadoApelido`) e, opcional,
 # `apelido_local() -> String`; null = autoload `RankingService`.
@@ -80,6 +85,8 @@ var _foco: int = Item.CAMPO
 var _aberto: bool = false
 var _atual: String = ""
 var _salvo: String = ""
+# Texto de contexto da abertura ("" = a dica padrao); so vale em repouso (editando, sem erro local).
+var _contexto: String = ""
 # Contador do pedido: cancelar, reabrir e novo pedido o incrementam; resposta de pedido antigo e ignorada.
 var _pedido: int = 0
 var _pontos: int = PONTOS_MAX
@@ -90,6 +97,7 @@ var _tweens: Array[Tween] = []
 var _painel: Panel
 var _titulo: Label
 var _dica: Label
+var _dica_tamanho_base: int = 0
 var _campo: LineEdit
 var _molduras: Array[Panel] = []
 var _botao_paineis: Array[Panel] = []
@@ -336,7 +344,7 @@ func texto_dica() -> String:
 	# Em repouso (campo vazio ou texto valido) a dica do yaml; texto invalido mostra a validacao local do baseline
 	var local := mensagem_linha1()
 	if _texto_campo().is_empty() or local.is_empty() or item_habilitado(Item.SALVAR):
-		return TEXTO_DICA
+		return _contexto if not _contexto.is_empty() else TEXTO_DICA
 	return local
 
 
@@ -389,7 +397,7 @@ func item_habilitado(item: int) -> bool:
 	if item == Item.CAMPO:
 		return _estado != Estado.VALIDANDO and _estado != Estado.SUCESSO
 	if item == Item.SALVAR:
-		if _estado == Estado.VALIDANDO or _estado == Estado.RECUSADO or _estado == Estado.INVALIDO:
+		if _estado == Estado.VALIDANDO or _estado == Estado.RECUSADO or _estado == Estado.INVALIDO or _estado == Estado.EM_USO:
 			return false
 		var local := RankingApelido.estado_local(_texto_campo(), _atual)
 		return local == RankingApelido.Estado.VALIDO or local == RankingApelido.Estado.NO_LIMITE
@@ -397,9 +405,10 @@ func item_habilitado(item: int) -> bool:
 
 
 # Abre com o campo no apelido atual ("" = sem apelido) e o foco nele; reinicia todo estado.
-func abrir(apelido_atual: String = "") -> void:
+func abrir(apelido_atual: String = "", contexto: String = "") -> void:
 	_pedido += 1
 	_atual = apelido_atual
+	_contexto = contexto
 	_salvo = ""
 	_estado = Estado.EDITANDO
 	_pontos = PONTOS_MAX
@@ -438,6 +447,8 @@ func _linhas_mensagem() -> Array[String]:
 			return ["Apelido não permitido.", "Escolha outro."]
 		Estado.INVALIDO:
 			return ["Apelido inválido.", "Use letras e números."]
+		Estado.EM_USO:
+			return [RankingApelido.MSG_EM_USO, "Escolha outro."]
 		Estado.SEM_CONEXAO:
 			return ["Sem conexão.","Conecte e salve de novo."]
 		Estado.ERRO_SERVIDOR:
@@ -553,6 +564,8 @@ func _estado_do_resultado(resultado: int) -> int:
 			return Estado.RECUSADO
 		RankingApelido.ResultadoApelido.INVALIDO:
 			return Estado.INVALIDO
+		RankingApelido.ResultadoApelido.EM_USO:
+			return Estado.EM_USO
 		RankingApelido.ResultadoApelido.SEM_CONEXAO, RankingApelido.ResultadoApelido.DESLIGADO:
 			# DESLIGADO (a Privacidade nao deixa chegar aqui): tratado como sem conexao.
 			return Estado.SEM_CONEXAO
@@ -767,6 +780,7 @@ func _atualizar_visual() -> void:
 	if _molduras.is_empty():
 		return
 	_dica.text = texto_dica()
+	_ajustar_dica()
 	var campo_ativo := item_habilitado(Item.CAMPO)
 	_campo.editable = campo_ativo
 	_campo.focus_mode = Control.FOCUS_ALL if campo_ativo else Control.FOCUS_NONE
@@ -795,6 +809,27 @@ func _atualizar_visual() -> void:
 		UiHelpers.animar_pressao(_botao_rotulos[i], estado, "cta" if cta else "botao")
 	_atualizar_estilo_campo()
 	_sincronizar_foco_do_campo()
+
+
+# A dica e de uma linha so (28 px): o texto de contexto mede mais que a placa na fonte do kit, entao a fonte da dica
+# encolhe proporcionalmente ate caber (texto curto fica no tamanho do kit).
+func _ajustar_dica() -> void:
+	var ls := _dica.label_settings
+	if ls == null:
+		return
+	if _dica_tamanho_base == 0:
+		ls = ls.duplicate() as LabelSettings
+		_dica.label_settings = ls
+		_dica_tamanho_base = ls.font_size
+	var fonte: Font = ls.font if ls.font != null else UiHelpers.FONTE
+	var util := PLACA_LARGURA - DICA_MARGEM
+	var largura := fonte.get_string_size(_dica.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, _dica_tamanho_base).x
+	ls.font_size = _dica_tamanho_base if largura <= util else maxi(DICA_FONTE_MIN, floori(_dica_tamanho_base * util / largura))
+
+
+# Largura (px) que o texto da dica ocupa desenhado.
+func largura_dica() -> float:
+	return _dica.get_minimum_size().x
 
 
 func _sincronizar_foco_do_campo() -> void:

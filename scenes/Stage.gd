@@ -1546,6 +1546,13 @@ func _abrir_apelido_do_ranking() -> void:
 	ranking_tela.entrada_suspensa = true
 	apelido_dialogo.abrir(RankingService.apelido_local())
 
+# Envio barrado por `NICKNAME_REQUIRED`: o mesmo dialogo, com o texto de contexto do ranking (o score retido sai no
+# `set_nickname` do addon). Quem roteia o bloqueio (entrada publica) chama isto.
+func abrir_apelido_do_bloqueio() -> void:
+	if apelido_dialogo == null or apelido_dialogo.esta_aberto():
+		return
+	apelido_dialogo.abrir(RankingService.apelido_local(), ApelidoDialogo.CONTEXTO_RANKING)
+
 func _fechar_privacidade_e_dialogo() -> void:
 	if apelido_dialogo != null and apelido_dialogo.esta_aberto():
 		apelido_dialogo.fechar()
