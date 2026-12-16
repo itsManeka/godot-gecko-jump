@@ -5,7 +5,7 @@ extends RefCounted
 # o cliente so valida o tamanho do texto normalizado (strip + colapso de espacos, como o servidor).
 
 enum Estado { VAZIO, CURTO, VALIDO, NO_LIMITE, IGUAL_AO_ATUAL, LONGO }
-enum ResultadoApelido { SALVO, RECUSADO, INVALIDO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO }
+enum ResultadoApelido { SALVO, RECUSADO, INVALIDO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO, EM_USO }
 
 const MIN := 3
 const MAX := 24
@@ -14,6 +14,7 @@ const MSG_VAZIO := "Digite seu apelido."
 const MSG_CURTO := "Minimo de 3 caracteres."
 const MSG_LIMITE := "Maximo de 24 caracteres."
 const MSG_IGUAL := "Esse ja e seu apelido."
+const MSG_EM_USO := "Esse apelido já está em uso."
 
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 
@@ -73,6 +74,8 @@ static func classificar(error_code: String) -> int:
 		return ResultadoApelido.RECUSADO
 	if error_code == "INVALID_NICKNAME":
 		return ResultadoApelido.INVALIDO
+	if error_code == "NICKNAME_TAKEN":
+		return ResultadoApelido.EM_USO
 	if CODIGOS_SEM_CONEXAO.has(error_code):
 		return ResultadoApelido.SEM_CONEXAO
 	if error_code == "NOT_CONFIGURED":

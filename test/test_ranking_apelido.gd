@@ -66,6 +66,20 @@ func test_classificar_desligado() -> void:
 	assert_eq(Apelido.classificar("NOT_CONFIGURED"), Apelido.ResultadoApelido.DESLIGADO, "nao configurado")
 
 
+func test_c2110_nickname_taken_classifica_em_uso_e_a_enum_so_cresce_no_fim() -> void:
+	assert_eq(Apelido.classificar("NICKNAME_TAKEN"), Apelido.ResultadoApelido.EM_USO, "NICKNAME_TAKEN -> EM_USO")
+	var R := Apelido.ResultadoApelido
+	assert_eq(R.SALVO, 0, "SALVO fixo")
+	assert_eq(R.RECUSADO, 1, "RECUSADO fixo")
+	assert_eq(R.INVALIDO, 2, "INVALIDO fixo")
+	assert_eq(R.SEM_CONEXAO, 3, "SEM_CONEXAO fixo")
+	assert_eq(R.ERRO_SERVIDOR, 4, "ERRO_SERVIDOR fixo")
+	assert_eq(R.DESLIGADO, 5, "DESLIGADO fixo")
+	assert_eq(R.EM_USO, 6, "EM_USO e o ultimo valor")
+	assert_eq(R.size(), 7, "enum tem 7 valores")
+	assert_false(Apelido.MSG_EM_USO.is_empty(), "texto proprio de apelido em uso")
+
+
 func test_classificar_erro_de_servidor() -> void:
 	for codigo in ["HTTP_500", "INVALID_RESPONSE", "CODIGO_INEDITO", ""]:
 		assert_eq(Apelido.classificar(codigo), Apelido.ResultadoApelido.ERRO_SERVIDOR, "erro de servidor: '%s'" % codigo)
