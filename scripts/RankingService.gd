@@ -23,6 +23,16 @@ signal dados_apagados
 # O apelido local mudou (aceito pelo servidor, carregado do perfil ou limpo pelo apagar: "" = sem apelido).
 signal apelido_alterado(nome: String)
 
+# f847 T3: o envio de uma partida ficou retido na fila por falta de conta (`Result.blocked_by`, ex.: "ACCOUNT_REQUIRED").
+# So QUEUED com `blocked_by` preenchido emite (offline/retry nao). Emitido DEPOIS dos sinais de envio que ja existiam.
+signal envio_bloqueado(codigo: String)
+
+# f847 T3: a conta do addon mudou (entrada, saida, conversao, verificacao); as telas de conta releem `conta()`.
+signal conta_alterada
+
+# f847 T3: o addon gerou o codigo do login Google; repassado identico (o `secret` nunca chega ao jogo).
+signal google_code_ready(display_code: String, url: String)
+
 # Resultado de `apagar_meus_dados`.
 enum ResultadoApagar { APAGADO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO }
 
@@ -32,6 +42,17 @@ const ResultadoApelido = RankingApelido.ResultadoApelido
 const CODIGO_NAO_CONFIGURADO := "NOT_CONFIGURED"
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 const SEGUNDOS_POR_DIA := 86400
+
+# f847 T3 (D4=B): modos cujo melhor recorde local e reenviado ao entrar em conta existente. O Diario fica de fora (seed por
+# dia). A duracao do reenvio e conservadora: o recorde guardado nao tem duracao, entao `max(minimo, pontos * 1000)` (no maximo
+# 1 ponto/s, abaixo de qualquer teto de pontos por segundo do servidor).
+const MODOS_REENVIO: Array[StringName] = [GameModes.ID_CLASSICO, GameModes.ID_PURO, GameModes.ID_TEMPO]
+# Plausibilidade do servidor (config do jogo `gecko-jump` no chumgames, igual para todos os modos): `score*1000 <=
+# maxPointsPerSec*durationMs`, `minDurationMs` 1000. `maxDurationMs` por modo: 3600000 no Classico/Puro, 65000 no Tempo.
+const REENVIO_PONTOS_POR_SEGUNDO := 6
+const REENVIO_DURACAO_MINIMA_MS := 1000
+const REENVIO_DURACAO_MAXIMA_PADRAO_MS := 3600000
+const REENVIO_DURACAO_MAXIMA_MS := {"tempo": 65000}
 
 # f752 T16: seam de debug `?ranking=falso` (`ModoRankingFalso`): liga com o transporte falso (`RankingBackendFalso`) mesmo
 # sob automacao, sem rede, sem o `ranking_local.cfg` e sem tocar os arquivos locais do jogador (caminhos proprios abaixo).
@@ -52,6 +73,12 @@ var http_inicial: ChumGamesHttp = null
 var caminhos_iniciais: Dictionary = {}
 var relogio_dia: Callable = Callable()
 var aviso: Callable = Callable()
+# f847 T3: duplo do addon para os metodos (null = o autoload `ChumGames`); os sinais vem sempre do autoload.
+var addon: Node = null
+# `account()` do addon (Callable() -> Dictionary); invalido = `addon.account()`.
+var fonte_conta: Callable = Callable()
+# Stores do reenvio do recorde (Callable() -> Dictionary modo_id -> BestScoreStore); invalido = os do `Global`.
+var fonte_stores: Callable = Callable()
 # Arquivo do "ja enviado hoje" do Diario ("" = EnvioDiarioStore.caminho_padrao(), isolado pela suite do GUT).
 var caminho_enviado: String = ""
 # Arquivo do cache do apelido ("" = RankingApelidoStore.caminho_padrao(), isolado pela suite do GUT).
@@ -72,11 +99,15 @@ var ligado_falso: bool = false
 var _geracao_apagado: int = 0
 # Ultimo id entregue por `enviar_partida_sem_esperar` (1, 2, ...; 0 = chamada direta sem id).
 var _ultimo_id_partida: int = 0
+# `uid` da ultima conta vista (ligar ou `account_changed`): o reenvio do recorde so dispara quando ele muda.
+var _uid_conhecido: String = ""
 
 
 func _ready() -> void:
 	ChumGames.score_flushed.connect(_on_score_flushed)
 	ChumGames.score_dropped.connect(_on_score_dropped)
+	ChumGames.account_changed.connect(_on_account_changed)
+	ChumGames.google_code_ready.connect(_on_google_code_ready)
 	var raw_falso: Variant = fonte_modo_falso.call() if fonte_modo_falso.is_valid() else ModoRankingFalso.read_raw()
 	if ModoRankingFalso.decide(raw_falso, is_debug):
 		_ligar_falso()
@@ -108,9 +139,10 @@ func enviar_partida(
 	# Dia marcado: o dia da partida (Diario: o da Stage, o mesmo da seed) quando informado; senao o do envio, capturado
 	# antes da rede (a resposta pode chegar depois da virada do dia UTC).
 	var dia_do_envio: int = dia_da_partida if dia_da_partida >= 0 else _dia_atual()
-	var resultado: ChumGamesClient.Result = await ChumGames.submit_score(modo_id, pontos, duration_ms, seed)
+	var resultado: ChumGamesClient.Result = await _addon().submit_score(modo_id, pontos, duration_ms, seed)
 	_emitir_se_enfileirado_ou_erro(resultado, modo_id)
 	_emitir_da_partida(resultado, id_partida)
+	_emitir_se_bloqueado(resultado)
 	# Diario: so envio aceito (SENT ou QUEUED, que o addon reenvia) marca o dia; DROPPED e ERROR liberam outra tentativa.
 	if modo_id == String(GameModes.ID_DIARIO) and pontos > 0 and resultado != null:
 		if resultado.state == ChumGamesClient.SubmitState.SENT or resultado.state == ChumGamesClient.SubmitState.QUEUED:
@@ -225,6 +257,140 @@ func carregar_apelido() -> int:
 	return ResultadoApelido.ERRO_SERVIDOR
 
 
+# ---- f847 T3: conta (fachada fina do addon) ----
+# Desligado = `AccountResult` NOT_CONFIGURED sem tocar addon, disco ou rede. E-mail e senha so passam ao addon: nunca viram
+# sinal, log, `push_error` nem estado do servico.
+
+
+func conta() -> Dictionary:
+	if not ligado:
+		return {}
+	return _conta_do_addon()
+
+
+func entrar_email(email: String, senha: String) -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return await _addon().sign_in_email(email, senha)
+
+
+func criar_conta_email(email: String, senha: String) -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return await _addon().sign_up_email(email, senha)
+
+
+func recuperar_senha(email: String) -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return await _addon().send_password_reset(email)
+
+
+func reenviar_verificacao() -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return await _addon().send_verification_email()
+
+
+func conferir_verificacao() -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return await _addon().refresh_account_state()
+
+
+func sair() -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return _addon().sign_out()
+
+
+func entrar_com_google() -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	return await _addon().start_google_login()
+
+
+func cancelar_google() -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	_addon().cancel_google_login()
+	return ChumGamesAuth.AccountResult.success()
+
+
+func _addon() -> Node:
+	return addon if addon != null else ChumGames
+
+
+func _conta_do_addon() -> Dictionary:
+	if fonte_conta.is_valid():
+		return fonte_conta.call()
+	return _addon().account()
+
+
+func _conta_nao_configurada() -> ChumGamesAuth.AccountResult:
+	var resultado := ChumGamesAuth.AccountResult.failure(CODIGO_NAO_CONFIGURADO)
+	resultado.message = "ranking desligado"
+	return resultado
+
+
+func _on_account_changed() -> void:
+	conta_alterada.emit()
+	_avaliar_reenvio_do_recorde()
+
+
+func _on_google_code_ready(display_code: String, url: String) -> void:
+	google_code_ready.emit(display_code, url)
+
+
+# D4=B: conta real com `uid` diferente do ultimo visto = entrou em conta existente (o addon descartou o envio retido da
+# sessao anonima). `uid` igual (conversao por e-mail, 1o login Google) o addon envia sozinho; repeticao do mesmo `uid`
+# (`refresh_account_state`, novo `account_changed`) nao reenvia. Sem `await`: o handler nunca espera a rede.
+func _avaliar_reenvio_do_recorde() -> void:
+	if not ligado:
+		return
+	var dados: Dictionary = _conta_do_addon()
+	var uid: String = str(dados.get("uid", ""))
+	var anterior: String = _uid_conhecido
+	_uid_conhecido = uid
+	if not bool(dados.get("is_real_account", false)) or uid.is_empty() or uid == anterior:
+		return
+	_reenviar_recorde_local()
+
+
+# Melhor recorde local de cada modo (nunca o Diario; recorde 0 nao envia). O servidor guarda o maior; o local nao muda.
+func _reenviar_recorde_local() -> void:
+	var stores: Dictionary = fonte_stores.call() if fonte_stores.is_valid() else _stores_do_jogo()
+	for chave: Variant in stores.keys():
+		var modo_id: String = String(chave)
+		if modo_id == String(GameModes.ID_DIARIO):
+			continue
+		# O servidor nao tem ranking do Zen: o envio seria recusado.
+		if modo_id == String(GameModes.ID_ZEN):
+			continue
+		var store: BestScoreStore = stores[chave]
+		if store == null:
+			continue
+		var recorde: int = store.load_best()
+		if recorde <= 0:
+			continue
+		_addon().submit_score(modo_id, recorde, duracao_do_reenvio_ms(modo_id, recorde), null)
+
+
+# Menor duracao que passa a plausibilidade do servidor para `pontos` (ceil(pontos*1000/6)), com piso e teto do modo.
+func duracao_do_reenvio_ms(modo_id: String, pontos: int) -> int:
+	var minima: int = ceili(float(pontos) * 1000.0 / float(REENVIO_PONTOS_POR_SEGUNDO))
+	var teto: int = REENVIO_DURACAO_MAXIMA_MS.get(modo_id, REENVIO_DURACAO_MAXIMA_PADRAO_MS)
+	return mini(maxi(minima, REENVIO_DURACAO_MINIMA_MS), teto)
+
+
+func _stores_do_jogo() -> Dictionary:
+	var stores: Dictionary = {}
+	for modo_id: StringName in MODOS_REENVIO:
+		Global.keeper_do_modo(modo_id)
+		stores[String(modo_id)] = Global.store_do_modo(modo_id)
+	return stores
+
+
 func _apagou_desde(geracao: int) -> bool:
 	return geracao != _geracao_apagado
 
@@ -294,6 +460,7 @@ func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) 
 		return false
 	ligado = true
 	motivo_desligado = ""
+	_uid_conhecido = str(_conta_do_addon().get("uid", ""))
 	# Reenvia o que ficou na fila de uma sessao anterior; sem `await`: o jogo nao espera a rede.
 	flush_disparos += 1
 	ChumGames.flush_queue()
@@ -351,6 +518,14 @@ func _emitir_da_partida(resultado: ChumGamesClient.Result, id_partida: int) -> v
 		return
 	var codigo: String = resultado.error_code if resultado.state == ChumGamesClient.SubmitState.ERROR else ""
 	envio_da_partida_concluido.emit(id_partida, int(resultado.state), codigo)
+
+
+# f847 T3: so QUEUED com `blocked_by` (retido por conta); QUEUED por OFFLINE vem sem `blocked_by` e nao emite.
+func _emitir_se_bloqueado(resultado: ChumGamesClient.Result) -> void:
+	if resultado == null:
+		return
+	if resultado.state == ChumGamesClient.SubmitState.QUEUED and not resultado.blocked_by.is_empty():
+		envio_bloqueado.emit(resultado.blocked_by)
 
 
 func _on_score_flushed(_game_id: String, modo_id: String, _pontos: int) -> void:

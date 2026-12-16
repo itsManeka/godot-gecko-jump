@@ -955,3 +955,340 @@ func test_c1417_desligado_emite_erro_not_configured_com_o_id_da_chamada_sem_escu
 	var id: int = servico.enviar_partida_sem_esperar("classico", 5, 1000, 1)
 	await wait_until(func() -> bool: return recebidos.size() >= 1, 5.0)
 	assert_eq(recebidos, [[id, int(ChumGamesClient.SubmitState.ERROR), "NOT_CONFIGURED"]], "C1417: ERROR/NOT_CONFIGURED com o id da chamada")
+
+
+# ---- f847 T3: conta, bloqueio de envio e reenvio do recorde local ----
+
+const EMAIL_TESTE := "ana@exemplo.test"
+const SENHA_TESTE := "senha-secreta-123"
+
+
+# Duplo do addon para os metodos novos: conta chamadas e responde sem rede. `resultado_envio` = o que `submit_score` devolve.
+class EspiaoAddon:
+	extends Node
+	var chamadas: Array[String] = []
+	var envios: Array[Array] = []
+	var resultado_envio: ChumGamesClient.Result = null
+
+	func submit_score(modo: String, score: int, duracao: int, _seed: Variant = null) -> ChumGamesClient.Result:
+		chamadas.append("submit_score")
+		envios.append([modo, score, duracao])
+		return resultado_envio
+
+	func sign_in_email(_email: String, _senha: String) -> ChumGamesAuth.AccountResult:
+		chamadas.append("sign_in_email")
+		return ChumGamesAuth.AccountResult.failure("INVALID_LOGIN_CREDENTIALS")
+
+	func sign_up_email(_email: String, _senha: String) -> ChumGamesAuth.AccountResult:
+		chamadas.append("sign_up_email")
+		return ChumGamesAuth.AccountResult.failure("EMAIL_EXISTS")
+
+	func send_password_reset(_email: String) -> ChumGamesAuth.AccountResult:
+		chamadas.append("send_password_reset")
+		return ChumGamesAuth.AccountResult.success()
+
+	func send_verification_email() -> ChumGamesAuth.AccountResult:
+		chamadas.append("send_verification_email")
+		return ChumGamesAuth.AccountResult.success()
+
+	func refresh_account_state() -> ChumGamesAuth.AccountResult:
+		chamadas.append("refresh_account_state")
+		return ChumGamesAuth.AccountResult.success()
+
+	func sign_out() -> ChumGamesAuth.AccountResult:
+		chamadas.append("sign_out")
+		return ChumGamesAuth.AccountResult.success()
+
+	func start_google_login() -> ChumGamesAuth.AccountResult:
+		chamadas.append("start_google_login")
+		return ChumGamesAuth.AccountResult.success()
+
+	func cancel_google_login() -> void:
+		chamadas.append("cancel_google_login")
+
+
+func _espiao() -> EspiaoAddon:
+	var espiao := EspiaoAddon.new()
+	add_child_autofree(espiao)
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.SENT)
+	return espiao
+
+
+func _resultado_estado(estado: ChumGamesClient.SubmitState, bloqueio: String = "") -> ChumGamesClient.Result:
+	var resultado := ChumGamesClient.Result.new()
+	resultado.state = estado
+	resultado.blocked_by = bloqueio
+	if estado == ChumGamesClient.SubmitState.QUEUED:
+		resultado.error_code = "QUEUED"
+	return resultado
+
+
+func _dados_conta(uid: String, real: bool) -> Dictionary:
+	return {"uid": uid, "is_real_account": real}
+
+
+func _store_com(nome: String, recorde: int) -> BestScoreStore:
+	var store := BestScoreStore.new(_caminho("best_%s.cfg" % nome))
+	if recorde > 0:
+		store.save_best(recorde)
+	return store
+
+
+# Servico LIGADO ao addon espiao; `conta[0]` e a conta que o addon devolve (a troca e feita pelo teste).
+func _servico_de_conta(espiao: EspiaoAddon, conta: Array, stores: Dictionary) -> Node:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.addon = espiao
+	servico.fonte_conta = func() -> Dictionary: return conta[0]
+	servico.fonte_stores = func() -> Dictionary: return stores
+	assert_true(servico.usar(_config(), DuploHttp.new(), _caminhos()), "servico liga com o duplo")
+	return servico
+
+
+func _envios_ordenados(espiao: EspiaoAddon) -> Array:
+	var envios: Array = espiao.envios.duplicate()
+	envios.sort_custom(func(a: Array, b: Array) -> bool: return String(a[0]) < String(b[0]))
+	return envios
+
+
+func test_c2111_ranking_desligado_cada_metodo_novo_devolve_nao_configurado_e_o_addon_nao_e_tocado() -> void:
+	var espiao := _espiao()
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.addon = espiao
+	assert_false(servico.ligado, "servico desligado")
+	var resultados: Dictionary = {
+		"entrar": await servico.entrar_email(EMAIL_TESTE, SENHA_TESTE),
+		"criar": await servico.criar_conta_email(EMAIL_TESTE, SENHA_TESTE),
+		"recuperar": await servico.recuperar_senha(EMAIL_TESTE),
+		"reenviar": await servico.reenviar_verificacao(),
+		"conferir": await servico.conferir_verificacao(),
+		"sair": servico.sair(),
+		"google": await servico.entrar_com_google(),
+		"cancelar_google": servico.cancelar_google(),
+	}
+	for nome: String in resultados.keys():
+		var resultado: ChumGamesAuth.AccountResult = resultados[nome]
+		assert_false(resultado.ok, "C2111: %s nao ok" % nome)
+		assert_eq(resultado.error_code, "NOT_CONFIGURED", "C2111: %s devolve NOT_CONFIGURED" % nome)
+	assert_eq(servico.conta(), {}, "C2111: conta() desligado e vazia")
+	assert_eq(espiao.chamadas.size(), 0, "C2111: o addon registra 0 chamadas")
+
+
+func _ouvir_envios(servico: Node) -> Array:
+	var eventos: Array = []
+	servico.envio_concluido.connect(func(estado: int, modo: String) -> void: eventos.append(["concluido", estado, modo]))
+	servico.envio_da_partida_concluido.connect(
+		func(id: int, estado: int, codigo: String) -> void: eventos.append(["da_partida", id, estado, codigo])
+	)
+	servico.envio_bloqueado.connect(func(codigo: String) -> void: eventos.append(["bloqueado", codigo]))
+	return eventos
+
+
+func test_c2112_queued_com_blocked_by_emite_envio_bloqueado_uma_vez_com_o_codigo_exato() -> void:
+	var espiao := _espiao()
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.QUEUED, "ACCOUNT_REQUIRED")
+	var servico := _servico_de_conta(espiao, [_dados_conta("u1", false)], {})
+	var bloqueios: Array = []
+	servico.envio_bloqueado.connect(func(codigo: String) -> void: bloqueios.append(codigo))
+	await servico.enviar_partida("classico", 5, 1000, 1)
+	assert_eq(bloqueios.size(), 1, "C2112: 1 envio_bloqueado")
+	assert_eq(str(bloqueios.front()), "ACCOUNT_REQUIRED", "C2112: o codigo exato do blocked_by")
+
+
+func test_c2113_queued_por_offline_sem_blocked_by_nao_emite_envio_bloqueado() -> void:
+	var espiao := _espiao()
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.QUEUED, "")
+	var servico := _servico_de_conta(espiao, [_dados_conta("u1", false)], {})
+	var bloqueios: Array = []
+	servico.envio_bloqueado.connect(func(codigo: String) -> void: bloqueios.append(codigo))
+	await servico.enviar_partida("classico", 5, 1000, 1)
+	assert_eq(bloqueios.size(), 0, "C2113: QUEUED sem blocked_by nao emite envio_bloqueado")
+
+
+func test_c2114_ordem_dos_sinais_de_envio_existentes_e_a_mesma_com_e_sem_bloqueio() -> void:
+	var espiao := _espiao()
+	var servico := _servico_de_conta(espiao, [_dados_conta("u1", false)], {})
+	var eventos := _ouvir_envios(servico)
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.QUEUED, "")
+	await servico.enviar_partida("classico", 5, 1000, 1, -1, 7)
+	var sem_bloqueio: Array = eventos.duplicate()
+	eventos.clear()
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.QUEUED, "ACCOUNT_REQUIRED")
+	await servico.enviar_partida("classico", 5, 1000, 1, -1, 7)
+	var existentes: Array = eventos.filter(func(e: Array) -> bool: return e[0] != "bloqueado")
+	assert_eq(sem_bloqueio.map(func(e: Array) -> String: return e[0]), ["concluido", "da_partida"], "C2114: ordem de hoje sem bloqueio")
+	assert_eq(existentes, sem_bloqueio, "C2114: com bloqueio os sinais existentes saem iguais e na mesma ordem")
+	assert_eq(eventos.back(), ["bloqueado", "ACCOUNT_REQUIRED"], "C2114: o bloqueio vem depois dos existentes")
+
+
+func test_c2115_email_e_senha_nao_aparecem_em_nenhum_sinal_emitido() -> void:
+	var espiao := _espiao()
+	var servico := _servico_de_conta(espiao, [_dados_conta("u1", false)], {})
+	var textos: Array[String] = []
+	# O que o servico escreve como aviso/log (seam `aviso`) entra na mesma checagem.
+	servico.aviso = func(mensagem: String) -> void: textos.append(mensagem)
+	servico.envio_concluido.connect(func(estado: int, modo: String) -> void: textos.append(str([estado, modo])))
+	servico.envio_da_partida_concluido.connect(func(id: int, estado: int, codigo: String) -> void: textos.append(str([id, estado, codigo])))
+	servico.envio_bloqueado.connect(func(codigo: String) -> void: textos.append(str([codigo])))
+	servico.conta_alterada.connect(func() -> void: textos.append("conta_alterada"))
+	servico.google_code_ready.connect(func(codigo: String, url: String) -> void: textos.append(str([codigo, url])))
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.QUEUED, "ACCOUNT_REQUIRED")
+	var resultados: Array[ChumGamesAuth.AccountResult] = [
+		await servico.entrar_email(EMAIL_TESTE, SENHA_TESTE),
+		await servico.criar_conta_email(EMAIL_TESTE, SENHA_TESTE),
+		await servico.recuperar_senha(EMAIL_TESTE),
+	]
+	await servico.enviar_partida("classico", 5, 1000, 1)
+	ChumGames.account_changed.emit()
+	assert_gt(textos.size(), 0, "C2115: houve sinais para conferir")
+	for texto: String in textos:
+		assert_false(texto.contains(EMAIL_TESTE), "C2115: e-mail fora do sinal (%s)" % texto)
+		assert_false(texto.contains(SENHA_TESTE), "C2115: senha fora do sinal (%s)" % texto)
+	for resultado: ChumGamesAuth.AccountResult in resultados:
+		assert_false(resultado.message.contains(EMAIL_TESTE) or resultado.message.contains(SENHA_TESTE), "C2115: message sem credencial")
+	assert_push_error_count(0, "C2115: nenhum push_error")
+
+
+func test_c2116_google_code_ready_do_addon_e_repassado_identico() -> void:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	var recebidos: Array = []
+	servico.google_code_ready.connect(func(codigo: String, url: String) -> void: recebidos.append([codigo, url]))
+	var url := "https://chumgames-dev.web.app/entrar?c=ABCDEFG-HJKMNPQ"
+	ChumGames.google_code_ready.emit("ABCDEFG-HJKMNPQ", url)
+	assert_eq(recebidos, [["ABCDEFG-HJKMNPQ", url]], "C2116: codigo e url identicos, 1 emissao")
+
+
+func test_c2117_account_changed_do_addon_chega_as_telas() -> void:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	var contador: Array[int] = [0]
+	servico.conta_alterada.connect(func() -> void: contador[0] += 1)
+	ChumGames.account_changed.emit()
+	assert_eq(contador[0], 1, "C2117: conta_alterada emitido 1x por account_changed")
+
+
+func test_c2181_entrar_em_conta_existente_reenvia_o_recorde_local_de_cada_modo_com_o_score_do_proprio_store() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var stores := {"classico": _store_com("classico", 40), "puro": _store_com("puro", 25)}
+	_servico_de_conta(espiao, conta, stores)
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	var envios := _envios_ordenados(espiao)
+	assert_eq(envios.size(), 2, "C2181: 1 submit_score por modo com recorde")
+	assert_eq(envios[0][0], "classico", "C2181: 1o envio e o do Classico")
+	assert_eq(envios[0][1], 40, "C2181: Classico envia 40 (o do proprio store)")
+	assert_eq(envios[1][0], "puro", "C2181: 2o envio e o do Puro")
+	assert_eq(envios[1][1], 25, "C2181: Puro envia 25 (o do proprio store)")
+	for envio: Array in envios:
+		assert_true(int(envio[1]) * 1000 <= 6 * int(envio[2]), "C2181: duracao passa a plausibilidade do servidor")
+
+
+func test_c2182_uid_preservado_na_conversao_nao_reenvia() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("mesmo-uid", false)]
+	_servico_de_conta(espiao, conta, {"classico": _store_com("classico", 40)})
+	conta[0] = _dados_conta("mesmo-uid", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 0, "C2182: mesmo uid (conversao/1o Google): 0 submit_score")
+
+
+func test_c2183_sem_recorde_local_nao_envia_e_modo_com_zero_ao_lado_de_recorde_envia_so_o_segundo() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var stores := {"classico": _store_com("classico", 0), "puro": _store_com("puro", 0)}
+	_servico_de_conta(espiao, conta, stores)
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 0, "C2183: todos os modos com recorde 0: 0 chamadas")
+	stores["puro"] = _store_com("puro", 25)
+	conta[0] = _dados_conta("conta-real-3", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 1, "C2183: so o modo com recorde > 0 envia")
+	assert_eq(espiao.envios[0][0], "puro", "C2183: o envio e o modo Puro")
+	assert_eq(espiao.envios[0][1], 25, "C2183: o envio leva o recorde 25 do Puro")
+
+
+func test_c2184_segundo_account_changed_com_o_mesmo_uid_nao_reenvia_e_novo_uid_reenvia() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	_servico_de_conta(espiao, conta, {"classico": _store_com("classico", 40)})
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 1, "C2184: 1o account_changed envia")
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 1, "C2184: mesmo uid (refresh_account_state) nao reenvia")
+	conta[0] = _dados_conta("conta-real-3", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 2, "C2184: nova troca para outro uid reenvia")
+
+
+func test_c2185_modo_diario_nunca_e_reenviado_mesmo_com_recorde() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var stores := {"classico": _store_com("classico", 40), "diario": _store_com("diario", 77)}
+	_servico_de_conta(espiao, conta, stores)
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 1, "C2185: so o Classico (o Diario fica de fora)")
+	assert_eq(espiao.envios[0][0], "classico", "C2185: o envio e o do Classico")
+
+
+func test_c2186_offline_o_reenvio_vira_queued_sem_erro_sem_esperar_e_o_recorde_local_nao_muda() -> void:
+	# `offline_segurado`: o transporte segura a resposta ate `liberar`, entao o envio fica suspenso e o handler tem de voltar.
+	var duplo := DuploHttp.new()
+	duplo.modo = "offline_segurado"
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var store := _store_com("classico", 40)
+	servico.fonte_conta = func() -> Dictionary: return conta[0]
+	servico.fonte_stores = func() -> Dictionary: return {"classico": store}
+	assert_true(servico.usar(_config(), duplo, _caminhos()), "servico liga com o duplo offline")
+	var estados: Array[int] = []
+	ChumGames.score_submitted.connect(func(r: ChumGamesClient.Result) -> void: estados.append(int(r.state)))
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	await wait_process_frames(3)
+	assert_gt(duplo.chamadas.size(), 0, "C2186: o reenvio ja pediu a rede (o handler disparou o envio)")
+	assert_eq(estados.size(), 0, "C2186: com a rede segurada o envio segue suspenso e o handler nao esperou por ele")
+	await wait_until(func() -> bool:
+		duplo.liberar.emit()
+		return estados.size() >= 1, 5.0)
+	assert_eq(estados, [int(ChumGamesClient.SubmitState.QUEUED)], "C2186: offline devolve QUEUED")
+	assert_false(ChumGames.client.queue.is_empty(), "C2186: o recorde ficou na fila do addon")
+	assert_eq(store.load_best(), 40, "C2186: recorde local igual antes e depois")
+	assert_push_error_count(0, "C2186: nenhum push_error")
+
+
+func test_reenvio_do_recorde_passa_a_plausibilidade_do_servidor_por_modo() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var stores := {"tempo": _store_com("tempo", 390), "classico": _store_com("classico", 20000)}
+	_servico_de_conta(espiao, conta, stores)
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 2, "tempo e classico reenviados")
+	for envio: Array in espiao.envios:
+		var teto: int = 65000 if envio[0] == "tempo" else 3600000
+		assert_true(int(envio[1]) * 1000 <= 6 * int(envio[2]), "%s: score*1000 <= 6*duracao" % envio[0])
+		assert_true(int(envio[2]) <= teto, "%s: duracao <= maxDurationMs (%d)" % [envio[0], teto])
+		assert_true(int(envio[2]) >= 1000, "%s: duracao >= minDurationMs" % envio[0])
+
+
+func test_reenvio_do_recorde_nao_inclui_o_zen_que_o_servidor_nao_conhece() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	_servico_de_conta(espiao, conta, {"zen": _store_com("zen", 50), "puro": _store_com("puro", 25)})
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 1, "so o Puro e reenviado")
+	assert_eq(espiao.envios[0][0], "puro", "o Zen nao e reenviado")
+
+
+func test_c2187_ranking_desligado_account_changed_nao_dispara_reenvio() -> void:
+	var espiao := _espiao()
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.addon = espiao
+	servico.fonte_conta = func() -> Dictionary: return _dados_conta("conta-real-2", true)
+	servico.fonte_stores = func() -> Dictionary: return {"classico": _store_com("classico", 40)}
+	assert_false(servico.ligado, "servico desligado")
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.chamadas.size(), 0, "C2187: desligado: 0 chamadas ao addon")
