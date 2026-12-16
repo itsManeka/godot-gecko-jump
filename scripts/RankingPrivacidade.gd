@@ -2,16 +2,19 @@ class_name RankingPrivacidade
 extends RefCounted
 
 # f674 T1: URL da politica de privacidade do ChumGames por ambiente do ranking. As URLs sao constantes deste script
-# (nunca lidas de arquivo editavel); o ambiente so escolhe entre elas. Sem URL (prod ainda nao publicado, desligado,
-# desconhecido) = "" e a UI desabilita `Ver politica`.
+# (nunca lidas de arquivo editavel); o ambiente so escolhe entre elas. Sem URL (desligado, desconhecido) = "" e a UI
+# desabilita `Ver politica`.
 
 const URL_POLITICA_DEV := "https://chumgames-dev.web.app/privacidade"
+const URL_POLITICA_PROD := "https://chumgames-prod.web.app/privacidade"
 
 
 static func url_politica(ambiente: String) -> String:
 	match ambiente:
 		RankingConfigJogo.AMBIENTE_DEV, RankingConfigJogo.AMBIENTE_EMULADOR:
 			return URL_POLITICA_DEV
+		RankingConfigJogo.AMBIENTE_PROD:
+			return URL_POLITICA_PROD
 		_:
 			return ""
 

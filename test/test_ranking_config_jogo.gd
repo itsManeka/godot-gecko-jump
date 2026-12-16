@@ -7,6 +7,8 @@ const CHAVE_TESTE := "chave-de-teste-distinta"
 # Host permitido no ambiente dev (allowlist de RankingConfigJogo.HOSTS_DEV) com caminho proprio, distinto do example.
 const URL_TESTE := "https://chumgames-dev.web.app/api-c1211"
 
+const URL_PROD := "https://chumgames-prod.web.app/api"
+
 var _dir: String = ""
 var _avisos: Array[String] = []
 
@@ -50,14 +52,13 @@ func _linhas(caminho: String) -> PackedStringArray:
 	return linhas
 
 
-func test_dev_monta_config_com_valores_do_arquivo_e_prod_ou_desconhecido_desligam() -> void:
+func test_dev_monta_config_com_valores_do_arquivo_e_ambiente_desconhecido_desliga() -> void:
 	var config := _carregar(_escrever(_cfg("dev", URL_TESTE, CHAVE_TESTE)), false)
 	assert_not_null(config, "dev valido devia montar a config")
 	assert_eq(config.game_id, "gecko-jump", "game_id fixo do jogo")
 	assert_eq(config.api_base_url, URL_TESTE, "api_base_url vem do arquivo")
 	assert_eq(config.firebase_api_key, CHAVE_TESTE, "firebase_api_key vem do arquivo")
 	assert_eq(config.identity_toolkit_url, ChumGamesConfig.PROD_IDENTITY_TOOLKIT_URL, "dev usa o Auth do Google")
-	assert_null(_carregar(_escrever(_cfg("prod", URL_TESTE, CHAVE_TESTE))), "prod ainda nao existe: config nula")
 	assert_null(_carregar(_escrever(_cfg("staging", URL_TESTE, CHAVE_TESTE))), "ambiente desconhecido: config nula")
 
 
@@ -200,6 +201,67 @@ func test_dev_aceita_so_o_host_permitido_com_caixa_e_porta_443() -> void:
 	var porta := _carregar(_escrever(_cfg("dev", "https://chumgames-dev.web.app:443/api", CHAVE_TESTE), "porta.cfg"))
 	assert_not_null(porta, "porta 443 explicita no host permitido: aceita")
 	assert_eq(_avisos.size(), 0, "entradas aceitas nao avisam")
+
+
+# Ambiente `prod` (f724 T1): allowlist propria, mesma regra da dev.
+func _assert_prod_nulo(url: String, chave: String = CHAVE_TESTE) -> void:
+	_avisos.clear()
+	var caminho := _escrever(_cfg("prod", url, chave))
+	assert_null(_carregar(caminho), "prod com url '%s': config nula" % url)
+	assert_eq(_avisos.size(), 1, "prod invalido: exatamente 1 aviso, nunca erro de engine")
+
+
+func test_prod_valido_monta_config_com_valores_exatos() -> void:
+	for url: String in [URL_PROD, "https://chumgames-prod.web.app:443/api", "HTTPS://CHUMGAMES-PROD.WEB.APP/api"]:
+		var config := _carregar(_escrever(_cfg("prod", url, CHAVE_TESTE)), false)
+		assert_not_null(config, "prod valido '%s' (release) devia montar a config" % url)
+		assert_eq(config.api_base_url, url, "api_base_url vem do arquivo")
+		assert_eq(config.firebase_api_key, CHAVE_TESTE, "firebase_api_key vem do arquivo")
+		assert_eq(config.game_id, "gecko-jump", "game_id fixo do jogo")
+		assert_eq(config.identity_toolkit_url, ChumGamesConfig.PROD_IDENTITY_TOOLKIT_URL, "prod usa o Auth do Google")
+	assert_not_null(_carregar(_escrever(_cfg("prod", URL_PROD, CHAVE_TESTE), "debug.cfg"), true), "prod tambem em debug")
+	assert_eq(_avisos.size(), 0, "prod valido nao avisa")
+
+
+func test_prod_recusa_host_de_dev() -> void:
+	_assert_prod_nulo("https://chumgames-dev.web.app/api")
+
+
+func test_dev_recusa_host_de_prod() -> void:
+	_assert_host_alheio_nulo("https://chumgames-prod.web.app/api")
+
+
+func test_prod_recusa_http() -> void:
+	_assert_prod_nulo("http://chumgames-prod.web.app/api")
+
+
+func test_prod_recusa_userinfo() -> void:
+	_assert_prod_nulo("https://chumgames-prod.web.app@evil.invalid/api")
+
+
+func test_prod_recusa_porta_diferente_de_443() -> void:
+	_assert_prod_nulo("https://chumgames-prod.web.app:8443/api")
+
+
+func test_prod_recusa_sufixo_ou_prefixo_de_host() -> void:
+	_assert_prod_nulo("https://chumgames-prod.web.app.evil.invalid/api")
+	_assert_prod_nulo("https://evilchumgames-prod.web.app/api")
+
+
+func test_prod_recusa_chave_vazia() -> void:
+	_assert_prod_nulo(URL_PROD, "")
+
+
+func test_prod_recusa_url_vazia() -> void:
+	_assert_prod_nulo("")
+
+
+func test_prod_invalido_emite_no_maximo_um_aviso_por_chamada() -> void:
+	_carregar(_escrever(_cfg("prod", "https://chumgames-dev.web.app/api", "")))
+	assert_eq(_avisos.size(), 1, "prod invalido (host e chave errados): exatamente 1 aviso por chamada")
+	_avisos.clear()
+	_carregar(_escrever(_cfg("prod", URL_PROD, CHAVE_TESTE), "valido.cfg"))
+	assert_eq(_avisos.size(), 0, "prod valido: nenhum aviso")
 
 
 func test_ambiente_vazio_ou_desconhecido_devolve_config_nula() -> void:

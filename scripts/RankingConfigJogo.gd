@@ -3,7 +3,7 @@ extends RefCounted
 
 # f670 T5: config do ranking online do Gecko Jump. Le `res://ranking_local.cfg` (fora do git: a chave web do
 # Firebase nao e commitada; o repo e publico) e monta o `ChumGamesConfig`. Sem arquivo, com arquivo invalido,
-# ambiente `prod`/desconhecido ou `emulador` em release o resultado e null = servico DESLIGADO. Nunca `push_error`;
+# ambiente desconhecido ou `emulador` em release o resultado e null = servico DESLIGADO. Nunca `push_error`;
 # no maximo 1 `push_warning` por chamada (arquivo invalido). Arquivo ausente e o caso normal de quem clona: silencioso.
 
 const CAMINHO_PADRAO := "res://ranking_local.cfg"
@@ -13,6 +13,7 @@ const AMBIENTE_DEV := "dev"
 const AMBIENTE_EMULADOR := "emulador"
 const AMBIENTE_PROD := "prod"
 const HOSTS_DEV: Array[String] = ["chumgames-dev.web.app"]
+const HOSTS_PROD: Array[String] = ["chumgames-prod.web.app"]
 const PORTA_HTTPS := "443"
 # Mesmo formato que o addon grava/le (ChumGamesAuth): so linhas bem formadas chegam ao parser do ConfigFile, que
 # imprime `ERROR:` diante de bytes arbitrarios.
@@ -43,8 +44,12 @@ static func carregar(
 	var config: ChumGamesConfig = null
 	match ambiente:
 		AMBIENTE_DEV:
-			if _host_dev_permitido(url) and not chave.is_empty():
+			if _host_permitido(url, HOSTS_DEV) and not chave.is_empty():
 				config = ChumGamesConfig.for_dev(url, chave, GAME_ID)
+		AMBIENTE_PROD:
+			# Prod vale em release e debug (diferente do emulador); so o host de prod recebe a chave.
+			if _host_permitido(url, HOSTS_PROD) and not chave.is_empty():
+				config = ChumGamesConfig.for_prod(url, chave, GAME_ID)
 		AMBIENTE_EMULADOR:
 			# Emulador so em build debug; url e chave vazias caem nos padroes do emulador.
 			if is_debug:
@@ -54,13 +59,13 @@ static func carregar(
 					url if not url.is_empty() else ChumGamesConfig.EMULATOR_API_BASE_URL
 				)
 		_:
-			# `prod` ainda nao existe no jogo; vazio/desconhecido tambem desligam.
+			# Vazio/desconhecido desligam o servico.
 			pass
 	if config == null or not config.is_valid():
 		_avisar(
 			aviso,
 			"ranking_local.cfg invalido (ambiente, api_base_url ou firebase_api_key; em dev so o host "
-			+ "https://chumgames-dev.web.app): ranking desligado"
+			+ "https://chumgames-dev.web.app; em prod so https://chumgames-prod.web.app): ranking desligado"
 		)
 		return null
 	return config
@@ -79,10 +84,10 @@ static func ambiente_de(caminho: String = CAMINHO_PADRAO) -> String:
 	return str(cfg.get_value(SECAO, "ambiente", "")).strip_edges()
 
 
-# Allowlist do ambiente `dev` (07-security Baixo #1): a chave web e o token anonimo so saem para o host do dev. Regra:
+# Allowlist por ambiente (07-security Baixo #1): a chave web e o token anonimo so saem para o host do ambiente. Regra:
 # esquema `https` (qualquer caixa), authority sem userinfo (`@`), porta ausente ou exatamente 443, host IGUAL (sem
-# caixa) a um item de HOSTS_DEV. Espaco, homografo unicode e sufixo/prefixo de host nao casam por igualdade.
-static func _host_dev_permitido(url: String) -> bool:
+# caixa) a um item de `hosts` (HOSTS_DEV ou HOSTS_PROD). Espaco, homografo unicode e sufixo/prefixo de host nao casam.
+static func _host_permitido(url: String, hosts: Array[String]) -> bool:
 	var baixo := url.to_lower()
 	if not baixo.begins_with("https://"):
 		return false
@@ -100,7 +105,7 @@ static func _host_dev_permitido(url: String) -> bool:
 		return false
 	if partes.size() == 2 and partes[1] != PORTA_HTTPS:
 		return false
-	return HOSTS_DEV.has(partes[0])
+	return hosts.has(partes[0])
 
 
 static func _bem_formado(texto: String) -> bool:

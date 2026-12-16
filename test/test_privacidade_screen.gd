@@ -4,6 +4,7 @@ extends GutTest
 # Ranking ligado e ambiente sao injetados por `configurar_ranking` (o autoload fica desligado sob GUT).
 const PEQUENA := Vector2(360.0, 640.0)
 const URL_DEV := "https://chumgames-dev.web.app/privacidade"
+const URL_PROD := "https://chumgames-prod.web.app/privacidade"
 
 var _voltou: int = 0
 var _apelido_pedidos: int = 0
@@ -169,13 +170,20 @@ func test_c1264_ver_politica_dev_abre_a_url_da_p3_e_sem_url_fica_disabled_e_fora
 	_tocar(dev, dev.rect_politica().get_center())
 	assert_eq(_abertas, [URL_DEV] as Array[String], "C1264: toque em dev abre a URL da P3 uma vez")
 	_abertas.clear()
-	for amb in ["", "prod"]:
+	for amb in [""]:
 		var p := _nova(true, amb)
-		assert_false(p.item_habilitado(PrivacidadeScreen.Item.VER_POLITICA), "C1264: ambiente vazio ou prod deixa Ver politica disabled")
+		assert_false(p.item_habilitado(PrivacidadeScreen.Item.VER_POLITICA), "C1264: ambiente vazio deixa Ver politica disabled")
 		var ordem: Array[int] = [PrivacidadeScreen.Item.APELIDO, PrivacidadeScreen.Item.APAGAR, PrivacidadeScreen.Item.VOLTAR]
 		assert_eq(_ordem(p, 2), ordem, "C1264: sem URL fora da ordem de foco")
 		_tocar(p, p.rect_politica().get_center())
 		assert_eq(_abertas.size(), 0, "C1264: toque sem URL nao chama o abridor")
+
+
+func test_ver_politica_com_ranking_ligado_em_prod_fica_habilitado_e_o_toque_abre_a_url_de_prod() -> void:
+	var prod := _nova(true, "prod")
+	assert_true(prod.item_habilitado(PrivacidadeScreen.Item.VER_POLITICA), "prod: Ver politica habilitado")
+	_tocar(prod, prod.rect_politica().get_center())
+	assert_eq(_abertas, [URL_PROD] as Array[String], "toque em prod abre a URL de prod uma vez")
 
 
 func test_c1265_apagar_disabled_e_fora_do_foco_com_ranking_desligado_e_toque_nao_emite() -> void:

@@ -18,7 +18,8 @@ function workspaceTools() {
 }
 
 function run(bin, args, timeoutMs = 120_000) {
-  const r = spawnSync(bin, args, { cwd: root, encoding: 'utf8', timeout: timeoutMs });
+  // maxBuffer: a saida do GUT passou do 1 MB padrao do spawnSync (ENOBUFS) com a suite crescendo.
+  const r = spawnSync(bin, args, { cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   return { status: r.status, out, error: r.error };
 }
