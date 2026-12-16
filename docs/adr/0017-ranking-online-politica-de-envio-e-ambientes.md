@@ -86,6 +86,8 @@ A derrota e a recarga da cena nunca podem esperar a rede.
 - **Negativas / trade-offs:** o recorde enfileirado de um dia pode cair no periodo do dia do reenvio, pois o servidor
   usa a hora do envio; o envio real ao backend de desenvolvimento so e conferido a mao, em jogo com janela.
 - **Riscos aceitos:** `prod` fica desligado ate existir ambiente de producao no jogo.
+  - **Nota (2026-12-16):** risco superado. O ambiente `prod` existe (host `chumgames-prod.web.app`) e liga o ranking no
+    build publicado, com o `ranking_local.cfg` gerado pelo CI em tag. A decisao de ambiente por arquivo acima segue valendo.
 
 ## Alternativas consideradas
 

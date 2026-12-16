@@ -230,15 +230,16 @@ em dois perfis, aparelho fisico) passou. A camada automatica esta conferida: ora
    tela e sozinho na primeira entrada sem apelido.
 4. Derrota: overlay de fim de jogo com o resumo do envio e `Jogar de novo`, `Ver ranking` e `Menu` (sem `Jogar de novo`
    no Diario; sem overlay no Zen). A rede nunca bloqueia um botao e a recarga automatica deixou de existir.
-5. Privacidade nas Opcoes: `Ver politica` por ambiente e `Apagar meus dados` em 2 passos (servidor e aparelho). No build
-   publico o ranking fica desligado e a subtela mostra so o Voltar ativo, aceito ate o E7.
+5. Privacidade nas Opcoes: `Ver politica` por ambiente e `Apagar meus dados` em 2 passos (servidor e aparelho). Sem o
+   `ranking_local.cfg` de prod o ranking fica desligado e a subtela mostra so o Voltar ativo; com ele, a subtela habilita
+   `Ver politica` e `Apagar meus dados`.
 6. Limites da QA: o smoke do export web nao exercita rede nem CORS (webdriver desliga o ranking); o caminho de rede real e
    conferido por chamadas diretas ao backend dev (plausibilidade rejeitada com `422`, CORS, apagar usuario de teste) e
    pelo roteiro manual. `duration_ms` curto so e rejeitado combinado com pontuacao alta (`minDurationMs` e 0 no
    backend). A chave web dev e restrita por API (Identity Toolkit e Secure Token), sem referrer.
-7. Para o E7: a origem do itch.io nao esta no CORS do dev (so `chumgames-dev.web.app` e `localhost`), entao o build
-   publicado la depende do ambiente de producao e do CORS de prod; a politica de privacidade de producao e o
-   `ranking_local.cfg` de prod tambem entram la.
+7. Publicacao (build de prod): a origem do itch.io nao esta no CORS do dev (so `chumgames-dev.web.app` e `localhost`); o
+   CORS de prod aceita o itch.io e o proprio host de prod. O ambiente `prod` e o `ranking_local.cfg` de prod sao gerados no
+   CI so em tag `v*`, e a politica de privacidade de prod ja esta no jogo.
 
 ## Epic 6 — Arte final e audio
 

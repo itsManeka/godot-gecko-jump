@@ -60,7 +60,7 @@ var caminho_apelido: String = ""
 # Estado observavel.
 var ligado: bool = false
 var motivo_desligado: String = ""
-# Ambiente do `ranking_local.cfg` (`dev`/`emulador`) quando ligado por ele; "" desligado ou ligado por `usar`.
+# Ambiente do `ranking_local.cfg` (`dev`/`emulador`/`prod`) quando ligado por ele; "" desligado ou ligado por `usar`.
 var ambiente: String = ""
 var flush_disparos: int = 0
 # f673 T3: codigo do erro do ultimo `envio_concluido` com estado ERROR ("" nos demais); gravado ANTES do sinal

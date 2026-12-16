@@ -20,10 +20,15 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 - Desligado, toda chamada devolve `NOT_CONFIGURED` (ou `DESLIGADO`/0) sem tocar addon, disco ou rede.
 - `scripts/RankingConfigJogo.gd` le `ranking_local.cfg` (raiz do projeto, fora do git; modelo em
   `ranking_local.cfg.example`) e monta a config do addon. Ambientes: `dev` (so o host `chumgames-dev.web.app`, `https`,
-  sem userinfo, porta ausente ou 443) e `emulador` (so em build debug). Sem arquivo, arquivo malformado, `prod` ou
-  ambiente desconhecido: ranking desligado, sem erro. Arquivo ausente e o caso normal de quem clona o repo.
-- A chave web do Firebase vai em claro no `.pck` publicado: e publica por desenho. A protecao real e a restricao da chave
-  no console do Firebase (a chave dev so aceita as APIs de autenticacao anonima) e a validacao do servidor.
+  sem userinfo, porta ausente ou 443), `emulador` (so em build debug) e `prod` (so o host `chumgames-prod.web.app`, com as
+  mesmas regras de URL). Sem arquivo, arquivo malformado ou ambiente desconhecido: ranking desligado, sem erro. Arquivo
+  ausente e o caso normal de quem clona o repo.
+- O `ranking_local.cfg` de `prod` e gerado por `.github/scripts/gerar-ranking-cfg.mjs`: no CI so em tag `v*`, com a chave de
+  um secret do Environment `prod`; localmente, a partir de variavel de ambiente ou arquivo fora do git. Em pull request e na
+  `main` o export sai sem o arquivo.
+- A chave web do Firebase vai em claro no `.pck` publicado: e publica por desenho. Isso vale tambem para o export de tag, que
+  leva a chave de prod em claro. A protecao real e a restricao da chave no console do Firebase (a chave dev so aceita as APIs
+  de autenticacao anonima; a chave nativa de prod, so `identitytoolkit` e `securetoken`) e a validacao do servidor.
 
 ### Desligamento sob automacao
 
@@ -78,21 +83,26 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 - `scripts/RankingPrivacidade.gd` devolve a URL da politica por ambiente (constante no script, nunca de arquivo
   editavel). `dev` e `emulador` apontam para a politica de dev; sem ranking ligado nao ha URL e `Ver politica` e
   `Apagar meus dados` ficam desabilitados.
-- No build publico o ranking fica desligado ate existir ambiente de producao, entao a subtela de Privacidade mostra so o
-  Voltar ativo. Isso e aceito: o ranking so liga no build de publicacao (E7) com o `ranking_local.cfg` de prod.
+- Sem o `ranking_local.cfg` (clone, PR, CI comum) o ranking fica desligado e a subtela de Privacidade mostra so o Voltar
+  ativo. Com o `ranking_local.cfg` de `prod` (build de publicacao), o servico liga e a subtela habilita `Ver politica` e
+  `Apagar meus dados`.
 
-### O que o servidor valida (backend dev)
+### O que o servidor valida (backend dev e prod)
 
 - Plausibilidade rejeitada pelo servidor com `422 IMPLAUSIBLE_SCORE` e `params.reason`: pontuacao acima do teto do modo
   (`SCORE_TOO_HIGH`), pontos por segundo acima do limite (`RATE_TOO_HIGH`), duracao acima do teto (`DURATION_TOO_LONG`) e
-  Diario sem seed (`SEED_REQUIRED`). A duracao minima do gecko-jump e 0 em todos os modos: `duration_ms` curto so e
-  rejeitado combinado com pontuacao alta (`RATE_TOO_HIGH`); com pontuacao 0 e aceito. Piso de duracao seria mudanca de
-  config no repo do chumgames, nao do jogo. Um 422 consome a cota por minuto do usuario, mas nao grava nada.
+  Diario sem seed (`SEED_REQUIRED`).
+- Piso de duracao (seed `gecko-jump` no ChumGames): `minDurationMs` de 1000 ms nos 4 modos (Classico, Puro, Contra o tempo
+  e Desafio diario), vigente em prod apos o registro do jogo. Partida mais curta e rejeitada com `422 IMPLAUSIBLE_SCORE` e
+  `params.reason: DURATION_TOO_SHORT`; a menor partida enviavel medida e 1800 ms. Um 422 consome a cota por minuto do
+  usuario, mas nao grava nada.
 - CORS do dev: aceita `https://chumgames-dev.web.app` e `http://localhost`/`http://127.0.0.1` em qualquer porta (so
-  projeto `-dev`). Origem nao listada recebe a resposta sem `Access-Control-Allow-Origin` e o navegador bloqueia. Isso
-  inclui o iframe do itch.io: o build publicado la depende do ambiente de producao (E7), nao do E5.
+  projeto `-dev`). CORS de prod: aceita `https://html-classic.itch.zone` (iframe do itch.io) e `https://chumgames-prod.web.app`,
+  e rejeita `localhost`. Origem nao listada recebe a resposta sem `Access-Control-Allow-Origin` e o navegador bloqueia.
 - A chave web dev esta restrita por API (Identity Toolkit e Secure Token), sem restricao por referrer: o mesmo `.pck` roda
   no navegador e no nativo, e o nativo nao envia referrer.
+- A chave nativa de prod (addon Godot) tambem nao tem referrer e so aceita Identity Toolkit e Secure Token. A chave web de
+  prod e restrita por referrer a `chumgames-prod.web.app` e `firebaseapp.com`, entao nao serve ao jogo no itch.io.
 
 ## Integracao
 
