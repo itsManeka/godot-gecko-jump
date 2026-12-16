@@ -31,6 +31,9 @@ nunca aqui.
   RankingLista (lista rolavel: linhas, rodape, arrasto e barra) e filha da RankingTela, por codigo, sem `.tscn`.
 - DerrotaOverlay: fim de jogo com o resumo do envio e Jogar de novo / Ver ranking / Menu; abre so no fim da animacao de
   derrota.
+- ContaTela: telas de conta do ranking numa cena so, montada por codigo na camada 12 (abaixo do dialogo de apelido):
+  menu Conta, Entrar, Criar conta, Recuperar senha, Google por codigo e Verificar e-mail. Abre so por acao do jogador
+  (nunca no boot). Regras em [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md).
 - Fundo: fundo de gameplay (CanvasLayer abaixo do jogo, criado pela Stage): um grupo por bioma com ceu e tres camadas
   de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o estagio com crossfade e, no Zen,
   e sorteado uma vez por partida. As particulas caem em diagonal para a esquerda (como na esteira, com wrap na largura)
@@ -147,6 +150,8 @@ nunca aqui.
   (`?semderrota=1`), ModoIdleParado.gd (`?idleparado=1`: o `idle` das plataformas fica no quadro 0),
   ModoRankingFalso.gd (`?ranking=falso`, nativo `-- --ranking=falso`: liga o `RankingService` sob automacao com o
   transporte falso RankingBackendFalso.gd, sem rede e sem tocar os arquivos locais do jogador; so debug).
+  ModoContaFalso.gd (`?conta=anonima|real|sem-apelido|nao-verificada`: estado de conta simulado pelo falso; so com
+  `?ranking=falso`, so debug; release e valor fora da lista sao ignorados).
 
 ### `scripts/` — UI e modos de jogo
 
@@ -171,6 +176,10 @@ nunca aqui.
 - RankingPrivacidade.gd (URL da politica por ambiente), RankingDadosLocais.gd (limpeza local do apagar meus dados).
 - RankingTelaDados.gd (modelo puro da tela: estados, linhas e formatacao) / RankingTelaConstantes.gd (medidas da tela) /
   RankingResumoDerrota.gd (linhas do resumo do envio na derrota).
+- ContaFluxo.gd (maquina de passos e validacao local das telas de conta, sem rede e sem guardar e-mail nem senha),
+  ContaErros.gd (texto proprio e destino de tela de cada `error_code` de conta; nunca o `message` do addon),
+  ContaAcoes.gd (predicados de visibilidade das acoes de conta, a partir de ranking ligado e conta real). Regras em
+  [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md).
 
 ### `assets/`
 

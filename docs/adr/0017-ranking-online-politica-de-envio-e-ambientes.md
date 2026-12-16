@@ -1,8 +1,14 @@
 # 0017 — Ranking online: politica de envio e ambientes
 
-- **Status:** aceito
+- **Status:** aceito; superado em parte por [0023](0023-conta-no-ranking-online.md)
 - **Data:** 2026-12-01
 - **Decisores:** dono do projeto
+
+> **Nota (2026-12-16):** a parte de envio anonimo deste ADR foi superada pelo [0023](0023-conta-no-ranking-online.md):
+> (1) o envio deixa de ser anonimo e exige conta real com e-mail verificado e apelido; (2) no mapa de erros do apelido,
+> `NICKNAME_TAKEN` deixa de cair em `ERRO_SERVIDOR` e vira `EM_USO`; (3) o fim da partida ganha o estado "precisa de conta"
+> no resumo da derrota e o convite para entrar no ranking. Quem envia, fire-and-forget, ambiente, apagar os dados,
+> privacidade e o restante do apelido seguem valendo.
 
 ## Contexto
 

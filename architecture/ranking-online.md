@@ -61,8 +61,8 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 
 - `scripts/RankingTelaDados.gd` e o modelo puro: classifica o resultado de `get_leaderboard`/`get_my_rank` em estado
   (carregando, offline, erro, vazio, Zen, lista), linhas, posicao do jogador (no top, fora do top, sem posicao) e aviso do
-  Diario (sem posicao, ja enviado hoje). Precedencia: Zen, carregando, offline, erro, vazio, lista. Apelido acima de 11
-  caracteres vira os 8 primeiros + `...`. Numero vindo do JSON e float: todo numero passa por `int()`.
+  Diario (sem posicao, ja enviado hoje). Precedencia: Zen, carregando, offline, erro, vazio, lista. Apelido com mais de 11
+  caracteres vira os 4 primeiros + `...` + os 4 ultimos (corte pelo meio, para o fim do apelido continuar visivel). Numero vindo do JSON e float: todo numero passa por `int()`.
 - A cena `scenes/RankingTela.gd` so aplica o que sai do modelo; `scenes/RankingLista.gd` e a lista rolavel (linhas, rodape,
   arrasto, barra), filha da tela, criada por codigo. `scenes/RankingBotao.gd` e o botao do menu, no slot reservado abaixo
   de Opcoes. A tela so abre com o jogo nao iniciado.
@@ -73,7 +73,7 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
   botoes Jogar de novo (nao existe no Diario), Ver ranking e Menu. Nao pausa a arvore (pausar pararia os timers do envio).
   No Zen nao ha overlay.
 - `scripts/RankingResumoDerrota.gd` e o modelo puro do resumo: estados oculto, enviando, enviado, na fila, descartado,
-  sem recorde e Diario ja enviado, com linhas de no maximo 24 caracteres. Servico desligado ou partida que a politica nao
+  sem recorde, Diario ja enviado e precisa de conta, com linhas de no maximo 24 caracteres. Servico desligado ou partida que a politica nao
   descreve = oculto. O prazo de 10 s do "Enviando..." e so de apresentacao: passado, cai em "Na fila" sem cancelar o
   envio. A rede nunca bloqueia um botao.
 
@@ -89,6 +89,26 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 - Sem o `ranking_local.cfg` (clone, PR, CI comum) o ranking fica desligado e a subtela de Privacidade mostra so o Voltar
   ativo. Com o `ranking_local.cfg` de `prod` (build de publicacao), o servico liga e a subtela habilita `Ver politica` e
   `Apagar meus dados`.
+
+### Conta
+
+- O envio exige conta real. O servidor recusa sessao anonima (`403 ACCOUNT_REQUIRED`), e-mail nao verificado (`403
+  EMAIL_NOT_VERIFIED`) e conta sem apelido (`409 NICKNAME_REQUIRED`). O addon retem o envio com `blocked_by`, e o
+  `RankingService` emite `envio_bloqueado(codigo)` so nesse caso (QUEUED com `blocked_by`), depois dos sinais que ja existiam.
+- Na derrota, o recorde retido aparece como "precisa de conta" (`RankingResumoDerrota`, estado `PRECISA_CONTA`), com a
+  acao da tela certa pelo codigo do bloqueio. Jogar de novo e Menu seguem acionaveis. A lista do ranking abre sem conta e
+  mostra um convite no rodape quando nao ha conta real.
+- `scenes/ContaTela.gd` tem os passos (menu Conta, Entrar, Criar conta, Recuperar senha, Google e Verificar e-mail) sobre a
+  maquina pura `scripts/ContaFluxo.gd`. Erros passam por `scripts/ContaErros.gd`, que devolve texto do jogo e nunca o
+  `message` do addon. Os predicados de visibilidade das acoes ficam em `scripts/ContaAcoes.gd`.
+- Login Google por codigo: o jogo mostra o codigo de 15 caracteres exatamente como o addon entrega, para o jogador conferir
+  com a pagina. O segredo do login nunca chega ao jogo. O codigo vale 5 minutos e o cancelamento volta ao menu Conta.
+- Ao entrar em conta existente (`uid` diferente do anonimo), o `RankingService` reenvia o melhor recorde local de cada modo
+  com recorde maior que zero (Classico, Puro e Contra o tempo). Criar conta e o primeiro login Google preservam o `uid`
+  e nao reenviam. O Diario e o Zen ficam de fora.
+- `?conta=anonima|real|sem-apelido|nao-verificada` (`scripts/ModoContaFalso.gd`) escolhe o estado do backend falso. So vale
+  em build de debug e junto de `?ranking=falso`.
+- Decisoes e motivos: [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md).
 
 ### O que o servidor valida (backend dev e prod)
 
