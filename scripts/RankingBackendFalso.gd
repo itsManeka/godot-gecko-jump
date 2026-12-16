@@ -9,7 +9,26 @@ extends ChumGamesHttp
 ## A lista traz o jogador sempre na mesma posicao (`POSICAO_JOGADOR`) e o `/leaderboard/me` devolve esse mesmo rank, entao
 ## exatamente 1 linha vira a do jogador (estado `foco`). O apelido `APELIDO_RECUSADO` volta como `PROFANE_NICKNAME`.
 
+## f847 T4: contas simuladas. Sem o seam `?conta=` (`aplicar_modo_conta`) o envio de score aceita tudo, como antes. Com ele,
+## a sessao inicial nasce no estado pedido (anonima, real, sem apelido, nao verificada) e `POST scores` aplica as regras do
+## servidor: `403 ACCOUNT_REQUIRED`, `403 EMAIL_NOT_VERIFIED`, `409 NICKNAME_REQUIRED`. Identity Toolkit (signUp, signInWithPassword,
+## signInWithIdp, sendOobCode, lookup, securetoken) e o login por codigo do Google (`login-codes`, `redeem`) respondem em memoria.
+## O `PUT nickname` devolve `409 NICKNAME_TAKEN` para um apelido dos outros jogadores da lista.
 const UID: String = "uid-falso"
+const TOKEN_LEGADO: String = "tk-falso"
+const CONTA_EXISTENTE_EMAIL: String = "conta@falso.test"
+const CONTA_EXISTENTE_SENHA: String = "senha123"
+const CONTA_EXISTENTE_UID: String = "uid-conta-existente"
+const EMAIL_REAL: String = "real@falso.test"
+const EMAIL_GOOGLE: String = "google@falso.test"
+const UID_GOOGLE: String = "uid-google-falso"
+const APELIDO_CONTA: String = "Gecko"
+const CODIGO_GOOGLE: String = "ABCDEFGHJKMNPQ"
+const CODIGO_GOOGLE_EXIBIDO: String = "ABCDEFG-HJKMNPQ"
+const SEGREDO_GOOGLE: String = "segredo-falso"
+const TOKEN_GOOGLE: String = "google-id-token-falso"
+const CONSULTAS_PARA_RESGATE_PADRAO: int = 2
+const SENHA_MINIMA: int = 6
 const POSICAO_JOGADOR: int = 3
 const PONTOS_JOGADOR: int = 1240
 const APELIDO_SEM_NOME: String = "Jogador"
@@ -26,6 +45,57 @@ const OUTROS: Array[Dictionary] = [
 # Apelido aceito (so em memoria); "" = sem apelido.
 var apelido: String = ""
 var chamadas: Array[Dictionary] = []
+# Seam `?conta=`: "" = comportamento de sempre (aceita todo envio); senao um valor de `ModoContaFalso.VALORES`.
+var modo_conta: String = ""
+# Consultas ao `redeem` do login Google que voltam pendentes antes do resgate.
+var consultas_para_resgate: int = CONSULTAS_PARA_RESGATE_PADRAO
+var login_cancelado: bool = false
+var consultas_resgate: int = 0
+var oob_enviados: Array[String] = []
+
+# Sessao simulada ("" = anonima legada, token `tk-falso`; "anonymous", "password", "google.com").
+var _provider: String = ""
+var _email: String = ""
+var _verificado: bool = false
+var _uid_sessao: String = UID
+var _sessao_inicial_pendente: bool = true
+var _contas_criadas: int = 0
+# email -> {"senha": String, "uid": String, "verificado": bool}
+var _contas: Dictionary = {}
+
+
+func _init() -> void:
+	_contas[CONTA_EXISTENTE_EMAIL] = {"senha": CONTA_EXISTENTE_SENHA, "uid": CONTA_EXISTENTE_UID, "verificado": true}
+
+
+## Liga o seam `?conta=`: define a sessao inicial e passa a aplicar as regras de conta no `POST scores`. Valor fora da lista = ignorado.
+func aplicar_modo_conta(modo: String) -> void:
+	if not ModoContaFalso.VALORES.has(modo):
+		return
+	modo_conta = modo
+	_uid_sessao = UID
+	if modo == "anonima":
+		_provider = "anonymous"
+		_email = ""
+		_verificado = false
+		return
+	_provider = "password"
+	_email = EMAIL_REAL
+	_verificado = modo != "nao-verificada"
+	apelido = "" if modo == "sem-apelido" else APELIDO_CONTA
+
+
+## O jogador abriu o link do e-mail: a proxima consulta (`lookup`) e o refresh do token ja o veem verificado.
+func marcar_verificado() -> void:
+	_verificado = true
+	for email: Variant in _contas.keys():
+		if (_contas[email] as Dictionary)["uid"] == _uid_sessao:
+			(_contas[email] as Dictionary)["verificado"] = true
+
+
+## O jogo cancelou o login Google: o codigo deixa de valer e o resgate seguinte nunca devolve sessao.
+func cancelar_login() -> void:
+	login_cancelado = true
 
 
 func request(method: String, url: String, headers: PackedStringArray, body: String) -> ChumGamesHttpResponse:
@@ -33,8 +103,23 @@ func request(method: String, url: String, headers: PackedStringArray, body: Stri
 	var verbo := method.to_upper()
 	var caminho := url.split("?")[0]
 	if url.contains("accounts:signUp"):
-		var sessao := {"idToken": "tk-falso", "refreshToken": "rt-falso", "localId": UID, "expiresIn": "3600"}
-		return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		return _sign_up(body)
+	if url.contains("accounts:signInWithPassword"):
+		return _entrar_com_senha(body)
+	if url.contains("accounts:signInWithIdp"):
+		return _entrar_com_google(body)
+	if url.contains("accounts:sendOobCode"):
+		return _enviar_oob(body)
+	if url.contains("accounts:lookup"):
+		return _sessao_json({"users": [{"localId": _uid_sessao, "email": _email, "emailVerified": _verificado}]})
+	if url.contains("securetoken") or caminho.ends_with("/token"):
+		return _sessao_json(
+			{"id_token": _token(), "refresh_token": "rt-falso", "user_id": _uid_sessao, "expires_in": "3600"}
+		)
+	if verbo == "POST" and caminho.ends_with("/v1/auth/login-codes/redeem"):
+		return _resgatar_login(body)
+	if verbo == "POST" and caminho.ends_with("/v1/auth/login-codes"):
+		return _criar_login()
 	if verbo == "PUT" and caminho.ends_with("/v1/me/nickname"):
 		return _definir_apelido(body)
 	if verbo == "GET" and caminho.ends_with("/v1/me"):
@@ -47,8 +132,144 @@ func request(method: String, url: String, headers: PackedStringArray, body: Stri
 	if verbo == "GET" and caminho.ends_with("/leaderboard"):
 		return _ok({"items": _itens()})
 	if verbo == "POST" and caminho.ends_with("/scores"):
-		return _ok({})
+		return _receber_score()
 	return _erro(404, "NOT_FOUND", "rota desconhecida do ranking falso")
+
+
+# `POST scores`: sem o seam aceita tudo; com ele aplica as regras de conta do servidor.
+func _receber_score() -> ChumGamesHttpResponse:
+	if modo_conta.is_empty():
+		return _ok({})
+	if not _conta_real():
+		return _erro(403, "ACCOUNT_REQUIRED", "entre ou crie uma conta")
+	if not _verificado:
+		return _erro(403, "EMAIL_NOT_VERIFIED", "verifique o e-mail")
+	if apelido.is_empty():
+		return _erro(409, "NICKNAME_REQUIRED", "defina um apelido")
+	return _ok({})
+
+
+func _conta_real() -> bool:
+	return _provider == "password" or _provider == "google.com"
+
+
+func _sign_up(body: String) -> ChumGamesHttpResponse:
+	var dados: Dictionary = _corpo(body)
+	var email: String = str(dados.get("email", ""))
+	if email.is_empty():
+		# Sessao anonima: a 1a do processo nasce no estado do seam; as seguintes (depois de sair) sao anonimas comuns.
+		if not _sessao_inicial_pendente:
+			_provider = "anonymous" if not modo_conta.is_empty() else ""
+			_email = ""
+			_verificado = false
+			_uid_sessao = UID
+		_sessao_inicial_pendente = false
+		return _sessao_json(_corpo_sessao())
+	_sessao_inicial_pendente = false
+	if not email.contains("@"):
+		return _erro_identidade("INVALID_EMAIL")
+	if _contas.has(email):
+		return _erro_identidade("EMAIL_EXISTS")
+	var senha: String = str(dados.get("password", ""))
+	if senha.length() < SENHA_MINIMA:
+		return _erro_identidade("WEAK_PASSWORD")
+	# Com o `idToken` da sessao anonima a conta e convertida e o `uid` se mantem; sem ele nasce uma conta nova.
+	if not dados.has("idToken"):
+		_contas_criadas += 1
+		_uid_sessao = "uid-conta-%d" % _contas_criadas
+		apelido = ""
+	_contas[email] = {"senha": senha, "uid": _uid_sessao, "verificado": false}
+	_provider = "password"
+	_email = email
+	_verificado = false
+	return _sessao_json(_corpo_sessao())
+
+
+func _entrar_com_senha(body: String) -> ChumGamesHttpResponse:
+	var dados: Dictionary = _corpo(body)
+	var email: String = str(dados.get("email", ""))
+	if not _contas.has(email) or (_contas[email] as Dictionary)["senha"] != str(dados.get("password", "")):
+		return _erro_identidade("INVALID_LOGIN_CREDENTIALS")
+	var conta: Dictionary = _contas[email]
+	_sessao_inicial_pendente = false
+	_provider = "password"
+	_email = email
+	_verificado = bool(conta["verificado"])
+	_uid_sessao = str(conta["uid"])
+	return _sessao_json(_corpo_sessao())
+
+
+func _entrar_com_google(body: String) -> ChumGamesHttpResponse:
+	var dados: Dictionary = _corpo(body)
+	_sessao_inicial_pendente = false
+	if not dados.has("idToken"):
+		_uid_sessao = UID_GOOGLE
+	_provider = "google.com"
+	_email = EMAIL_GOOGLE
+	_verificado = true
+	return _sessao_json(_corpo_sessao())
+
+
+func _enviar_oob(body: String) -> ChumGamesHttpResponse:
+	oob_enviados.append(str(_corpo(body).get("requestType", "")))
+	return _sessao_json({"email": _email})
+
+
+func _criar_login() -> ChumGamesHttpResponse:
+	login_cancelado = false
+	consultas_resgate = 0
+	var expira: String = Time.get_datetime_string_from_unix_time(int(Time.get_unix_time_from_system()) + 300)
+	return _sessao_json({"code": CODIGO_GOOGLE, "secret": SEGREDO_GOOGLE, "expiresAt": expira + "Z"})
+
+
+func _resgatar_login(body: String) -> ChumGamesHttpResponse:
+	var dados: Dictionary = _corpo(body)
+	if str(dados.get("code", "")) != CODIGO_GOOGLE or str(dados.get("secret", "")) != SEGREDO_GOOGLE:
+		return _erro(404, "LOGIN_CODE_INVALID", "codigo desconhecido")
+	if login_cancelado:
+		return _erro(410, "LOGIN_CODE_EXPIRED", "codigo cancelado")
+	consultas_resgate += 1
+	if consultas_resgate < consultas_para_resgate:
+		return _sessao_json({"status": "pending"})
+	return _sessao_json({"status": "ready", "idToken": TOKEN_GOOGLE})
+
+
+func _corpo(body: String) -> Dictionary:
+	if body.strip_edges().is_empty():
+		return {}
+	var dados: Variant = JSON.parse_string(body)
+	return dados if dados is Dictionary else {}
+
+
+func _corpo_sessao() -> Dictionary:
+	return {"idToken": _token(), "refreshToken": "rt-falso", "localId": _uid_sessao, "expiresIn": "3600"}
+
+
+# Token da sessao: o legado (`tk-falso`) sem seam/conta; senao um JWT sem assinatura com os claims que o addon le.
+func _token() -> String:
+	if _provider.is_empty():
+		return TOKEN_LEGADO
+	var claims := {
+		"user_id": _uid_sessao,
+		"email": _email,
+		"email_verified": _verificado,
+		"firebase": {"sign_in_provider": _provider},
+	}
+	return "%s.%s.assinatura" % [_base64url('{"alg":"none"}'), _base64url(JSON.stringify(claims))]
+
+
+func _base64url(texto: String) -> String:
+	return Marshalls.raw_to_base64(texto.to_utf8_buffer()).replace("+", "-").replace("/", "_").replace("=", "")
+
+
+# Resposta crua (sem o envelope `data`) do Identity Toolkit e do login por codigo.
+func _sessao_json(dados: Dictionary) -> ChumGamesHttpResponse:
+	return ChumGamesHttpResponse.from_status(200, JSON.stringify(dados))
+
+
+# Erro do Identity Toolkit: `{"error": {"code": 400, "message": <mensagem>}}`.
+func _erro_identidade(mensagem: String) -> ChumGamesHttpResponse:
+	return ChumGamesHttpResponse.from_status(400, JSON.stringify({"error": {"code": 400, "message": mensagem}}))
 
 
 func _definir_apelido(body: String) -> ChumGamesHttpResponse:
@@ -60,8 +281,20 @@ func _definir_apelido(body: String) -> ChumGamesHttpResponse:
 		return _erro(422, "INVALID_NICKNAME", "apelido invalido")
 	if nome.to_lower() == APELIDO_RECUSADO:
 		return _erro(422, CODIGO_RECUSADO, "apelido nao permitido")
+	if _apelido_em_uso(nome):
+		return _erro(409, "NICKNAME_TAKEN", "apelido ja em uso")
 	apelido = nome
 	return _ok({"nickname": apelido})
+
+
+# Apelido ja usado por outro jogador do estado simulado (os da lista); o proprio apelido do jogador nao conta.
+func _apelido_em_uso(nome: String) -> bool:
+	if nome.to_lower() == apelido.to_lower():
+		return false
+	for outro: Dictionary in OUTROS:
+		if String(outro["nickname"]).to_lower() == nome.to_lower():
+			return true
+	return false
 
 
 # Lista do ranking: os outros jogadores em volta e o jogador em `POSICAO_JOGADOR` (rank 1..6, sem repeticao).

@@ -67,6 +67,10 @@ const CAMINHO_FALSO_ENVIADO := "user://ranking_falso_enviado.cfg"
 var fonte_sinais: Callable = Callable()
 # Valor bruto do parametro `ranking` (Callable() -> Variant); invalido = `ModoRankingFalso.read_raw()`.
 var fonte_modo_falso: Callable = Callable()
+# Valor bruto do parametro `conta` (Callable() -> Variant); so vale com o falso ligado; invalido = `ModoContaFalso.read_raw()`.
+var fonte_modo_conta: Callable = Callable()
+# Transporte falso em uso (so com `?ranking=falso`); null nos demais.
+var backend_falso: RankingBackendFalso = null
 var caminho_config: String = RankingConfigJogo.CAMINHO_PADRAO
 var is_debug: bool = OS.is_debug_build()
 var http_inicial: ChumGamesHttp = null
@@ -110,7 +114,8 @@ func _ready() -> void:
 	ChumGames.google_code_ready.connect(_on_google_code_ready)
 	var raw_falso: Variant = fonte_modo_falso.call() if fonte_modo_falso.is_valid() else ModoRankingFalso.read_raw()
 	if ModoRankingFalso.decide(raw_falso, is_debug):
-		_ligar_falso()
+		var raw_conta: Variant = fonte_modo_conta.call() if fonte_modo_conta.is_valid() else ModoContaFalso.read_raw()
+		_ligar_falso(ModoContaFalso.decide(raw_conta, is_debug))
 		ready_concluido = true
 		return
 	var sinais: Dictionary = fonte_sinais.call() if fonte_sinais.is_valid() else RankingDesligamento.coletar()
@@ -314,6 +319,8 @@ func cancelar_google() -> ChumGamesAuth.AccountResult:
 	if not ligado:
 		return _conta_nao_configurada()
 	_addon().cancel_google_login()
+	if is_instance_valid(backend_falso):
+		backend_falso.cancelar_login()
 	return ChumGamesAuth.AccountResult.success()
 
 
@@ -468,11 +475,17 @@ func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) 
 
 
 # Liga com o transporte falso e caminhos isolados (os injetados pelo teste tem precedencia). Sem `await`, sem `push_error`.
-func _ligar_falso() -> void:
+func _ligar_falso(modo_conta: String = "") -> void:
 	var backend := RankingBackendFalso.new()
+	backend.aplicar_modo_conta(modo_conta)
 	var caminhos: Dictionary = caminhos_iniciais
 	if caminhos.is_empty():
 		caminhos = {"sessao": CAMINHO_FALSO_SESSAO, "fila": CAMINHO_FALSO_FILA}
+		# Com o seam de conta a sessao nasce no estado pedido: a de uma execucao anterior (token de outro estado) sai.
+		if not modo_conta.is_empty():
+			for caminho: String in [CAMINHO_FALSO_SESSAO, CAMINHO_FALSO_FILA]:
+				if FileAccess.file_exists(caminho):
+					DirAccess.remove_absolute(caminho)
 	if caminho_apelido == "":
 		caminho_apelido = CAMINHO_FALSO_APELIDO
 	if caminho_enviado == "":
@@ -480,6 +493,7 @@ func _ligar_falso() -> void:
 	var config := ChumGamesConfig.for_dev(URL_FALSA, CHAVE_FALSA, RankingConfigJogo.GAME_ID)
 	if _ligar(config, backend, caminhos):
 		ligado_falso = true
+		backend_falso = backend
 		motivo_desligado = ""
 	else:
 		backend.free()
