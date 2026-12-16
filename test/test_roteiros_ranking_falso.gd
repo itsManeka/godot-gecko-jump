@@ -7,6 +7,8 @@ extends GutTest
 const PASTA: String = "res://test/smoke/"
 const STAGE: String = "res://scenes/Stage.tscn"
 const NOVOS: Array[String] = ["apelido", "apagar-dados", "ranking-foco"]
+# f847 T12: roteiros das telas de conta (tambem com `?ranking=falso`); os acima ficam como estao
+const NOVOS_CONTA: Array[String] = ["derrota-convite-sem-conta", "conta-google", "conta-entrada"]
 const PARAMETRO: String = "ranking=falso"
 # Tween de entrada das telas (~180 ms) + folga: o roteiro espera isto antes de cada rajada
 const ESPERA_MIN_MS: int = 300
@@ -73,6 +75,24 @@ func _centros() -> Dictionary:
 		"menu_ranking": stage.ranking_botao.rect_botao().get_center(),
 		"play": (stage.get_node("CanvasLayer/Play") as Control).get_global_rect().get_center(),
 	}
+	# f847 T12: alvos das telas de conta (Ranking com o convite, linha Conta da Privacidade, ContaTela por passo)
+	centros["ranking_convite"] = stage.ranking_tela.rect_item(RankingTela.Item.CONVITE).get_center()
+	centros["ranking_voltar"] = stage.ranking_tela.rect_item(RankingTela.Item.VOLTAR).get_center()
+	centros["privacidade_conta"] = stage.privacidade_screen.rect_conta().get_center()
+	var conta: ContaTela = add_child_autofree(ContaTela.new())
+	conta.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	centros["conta_entrar_email"] = conta.rect_acao(ContaTela.Acao.IR_ENTRAR).get_center()
+	centros["conta_google"] = conta.rect_acao(ContaTela.Acao.GOOGLE).get_center()
+	centros["conta_voltar"] = conta.rect_acao(ContaTela.Acao.VOLTAR).get_center()
+	conta.fluxo.voltar_a_conta()
+	conta.fluxo.iniciar_google("")
+	conta.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	centros["google_cancelar"] = conta.rect_acao(ContaTela.Acao.VOLTAR).get_center()
+	conta.fluxo.voltar_a_conta()
+	conta.fluxo.escolher(ContaFluxo.Passo.ENTRAR)
+	conta.aplicar_layout(Vector2(360.0, 640.0), Rect2(0.0, 0.0, 360.0, 640.0))
+	centros["campo_email"] = conta.rect_item(ContaTela.Item.CAMPO_EMAIL).get_center()
+	centros["campo_senha"] = conta.rect_item(ContaTela.Item.CAMPO_SENHA).get_center()
 	apelido.free()
 	apagar.free()
 	return centros
@@ -143,6 +163,104 @@ func test_c1733_roteiros_novos_abrem_com_o_seam_esperam_o_estado_e_clicam_os_alv
 	assert_true((passos_foco[passos_foco.size() - 1] as Dictionary).has("shots"), "C1733: ranking-foco termina com a rajada do Ranking")
 	# Nenhum roteiro anterior passa a usar o parametro do seam
 	for nome in _nomes_da_pasta():
-		if NOVOS.has(nome):
+		if NOVOS.has(nome) or NOVOS_CONTA.has(nome):
 			continue
 		assert_false(PARAMETRO in str(_carregar(nome).get("path", "")), "C1733: o roteiro pre-existente %s nao usa ?ranking=falso" % nome)
+
+
+# Texto que os passos `press` do roteiro digitam (Enter = "|"): KeyX = x, DigitN = N, Shift+Digit2 = "@", Period = "."
+func _texto_digitado(nome: String) -> String:
+	var texto: String = ""
+	for passo in _passos(nome):
+		if not (passo as Dictionary).has("press"):
+			continue
+		var tecla: String = str(passo["press"])
+		if tecla == "KeyP":
+			# a acao `pause` (Menu do overlay de derrota), nao texto
+			continue
+		if tecla.begins_with("Key"):
+			texto += tecla.substr(3).to_lower()
+		elif tecla.begins_with("Digit"):
+			texto += tecla.substr(5)
+		elif tecla == "Shift+Digit2":
+			texto += "@"
+		elif tecla == "Period":
+			texto += "."
+		elif tecla == "Enter":
+			texto += "|"
+		else:
+			texto += "<%s>" % tecla
+	return texto
+
+
+func _confere_roteiro_de_conta(nome: String) -> void:
+	var spec := _carregar(nome)
+	assert_gt(spec.size(), 0, "%s existe e parseia como objeto JSON" % nome)
+	var caminho: String = str(spec.get("path", ""))
+	assert_true(caminho.begins_with("index.html?"), "%s abre index.html com query string" % nome)
+	assert_true(PARAMETRO in caminho, "%s abre com ?ranking=falso" % nome)
+	assert_true("tutorial=visto" in caminho, "%s pula o tutorial" % nome)
+	assert_eq(spec.get("viewport", []), [360.0, 640.0], "%s joga em 360x640 (escala 1)" % nome)
+	var passos := _passos(nome)
+	assert_eq((passos[0] as Dictionary).get("expect", {}), {"state": "menu"}, "%s espera o menu antes de agir" % nome)
+	for i in passos.size():
+		var passo: Dictionary = passos[i]
+		if passo.has("expect"):
+			assert_gte(int(passo.get("timeout_ms", 0)), TIMEOUT_MIN_MS, "%s: todo expect tem timeout_ms >= 3000" % nome)
+		if passo.has("shots"):
+			var anterior: Dictionary = passos[i - 1]
+			assert_gte(int(anterior.get("wait", 0)), 250, "%s: a rajada %s vem depois de esperar a entrada da tela" % [nome, str(passo.get("name", ""))])
+
+
+# C2170 [mutacao]: derrota sem conta -> convite do ranking -> continuar sem conta -> Menu; cada clique cai no centro do alvo real
+func test_c2170_roteiro_derrota_convite_continuar_sem_conta_termina_no_menu_com_cliques_nos_alvos_reais() -> void:
+	var nome: String = "derrota-convite-sem-conta"
+	var centros := _centros()
+	_confere_roteiro_de_conta(nome)
+	_confere_cliques(
+		nome,
+		["play", "menu_ranking", "apelido_salvar", "apelido_ok", "ranking_convite", "conta_voltar", "ranking_voltar", "play"],
+		centros
+	)
+	assert_false("semderrota" in str(_carregar(nome).get("path", "")), "C2170: derrota com a regra real (sem semderrota)")
+	var estados: Array = []
+	for passo in _passos(nome):
+		if (passo as Dictionary).has("expect"):
+			estados.append((passo["expect"] as Dictionary).get("state", null))
+	assert_eq(estados, ["menu", "playing", "lost", "menu", "menu", "playing"], "C2170: menu, partida, derrota, Menu, Menu depois de continuar sem conta e outra partida (nao travou)")
+	assert_eq(_texto_digitado(nome), "gecko", "C2170: digita o apelido 'gecko' no dialogo do Ranking")
+	var passos := _passos(nome)
+	assert_true((passos[passos.size() - 2] as Dictionary).has("click"), "C2170: o Play do Menu inicia a partida depois de continuar sem conta")
+
+
+# C2171 [mutacao]: tela de conta -> Google (falso) mostra codigo e link -> Cancelar volta a Conta
+func test_c2171_roteiro_google_mostra_codigo_e_link_e_cancelar_volta_a_conta() -> void:
+	var nome: String = "conta-google"
+	var centros := _centros()
+	_confere_roteiro_de_conta(nome)
+	_confere_cliques(
+		nome,
+		["play", "pausa_opcoes", "privacidade", "privacidade_conta", "conta_google", "google_cancelar", "conta_voltar"],
+		centros
+	)
+	var nomes_de_shots: Array = []
+	for passo in _passos(nome):
+		if (passo as Dictionary).has("shots"):
+			nomes_de_shots.append(str(passo.get("name", "")))
+	assert_eq(
+		nomes_de_shots,
+		["conta-menu", "google-codigo-e-link", "conta-apos-cancelar", "privacidade-apos-conta"],
+		"C2171: Conta, Google com codigo e link, Conta de novo apos Cancelar e a Privacidade"
+	)
+	assert_ne(centros["google_cancelar"], centros["conta_voltar"], "C2171: o Cancelar do Google nao e o Voltar do menu Conta (alvos distintos)")
+
+
+# C2172: entrada no falso (digitacao por press; sonda `Shift+Digit2` e `Period`): e-mail, senha e envio por Enter
+func test_c2172_roteiro_de_entrada_digita_email_e_senha_e_envia_com_enter() -> void:
+	var nome: String = "conta-entrada"
+	var centros := _centros()
+	_confere_roteiro_de_conta(nome)
+	_confere_cliques(nome, ["play", "pausa_opcoes", "privacidade", "privacidade_conta", "conta_entrar_email", "campo_email", "campo_senha"], centros)
+	var email: String = RankingBackendFalso.CONTA_EXISTENTE_EMAIL
+	var senha: String = RankingBackendFalso.CONTA_EXISTENTE_SENHA
+	assert_eq(_texto_digitado(nome), "%s%s|" % [email, senha], "C2172: digita o e-mail e a senha da conta existente do falso (um clique em cada campo) e envia com Enter")

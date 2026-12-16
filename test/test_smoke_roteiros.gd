@@ -73,6 +73,9 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 const ROTEIROS_FORA_DAS_LISTAS: Array[String] = [
 	"apagar-dados",
 	"apelido",
+	"conta-entrada",
+	"conta-google",
+	"derrota-convite-sem-conta",
 	"derrota-ranking",
 	"derrota-ver-ranking",
 	"estagio-1",
@@ -224,6 +227,16 @@ func test_c1881_so_primeira_partida_em_assets_tutorial_e_sem_smokes_de_dica_em_p
 		assert_false(ROTEIROS_SEMDERROTA.has(removido), "C1881: %s fora de ROTEIROS_SEMDERROTA" % removido)
 	for nome in ROTEIROS:
 		assert_true(smokes.has(nome + ".smoke.json"), "C1881: o roteiro %s de ROTEIROS existe em test/smoke" % nome)
+
+
+# C2173: os roteiros das telas de conta estao numa lista do validador, parseiam e so esperam chaves publicadas pela ponte
+func test_c2173_roteiros_de_conta_estao_listados_e_validos_no_contrato_do_runner() -> void:
+	for nome in ["derrota-convite-sem-conta", "conta-google", "conta-entrada"]:
+		assert_true(ROTEIROS_FORA_DAS_LISTAS.has(nome), "C2173: %s esta em ROTEIROS_FORA_DAS_LISTAS" % nome)
+		assert_gt(_passos(nome).size(), 0, "C2173: %s existe e tem passos" % nome)
+		assert_eq(_erros_do_roteiro(nome), [], "C2173: todo passo de %s e valido no contrato do runner" % nome)
+		for passo in _expects(nome):
+			assert_eq(_chaves_nao_publicadas(passo["expect"]).size(), 0, "C2173: %s so espera chaves publicadas" % nome)
 
 
 func test_gecko_parseia_e_tem_seed() -> void:

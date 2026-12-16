@@ -38,6 +38,9 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 	"apelido": ["play"],
 	"derrota-ranking": ["play"],
 	"derrota-ver-ranking": ["play"],
+	"derrota-convite-sem-conta": ["ranking", "play"],
+	"conta-google": ["play"],
+	"conta-entrada": ["play"],
 	"fundo-e3": ["play"],
 	"pausa-foco": ["play"],
 	"pausa-retomada": ["play"],
@@ -78,7 +81,8 @@ const ALVOS_POR_ROTEIRO: Dictionary = {
 # Roteiros que iniciam a partida pelo menu com toque/clique (os demais iniciam pela tecla `jump`)
 const INICIAM_POR_TOQUE: Array[String] = [
 	"toque", "toque-modo-a", "toque-modo-b", "camera-cruza-limite", "tutorial", "tutorial-teclado",
-	"apagar-dados", "apelido", "derrota-ranking", "derrota-ver-ranking", "fundo-e3", "fundo-nevoa", "modo-diario", "modo-puro",
+	"apagar-dados", "apelido", "derrota-ranking", "derrota-ver-ranking", "derrota-convite-sem-conta", "conta-google",
+	"conta-entrada", "fundo-e3", "fundo-nevoa", "modo-diario", "modo-puro",
 	"modo-tempo", "modo-zen", "modos", "opcoes", "pausa-diario", "pausa-foco", "pausa-retomada", "pausa-sair-reiniciar",
 	"privacidade", "ranking",
 	"segunda-chance", "retrato-720x1280", "retrato-queda-720x1280", "retrato-1080x2400", "camaleao", "desacelera", "estagio",
@@ -274,6 +278,8 @@ func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 	pausa.definir_permite_reiniciar(true)
 	# Dialogo de apelido (Salvar e OK dividem o retangulo): `ranking-foco` o toca com o Ranking aberto do menu
 	var apelido := ApelidoDialogo.new()
+	var conta: ContaTela = add_child_autofree(ContaTela.new())
+	conta.aplicar_layout(Vector2(LARGURA_LOGICA, ALTURA_LOGICA_BASE), Rect2(0.0, 0.0, LARGURA_LOGICA, ALTURA_LOGICA_BASE))
 	var rects: Dictionary = {
 		"apelido_salvar": apelido.rect_salvar(),
 		"sfx": opcoes.rect_sfx(),
@@ -289,6 +295,9 @@ func _rects_de_overlay(vp: Vector2i) -> Dictionary:
 		"pausa_sair": pausa.rect_sair(),
 		"botao_pausa": stage.pause_botao.rect_botao(),
 		"ranking_voltar": stage.ranking_tela.rect_item(RankingTela.Item.VOLTAR),
+		# f847 T12: o convite do rodape do Ranking e o Voltar ("continuar sem conta") do menu Conta, que `derrota-convite-sem-conta` toca
+		"ranking_convite": stage.ranking_tela.rect_item(RankingTela.Item.CONVITE),
+		"conta_voltar": conta.rect_acao(ContaTela.Acao.VOLTAR),
 	}
 	pausa.definir_permite_reiniciar(false)
 	rects["pausa_sair_de_3"] = pausa.rect_sair()
@@ -510,7 +519,7 @@ func test_cada_retangulo_de_overlay_recebe_clique_de_roteiro_no_viewport_de_menu
 	# Nenhum roteiro de 720x1280 clica em overlay hoje: so o 360x640 exige click de roteiro no retangulo
 	for vp in [Vector2i(360, 640)]:
 		var rects: Dictionary = _rects_de_overlay(vp)
-		assert_eq(rects.size(), 14, "%dx%d: 14 entradas de overlay" % [vp.x, vp.y])
+		assert_eq(rects.size(), 16, "%dx%d: 16 entradas de overlay" % [vp.x, vp.y])
 		var cliques: Array[Vector2] = []
 		for nome_roteiro in _nomes_dos_smokes():
 			var spec: Dictionary = _spec(nome_roteiro)
@@ -548,6 +557,16 @@ func test_c1862_tutorial_reabertura_clica_no_retangulo_real_do_pular_da_aula_nov
 		if absf(p.x - pular.get_center().x) <= TOLERANCIA_CENTRO and absf(p.y - pular.get_center().y) <= TOLERANCIA_CENTRO:
 			no_centro += 1
 	assert_eq(no_centro, 2, "C1862: o roteiro clica o centro do Pular da aula nas duas origens (menu e pausa)")
+
+
+# C2173: cada roteiro das telas de conta existe na pasta e esta no registro de alvos e na lista de quem inicia pelo Play
+func test_c2173_roteiros_de_conta_estao_registrados_nos_alvos_e_no_inicio_por_toque() -> void:
+	var smokes: Array[String] = _nomes_dos_smokes()
+	for nome in ["derrota-convite-sem-conta", "conta-google", "conta-entrada"]:
+		assert_true(smokes.has(nome), "C2173: o roteiro %s existe em test/smoke" % nome)
+		assert_true(ALVOS_POR_ROTEIRO.has(nome), "C2173: %s esta em ALVOS_POR_ROTEIRO" % nome)
+		assert_true((ALVOS_POR_ROTEIRO[nome] as Array).has("play"), "C2173: %s inicia a partida pelo Play" % nome)
+		assert_true(INICIAM_POR_TOQUE.has(nome), "C2173: %s esta em INICIAM_POR_TOQUE" % nome)
 
 
 func _cliques_de_pausa(nome: String) -> Array[Vector2]:
