@@ -1,0 +1,127 @@
+import { describe, it, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const SCRIPT = path.join(path.dirname(fileURLToPath(import.meta.url)), 'gerar-ranking-cfg.mjs');
+const CHAVE = 'AIzaSyFAKE0123456789abcdefghijklmnopqrs'; // ficticia: AIza + 35
+// Mesmos padroes de linha que scripts/RankingConfigJogo.gd aplica (PADRAO_SECAO / PADRAO_VALOR).
+const RE_SECAO = /^\[[a-z_]+\]$/;
+const RE_VALOR = /^[a-z_]+=("[^"\\]*"|-?[0-9][0-9.e+-]*)$/;
+
+let raiz;
+let fora;
+
+function rodar(args, env = {}) {
+  const base = { ...process.env };
+  delete base.GECKO_FIREBASE_API_KEY;
+  const r = spawnSync(process.execPath, [SCRIPT, `--root=${raiz}`, ...args], {
+    encoding: 'utf8',
+    env: { ...base, ...env },
+    timeout: 20_000,
+  });
+  return { code: r.status, out: r.stdout, err: r.stderr };
+}
+
+beforeEach(() => {
+  raiz = fs.mkdtempSync(path.join(os.tmpdir(), 'gecko-raiz-'));
+  fora = fs.mkdtempSync(path.join(os.tmpdir(), 'gecko-fora-'));
+});
+afterEach(() => {
+  fs.rmSync(raiz, { recursive: true, force: true });
+  fs.rmSync(fora, { recursive: true, force: true });
+});
+
+describe('gerar-ranking-cfg', () => {
+  it('chave ficticia valida gera cfg de prod aceito pelo RankingConfigJogo', () => {
+    assert.equal(CHAVE.length, 39);
+    const r = rodar([], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.equal(r.code, 0);
+    const texto = fs.readFileSync(path.join(raiz, 'ranking_local.cfg'), 'utf8');
+    assert.equal(
+      texto,
+      `[ranking]\nambiente="prod"\napi_base_url="https://chumgames-prod.web.app/api"\nfirebase_api_key="${CHAVE}"\n`,
+    );
+    for (const linha of texto.split('\n').filter((l) => l.trim() !== '')) {
+      assert.ok(RE_SECAO.test(linha) || RE_VALOR.test(linha), `linha mal formada: ${linha.slice(0, 20)}`);
+    }
+    const url = new URL('https://chumgames-prod.web.app/api');
+    assert.equal(url.protocol, 'https:');
+    assert.equal(url.hostname, 'chumgames-prod.web.app');
+    assert.equal(url.username, '');
+  });
+
+  it('chave ausente falha sem criar arquivo e sem eco da chave', () => {
+    const r = rodar([]);
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /ausente/);
+    assert.ok(!fs.existsSync(path.join(raiz, 'ranking_local.cfg')));
+    assert.ok(!(r.out + r.err).includes(CHAVE));
+  });
+
+  it('chave vazia falha com mensagem clara e nenhum arquivo criado', () => {
+    for (const vazia of ['', '   ']) {
+      const r = rodar([], { GECKO_FIREBASE_API_KEY: vazia });
+      assert.notEqual(r.code, 0);
+      assert.match(r.err, /vazia/);
+      assert.ok(!fs.existsSync(path.join(raiz, 'ranking_local.cfg')));
+    }
+  });
+
+  it('chave malformada falha sem imprimir o valor', () => {
+    const malformadas = ['XIzaSyFAKE0123456789abcdefghijklmnopqrs', `${CHAVE}extra`, 'AIzaCURTA', `${CHAVE.slice(0, 38)}"`];
+    for (const ruim of malformadas) {
+      const r = rodar([], { GECKO_FIREBASE_API_KEY: ruim });
+      assert.notEqual(r.code, 0);
+      assert.match(r.err, /formato/);
+      assert.ok(!(r.out + r.err).includes(ruim));
+      assert.ok(!fs.existsSync(path.join(raiz, 'ranking_local.cfg')));
+    }
+  });
+
+  it('cfg existente sem --force fica intacto e com --force e sobrescrito', () => {
+    const alvo = path.join(raiz, 'ranking_local.cfg');
+    const original = Buffer.from('[ranking]\r\nambiente="dev"\r\nfirebase_api_key="dono"\r\n');
+    fs.writeFileSync(alvo, original);
+    const r = rodar([], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.notEqual(r.code, 0);
+    assert.match(r.err, /--force/);
+    assert.ok(fs.readFileSync(alvo).equals(original));
+    assert.ok(!(r.out + r.err).includes(CHAVE));
+    const f = rodar(['--force'], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.equal(f.code, 0);
+    assert.match(fs.readFileSync(alvo, 'utf8'), /ambiente="prod"/);
+  });
+
+  it('caminho de saida fora da raiz falha e nada e escrito fora', () => {
+    const alvoFora = path.join(fora, 'x.cfg');
+    const relativo = path.relative(raiz, alvoFora);
+    for (const out of ['../escapou.cfg', relativo, alvoFora]) {
+      const r = rodar([`--out=${out}`], { GECKO_FIREBASE_API_KEY: CHAVE });
+      assert.notEqual(r.code, 0, out);
+      assert.match(r.err, /fora da raiz/);
+    }
+    assert.ok(!fs.existsSync(alvoFora));
+    assert.ok(!fs.existsSync(path.join(path.dirname(raiz), 'escapou.cfg')));
+    assert.deepEqual(fs.readdirSync(raiz), []);
+  });
+
+  it('execucao bem-sucedida imprime so o ambiente gerado, nunca a chave', () => {
+    const r = rodar([], { GECKO_FIREBASE_API_KEY: CHAVE });
+    assert.equal(r.code, 0);
+    assert.equal(r.out, 'ambiente gerado: prod\n');
+    assert.equal(r.err, '');
+    assert.ok(!(r.out + r.err).includes(CHAVE));
+  });
+
+  it('le a chave de --key-file', () => {
+    const arq = path.join(fora, 'chave.txt');
+    fs.writeFileSync(arq, `${CHAVE}\n`);
+    const r = rodar([`--key-file=${arq}`]);
+    assert.equal(r.code, 0);
+    assert.match(fs.readFileSync(path.join(raiz, 'ranking_local.cfg'), 'utf8'), new RegExp(CHAVE));
+  });
+});
