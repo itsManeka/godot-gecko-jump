@@ -42,6 +42,7 @@ const ResultadoApelido = RankingApelido.ResultadoApelido
 const CODIGO_NAO_CONFIGURADO := "NOT_CONFIGURED"
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 const SEGUNDOS_POR_DIA := 86400
+const CAMINHO_EXCLUIR_CONTA := "/excluir-conta"
 
 # f847 T3 (D4=B): modos cujo melhor recorde local e reenviado ao entrar em conta existente. O Diario fica de fora (seed por
 # dia). A duracao do reenvio e conservadora: o recorde guardado nao tem duracao, entao `max(minimo, pontos * 1000)` (no maximo
@@ -105,6 +106,8 @@ var _geracao_apagado: int = 0
 var _ultimo_id_partida: int = 0
 # `uid` da ultima conta vista (ligar ou `account_changed`): o reenvio do recorde so dispara quando ele muda.
 var _uid_conhecido: String = ""
+# Config com que o addon foi ligado (`url_excluir_conta` le o `web_base_url` dela).
+var _config_ativa: ChumGamesConfig = null
 
 
 func _ready() -> void:
@@ -324,6 +327,19 @@ func cancelar_google() -> ChumGamesAuth.AccountResult:
 	return ChumGamesAuth.AccountResult.success()
 
 
+# Pagina de exclusao de conta do site (f845): `web_base_url` da config ativa (sem barra final) + `/excluir-conta`. Vazia com o
+# ranking desligado ou sem `web_base_url`; o jogo nao fixa dominio.
+func url_excluir_conta() -> String:
+	if not ligado or _config_ativa == null:
+		return ""
+	var base: String = _config_ativa.web_base_url.strip_edges()
+	while base.ends_with("/"):
+		base = base.trim_suffix("/")
+	if base.is_empty():
+		return ""
+	return base + CAMINHO_EXCLUIR_CONTA
+
+
 func _addon() -> Node:
 	return addon if addon != null else ChumGames
 
@@ -464,8 +480,10 @@ func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) 
 	var fila: String = caminhos.get("fila", padrao["fila"])
 	if not ChumGames.configure(config, http, sessao, fila):
 		ligado = false
+		_config_ativa = null
 		return false
 	ligado = true
+	_config_ativa = config
 	motivo_desligado = ""
 	_uid_conhecido = str(_conta_do_addon().get("uid", ""))
 	# Reenvia o que ficou na fila de uma sessao anterior; sem `await`: o jogo nao espera a rede.

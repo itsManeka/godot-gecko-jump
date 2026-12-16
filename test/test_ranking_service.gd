@@ -1165,6 +1165,25 @@ func test_c2117_account_changed_do_addon_chega_as_telas() -> void:
 	assert_eq(contador[0], 1, "C2117: conta_alterada emitido 1x por account_changed")
 
 
+func test_url_excluir_conta_e_o_web_base_url_da_config_ativa_mais_excluir_conta() -> void:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	assert_eq(servico.url_excluir_conta(), "", "desligado: sem URL")
+	var com_barra := _config()
+	com_barra.web_base_url = "https://site-teste.exemplo.test/"
+	assert_true(servico.usar(com_barra, DuploHttp.new(), _caminhos()), "servico liga")
+	assert_eq(servico.url_excluir_conta(), "https://site-teste.exemplo.test/excluir-conta", "base sem barra final + /excluir-conta")
+	var derivada := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	ChumGames.configure(null)
+	assert_true(derivada.usar(_config(), DuploHttp.new(), _caminhos()), "servico liga com a base derivada")
+	assert_eq(derivada.url_excluir_conta(), "https://api-teste.exemplo.test/excluir-conta", "base derivada da API, sem /api")
+	var vazia := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	ChumGames.configure(null)
+	var sem_web := _config()
+	sem_web.web_base_url = ""
+	assert_true(vazia.usar(sem_web, DuploHttp.new(), _caminhos()), "servico liga sem web_base_url")
+	assert_eq(vazia.url_excluir_conta(), "", "web_base_url vazio: sem URL")
+
+
 func test_c2181_entrar_em_conta_existente_reenvia_o_recorde_local_de_cada_modo_com_o_score_do_proprio_store() -> void:
 	var espiao := _espiao()
 	var conta: Array = [_dados_conta("anonimo-1", false)]

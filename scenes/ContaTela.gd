@@ -1,10 +1,10 @@
 class_name ContaTela
 extends CanvasLayer
 
-# Telas de conta do ranking online: menu de entrada (Conta), Entrar, Criar conta e Recuperar senha. Passo sem desenho
-# proprio em `definicao` cai no minimo (titulo e Voltar). Montada por codigo, no molde
+# Telas de conta do ranking online: menu de entrada (Conta), Entrar, Criar conta, Recuperar senha, Google e Verificar e-mail.
+# Passo sem desenho proprio em `definicao` (Apelido) cai no minimo (titulo e Voltar). Montada por codigo, no molde
 # de `ApelidoDialogo`: placa, titulo, campos e botoes do kit, medidas de `esteira-sprites/jogos/gecko-jump/telas/{conta,
-# entrar,criar_conta,recuperar_senha}.yaml` (360x640, `ancora: meio`: placa centrada na altura visivel). Camada 12, abaixo do
+# entrar,criar_conta,recuperar_senha,google,verificar_email}.yaml` (360x640, `ancora: meio`: placa centrada na altura visivel). Camada 12, abaixo do
 # dialogo de apelido (14). `process_mode = ALWAYS` (roda com a arvore pausada, como a derrota).
 # A maquina de passos e a validacao local sao do `ContaFluxo` (puro); o texto de cada erro e do `ContaErros`: o `message` do
 # addon nunca e exibido. A senha so existe no campo `secret` e na chamada ao servico: nunca em texto de tela, sinal, log ou
@@ -12,19 +12,23 @@ extends CanvasLayer
 # Voltar ("continuar sem conta" no menu) nunca fica `desligado`, nem com envio pendente nem com o ranking desligado: a
 # resposta tardia de um pedido abandonado e ignorada pelo contador `_pedido`. O jogo nunca espera a rede para voltar.
 # Entrar nao avisa de recorde nao enviado: o servico reenvia o recorde local ao entrar em conta existente.
+# Google: o codigo exibido e o `display_code` do addon, intacto (o `secret` nunca chega aqui); o link manual (`url`) existe so
+# enquanto se espera o login. Cancelar chama `cancelar_google` e volta ao menu Conta. Verificar e-mail: Reenviar e "Ja
+# verifiquei" (relê a conta); com o e-mail ainda nao verificado o passo fica e mostra o aviso. O link "Excluir conta (site)"
+# abre `url_excluir_conta()` do servico no navegador (so com conta real e URL nao vazia).
 # Entrada: um `LineEdit` real por campo (so ele abre o teclado do sistema), entao o `_input` da tela NAO consome toque/clique
 # dentro de um campo habilitado; todo o resto e consumido. Botao aciona ao soltar com o dedo dentro do retangulo.
 
 # `concluida` = true quando o fluxo terminou com a conta pronta; false = o jogador voltou (continuar sem conta).
 signal fechado(concluida: bool)
-# O fluxo foi a um passo sem desenho nesta tela (Verificar e-mail, Apelido): quem integra decide o destino.
+# O fluxo foi a um passo que quem integra trata (Verificar e-mail, Apelido); Verificar e-mail a tela desenha sozinha.
 signal passo_alterado(passo: int)
-# O jogador pediu um passo sem desenho nesta tela (Google); a tela nao muda de passo.
-signal passo_pedido(passo: int)
 
-enum Item { CAMPO_EMAIL, CAMPO_SENHA, BOTAO_0, BOTAO_1, BOTAO_2, BOTAO_3 }
-enum Acao { IR_ENTRAR, IR_CRIAR, GOOGLE, SUBMETER, ESQUECI, VOLTAR }
+enum Item { CAMPO_EMAIL, CAMPO_SENHA, BOTAO_0, BOTAO_1, BOTAO_2, BOTAO_3, BOTAO_4 }
+enum Acao { IR_ENTRAR, IR_CRIAR, GOOGLE, SUBMETER, ESQUECI, VOLTAR, ABRIR_PAGINA, COPIAR_LINK, JA_VERIFIQUEI, REENVIAR, EXCLUIR }
 
+const N_BOTOES: int = 5
+const N_ITENS: int = 7
 const CAMADA: int = 12
 const COR_FUNDO: Color = UiHelpers.COR_VEU
 # `placa_erro` do `ui.json` da esteira (vermelho escuro, 6,3:1 sobre a placa); o `ui.json` do jogo ainda nao o traz.
@@ -58,11 +62,18 @@ const SENHA_MAX: int = 128
 const PREFIXO_FOCO: String = "> "
 const PREFIXO_ERRO: String = "! "
 const TEXTO_VOLTAR: String = "Voltar"
+const TEXTO_EXCLUIR: String = "Excluir conta (site)"
 const TEXTO_ENVIANDO: String = "Enviando..."
 const TEXTO_DICA_RECUPERAR: String = "E-mail da sua conta"
 # Resposta de Recuperar senha: a mesma para e-mail com conta e sem conta (o servidor nao pode ser usado para descobrir quem tem conta).
 const TEXTO_RESPOSTA_RECUPERAR: String = "Pronto! Confira seu e-mail."
 const TEXTO_AVISO_RECUPERAR: String = "O link chega por e-mail.\nEle abre uma página\nfora do jogo."
+const TEXTO_INSTRUCAO_GOOGLE: String = "Confira se a página mostra\no mesmo código:"
+const TEXTO_GERANDO_CODIGO: String = "Gerando\ncódigo..."
+const TEXTO_LINK_MANUAL: String = "Se a janela não abrir:"
+const TEXTO_INSTRUCAO_VERIFICAR: String = "Abra o link que enviamos\npor e-mail para ativar\nsua conta."
+const TEXTO_NAO_VERIFICADO: String = "Ainda não confirmado.\nAbra o link do e-mail\ne tente de novo."
+const TEXTO_REENVIADO: String = "Enviamos outro e-mail.\nConfira a caixa de entrada."
 # Falha do servidor que equivale a "esse e-mail nao tem conta": recebe a mesma resposta do sucesso.
 const CODIGOS_RECUPERAR_NEUTROS: Array[String] = ["EMAIL_NOT_FOUND"]
 
@@ -71,6 +82,12 @@ const CODIGOS_RECUPERAR_NEUTROS: Array[String] = ["EMAIL_NOT_FOUND"]
 var servico: Object = null
 # Seam de teste do teclado virtual: `func() -> bool`; invalido = `DisplayServer.virtual_keyboard_get_height() > 0`.
 var teclado_aberto: Callable = Callable()
+# Seams de teste: abrir uma URL no navegador (`func(url: String)`; invalido = `OS.shell_open`) e copiar texto (`func(texto:
+# String)`; invalido = `DisplayServer.clipboard_set`).
+var abrir_url: Callable = Callable()
+var copiar_texto: Callable = Callable()
+# Seam do relogio do prazo do codigo Google (`func() -> int` em ms); invalido = `Time.get_ticks_msec()`.
+var relogio: Callable = Callable()
 var fluxo: ContaFluxo = ContaFluxo.new()
 
 var _aberto: bool = false
@@ -82,6 +99,10 @@ var _safe: Rect2 = Rect2(Vector2.ZERO, Vector2(LARGURA, 640.0))
 var _toques: Dictionary = {}
 var _pressionado: int = -1
 var _tweens: Array[Tween] = []
+# Link manual do login Google (so enquanto espera) e aviso do passo Verificar e-mail ("" = a instrucao de sempre).
+var _url_google: String = ""
+var _aviso_verificacao: String = ""
+var _google_ligado: bool = false
 
 var _fundo: ColorRect
 var _raiz: Control
@@ -93,6 +114,9 @@ var _dica: Label
 var _dica_tamanho_base: int = 0
 var _erro: Label
 var _aviso: Label
+var _bloco_codigo: Panel
+var _codigo: Label
+var _rot_link: Label
 var _campo_email: LineEdit
 var _campo_senha: LineEdit
 var _molduras: Array[Panel] = []
@@ -112,6 +136,8 @@ var _rect_rot_senha: Rect2 = Rect2()
 var _rect_dica: Rect2 = Rect2()
 var _rect_erro: Rect2 = Rect2()
 var _rect_aviso: Rect2 = Rect2()
+var _rect_codigo: Rect2 = Rect2()
+var _rect_rot_link: Rect2 = Rect2()
 var _texto_titulo: String = ""
 var _com_aviso: bool = false
 var _com_erro_na_dica: bool = false
@@ -119,7 +145,7 @@ var _com_erro_na_dica: bool = false
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for i in 6:
+	for i in N_ITENS:
 		_rects.append(Rect2())
 		_visivel.append(false)
 		_acoes.append(-1)
@@ -153,12 +179,21 @@ func _ready() -> void:
 	_erro = _novo_label_erro()
 	_raiz.add_child(_erro)
 	_aviso = UiHelpers.novo_label_placa(TEXTO_AVISO_RECUPERAR, "placa")
+	_aviso.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_raiz.add_child(_aviso)
+	_bloco_codigo = _novo_panel(UiHelpers.estilo_campo("normal"))
+	_raiz.add_child(_bloco_codigo)
+	_codigo = UiHelpers.novo_label_placa("", "titulo_placa")
+	_codigo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_codigo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_raiz.add_child(_codigo)
+	_rot_link = UiHelpers.novo_label_placa(TEXTO_LINK_MANUAL, "placa_sec")
+	_raiz.add_child(_rot_link)
 	_campo_email = _novo_campo(false)
 	_raiz.add_child(_campo_email)
 	_campo_senha = _novo_campo(true)
 	_raiz.add_child(_campo_senha)
-	for i in 4:
+	for i in N_BOTOES:
 		var moldura := _novo_panel(UiHelpers.estilo_botao("foco"))
 		_raiz.add_child(moldura)
 		_molduras.append(moldura)
@@ -175,6 +210,7 @@ func _process(_delta: float) -> void:
 	if not _aberto:
 		return
 	atualizar_teclado()
+	_verificar_prazo_google()
 
 
 func _input(event: InputEvent) -> void:
@@ -188,8 +224,12 @@ func _input(event: InputEvent) -> void:
 # Abre no passo pedido (menu de Conta por padrao); reinicia fluxo e campos.
 func abrir(passo: int = ContaFluxo.Passo.CONTA) -> void:
 	_pedido += 1
-	fluxo = ContaFluxo.new()
-	if passo != ContaFluxo.Passo.CONTA:
+	fluxo = ContaFluxo.new(relogio)
+	_url_google = ""
+	_aviso_verificacao = ""
+	if passo == ContaFluxo.Passo.VERIFICAR_EMAIL:
+		fluxo.passo = ContaFluxo.Passo.VERIFICAR_EMAIL
+	elif passo != ContaFluxo.Passo.CONTA and passo != ContaFluxo.Passo.GOOGLE:
 		fluxo.escolher(passo)
 	_limpar_campos()
 	_aberto = true
@@ -201,6 +241,8 @@ func abrir(passo: int = ContaFluxo.Passo.CONTA) -> void:
 	_foco = _foco_inicial()
 	_aplicar()
 	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
+	if passo == ContaFluxo.Passo.GOOGLE:
+		_iniciar_google()
 
 
 # Fecha sem esperar a rede: o pedido em voo e abandonado (a resposta tardia nao muda nada).
@@ -209,6 +251,11 @@ func fechar(concluida: bool = false) -> void:
 		return
 	_aberto = false
 	_pedido += 1
+	if fluxo.passo == ContaFluxo.Passo.GOOGLE and fluxo.estado == ContaFluxo.Estado.AGUARDANDO:
+		_cancelar_no_servico()
+	_url_google = ""
+	_aviso_verificacao = ""
+	_desligar_google()
 	_toques.clear()
 	_pressionado = -1
 	_limpar_campos()
@@ -285,7 +332,7 @@ func rect_acao(acao: int) -> Rect2:
 
 
 func slot_da_acao(acao: int) -> int:
-	for i in 4:
+	for i in N_BOTOES:
 		if _visivel[Item.BOTAO_0 + i] and _acoes[Item.BOTAO_0 + i] == acao:
 			return i
 	return -1
@@ -348,11 +395,43 @@ func texto_aviso() -> String:
 	return _aviso.text if _aviso != null and _aviso.visible else ""
 
 
+# Codigo do login Google como o addon o entregou (15 caracteres, hifen na 8a posicao); "" antes de chegar.
+func texto_codigo() -> String:
+	return fluxo.google_codigo if fluxo.passo == ContaFluxo.Passo.GOOGLE else ""
+
+
+func codigo_visivel() -> bool:
+	return _codigo != null and _codigo.visible
+
+
+# Link manual (`url` do addon): so enquanto a tela espera o login Google; "" ao concluir, cancelar ou falhar.
+func link_manual() -> String:
+	if fluxo.passo == ContaFluxo.Passo.GOOGLE and fluxo.estado == ContaFluxo.Estado.AGUARDANDO:
+		return _url_google
+	return ""
+
+
+func rotulo_link_visivel() -> bool:
+	return _rot_link != null and _rot_link.visible
+
+
+# Link "Excluir conta (site)": conta real e URL de exclusao do servico (vazia com o ranking desligado ou sem `web_base_url`).
+func url_excluir() -> String:
+	var alvo := _alvo()
+	if not alvo.has_method("url_excluir_conta") or not alvo.has_method("conta"):
+		return ""
+	var dados: Variant = alvo.conta()
+	if not (dados is Dictionary) or not bool((dados as Dictionary).get("is_real_account", false)):
+		return ""
+	return String(alvo.url_excluir_conta())
+
+
 func item_visivel(item: int) -> bool:
 	return _visivel[item]
 
 
-# Campo aceita texto fora do envio; botao aceita acao fora do envio, menos Voltar, que nunca fica desabilitado.
+# Campo aceita texto fora do envio; botao aceita acao fora do envio, menos Voltar, que nunca fica desabilitado. Abrir a pagina
+# e copiar o link esperam o codigo chegar (so ele traz a `url`).
 func item_habilitado(item: int) -> bool:
 	if not _visivel[item]:
 		return false
@@ -360,6 +439,8 @@ func item_habilitado(item: int) -> bool:
 		return fluxo.estado != ContaFluxo.Estado.ENVIANDO
 	if _acoes[item] == Acao.VOLTAR:
 		return true
+	if _acoes[item] == Acao.ABRIR_PAGINA or _acoes[item] == Acao.COPIAR_LINK:
+		return not link_manual().is_empty()
 	return fluxo.estado != ContaFluxo.Estado.ENVIANDO
 
 
@@ -392,11 +473,25 @@ func tratar_evento(event: InputEvent) -> bool:
 # ---- layout ----
 
 
-# Passo -> o que desenha. `y` relativo ao topo da placa (yaml - y da placa). Passo sem desenho proprio (Verificar e-mail,
-# Apelido, Google) cai no minimo: titulo e Voltar.
-static func definicao(passo_alvo: int) -> Dictionary:
+# Passo -> o que desenha. `y` relativo ao topo da placa (yaml - y da placa). Passo sem desenho proprio
+# (Apelido) cai no minimo: titulo e Voltar. `opcoes`: `excluir` (Conta com o link "Excluir conta (site)"), `link` (Google com o
+# link manual) e `erro` (Google depois de uma falha: so a mensagem e Voltar).
+static func definicao(passo_alvo: int, opcoes: Dictionary = {}) -> Dictionary:
 	match passo_alvo:
 		ContaFluxo.Passo.CONTA:
+			if bool(opcoes.get("excluir", false)):
+				return {
+					"altura": 412.0,
+					"titulo": "Conta",
+					"titulo_h": 56.0,
+					"botoes": [
+						_botao(Acao.IR_ENTRAR, "Entrar com e-mail", 88.0, false),
+						_botao(Acao.IR_CRIAR, "Criar conta", 148.0, false),
+						_botao(Acao.GOOGLE, "Entrar com Google", 208.0, false),
+						_botao(Acao.EXCLUIR, TEXTO_EXCLUIR, 276.0, false),
+						_botao(Acao.VOLTAR, TEXTO_VOLTAR, 344.0, false),
+					],
+				}
 			return {
 				"altura": 344.0,
 				"titulo": "Conta",
@@ -406,6 +501,44 @@ static func definicao(passo_alvo: int) -> Dictionary:
 					_botao(Acao.IR_CRIAR, "Criar conta", 148.0, false),
 					_botao(Acao.GOOGLE, "Entrar com Google", 208.0, false),
 					_botao(Acao.VOLTAR, TEXTO_VOLTAR, 276.0, false),
+				],
+			}
+		ContaFluxo.Passo.GOOGLE:
+			if bool(opcoes.get("erro", false)):
+				return {
+					"altura": 208.0,
+					"titulo": "Google",
+					"titulo_h": 48.0,
+					"erro": 70.0,
+					"botoes": [_botao(Acao.VOLTAR, TEXTO_VOLTAR, 140.0, false)],
+				}
+			var botoes_google: Array = [_botao(Acao.ABRIR_PAGINA, "Abrir página", 276.0, true)]
+			if bool(opcoes.get("link", false)):
+				botoes_google.append(_botao(Acao.COPIAR_LINK, "Copiar link", 388.0, false))
+			botoes_google.append(_botao(Acao.VOLTAR, "Cancelar", 456.0, false))
+			var google: Dictionary = {
+				"altura": 532.0,
+				"titulo": "Google",
+				"titulo_h": 48.0,
+				"aviso": 70.0,
+				"aviso_h": 56.0,
+				"codigo": 136.0,
+				"botoes": botoes_google,
+			}
+			if bool(opcoes.get("link", false)):
+				google["rot_link"] = 356.0
+			return google
+		ContaFluxo.Passo.VERIFICAR_EMAIL:
+			return {
+				"altura": 400.0,
+				"titulo": "Seu e-mail",
+				"titulo_h": 48.0,
+				"aviso": 72.0,
+				"aviso_h": 84.0,
+				"botoes": [
+					_botao(Acao.JA_VERIFIQUEI, "Já verifiquei", 176.0, true),
+					_botao(Acao.REENVIAR, "Reenviar e-mail", 256.0, false),
+					_botao(Acao.VOLTAR, TEXTO_VOLTAR, 324.0, false),
 				],
 			}
 		ContaFluxo.Passo.ENTRAR:
@@ -465,7 +598,13 @@ static func _botao(acao: int, texto: String, y: float, cta: bool) -> Dictionary:
 
 
 func _calcular() -> void:
-	var d := definicao(fluxo.passo)
+	var opcoes: Dictionary = {}
+	if fluxo.passo == ContaFluxo.Passo.CONTA:
+		opcoes["excluir"] = not url_excluir().is_empty()
+	elif fluxo.passo == ContaFluxo.Passo.GOOGLE:
+		opcoes["erro"] = fluxo.estado == ContaFluxo.Estado.ERRO
+		opcoes["link"] = not link_manual().is_empty()
+	var d := definicao(fluxo.passo, opcoes)
 	var tem_campo := d.has("campo_email")
 	var compacto := _teclado_ativo and tem_campo
 	var altura: float = d["altura"]
@@ -486,8 +625,10 @@ func _calcular() -> void:
 	_rect_titulo = Rect2() if compacto else Rect2(PLACA_X, y0 + TITULO_Y, PLACA_LARGURA, float(d["titulo_h"]))
 	_rect_rot_email = _faixa(d, "rot_email", y0, dy, ROTULO_ALTURA)
 	_rect_rot_senha = _faixa(d, "rot_senha", y0, dy, ROTULO_ALTURA)
-	_rect_aviso = _faixa(d, "aviso", y0, dy, 84.0)
+	_rect_aviso = _faixa(d, "aviso", y0, dy, float(d.get("aviso_h", 84.0)))
 	_com_aviso = d.has("aviso")
+	_rect_codigo = _faixa(d, "codigo", y0, dy, 124.0)
+	_rect_rot_link = _faixa(d, "rot_link", y0, dy, LINHA_ALTURA)
 	_rects[Item.CAMPO_EMAIL] = _faixa(d, "campo_email", y0, dy, CAMPO_ALTURA)
 	_rects[Item.CAMPO_SENHA] = _faixa(d, "campo_senha", y0, dy, CAMPO_ALTURA)
 	_visivel[Item.CAMPO_EMAIL] = d.has("campo_email")
@@ -507,7 +648,7 @@ func _calcular() -> void:
 	else:
 		_rect_erro = Rect2()
 	var botoes: Array = d["botoes"]
-	for i in 4:
+	for i in N_BOTOES:
 		var item := Item.BOTAO_0 + i
 		if i < botoes.size():
 			var b: Dictionary = botoes[i]
@@ -560,7 +701,16 @@ func _aplicar() -> void:
 	_ajustar_fonte(_dica, _dica_tamanho_base_valor(), CONTEUDO_LARGURA - 8.0)
 	_colocar(_dica, _rect_dica)
 	_aviso.visible = _com_aviso
+	_aviso.text = _texto_do_aviso()
 	_colocar(_aviso, _rect_aviso)
+	var com_codigo := _rect_codigo.size != Vector2.ZERO
+	_bloco_codigo.visible = com_codigo
+	_colocar(_bloco_codigo, _rect_codigo)
+	_codigo.visible = com_codigo
+	_codigo.text = _texto_do_codigo()
+	_colocar(_codigo, _rect_codigo)
+	_rot_link.visible = _rect_rot_link.size != Vector2.ZERO
+	_colocar(_rot_link, _rect_rot_link)
 	var campos_ativos := fluxo.estado != ContaFluxo.Estado.ENVIANDO
 	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
 		var campo := _campo_do_item(item)
@@ -571,7 +721,7 @@ func _aplicar() -> void:
 	if not item_visivel(_foco) or not item_habilitado(_foco):
 		_foco = _foco_inicial()
 	var com_prefixo := largura_texto(PREFIXO_FOCO + "Entrar com Google") <= LARGURA_ROTULO_MAX
-	for i in 4:
+	for i in N_BOTOES:
 		var item := Item.BOTAO_0 + i
 		var visivel_botao := _visivel[item]
 		var habilitado := item_habilitado(item)
@@ -608,6 +758,27 @@ func _aplicar() -> void:
 	for item: int in [Item.CAMPO_EMAIL, Item.CAMPO_SENHA]:
 		_atualizar_estilo_campo(item)
 	_sincronizar_foco_dos_campos()
+
+
+# Texto da faixa de aviso do passo atual (Recuperar: o link vem por e-mail; Google: conferir o codigo; Verificar e-mail: a
+# instrucao, ou o resultado do ultimo Reenviar / "Ja verifiquei").
+func _texto_do_aviso() -> String:
+	match fluxo.passo:
+		ContaFluxo.Passo.GOOGLE:
+			return TEXTO_INSTRUCAO_GOOGLE
+		ContaFluxo.Passo.VERIFICAR_EMAIL:
+			return _aviso_verificacao if not _aviso_verificacao.is_empty() else TEXTO_INSTRUCAO_VERIFICAR
+	return TEXTO_AVISO_RECUPERAR
+
+
+# O codigo desenhado em 2 linhas (`ABCDEFG-` / `HJKMNPQ`); o texto completo, intacto, e `texto_codigo()`.
+func _texto_do_codigo() -> String:
+	var codigo := texto_codigo()
+	if codigo.is_empty():
+		return TEXTO_GERANDO_CODIGO
+	if codigo.length() > ContaFluxo.CODIGO_HIFEN + 1 and codigo[ContaFluxo.CODIGO_HIFEN] == "-":
+		return codigo.substr(0, ContaFluxo.CODIGO_HIFEN + 1) + "\n" + codigo.substr(ContaFluxo.CODIGO_HIFEN + 1)
+	return codigo
 
 
 # A mensagem tem de caber no retangulo do erro (1 linha na dica de Recuperar, 2 nas telas com senha): a fonte encolhe ate
@@ -674,6 +845,9 @@ func _alvo() -> Object:
 func _foco_inicial() -> int:
 	if _visivel[Item.CAMPO_EMAIL]:
 		return Item.CAMPO_EMAIL
+	for i in N_BOTOES:
+		if item_habilitado(Item.BOTAO_0 + i):
+			return Item.BOTAO_0 + i
 	return Item.BOTAO_0
 
 
@@ -690,6 +864,8 @@ func _limpar_senha() -> void:
 
 func _ir_ao_passo(destino: int) -> void:
 	_pedido += 1
+	_url_google = ""
+	_aviso_verificacao = ""
 	_limpar_senha()
 	_toques.clear()
 	_pressionado = -1
@@ -709,17 +885,185 @@ func _executar_acao(acao: int) -> void:
 		Acao.IR_CRIAR:
 			_ir_ao_passo(ContaFluxo.Passo.CRIAR)
 		Acao.GOOGLE:
-			# Sem desenho de Google aqui: avisa quem integra, que decide o destino.
-			passo_pedido.emit(ContaFluxo.Passo.GOOGLE)
+			_iniciar_google()
 		Acao.ESQUECI:
 			_ir_ao_passo(ContaFluxo.Passo.RECUPERAR)
 		Acao.SUBMETER:
 			_submeter()
+		Acao.ABRIR_PAGINA:
+			_abrir_no_navegador(_url_google)
+		Acao.COPIAR_LINK:
+			_copiar(_url_google)
+		Acao.JA_VERIFIQUEI:
+			_verificar(false)
+		Acao.REENVIAR:
+			_verificar(true)
+		Acao.EXCLUIR:
+			_abrir_no_navegador(url_excluir())
 		Acao.VOLTAR:
-			if fluxo.passo == ContaFluxo.Passo.CONTA:
+			if fluxo.passo == ContaFluxo.Passo.CONTA or fluxo.passo == ContaFluxo.Passo.VERIFICAR_EMAIL:
 				fechar(false)
+			elif fluxo.passo == ContaFluxo.Passo.GOOGLE and fluxo.estado == ContaFluxo.Estado.AGUARDANDO:
+				_cancelar_google()
 			else:
 				_ir_ao_passo(ContaFluxo.Passo.CONTA)
+
+
+func _abrir_no_navegador(url: String) -> void:
+	if url.is_empty():
+		return
+	if abrir_url.is_valid():
+		abrir_url.call(url)
+	else:
+		OS.shell_open(url)
+
+
+func _copiar(texto: String) -> void:
+	if texto.is_empty():
+		return
+	if copiar_texto.is_valid():
+		copiar_texto.call(texto)
+	else:
+		DisplayServer.clipboard_set(texto)
+
+
+# ---- login Google ----
+
+
+# Vai ao passo Google e dispara o login no servico (sem esperar a rede). O codigo chega por `google_code_ready`.
+func _iniciar_google() -> void:
+	_pedido += 1
+	_limpar_senha()
+	_toques.clear()
+	_pressionado = -1
+	_url_google = ""
+	fluxo.voltar_a_conta()
+	fluxo.iniciar_google("")
+	_ligar_google()
+	_foco = _foco_inicial()
+	_aplicar()
+	_executar_google.call_deferred(_pedido)
+
+
+func _executar_google(id: int) -> void:
+	var alvo := _alvo()
+	var resultado: ChumGamesAuth.AccountResult = null
+	if alvo.has_method("entrar_com_google"):
+		resultado = await alvo.entrar_com_google()
+	await _processar_resultado(id, ContaFluxo.Passo.GOOGLE, resultado, alvo, ContaFluxo.Estado.AGUARDANDO)
+
+
+# Cancelar: avisa o servico (que cancela o login no addon), abandona a espera e volta ao menu Conta sem erro.
+func _cancelar_google() -> void:
+	# O pedido sai de circulacao antes: a resposta de cancelamento do addon nao vira erro na tela.
+	_pedido += 1
+	_cancelar_no_servico()
+	_ir_ao_passo(ContaFluxo.Passo.CONTA)
+
+
+# O codigo vale 5 min (`ContaFluxo.GOOGLE_PRAZO_MS`): vencido, o fluxo vai a `LOGIN_CODE_EXPIRED`, o login e cancelado no
+# servico e a tela mostra o erro com Voltar.
+func _verificar_prazo_google() -> void:
+	if fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO:
+		return
+	fluxo.verificar_prazo()
+	if fluxo.estado != ContaFluxo.Estado.ERRO:
+		return
+	_pedido += 1
+	_url_google = ""
+	_cancelar_no_servico()
+	_foco = _foco_inicial()
+	_aplicar()
+
+
+func _cancelar_no_servico() -> void:
+	var alvo := _alvo()
+	if alvo.has_method("cancelar_google"):
+		alvo.cancelar_google()
+
+
+func _ligar_google() -> void:
+	if _google_ligado:
+		return
+	var alvo := _alvo()
+	if alvo.has_signal("google_code_ready"):
+		alvo.connect("google_code_ready", _on_google_code_ready)
+		_google_ligado = true
+
+
+func _desligar_google() -> void:
+	if not _google_ligado:
+		return
+	_google_ligado = false
+	var alvo := _alvo()
+	if is_instance_valid(alvo) and alvo.is_connected("google_code_ready", _on_google_code_ready):
+		alvo.disconnect("google_code_ready", _on_google_code_ready)
+
+
+func _on_google_code_ready(display_code: String, url: String) -> void:
+	if not _aberto or fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO:
+		return
+	# O prazo de 5 min do codigo conta daqui (o addon so o entrega depois de criar o login no servidor).
+	fluxo.iniciar_google(display_code)
+	_url_google = url
+	_foco = _foco_inicial()
+	_aplicar()
+
+
+# ---- verificar e-mail ----
+
+
+# Reenviar (`reenviar` = true) ou "Ja verifiquei": a conta e relida e, verificada, o passo termina.
+func _verificar(reenviar: bool) -> void:
+	if fluxo.estado == ContaFluxo.Estado.ENVIANDO:
+		return
+	fluxo.estado = ContaFluxo.Estado.ENVIANDO
+	fluxo.error_code = ""
+	_pedido += 1
+	_toques.clear()
+	_pressionado = -1
+	_aplicar()
+	_executar_verificacao.call_deferred(_pedido, reenviar)
+
+
+func _executar_verificacao(id: int, reenviar: bool) -> void:
+	var alvo := _alvo()
+	var resultado: ChumGamesAuth.AccountResult = null
+	if reenviar:
+		if alvo.has_method("reenviar_verificacao"):
+			resultado = await alvo.reenviar_verificacao()
+	elif alvo.has_method("conferir_verificacao"):
+		resultado = await alvo.conferir_verificacao()
+	if id != _pedido or fluxo.passo != ContaFluxo.Passo.VERIFICAR_EMAIL or fluxo.estado != ContaFluxo.Estado.ENVIANDO:
+		return
+	fluxo.estado = ContaFluxo.Estado.OCIOSO
+	if resultado == null or not resultado.ok:
+		var codigo := resultado.error_code if resultado != null else "UNKNOWN"
+		_aviso_verificacao = PREFIXO_ERRO + ContaErros.texto(codigo)
+	elif reenviar:
+		_aviso_verificacao = TEXTO_REENVIADO
+	elif not _email_verificado(alvo):
+		_aviso_verificacao = TEXTO_NAO_VERIFICADO
+	else:
+		_aviso_verificacao = ""
+		var tem_apelido := true
+		if alvo.has_method("apelido_local"):
+			tem_apelido = not String(alvo.apelido_local()).is_empty()
+		fluxo.resultado(true, "", true, tem_apelido)
+		_foco = _foco_inicial()
+		_aplicar()
+		_terminar_passo()
+		return
+	_aplicar()
+
+
+# Fecha com a conta pronta ou avisa quem integra do passo que a tela nao desenha (Apelido).
+func _terminar_passo() -> void:
+	match fluxo.passo:
+		ContaFluxo.Passo.CONCLUIDO:
+			fechar(true)
+		ContaFluxo.Passo.VERIFICAR_EMAIL, ContaFluxo.Passo.APELIDO:
+			passo_alterado.emit(fluxo.passo)
 
 
 func _submeter() -> void:
@@ -751,7 +1095,14 @@ func _executar(id: int, passo_enviado: int, email: String, senha: String) -> voi
 		ContaFluxo.Passo.RECUPERAR:
 			if alvo.has_method("recuperar_senha"):
 				resultado = await alvo.recuperar_senha(email)
-	if id != _pedido or fluxo.estado != ContaFluxo.Estado.ENVIANDO:
+	await _processar_resultado(id, passo_enviado, resultado, alvo, ContaFluxo.Estado.ENVIANDO)
+
+
+# Resposta do servico a um pedido (e-mail ou Google): ignorada se o pedido foi abandonado (`id` velho) ou o estado mudou.
+func _processar_resultado(
+	id: int, passo_enviado: int, resultado: ChumGamesAuth.AccountResult, alvo: Object, estado_esperado: int
+) -> void:
+	if id != _pedido or fluxo.estado != estado_esperado:
 		return
 	var ok := resultado != null and resultado.ok
 	var codigo := "" if ok else (resultado.error_code if resultado != null else "UNKNOWN")
@@ -759,25 +1110,23 @@ func _executar(id: int, passo_enviado: int, email: String, senha: String) -> voi
 		ok = true
 		codigo = ""
 	var tem_apelido := true
-	if ok and passo_enviado == ContaFluxo.Passo.ENTRAR and alvo.has_method("carregar_apelido"):
+	var existente := passo_enviado == ContaFluxo.Passo.ENTRAR or passo_enviado == ContaFluxo.Passo.GOOGLE
+	if ok and existente and alvo.has_method("carregar_apelido"):
 		# Conta existente: o apelido vem do perfil no servidor; o cache local decide se falta escolher um.
 		await alvo.carregar_apelido()
-		if id != _pedido or fluxo.estado != ContaFluxo.Estado.ENVIANDO:
+		if id != _pedido or fluxo.estado != estado_esperado:
 			return
 	if ok and passo_enviado != ContaFluxo.Passo.RECUPERAR:
 		tem_apelido = _tem_apelido(alvo, passo_enviado)
 	var verificado := _email_verificado(alvo) if ok else true
 	fluxo.resultado(ok, codigo, verificado, tem_apelido)
+	_url_google = ""
 	# A senha nunca fica na tela: erro (ou conta que ja existe) esvazia o campo; o e-mail digitado fica.
 	if not ok or fluxo.passo != passo_enviado:
 		_limpar_senha()
 	_foco = _foco_inicial()
 	_aplicar()
-	match fluxo.passo:
-		ContaFluxo.Passo.CONCLUIDO:
-			fechar(true)
-		ContaFluxo.Passo.VERIFICAR_EMAIL, ContaFluxo.Passo.APELIDO:
-			passo_alterado.emit(fluxo.passo)
+	_terminar_passo()
 
 
 func _tem_apelido(alvo: Object, passo_enviado: int) -> bool:
@@ -821,7 +1170,7 @@ func _item_campo_em(pos: Vector2) -> int:
 
 
 func _item_botao_em(pos: Vector2) -> int:
-	for i in 4:
+	for i in N_BOTOES:
 		var item := Item.BOTAO_0 + i
 		if _visivel[item] and _rects[item].has_point(pos):
 			return item
@@ -942,7 +1291,7 @@ func _inserir_no_campo(campo: LineEdit, key: InputEventKey) -> void:
 
 func _itens_foco() -> Array[int]:
 	var itens: Array[int] = []
-	for item in 6:
+	for item in N_ITENS:
 		if item_habilitado(item):
 			itens.append(item)
 	return itens

@@ -11,6 +11,9 @@ const APELIDO_USER := "user://gecko_t8_apelido_teste.cfg"
 const ENVIADO_USER := "user://gecko_t8_enviado_teste.cfg"
 const SENHA_FIXTURE := "S3nh4-Un1ca!"
 const EMAIL_NOVO := "novo@falso.test"
+const CODIGO_GOOGLE := "ABCDEFG-HJKMNPQ"
+const URL_GOOGLE := "https://ranking-falso.exemplo.test/entrar?c=ABCDEFG-HJKMNPQ"
+const URL_EXCLUIR_FALSO := "https://ranking-falso.exemplo.test/excluir-conta"
 
 const PAINEL_CONTA := Rect2(16, 148, 328, 344)
 const TITULO_CONTA := Rect2(16, 164, 328, 56)
@@ -33,6 +36,10 @@ class Duplo:
 	# email -> error_code ("" ou ausente = sucesso)
 	var falhas: Dictionary = {}
 	var verificado: bool = true
+	var url_excluir: String = ""
+
+	func url_excluir_conta() -> String:
+		return url_excluir
 
 	func entrar_email(email: String, _senha: String) -> ChumGamesAuth.AccountResult:
 		return await _responder(email)
@@ -63,6 +70,35 @@ class Teclado:
 
 	func consulta() -> bool:
 		return aberto
+
+
+# Duplo do addon por baixo do `RankingService` real: conta as chamadas que chegam a ele. O login Google fica suspenso ate
+# `liberado` (o resgate do codigo); `cancel_google_login` o libera, como o addon faz.
+class EspiaoAddon:
+	extends Node
+	signal liberado
+	var chamadas: Array[String] = []
+	var resposta_google: ChumGamesAuth.AccountResult = ChumGamesAuth.AccountResult.failure("CANCELLED")
+
+	func start_google_login() -> ChumGamesAuth.AccountResult:
+		chamadas.append("start_google_login")
+		await liberado
+		return resposta_google
+
+	func cancel_google_login() -> void:
+		chamadas.append("cancel_google_login")
+		liberado.emit()
+
+	func send_verification_email() -> ChumGamesAuth.AccountResult:
+		chamadas.append("send_verification_email")
+		return ChumGamesAuth.AccountResult.success()
+
+	func refresh_account_state() -> ChumGamesAuth.AccountResult:
+		chamadas.append("refresh_account_state")
+		return ChumGamesAuth.AccountResult.success()
+
+	func total(chamada: String) -> int:
+		return chamadas.count(chamada)
 
 
 func before_each() -> void:
@@ -225,7 +261,9 @@ func test_c2138_passo_conta_tem_entrar_criar_google_voltar_acionaveis_com_alvo_m
 	assert_eq(tela.texto_base_botao(ContaTela.Acao.GOOGLE), "Entrar com Google", "C2138: texto de Google")
 	assert_eq(tela.texto_base_botao(ContaTela.Acao.VOLTAR), "Voltar", "C2138: texto de Voltar")
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
-	assert_signal_emitted_with_parameters(tela, "passo_pedido", [ContaFluxo.Passo.GOOGLE])
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "C2138: Entrar com Google abre o passo Google desenhado pela tela")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2138: Cancelar no passo Google volta ao menu")
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.IR_ENTRAR))
 	assert_eq(tela.passo(), ContaFluxo.Passo.ENTRAR, "C2138: Entrar com e-mail abre o passo Entrar")
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
@@ -488,3 +526,242 @@ func test_tela_fechada_nao_consome_entrada() -> void:
 	var tela := ContaTela.new()
 	add_child_autofree(tela)
 	assert_false(tela.tratar_evento(_toque(Vector2(180, 320), true)), "tela nunca aberta nao consome")
+
+
+# ---- T8b: passos Google e Verificar e-mail, link Excluir conta ----
+
+
+# RankingService real (transporte falso) com o addon trocado pelo espiao e a conta que o teste manda (mutavel).
+func _servico_com_espiao(espiao: EspiaoAddon, conta: Dictionary) -> Node:
+	var servico := _servico_falso("real")
+	servico.addon = espiao
+	servico.fonte_conta = func() -> Dictionary: return conta
+	return servico
+
+
+func _novo_espiao() -> EspiaoAddon:
+	var espiao := EspiaoAddon.new()
+	add_child_autofree(espiao)
+	return espiao
+
+
+func _conta_real(verificada: bool) -> Dictionary:
+	return {"uid": "uid-t8b", "is_real_account": true, "email_verified": verificada}
+
+
+# Abre o passo Google pelo botao do menu e espera o login chegar ao addon.
+func _abrir_google(tela: ContaTela, espiao: EspiaoAddon) -> void:
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	await wait_process_frames(2)
+	assert_eq(espiao.total("start_google_login"), 1, "o login Google chegou ao addon uma vez")
+
+
+func _esperar_fechar(tela: ContaTela) -> void:
+	var tentativas := 0
+	while tela.esta_aberta() and tentativas < 60:
+		await wait_process_frames(1)
+		tentativas += 1
+
+
+func test_c2143_passo_google_mostra_o_display_code_recebido_intacto_e_nunca_o_secret() -> void:
+	# Addon real sobre o transporte falso: o `secret` do login existe de verdade (`RankingBackendFalso.SEGREDO_GOOGLE`).
+	var servico := _servico_falso("real")
+	var tela := _nova(servico)
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "C2143: a tela esta no passo Google")
+	assert_eq(tela.texto_titulo(), "Google", "C2143: titulo do passo")
+	var tentativas := 0
+	while tela.texto_codigo().is_empty() and tentativas < 120:
+		await wait_process_frames(1)
+		tentativas += 1
+	var codigo := tela.texto_codigo()
+	assert_eq(codigo, RankingBackendFalso.CODIGO_GOOGLE_EXIBIDO, "C2143: codigo exibido == display_code recebido")
+	assert_eq(codigo.length(), 15, "C2143: 15 caracteres")
+	assert_eq(codigo[7], "-", "C2143: hifen na posicao 8")
+	assert_true(tela.codigo_visivel(), "C2143: o bloco do codigo aparece")
+	var desenhado := false
+	var segredo := RankingBackendFalso.SEGREDO_GOOGLE
+	for texto: String in _textos_dos_labels(tela):
+		assert_false(texto.contains(segredo), "C2143: o secret nao aparece em nenhum texto da tela")
+		if texto.replace("\n", "") == RankingBackendFalso.CODIGO_GOOGLE_EXIBIDO:
+			desenhado = true
+	assert_true(desenhado, "C2143: o codigo desenhado (em 2 linhas) e o display_code inteiro")
+	assert_false(str(tela.fluxo).contains(segredo), "C2143: o secret nao esta no estado do fluxo")
+	assert_false(tela.link_manual().contains(segredo), "C2143: o secret nao esta no link manual")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2143: cancelar encerra o login em andamento")
+
+
+func test_passo_google_com_addon_duplo_exibe_o_display_code_recebido_e_o_prazo_vence_em_5_min() -> void:
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela.abrir()
+	await _abrir_google(tela, espiao)
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "o codigo do sinal aparece intacto")
+	agora[0] += ContaFluxo.GOOGLE_PRAZO_MS - 1
+	await wait_process_frames(2)
+	assert_eq(tela.estado(), ContaFluxo.Estado.AGUARDANDO, "antes dos 5 min segue esperando")
+	agora[0] += 1
+	await wait_process_frames(2)
+	assert_eq(tela.estado(), ContaFluxo.Estado.ERRO, "aos 5 min o codigo vence")
+	assert_eq(tela.texto_erro(), "! " + ContaErros.texto("LOGIN_CODE_EXPIRED"), "texto do jogo para o codigo vencido")
+	assert_eq(espiao.total("cancel_google_login"), 1, "o login vencido e cancelado no addon")
+	assert_eq(tela.link_manual(), "", "o link some com o codigo vencido")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "Voltar do erro leva ao menu Conta")
+	assert_eq(espiao.total("cancel_google_login"), 1, "Voltar depois do vencimento nao cancela de novo")
+
+
+func test_c2144_link_manual_existe_enquanto_espera_o_login_e_some_ao_cancelar_ou_concluir() -> void:
+	var espiao := _novo_espiao()
+	var conta := _conta_real(true)
+	var tela := _nova(_servico_com_espiao(espiao, conta))
+	var abertos: Array[String] = []
+	var copiados: Array[String] = []
+	tela.abrir_url = func(url: String) -> void: abertos.append(url)
+	tela.copiar_texto = func(texto: String) -> void: copiados.append(texto)
+	await _abrir_google(tela, espiao)
+	assert_eq(tela.link_manual(), "", "C2144: sem o codigo ainda nao ha link")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2144: sem o codigo nao ha Copiar link")
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela.link_manual(), URL_GOOGLE, "C2144: o link manual e a url recebida")
+	assert_true(tela.rotulo_link_visivel(), "C2144: o rotulo do link aparece")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2144: Copiar link presente")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.COPIAR_LINK))
+	assert_eq(copiados, [URL_GOOGLE], "C2144: Copiar link copia a url")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.ABRIR_PAGINA))
+	assert_eq(abertos, [URL_GOOGLE], "C2144: Abrir pagina abre a url")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(tela.link_manual(), "", "C2144: o link some ao cancelar")
+	assert_false(tela.rotulo_link_visivel(), "C2144: o rotulo some ao cancelar")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2144: Copiar link some ao cancelar")
+	var espiao2 := _novo_espiao()
+	espiao2.resposta_google = ChumGamesAuth.AccountResult.success()
+	var tela2 := _nova(_servico_com_espiao(espiao2, conta))
+	await _abrir_google(tela2, espiao2)
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela2.link_manual(), URL_GOOGLE, "C2144: o link existe enquanto espera o login")
+	espiao2.liberado.emit()
+	await _esperar_fechar(tela2)
+	assert_eq(tela2.link_manual(), "", "C2144: o link some ao concluir")
+	assert_false(tela2.rotulo_link_visivel(), "C2144: o rotulo some ao concluir")
+
+
+func test_c2145_cancelar_chama_cancel_google_login_uma_vez_e_volta_a_conta_sem_erro() -> void:
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	await _abrir_google(tela, espiao)
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela.texto_base_botao(ContaTela.Acao.VOLTAR), "Cancelar", "C2145: o botao do passo Google e Cancelar")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(espiao.total("cancel_google_login"), 1, "C2145: cancel_google_login chamado 1 vez")
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2145: volta ao passo Conta")
+	await wait_process_frames(3)
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2145: a resposta do cancelamento nao muda o passo")
+	assert_eq(tela.texto_erro(), "", "C2145: sem texto de erro")
+	assert_false(tela.erro_visivel(), "C2145: a linha de erro nao aparece")
+	assert_true(tela.esta_aberta(), "C2145: cancelar nao fecha a tela")
+	assert_eq(espiao.total("cancel_google_login"), 1, "C2145: nenhum cancelamento a mais")
+
+
+func test_c2146_instrucao_do_google_pede_conferir_se_o_codigo_da_pagina_e_o_do_jogo() -> void:
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	await _abrir_google(tela, espiao)
+	var instrucao := tela.texto_aviso().replace("\n", " ")
+	assert_ne(instrucao, "", "C2146: ha instrucao")
+	assert_true(instrucao.to_lower().contains("confira"), "C2146: pede para conferir")
+	assert_true(instrucao.to_lower().contains("mesmo código"), "C2146: o codigo da pagina tem de ser o mesmo do jogo")
+
+
+func test_c2147_verificar_email_reenvia_confere_e_so_sai_com_o_email_verificado() -> void:
+	# Addon real sobre o transporte falso: o e-mail passa a verificado quando o jogador "abre o link" (`marcar_verificado`).
+	var servico := _servico_falso()
+	var criada: ChumGamesAuth.AccountResult = await servico.criar_conta_email(EMAIL_NOVO, SENHA_FIXTURE)
+	assert_true(criada.ok, "C2147: a conta nova nasce com sessao, como no fluxo real")
+	var tela := _nova(servico, ContaFluxo.Passo.VERIFICAR_EMAIL)
+	watch_signals(tela)
+	var backend: RankingBackendFalso = servico.backend_falso
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.REENVIAR))
+	await _esperar_envio(tela)
+	assert_eq(backend.oob_enviados.size(), 1, "C2147: reenviar chama send_verification_email 1x")
+	assert_eq(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: reenviar nao sai do passo")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.JA_VERIFIQUEI))
+	await _esperar_envio(tela)
+	assert_eq(backend.oob_enviados.size(), 1, "C2147: 'ja verifiquei' nao reenvia o e-mail")
+	assert_eq(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: com email_verified falso o passo permanece")
+	assert_true(tela.texto_aviso().contains("Ainda não confirmado"), "C2147: com email_verified falso mostra o aviso")
+	assert_true(tela.esta_aberta(), "C2147: a tela segue aberta")
+	backend.marcar_verificado()
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.JA_VERIFIQUEI))
+	await _esperar_envio(tela)
+	assert_ne(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: com email_verified verdadeiro sai do passo")
+	assert_signal_emitted_with_parameters(tela, "passo_alterado", [ContaFluxo.Passo.APELIDO])
+
+
+func test_verificar_email_conta_as_chamadas_que_chegam_ao_addon() -> void:
+	var espiao := _novo_espiao()
+	var conta := _conta_real(false)
+	var tela := _nova(_servico_com_espiao(espiao, conta), ContaFluxo.Passo.VERIFICAR_EMAIL)
+	watch_signals(tela)
+	assert_eq(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: abre no passo Verificar e-mail")
+	assert_eq(tela.texto_titulo(), "Seu e-mail", "C2147: titulo do passo")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.REENVIAR))
+	await _esperar_envio(tela)
+	assert_eq(espiao.total("send_verification_email"), 1, "C2147: reenviar chama send_verification_email 1x")
+	assert_eq(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: reenviar nao sai do passo")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.JA_VERIFIQUEI))
+	await _esperar_envio(tela)
+	assert_eq(espiao.total("refresh_account_state"), 1, "C2147: 'ja verifiquei' chama refresh_account_state")
+	assert_eq(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: com email_verified falso o passo permanece")
+	assert_true(tela.texto_aviso().contains("Ainda não confirmado"), "C2147: com email_verified falso mostra o aviso")
+	assert_true(tela.esta_aberta(), "C2147: a tela segue aberta")
+	conta["email_verified"] = true
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.JA_VERIFIQUEI))
+	await _esperar_envio(tela)
+	assert_eq(espiao.total("refresh_account_state"), 2, "C2147: segunda conferencia")
+	assert_ne(tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "C2147: com email_verified verdadeiro sai do passo")
+	assert_signal_emitted_with_parameters(tela, "passo_alterado", [ContaFluxo.Passo.APELIDO])
+	assert_eq(espiao.total("send_verification_email"), 1, "C2147: nenhum reenvio a mais")
+
+
+func test_c2148_excluir_conta_so_com_conta_real_e_abre_web_base_url_mais_excluir_conta() -> void:
+	var real := _servico_falso("real")
+	real.fonte_conta = func() -> Dictionary: return _conta_real(true)
+	var tela := _nova(real)
+	var abertos: Array[String] = []
+	tela.abrir_url = func(url: String) -> void: abertos.append(url)
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: conta real mostra o link")
+	assert_eq(tela.texto_base_botao(ContaTela.Acao.EXCLUIR), "Excluir conta (site)", "C2148: texto do link")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.EXCLUIR))
+	assert_eq(abertos, [URL_EXCLUIR_FALSO], "C2148: shell_open recebe web_base_url + /excluir-conta")
+	assert_eq(abertos[0], real.url_excluir_conta(), "C2148: a URL e a do getter do servico")
+	var anonima := _servico_falso("anonima")
+	anonima.fonte_conta = func() -> Dictionary: return {"uid": "u", "is_real_account": false}
+	assert_eq(_nova(anonima).slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: conta anonima nao mostra o link")
+	assert_eq(_nova(_servico_desligado()).slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: ranking desligado oculta o link")
+	var sem_dominio := Duplo.new()
+	assert_eq(_nova(sem_dominio).slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: web_base_url vazio oculta o link")
+	var com_dominio := Duplo.new()
+	com_dominio.url_excluir = URL_EXCLUIR_FALSO
+	assert_ne(_nova(com_dominio).slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: URL nao vazia mostra o link a conta real")
+
+
+func test_google_e_verificar_email_tem_as_pecas_nas_medidas_do_yaml() -> void:
+	var espiao := _novo_espiao()
+	var google := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	await _abrir_google(google, espiao)
+	assert_eq(google.rect_painel(), Rect2(16, 54, 328, 532), "Google: placa 328x532")
+	assert_eq(google.rect_acao(ContaTela.Acao.ABRIR_PAGINA), Rect2(36, 330, 288, 64), "Google: Abrir pagina (cta)")
+	assert_eq(google.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 510, 288, 52), "Google: Cancelar")
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(google.rect_acao(ContaTela.Acao.COPIAR_LINK), Rect2(36, 442, 288, 52), "Google: Copiar link")
+	var verificar := _nova(Duplo.new(), ContaFluxo.Passo.VERIFICAR_EMAIL)
+	assert_eq(verificar.rect_painel(), Rect2(16, 120, 328, 400), "Verificar e-mail: placa 328x400")
+	assert_eq(verificar.rect_aviso(), Rect2(36, 192, 288, 84), "Verificar e-mail: instrucao")
+	assert_eq(verificar.rect_acao(ContaTela.Acao.JA_VERIFIQUEI), Rect2(36, 296, 288, 64), "Verificar e-mail: Ja verifiquei (cta)")
+	assert_eq(verificar.rect_acao(ContaTela.Acao.REENVIAR), Rect2(36, 376, 288, 52), "Verificar e-mail: Reenviar")
+	assert_eq(verificar.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 444, 288, 52), "Verificar e-mail: Voltar")
