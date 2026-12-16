@@ -12,8 +12,14 @@ extends RefCounted
 signal score_submitted(result: ChumGamesClient.Result)
 signal score_flushed(game_id: String, mode_id: String, score: int)
 signal score_dropped(game_id: String, mode_id: String, error_code: String)
-## Interno: o flush em andamento terminou (para quem espera).
-signal _flush_finished
+## Repassados do Auth: sessao aberta, falha de sessao/conta e mudanca no estado da conta.
+signal signed_in(uid: String)
+signal auth_failed(reason: String)
+signal account_changed
+## O login Google ja tem codigo para mostrar (`display_code` = `ABCDEFG-HJKMNPQ`) e abriu `url`.
+signal google_code_ready(display_code: String, url: String)
+## Interno: o flush em andamento terminou (para quem espera); carrega o `error.code` do RETAIN que o parou (`""` se nenhum).
+signal _flush_finished(retain_code: String)
 
 enum SubmitState { NONE, SENT, QUEUED, DROPPED, ERROR }
 
@@ -37,6 +43,7 @@ var queue: ChumGamesQueue = null
 var http: ChumGamesHttp = null
 
 var _flushing: bool = false
+var _google: ChumGamesGoogleLogin = null
 ## Ultimo resultado de envio por chave `game_id|mode_id` (lido por `submit_score`).
 var _results: Dictionary = {}
 
@@ -53,6 +60,9 @@ class Result:
 	var message: String = ""
 	## So preenchido por `submit_score`.
 	var state: ChumGamesClient.SubmitState = ChumGamesClient.SubmitState.NONE
+	## So em `submit_score` QUEUED: `error.code` do envio barrado por conta que retem a fila
+	## (item proprio ou da frente da fila); `""` quando nada barrou (offline, retry).
+	var blocked_by: String = ""
 
 
 func _init(
@@ -63,6 +73,8 @@ func _init(
 	queue = p_queue
 	http = p_http
 	auth.signed_in.connect(_on_signed_in)
+	auth.auth_failed.connect(_on_auth_failed)
+	auth.account_changed.connect(_on_account_changed)
 
 
 ## Enfileira (persistindo) e tenta enviar. Estados: SENT, QUEUED (fica na fila),
@@ -77,11 +89,13 @@ func submit_score(
 		return _submit_local_error(CODE_INVALID_MODE, "mode_id vazio")
 	var key: String = _key(game_id, mode_id)
 	_results.erase(key)
-	if not queue.enqueue(game_id, mode_id, score, duration_ms, seed, auth.uid):
+	# dono da sessao em disco: le `user://` antes de ler uid/real (sem rede).
+	auth.restore_session()
+	if not queue.enqueue(game_id, mode_id, score, duration_ms, seed, auth.uid, auth.is_real_account):
 		return _submit_local_error(CODE_INVALID_ENTRY, "seed, game_id ou mode_id acima do teto")
 	while _flushing:
 		await _flush_finished
-	await flush_queue()
+	var retain_code: String = await flush_queue()
 	var result: ChumGamesClient.Result = null
 	if _results.has(key):
 		result = _results[key]
@@ -93,21 +107,27 @@ func submit_score(
 		else:
 			result.state = SubmitState.ERROR
 			result.error_code = CODE_UNKNOWN
+	if result.state == SubmitState.QUEUED:
+		result.blocked_by = retain_code
 	score_submitted.emit(result)
 	return result
 
 
 ## Envia a fila em ordem. DROP remove e segue; RETRY/401 mantem o item e para.
-## Chamadas concorrentes cedem a que ja esta em andamento.
-func flush_queue() -> void:
+## Chamadas concorrentes cedem a que ja esta em andamento. Devolve o `error.code` do RETAIN
+## que parou este flush (`""` se nenhum): o valor e local a chamada, nao e um campo compartilhado.
+func flush_queue() -> String:
 	if _flushing:
-		return
+		return ""
 	_flushing = true
+	var retain_code: String = ""
 	var budget: int = queue.max_items * 2
-	while budget > 0 and not queue.is_empty():
+	# itens de conta real de outro uid ficam na fila e sao pulados (`skipped`), sem travar os demais.
+	var skipped: int = 0
+	while budget > 0 and skipped < queue.size():
 		budget -= 1
 		var pending: Array[Dictionary] = queue.items()
-		var item: Dictionary = pending[0]
+		var item: Dictionary = pending[skipped]
 		var token: String = await auth.ensure_session()
 		var resp: ChumGamesHttpResponse = null
 		if token.is_empty():
@@ -117,13 +137,19 @@ func flush_queue() -> void:
 			var item_uid: String = String(item.get("uid", ""))
 			if not item_uid.is_empty() and item_uid != owner_uid:
 				# item de outra sessao: nunca e enviado sob o uid atual.
+				if item.get("real", false) == true:
+					# dono de conta real: o score espera o login dele, nao e descartado.
+					skipped += 1
+					continue
 				queue.remove(String(item["game_id"]), String(item["mode_id"]), item_uid)
 				score_dropped.emit(
 					String(item["game_id"]), String(item["mode_id"]), CODE_SESSION_CHANGED
 				)
 				continue
 			if item_uid.is_empty():
-				item = queue.adopt(String(item["game_id"]), String(item["mode_id"]), owner_uid)
+				item = queue.adopt(
+					String(item["game_id"]), String(item["mode_id"]), owner_uid, auth.is_real_account
+				)
 				if item.is_empty():
 					continue
 			resp = await _send_item(item)
@@ -138,9 +164,13 @@ func flush_queue() -> void:
 			_remove_if_same(item)
 			score_dropped.emit(game_id, mode_id, _error_code(resp))
 		else:
+			# RETAIN (barrado por conta), RETRY e 401: o item fica e o flush para.
+			if outcome == ChumGamesQueue.Outcome.RETAIN:
+				retain_code = _error_code(resp)
 			break
 	_flushing = false
-	_flush_finished.emit()
+	_flush_finished.emit(retain_code)
+	return retain_code
 
 
 ## Ranking publico (sem autenticacao). `scope` em all|daily|weekly; `limit` em 1..50.
@@ -173,10 +203,14 @@ func get_my_rank(mode_id: String, scope: String = "all") -> ChumGamesClient.Resu
 	return _to_result(resp)
 
 
+## Apelido definido com sucesso destrava os envios retidos por `NICKNAME_REQUIRED`: o flush roda em seguida.
 func set_nickname(nickname: String) -> ChumGamesClient.Result:
 	var body: String = JSON.stringify({"nickname": nickname})
 	var resp: ChumGamesHttpResponse = await _authed_request("PUT", "/v1/me/nickname", body)
-	return _to_result(resp)
+	var result: ChumGamesClient.Result = _to_result(resp)
+	if result.ok:
+		await flush_queue()
+	return result
 
 
 func get_profile() -> ChumGamesClient.Result:
@@ -202,8 +236,84 @@ func delete_my_data() -> ChumGamesClient.Result:
 	return result
 
 
-func _on_signed_in(_uid: String) -> void:
+## Conta por e-mail: so delega ao Auth (que nunca lanca e nunca expoe e-mail/senha em erro).
+func sign_up_email(email: String, password: String) -> ChumGamesAuth.AccountResult:
+	return await auth.sign_up_email(email, password)
+
+
+func sign_in_email(email: String, password: String) -> ChumGamesAuth.AccountResult:
+	return await auth.sign_in_email(email, password)
+
+
+## Limpa a sessao local (o proximo envio cria uma sessao anonima). A fila local fica.
+func sign_out() -> void:
+	auth.sign_out()
+
+
+func send_password_reset(email: String) -> ChumGamesAuth.AccountResult:
+	return await auth.send_password_reset(email)
+
+
+func send_verification_email() -> ChumGamesAuth.AccountResult:
+	return await auth.send_verification_email()
+
+
+## E-mail verificado destrava os envios retidos por `EMAIL_NOT_VERIFIED`: o flush roda em seguida.
+func refresh_account_state() -> ChumGamesAuth.AccountResult:
+	var result: ChumGamesAuth.AccountResult = await auth.refresh_account_state()
+	if result.ok and auth.email_verified:
+		await flush_queue()
+	return result
+
+
+## Login Google por codigo: devolve so no fim (sucesso, erro ou `cancel_google_login`); o jogo mostra o
+## codigo ao receber `google_code_ready`. Sem `web_base_url` na config: `NOT_CONFIGURED`.
+func start_google_login() -> ChumGamesAuth.AccountResult:
+	return await google_login().start()
+
+
+func cancel_google_login() -> void:
+	if _google != null:
+		_google.cancel()
+
+
+## Instancia do login Google (criada na 1a chamada; refeita se o Auth foi trocado).
+func google_login() -> ChumGamesGoogleLogin:
+	if _google == null or _google.auth != auth:
+		_google = ChumGamesGoogleLogin.new(auth, http)
+		_google.code_ready.connect(_on_google_code_ready)
+	return _google
+
+
+## Estado da conta sem token: `uid`, `email`, `provider`, `email_verified`,
+## `is_real_account` e `is_authenticated`. Sem sessao carregada, tudo vazio/false.
+func account() -> Dictionary:
+	auth.restore_session()
+	return {
+		"uid": auth.uid,
+		"email": auth.email,
+		"provider": auth.provider,
+		"email_verified": auth.email_verified,
+		"is_real_account": auth.is_real_account,
+		"is_authenticated": auth.is_authenticated,
+	}
+
+
+func _on_signed_in(uid: String) -> void:
+	signed_in.emit(uid)
 	flush_queue()
+
+
+func _on_auth_failed(reason: String) -> void:
+	auth_failed.emit(reason)
+
+
+func _on_account_changed() -> void:
+	account_changed.emit()
+
+
+func _on_google_code_ready(display_code: String, url: String) -> void:
+	google_code_ready.emit(display_code, url)
 
 
 func _validate_query(mode_id: String, scope: String) -> ChumGamesClient.Result:

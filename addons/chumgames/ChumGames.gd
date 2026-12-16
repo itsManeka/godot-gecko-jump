@@ -14,6 +14,10 @@ extends Node
 signal score_submitted(result: ChumGamesClient.Result)
 signal score_flushed(game_id: String, mode_id: String, score: int)
 signal score_dropped(game_id: String, mode_id: String, error_code: String)
+signal signed_in(uid: String)
+signal auth_failed(reason: String)
+signal account_changed
+signal google_code_ready(display_code: String, url: String)
 
 const CODE_NOT_CONFIGURED: String = "NOT_CONFIGURED"
 
@@ -53,6 +57,10 @@ func configure(
 	client.score_submitted.connect(_on_score_submitted)
 	client.score_flushed.connect(_on_score_flushed)
 	client.score_dropped.connect(_on_score_dropped)
+	client.signed_in.connect(_on_signed_in)
+	client.auth_failed.connect(_on_auth_failed)
+	client.account_changed.connect(_on_account_changed)
+	client.google_code_ready.connect(_on_google_code_ready)
 	_config_error = ""
 	return true
 
@@ -112,6 +120,68 @@ func delete_my_data() -> ChumGamesClient.Result:
 	return await client.delete_my_data()
 
 
+## Conta por e-mail. Sem config valida cada metodo devolve `AccountResult` com
+## `NOT_CONFIGURED` (mesmo aviso unico dos demais).
+func sign_up_email(email: String, password: String) -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.sign_up_email(email, password)
+
+
+func sign_in_email(email: String, password: String) -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.sign_in_email(email, password)
+
+
+## Limpa a sessao local; devolve `ok` (ou `NOT_CONFIGURED` sem config valida).
+func sign_out() -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	client.sign_out()
+	return ChumGamesAuth.AccountResult.success()
+
+
+func send_password_reset(email: String) -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.send_password_reset(email)
+
+
+func send_verification_email() -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.send_verification_email()
+
+
+func refresh_account_state() -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.refresh_account_state()
+
+
+## Login Google por codigo: o jogo mostra `display_code` ao receber `google_code_ready` e
+## o resultado chega no fim (ou por `signed_in`/`auth_failed`). Exige `web_base_url` na config.
+func start_google_login() -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.start_google_login()
+
+
+func cancel_google_login() -> void:
+	if not _require_client():
+		return
+	client.cancel_google_login()
+
+
+## Estado da conta (`uid`, `email`, `provider`, `email_verified`, `is_real_account`,
+## `is_authenticated`); `{}` sem config valida.
+func account() -> Dictionary:
+	if not _require_client():
+		return {}
+	return client.account()
+
+
 func _require_client() -> bool:
 	if client != null:
 		return true
@@ -131,7 +201,16 @@ func _unconfigured_result(is_submit: bool) -> ChumGamesClient.Result:
 	return result
 
 
+func _unconfigured_account() -> ChumGamesAuth.AccountResult:
+	var result: ChumGamesAuth.AccountResult = ChumGamesAuth.AccountResult.failure(CODE_NOT_CONFIGURED)
+	result.message = _config_error
+	return result
+
+
 func _teardown() -> void:
+	# login Google em andamento acordaria sobre o Http liberado: cancela antes.
+	if client != null:
+		client.cancel_google_login()
 	client = null
 	if _http != null and is_instance_valid(_http):
 		if _http.get_parent() == self:
@@ -150,3 +229,19 @@ func _on_score_flushed(game_id: String, mode_id: String, score: int) -> void:
 
 func _on_score_dropped(game_id: String, mode_id: String, error_code: String) -> void:
 	score_dropped.emit(game_id, mode_id, error_code)
+
+
+func _on_signed_in(uid: String) -> void:
+	signed_in.emit(uid)
+
+
+func _on_auth_failed(reason: String) -> void:
+	auth_failed.emit(reason)
+
+
+func _on_account_changed() -> void:
+	account_changed.emit()
+
+
+func _on_google_code_ready(display_code: String, url: String) -> void:
+	google_code_ready.emit(display_code, url)

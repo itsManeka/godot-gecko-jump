@@ -375,6 +375,26 @@ func test_c1715_so_a_linha_do_jogador_fica_em_foco_e_sem_linha_nenhuma() -> void
 	assert_eq(curta.estado_linha(1), "foco", "C1715: a 2a linha e a do jogador")
 
 
+# Corte pelo meio na lista: as linhas dos outros jogadores guardam o fim do apelido; a do jogador segue `Você`.
+func test_linhas_da_lista_cortam_o_apelido_pelo_meio_e_guardam_o_fim() -> void:
+	var nomes := ["GeckoCampeao1", "GeckoCampeao2", "JogaAAAAAAAAAAAAAAAAinal"]
+	var itens: Array = []
+	for i in nomes.size():
+		itens.append({"rank": i + 1, "nickname": nomes[i], "score": 100 - i, "updatedAt": "2026-12-01"})
+	var lista := ChumGamesClient.Result.new()
+	lista.ok = true
+	lista.data = {"items": itens}
+	var t := _nova(_duplo(lista, _meu(3, 98)))
+	await _abrir(t)
+	assert_eq(t.linhas_em_foco(), 1, "uma linha em foco")
+	assert_eq(t.textos_linha(2)[1], "Você", "a linha em foco segue mostrando Você")
+	assert_eq(t.textos_linha(0)[1], "Geck...eao1", "a linha 1 corta pelo meio e guarda o fim")
+	assert_eq(t.textos_linha(1)[1], "Geck...eao2", "a linha 2 corta pelo meio e guarda o fim")
+	assert_ne(t.textos_linha(0)[1], t.textos_linha(1)[1], "o par do defeito aparece diferente na lista")
+	var rotulo: Label = t.rotulos_da_linha(0)[1]
+	assert_lte(UiHelpers.FONTE.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x, 140.0, "a linha cabe nos 140 px")
+
+
 func test_c1716_rodape_em_base_44_sem_colidir_com_a_ultima_linha_nem_as_marcas() -> void:
 	var t := _nova(_duplo(_lista(12), _meu(137)), 640.0, 0.0, true)
 	await _abrir(t, "diario")

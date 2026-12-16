@@ -276,6 +276,18 @@ func test_sob_gut_o_servico_real_esta_desligado_e_nao_toca_disco_nem_rede() -> v
 		assert_false(criado, "%s nao pode ser criado nesta execucao" % caminho)
 
 
+func test_c2100_ranking_desligado_por_automacao_e_caminhos_padrao_sao_os_do_addon_novo() -> void:
+	assert_false(RankingService.ligado, "C2100: o autoload nasce DESLIGADO sob automacao")
+	assert_eq(RankingService.flush_disparos, 0, "C2100: nenhum flush (sem rede)")
+	assert_false(ChumGames.is_configured(), "C2100: o addon ficou sem client")
+	var padrao: Dictionary = RankingService.caminhos_padrao()
+	assert_eq(padrao["sessao"], ChumGamesAuth.DEFAULT_SESSION_PATH, "C2100: caminho padrao da sessao e o do addon")
+	assert_eq(padrao["fila"], ChumGamesQueue.DEFAULT_PATH, "C2100: caminho padrao da fila e o do addon")
+	assert_eq(ChumGamesAuth.DEFAULT_SESSION_PATH, "user://chumgames_auth.cfg", "C2100: constante de sessao resolve na versao nova")
+	assert_eq(ChumGamesQueue.DEFAULT_PATH, "user://chumgames_queue.json", "C2100: constante de fila resolve na versao nova")
+	assert_not_null(ChumGamesConfig.for_dev("https://api-teste.exemplo.test/api", "k", "gecko-jump"), "C2100: ChumGamesConfig resolve")
+
+
 func test_decisor_headless_desliga_mesmo_com_arquivo_valido() -> void:
 	var sinais := SINAIS_LIVRES.duplicate()
 	sinais["display"] = "headless"

@@ -277,9 +277,18 @@ func _store_enviado() -> EnvioDiarioStore:
 	return EnvioDiarioStore.new(caminho_enviado)
 
 
+# Caminhos de sessao e fila do addon que `_ligar` usa quando `caminhos` nao os traz. Puro: nao toca disco.
+func caminhos_padrao() -> Dictionary:
+	return {
+		"sessao": ChumGamesAuth.DEFAULT_SESSION_PATH,
+		"fila": ChumGamesQueue.DEFAULT_PATH,
+	}
+
+
 func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) -> bool:
-	var sessao: String = caminhos.get("sessao", ChumGamesAuth.DEFAULT_SESSION_PATH)
-	var fila: String = caminhos.get("fila", ChumGamesQueue.DEFAULT_PATH)
+	var padrao: Dictionary = caminhos_padrao()
+	var sessao: String = caminhos.get("sessao", padrao["sessao"])
+	var fila: String = caminhos.get("fila", padrao["fila"])
 	if not ChumGames.configure(config, http, sessao, fila):
 		ligado = false
 		return false

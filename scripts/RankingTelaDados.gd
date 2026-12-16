@@ -33,9 +33,13 @@ const SEGUNDOS_HORA: int = 3600
 # Acima disto o proximo envio do rodape sai em horas (`1h40`) em vez de minutos.
 const LIMITE_MINUTOS_PROXIMO_ENVIO: int = 99
 
-# Regra 4.1: acima de 11 caracteres vira os 8 primeiros + "..." (total 11).
+# Regra 4.1 (corte pelo meio): acima de 11 caracteres vira os 4 primeiros + "..." + os 4 ultimos (total 11). O fim do
+# apelido e o que costuma distinguir apelidos parecidos (`Campeao1`/`Campeao2`). Limite conhecido: dois apelidos que
+# diferem so no meio (fora dos 4 primeiros e dos 4 ultimos caracteres) saem iguais na linha (limite aceito pelo dono;
+# sem nome completo em tela).
 const APELIDO_LINHA_MAX: int = 11
-const APELIDO_LINHA_CORTE: int = 8
+const APELIDO_CORTE_INICIO: int = 4
+const APELIDO_CORTE_FIM: int = 4
 const RETICENCIAS: String = "..."
 
 const CODIGOS_OFFLINE: Array[String] = ["OFFLINE", "TIMEOUT", "NOT_CONFIGURED"]
@@ -141,6 +145,7 @@ static func linhas(lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Resu
 				"rank": rank,
 				"rank_texto": texto_posicao(rank),
 				"apelido": TEXTO_VOCE if voce else formatar_apelido(str(item.get("nickname", ""))),
+					"apelido_completo": apelido_completo(str(item.get("nickname", ""))),
 				"pontos": formatar_pontos(_inteiro(item.get("score", 0))),
 				"voce": voce,
 			}
@@ -203,27 +208,45 @@ static func texto_posicao(rank: int) -> String:
 	return PREFIXO_POSICAO + str(rank)
 
 
-# Apelido na linha: sem caracteres de controle nem bidi (apelido de terceiro); vazio -> `Jogador`; mais de 11
-# caracteres (contados depois do filtro) -> 8 + `...`.
-static func formatar_apelido(apelido: String) -> String:
+# Apelido inteiro, so limpo: sem caracteres de controle nem bidi (apelido de terceiro) e sem bordas em branco; vazio ->
+# `Jogador`. E o que a linha em foco mostra por completo.
+static func apelido_completo(apelido: String) -> String:
 	var limpo := _sem_controle(apelido).strip_edges()
-	if limpo.is_empty():
-		return TEXTO_JOGADOR
+	return TEXTO_JOGADOR if limpo.is_empty() else limpo
+
+
+# Apelido na linha: `apelido_completo`; mais de 11 caracteres (contados depois do filtro) -> 4 primeiros + `...` + 4
+# ultimos (corte pelo meio, total 11).
+static func formatar_apelido(apelido: String) -> String:
+	var limpo := apelido_completo(apelido)
 	if limpo.length() > APELIDO_LINHA_MAX:
-		return limpo.substr(0, APELIDO_LINHA_CORTE) + RETICENCIAS
+		return limpo.substr(0, APELIDO_CORTE_INICIO) + RETICENCIAS + limpo.substr(limpo.length() - APELIDO_CORTE_FIM)
 	return limpo
 
 
-# Apelido na linha com corte por pixel: aplica `formatar_apelido` e, se o texto medido passar de `largura`, encurta o
-# prefixo ate `prefixo + "..."` caber (11 `W` = 187 px na Jersey em 27 px, coluna de 140 px).
+# Apelido na linha com corte por pixel (rede de seguranca): aplica `formatar_apelido` e, se o texto medido passar de
+# `largura`, corta o apelido limpo pelo meio, encurtando o inicio e o fim (o inicio primeiro, a cada passo o lado maior)
+# ate `inicio + "..." + fim` caber (11 `W` = 187 px na Jersey em 27 px, coluna de 140 px). Preserva sempre o fim.
 static func formatar_apelido_px(apelido: String, fonte: Font, tamanho: int, largura: float) -> String:
 	var base := formatar_apelido(apelido)
 	if _largura_texto(base, fonte, tamanho) <= largura:
 		return base
-	var prefixo := base.substr(0, base.length() - RETICENCIAS.length()) if base.ends_with(RETICENCIAS) else base
-	while not prefixo.is_empty() and _largura_texto(prefixo + RETICENCIAS, fonte, tamanho) > largura:
-		prefixo = prefixo.substr(0, prefixo.length() - 1)
-	return prefixo + RETICENCIAS
+	var limpo := apelido_completo(apelido)
+	var total := limpo.length()
+	if total < 2:
+		return base
+	var inicio := mini(APELIDO_CORTE_INICIO, floori(float(total) / 2.0))
+	var fim := mini(APELIDO_CORTE_FIM, total - inicio)
+	var corte := limpo.substr(0, inicio) + RETICENCIAS + limpo.substr(total - fim)
+	while _largura_texto(corte, fonte, tamanho) > largura and (inicio > 1 or fim > 1):
+		if inicio >= fim and inicio > 1:
+			inicio -= 1
+		elif fim > 1:
+			fim -= 1
+		else:
+			inicio -= 1
+		corte = limpo.substr(0, inicio) + RETICENCIAS + limpo.substr(total - fim)
+	return corte
 
 
 # Remove controles C0 (< 0x20), DEL (0x7F) e marcas bidi (U+202A..202E, U+2066..2069).

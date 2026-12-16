@@ -634,7 +634,7 @@ func _montar_lista() -> void:
 	var linhas_ui: Array[Dictionary] = []
 	for linha: Dictionary in linhas:
 		var textos: Array[String] = [str(linha["rank"]), str(linha["apelido"]), str(linha["pontos"])]
-		linhas_ui.append({"textos": textos, "voce": bool(linha["voce"])})
+		linhas_ui.append({"textos": textos, "voce": bool(linha["voce"]), "completo": str(linha["apelido_completo"])})
 	_sincronizar_foco_da_lista()
 	_lista.montar(area, linhas_ui)
 

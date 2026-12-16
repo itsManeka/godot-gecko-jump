@@ -7,6 +7,7 @@ extends Resource
 const EMULATOR_HOST: String = "http://127.0.0.1"
 const EMULATOR_AUTH_PORT: int = 9139
 const EMULATOR_API_BASE_URL: String = "http://127.0.0.1:5030/api"
+const EMULATOR_WEB_BASE_URL: String = "http://127.0.0.1:5030"
 const EMULATOR_API_KEY: String = "emulator-api-key"
 const PROD_IDENTITY_TOOLKIT_URL: String = "https://identitytoolkit.googleapis.com/v1"
 const PROD_SECURE_TOKEN_URL: String = "https://securetoken.googleapis.com/v1/token"
@@ -23,17 +24,22 @@ const DEFAULT_TIMEOUT_SECONDS: float = 10.0
 @export var game_id: String = ""
 ## Timeout por requisicao, em segundos.
 @export var timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS
+## Base da pagina de login do site (sem barra final); so o login Google a usa. Vazia e
+## valida (config de jogo que so usa ranking); preenchida, segue a regra das demais URLs.
+@export var web_base_url: String = ""
 
 
 ## Config que aponta para o Auth Emulator (porta 9139) e para a API local.
 static func for_emulator(
 	p_game_id: String = "",
 	p_firebase_api_key: String = EMULATOR_API_KEY,
-	p_api_base_url: String = EMULATOR_API_BASE_URL
+	p_api_base_url: String = EMULATOR_API_BASE_URL,
+	p_web_base_url: String = EMULATOR_WEB_BASE_URL
 ) -> ChumGamesConfig:
 	var config: ChumGamesConfig = ChumGamesConfig.new()
 	var auth_base: String = "%s:%d" % [EMULATOR_HOST, EMULATOR_AUTH_PORT]
 	config.api_base_url = p_api_base_url
+	config.web_base_url = p_web_base_url
 	config.firebase_api_key = p_firebase_api_key
 	config.identity_toolkit_url = auth_base + "/identitytoolkit.googleapis.com/v1"
 	config.secure_token_url = auth_base + "/securetoken.googleapis.com/v1/token"
@@ -42,24 +48,43 @@ static func for_emulator(
 
 
 ## Config de desenvolvimento: Auth real do Google, API do ambiente de dev.
+## `p_web_base_url` vazio = derivado de `p_api_base_url` sem o `/api` final.
 static func for_dev(
-	p_api_base_url: String, p_firebase_api_key: String, p_game_id: String
+	p_api_base_url: String,
+	p_firebase_api_key: String,
+	p_game_id: String,
+	p_web_base_url: String = ""
 ) -> ChumGamesConfig:
-	return _for_google(p_api_base_url, p_firebase_api_key, p_game_id)
+	return _for_google(p_api_base_url, p_firebase_api_key, p_game_id, p_web_base_url)
 
 
 ## Config de producao: Auth real do Google, API de producao.
+## `p_web_base_url` vazio = derivado de `p_api_base_url` sem o `/api` final.
 static func for_prod(
-	p_api_base_url: String, p_firebase_api_key: String, p_game_id: String
+	p_api_base_url: String,
+	p_firebase_api_key: String,
+	p_game_id: String,
+	p_web_base_url: String = ""
 ) -> ChumGamesConfig:
-	return _for_google(p_api_base_url, p_firebase_api_key, p_game_id)
+	return _for_google(p_api_base_url, p_firebase_api_key, p_game_id, p_web_base_url)
+
+
+## Base do site a partir da base da API: tira a barra final e o sufixo `/api`.
+static func derive_web_base_url(p_api_base_url: String) -> String:
+	return p_api_base_url.strip_edges().trim_suffix("/").trim_suffix("/api")
 
 
 static func _for_google(
-	p_api_base_url: String, p_firebase_api_key: String, p_game_id: String
+	p_api_base_url: String,
+	p_firebase_api_key: String,
+	p_game_id: String,
+	p_web_base_url: String
 ) -> ChumGamesConfig:
 	var config: ChumGamesConfig = ChumGamesConfig.new()
 	config.api_base_url = p_api_base_url
+	config.web_base_url = (
+		p_web_base_url if not p_web_base_url.strip_edges().is_empty() else derive_web_base_url(p_api_base_url)
+	)
 	config.firebase_api_key = p_firebase_api_key
 	config.identity_toolkit_url = PROD_IDENTITY_TOOLKIT_URL
 	config.secure_token_url = PROD_SECURE_TOKEN_URL
@@ -82,6 +107,9 @@ func missing_fields() -> PackedStringArray:
 		missing.append("game_id")
 	if timeout_seconds <= 0.0:
 		missing.append("timeout_seconds")
+	# opcional: vazio nao invalida config de jogo que so usa ranking; preenchido, e validado.
+	if not web_base_url.strip_edges().is_empty() and _is_insecure_url(web_base_url):
+		missing.append("web_base_url")
 	return missing
 
 

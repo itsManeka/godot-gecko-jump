@@ -8,11 +8,19 @@ extends RefCounted
 ## Gravacao atomica (`.tmp` + rename). Nunca lanca: arquivo ausente, corrompido
 ## ou `.tmp` orfao = fila vazia, sem `push_error`; falha de escrita = `push_warning`.
 
-enum Outcome { SENT, DROP, RETRY, UNAUTHORIZED }
+## RETAIN = envio barrado por falta de conta/e-mail verificado/apelido: o item fica na fila
+## (nao e perdido nem consome tentativa) ate o jogador resolver a pendencia.
+enum Outcome { SENT, DROP, RETRY, UNAUTHORIZED, RETAIN }
+
+## Pares `status` + `error.code` que retem o item. Cada par e exato: `409 ACCOUNT_REQUIRED` ou
+## `403 NICKNAME_REQUIRED` seguem `DROP`.
+const RETAIN_403_CODES: PackedStringArray = ["ACCOUNT_REQUIRED", "EMAIL_NOT_VERIFIED"]
+const RETAIN_409_CODES: PackedStringArray = ["NICKNAME_REQUIRED"]
 
 const DEFAULT_PATH: String = "user://chumgames_queue.json"
 const DEFAULT_MAX_ITEMS: int = 50
-const FORMAT_VERSION: int = 2
+## v3 grava `real` (item enfileirado por sessao de conta real); v2/v1 sem `real` leem como anonimos.
+const FORMAT_VERSION: int = 3
 const SEED_NULL: String = "null"
 const SEED_INT: String = "int"
 const SEED_STRING: String = "string"
@@ -44,11 +52,27 @@ static func classify(response: ChumGamesHttpResponse) -> Outcome:
 	var status: int = response.status
 	if status == 401:
 		return Outcome.UNAUTHORIZED
+	var code: String = envelope_code(response)
+	if status == 403 and RETAIN_403_CODES.has(code):
+		return Outcome.RETAIN
+	if status == 409 and RETAIN_409_CODES.has(code):
+		return Outcome.RETAIN
 	if status == 408 or status == 429 or status >= 500:
 		return Outcome.RETRY
 	if status >= 400 and status < 500:
 		return Outcome.DROP
 	return Outcome.RETRY
+
+
+## `error.code` do envelope `{error:{code}}`; `""` quando a resposta nao traz.
+static func envelope_code(response: ChumGamesHttpResponse) -> String:
+	if not (response.json is Dictionary):
+		return ""
+	var envelope: Variant = (response.json as Dictionary).get("error", null)
+	if not (envelope is Dictionary):
+		return ""
+	var code: Variant = (envelope as Dictionary).get("code", null)
+	return code as String if code is String else ""
 
 
 ## Corpo do `POST` de score para um item da fila.
@@ -99,7 +123,8 @@ func enqueue(
 	score: int,
 	duration_ms: int,
 	seed: Variant = null,
-	uid: String = ""
+	uid: String = "",
+	real: bool = false
 ) -> bool:
 	if not _within_limits(game_id, mode_id, seed):
 		return false
@@ -108,9 +133,9 @@ func enqueue(
 		var current: Dictionary = _items[index]
 		if score <= int(current["score"]):
 			return true
-		_items[index] = _make_item(game_id, mode_id, score, duration_ms, seed, uid)
+		_items[index] = _make_item(game_id, mode_id, score, duration_ms, seed, uid, real)
 	else:
-		_items.append(_make_item(game_id, mode_id, score, duration_ms, seed, uid))
+		_items.append(_make_item(game_id, mode_id, score, duration_ms, seed, uid, real))
 		while _items.size() > max_items:
 			_items.remove_at(0)
 	_save()
@@ -127,9 +152,9 @@ func remove(game_id: String, mode_id: String, uid: String = "") -> void:
 
 
 ## Entrega ao `uid` o item sem dono da chave `(game_id, mode_id)` e devolve a copia do item adotado
-## (`{}` se nao ha item sem dono). Se o `uid` ja tem item da chave, fica o de maior score (empate
-## mantem o do dono) e o item sem dono sai.
-func adopt(game_id: String, mode_id: String, uid: String) -> Dictionary:
+## (`{}` se nao ha item sem dono). `real` marca o dono atual como conta real. Se o `uid` ja tem item
+## da chave, fica o de maior score (empate mantem o do dono) e o item sem dono sai.
+func adopt(game_id: String, mode_id: String, uid: String, real: bool = false) -> Dictionary:
 	var legacy: int = _index_of(game_id, mode_id, "")
 	if legacy < 0 or uid.is_empty():
 		return {}
@@ -144,6 +169,7 @@ func adopt(game_id: String, mode_id: String, uid: String) -> Dictionary:
 		_items.remove_at(owned)
 		legacy = _index_of(game_id, mode_id, "")
 	adopted["uid"] = uid
+	adopted["real"] = real
 	_items[legacy] = adopted
 	_save()
 	return adopted.duplicate()
@@ -165,7 +191,13 @@ func _index_of(game_id: String, mode_id: String, uid: String = "") -> int:
 
 
 func _make_item(
-	game_id: String, mode_id: String, score: int, duration_ms: int, seed: Variant, uid: String
+	game_id: String,
+	mode_id: String,
+	score: int,
+	duration_ms: int,
+	seed: Variant,
+	uid: String,
+	real: bool = false
 ) -> Dictionary:
 	var kind: String = SEED_NULL
 	var stored: Variant = null
@@ -183,6 +215,7 @@ func _make_item(
 		"duration_ms": maxi(0, duration_ms),
 		"seed": stored,
 		"seed_type": kind,
+		"real": real,
 	}
 
 
@@ -259,7 +292,13 @@ func _decode_item(raw: Variant) -> Dictionary:
 	if not _within_limits(game_id as String, mode_id as String, seed):
 		return {}
 	return _make_item(
-		game_id as String, mode_id as String, int(score), int(duration), seed, uid as String
+		game_id as String,
+		mode_id as String,
+		int(score),
+		int(duration),
+		seed,
+		uid as String,
+		data.get("real", false) == true
 	)
 
 
@@ -281,6 +320,7 @@ func _save() -> bool:
 				"score": item["score"],
 				"duration_ms": item["duration_ms"],
 				"seed_type": item["seed_type"],
+				"real": item["real"],
 				"seed": null if seed_value == null else str(seed_value),
 			}
 		)

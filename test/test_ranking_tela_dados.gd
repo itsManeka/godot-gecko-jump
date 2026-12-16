@@ -171,7 +171,7 @@ func test_milhar_com_ponto() -> void:
 
 func test_apelido_de_11_inteiro_12_corta_vazio_jogador() -> void:
 	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijk"), "abcdefghijk", "11 caracteres inteiro")
-	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijkl"), "abcdefgh...", "12 caracteres -> 8 + ...")
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijkl"), "abcd...ijkl", "12 caracteres -> 4 + ... + 4")
 	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijkl").length(), 11, "total 11 caracteres")
 	assert_eq(RankingTelaDados.formatar_apelido(""), "Jogador", "vazio")
 	assert_eq(RankingTelaDados.formatar_apelido("   "), "Jogador", "so espacos")
@@ -184,15 +184,15 @@ func test_c1516_apelido_por_pixel_na_coluna_de_140_com_a_jersey() -> void:
 	var tamanho := UiHelpers.TAMANHO_TEXTO
 	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
 	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijk", fonte, tamanho, larg), "abcdefghijk", "114 px fica inteiro")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "11 W cortam em 7 W")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "12 W cortam em 7 W")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, tamanho, larg), "WWWWWWW...", "10 W (170 px) encurtam o prefixo")
-	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, 100.0), "WWWWW...", "largura menor encurta mais")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWW", fonte, tamanho, larg), "WWW...WWWW", "11 W: 3 + ... + 4 (134 px; 4 + 4 seriam 151 px)")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, larg), "WWW...WWWW", "12 W: 3 + ... + 4")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWW", fonte, tamanho, larg), "WWW...WWWW", "10 W (170 px) cortam pelo meio")
+	assert_eq(RankingTelaDados.formatar_apelido_px("WWWWWWWWWWWW", fonte, tamanho, 100.0), "WW...WWW", "largura menor encurta mais, o fim por ultimo")
 	var misto := RankingTelaDados.formatar_apelido_px("WWWWWmmabcd", fonte, tamanho, larg)
 	assert_true(fonte.get_string_size(misto, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x <= larg, "misto nunca passa de 140 px")
-	assert_eq(misto, "WWWWWmm...", "misto largo: 7 caracteres + reticencias (134 px; com 'a' seriam 146 px)")
+	assert_eq(misto, "WWWW...abcd", "misto: 4 + ... + 4 cabe e guarda o fim distintivo")
 	assert_eq(RankingTelaDados.formatar_apelido_px("", fonte, tamanho, larg), "Jogador", "vazio")
-	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, tamanho, larg), "abcdefgh...", "regra de caracteres antes")
+	assert_eq(RankingTelaDados.formatar_apelido_px("abcdefghijkl", fonte, tamanho, larg), "abcd...ijkl", "regra de caracteres antes")
 
 
 func _lista_com_apelido(apelido: String) -> ChumGamesClient.Result:
@@ -247,7 +247,78 @@ func test_corte_de_11_conta_os_caracteres_depois_do_filtro() -> void:
 	# 11 visiveis + 2 controles: fica inteiro; 12 visiveis + controles: 8 + ...
 	var rtl := char(0x202E)
 	assert_eq(RankingTelaDados.formatar_apelido("abcde\nfghijk" + rtl), "abcdefghijk", "11 depois do filtro fica inteiro")
-	assert_eq(RankingTelaDados.formatar_apelido("abcdefg\nhijkl" + rtl), "abcdefgh...", "12 depois do filtro corta em 8 + ...")
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefg\nhijkl" + rtl), "abcd...ijkl", "12 depois do filtro corta em 4 + ... + 4")
+
+
+# ---- Nomes longos distinguiveis (corte pelo meio) ----
+
+# 24 caracteres; os pares diferem so nos 3 ultimos ou so no meio.
+const BASE_21: String = "JogadorSuperLongoDeTe"
+const FIM_ABC: String = "JogadorSuperLongoDeTeabc"
+const FIM_XYZ: String = "JogadorSuperLongoDeTexyz"
+const MEIO_A: String = "JogaAAAAAAAAAAAAAAAAinal"
+const MEIO_B: String = "JogaBBBBBBBBBBBBBBBBinal"
+
+
+func _fonte_real() -> Font:
+	return load("res://fonts/Jersey15-Regular.ttf") as Font
+
+
+func _largura_px(texto: String) -> float:
+	return _fonte_real().get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, UiHelpers.TAMANHO_TEXTO).x
+
+
+func test_c2126_pares_do_defeito_geckocampeao_saem_diferentes_na_linha() -> void:
+	var um := RankingTelaDados.formatar_apelido("GeckoCampeao1")
+	var dois := RankingTelaDados.formatar_apelido("GeckoCampeao2")
+	assert_ne(um, dois, "GeckoCampeao1 e GeckoCampeao2 geram linhas diferentes (%s x %s)" % [um, dois])
+	assert_eq(um, "Geck...eao1", "o fim distintivo fica na linha")
+	assert_eq(dois, "Geck...eao2", "o fim distintivo fica na linha")
+
+
+func test_c2127_par_de_24_que_difere_nos_3_ultimos_sai_diferente_com_a_fonte_real() -> void:
+	assert_eq(FIM_ABC.length(), 24, "fixture de 24 caracteres")
+	assert_eq(FIM_XYZ.length(), 24, "fixture de 24 caracteres")
+	assert_eq(FIM_ABC.substr(0, 21), BASE_21, "o par difere so nos 3 ultimos")
+	assert_eq(FIM_XYZ.substr(0, 21), BASE_21, "o par difere so nos 3 ultimos")
+	assert_ne(RankingTelaDados.formatar_apelido(FIM_ABC), RankingTelaDados.formatar_apelido(FIM_XYZ), "formatar_apelido diferencia o par")
+	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
+	var a := RankingTelaDados.formatar_apelido_px(FIM_ABC, _fonte_real(), UiHelpers.TAMANHO_TEXTO, larg)
+	var b := RankingTelaDados.formatar_apelido_px(FIM_XYZ, _fonte_real(), UiHelpers.TAMANHO_TEXTO, larg)
+	assert_ne(a, b, "formatar_apelido_px (Jersey 27 px, coluna 140 px) diferencia o par (%s x %s)" % [a, b])
+	assert_lte(_largura_px(a), larg, "'%s' cabe em 140 px" % a)
+	assert_lte(_largura_px(b), larg, "'%s' cabe em 140 px" % b)
+
+
+func test_c2128_ate_11_intacto_vazio_jogador_e_controles_removidos() -> void:
+	assert_eq(RankingTelaDados.formatar_apelido("abcdefghijk"), "abcdefghijk", "11 caracteres saem intactos")
+	assert_eq(RankingTelaDados.formatar_apelido("Zé"), "Zé", "curto intacto")
+	assert_eq(RankingTelaDados.formatar_apelido(""), "Jogador", "vazio vira Jogador")
+	assert_eq(RankingTelaDados.formatar_apelido("a\nb" + char(0x202E)), "ab", "controle e bidi removidos")
+	assert_eq(RankingTelaDados.apelido_completo("  " + char(0x202E) + "GeckoCampeao1\t"), "GeckoCampeao1", "o nome completo e so limpo")
+
+
+# LIMITE CONHECIDO (aceito pelo dono): o corte pelo meio guarda so os 4 primeiros e os 4 ultimos caracteres; dois
+# apelidos de 24 que diferem so fora deles saem IGUAIS na linha. Nao ha nome completo em tela (linhas nao sao
+# selecionaveis).
+func test_c2129_par_de_24_que_difere_so_no_meio_e_igual_na_linha() -> void:
+	assert_eq(MEIO_A.length(), 24, "fixture de 24 caracteres")
+	assert_eq(MEIO_B.length(), 24, "fixture de 24 caracteres")
+	assert_ne(MEIO_A, MEIO_B, "os apelidos sao diferentes")
+	assert_eq(RankingTelaDados.formatar_apelido(MEIO_A), RankingTelaDados.formatar_apelido(MEIO_B), "limite conhecido: diferenca so no meio e igual na linha")
+	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
+	var a := RankingTelaDados.formatar_apelido_px(MEIO_A, _fonte_real(), UiHelpers.TAMANHO_TEXTO, larg)
+	var b := RankingTelaDados.formatar_apelido_px(MEIO_B, _fonte_real(), UiHelpers.TAMANHO_TEXTO, larg)
+	assert_eq(a, b, "limite conhecido: formatar_apelido_px tambem iguala o par (%s x %s)" % [a, b])
+
+
+func test_c2130_corte_por_pixel_segue_como_rede_para_24_largos() -> void:
+	var larg := RankingTelaConstantes.COLUNA_APELIDO_W
+	for apelido in ["W".repeat(24), "W".repeat(10), "m".repeat(24), "Wm".repeat(12)]:
+		var saida := RankingTelaDados.formatar_apelido_px(apelido, _fonte_real(), UiHelpers.TAMANHO_TEXTO, larg)
+		assert_lte(_largura_px(saida), larg, "'%s' -> '%s' mede %s px e cabe em 140 px" % [apelido, saida, str(_largura_px(saida))])
+		assert_true(saida.contains(RankingTelaDados.RETICENCIAS), "'%s' foi cortado" % apelido)
+		assert_true(saida.ends_with(apelido.substr(apelido.length() - 1)), "o fim do apelido fica na linha")
 
 
 func test_item_com_rank_menor_que_1_nao_vira_linha() -> void:

@@ -32,7 +32,8 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 
 
-# Monta a area rolavel (`area`) e as linhas. `linhas` = [{"textos": Array[String] (posicao, apelido, pontos), "voce": bool}];
+# Monta a area rolavel (`area`) e as linhas. `linhas` = [{"textos": Array[String] (posicao, apelido, pontos), "voce": bool,
+# "completo": String (apelido limpo e inteiro; o corte pelo meio parte dele)}];
 # a linha com `voce` usa o estado `foco` do `linha`. O recorte e alargado na horizontal pela folga do `linha` no kit (o anel
 # do `foco` e pintado nela), sem desenhar linha fora da area na vertical.
 func montar(area: Rect2, linhas: Array[Dictionary]) -> void:
@@ -60,7 +61,7 @@ func montar(area: Rect2, linhas: Array[Dictionary]) -> void:
 		var linha: Dictionary = linhas[i]
 		var textos: Array[String] = []
 		textos.assign(linha["textos"])
-		_linhas_ui.append(_criar_linha(_conteudo, float(i) * LINHA_PASSO, textos, bool(linha["voce"])))
+		_linhas_ui.append(_criar_linha(_conteudo, float(i) * LINHA_PASSO, textos, bool(linha["voce"]), String(linha.get("completo", textos[1]))))
 	_barra = ColorRect.new()
 	_barra.color = UiHelpers.COR_TEXTO
 	_barra.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -206,7 +207,7 @@ func rotulos_da_linha(indice: int) -> Array[Label]:
 
 
 # Uma linha de 344x44 (painel `linha` do kit) com os 3 textos nas colunas do yaml; `textos` = [posicao, apelido, pontos].
-func _criar_linha(pai: Control, y: float, textos: Array[String], destaque: bool) -> Dictionary:
+func _criar_linha(pai: Control, y: float, textos: Array[String], destaque: bool, completo: String) -> Dictionary:
 	var estado := "foco" if destaque else "normal"
 	var painel := Panel.new()
 	painel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -215,8 +216,10 @@ func _criar_linha(pai: Control, y: float, textos: Array[String], destaque: bool)
 	painel.position = Vector2(0.0, y)
 	painel.size = Vector2(RankingTelaConstantes.AREA_LARGURA, LINHA_ALTURA)
 	pai.add_child(painel)
+	# A linha do jogador mostra `Você`; as demais cortam o apelido completo (o corte pelo meio parte do nome inteiro,
+	# nunca do texto ja cortado).
 	var apelido := RankingTelaDados.formatar_apelido_px(
-		textos[1], UiHelpers.FONTE, UiHelpers.TAMANHO_TEXTO, RankingTelaConstantes.LINHA_NOME_W
+		textos[1] if destaque else completo, UiHelpers.FONTE, UiHelpers.TAMANHO_TEXTO, RankingTelaConstantes.LINHA_NOME_W
 	)
 	var rotulos: Array[Label] = [
 		_novo_texto(
