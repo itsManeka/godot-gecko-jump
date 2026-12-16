@@ -2,7 +2,7 @@
   "path": "index.html?seed=7753&semderrota=1&tutorial=visto&idleparado=1&ranking=falso",
   "viewport": [360, 640],
   "boot_ms": 6000,
-  "notes": "Dialogo de apagar dados (2 passos) pela Privacidade, com o ranking ligado pelo seam debug ?ranking=falso (ModoRankingFalso: transporte falso, sem rede). Abre pela pausa (partida em curso, KeyP) > Opcoes > Privacidade > Apagar meus dados: os cliques de overlay ficam fora das entradas de menu. Cada tela tem tween de entrada (~180 ms): esperar 300 ms antes de cada rajada. Continuar, Apagar mesmo e OK dividem o retangulo do botao primario. Prova o dialogo (portao T13).",
+  "notes": "Dialogo de apagar dados (2 passos) pela Privacidade, com o ranking ligado pelo seam debug ?ranking=falso (ModoRankingFalso: transporte falso, sem rede). Abre pela pausa (partida em curso, KeyP) > Opcoes > Privacidade > Apagar meus dados: os cliques de overlay ficam fora das entradas de menu. Cada tela tem tween de entrada (~180 ms): esperar 300 ms antes de cada rajada. Continuar, Apagar mesmo e OK dividem o retangulo do botao primario. Prova o dialogo (portao T13). Com o ranking ligado a Privacidade ganha a linha Conta (placa de 552): Apagar meus dados fica em y=446.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "click": [180, 296] },
@@ -16,7 +16,7 @@
     { "click": [180, 445] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "privacidade-ligada", "still": true },
-    { "click": [180, 416] },
+    { "click": [180, 446] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "apagar-pergunta", "still": true },
     { "click": [180, 331] },

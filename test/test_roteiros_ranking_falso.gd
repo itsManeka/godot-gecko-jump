@@ -59,6 +59,9 @@ func _centros() -> Dictionary:
 	pausa.definir_permite_reiniciar(true)
 	var apelido := ApelidoDialogo.new()
 	var apagar := ApagarDadosDialogo.new()
+	# Os roteiros rodam com `?ranking=falso` (ranking ligado): a Privacidade ganha a linha Conta e a placa mede 552 (+30 px nos
+	# botoes abaixo do topo); o GUT roda com o ranking desligado, entao liga o mesmo estado da subtela antes de medir
+	stage.privacidade_screen.configurar_ranking(true, "")
 	var centros: Dictionary = {
 		"pausa_opcoes": pausa.rect_opcoes().get_center(),
 		"privacidade": stage.options_screen.rect_privacidade().get_center(),

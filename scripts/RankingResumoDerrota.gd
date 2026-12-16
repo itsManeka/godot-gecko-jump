@@ -5,7 +5,7 @@ extends RefCounted
 # (<= 24 caracteres cada). Sem cena, sem rede, sem `await`. `OCULTO` = 2 linhas vazias: servico desligado ou modo/partida
 # que a tabela 7.4 nao descreve (modo_nao_envia, sem_pontos, partida_de_debug); nunca `Enviando...` com o servico desligado.
 
-enum Estado { OCULTO, ENVIANDO, ENVIADO, NA_FILA, DESCARTADO, SEM_RECORDE, DIARIO_JA_ENVIADO }
+enum Estado { OCULTO, ENVIANDO, ENVIADO, NA_FILA, DESCARTADO, SEM_RECORDE, DIARIO_JA_ENVIADO, PRECISA_CONTA }
 
 const LINHA_MAX: int = 24
 const MODO_DIARIO: String = "diario"
@@ -29,6 +29,14 @@ const TEXTOS: Dictionary = {
 	Estado.DESCARTADO: ["Nao enviado", "Pontos salvos so aqui."],
 	Estado.SEM_RECORDE: ["Nao foi recorde hoje", "Nada a enviar."],
 	Estado.DIARIO_JA_ENVIADO: ["Já enviado hoje", "Próximo envio: amanhã"],
+	# Recorde retido por falta de conta: 1 linha; a 2a fica vazia (o botao da acao ocupa o lugar dela)
+	Estado.PRECISA_CONTA: ["Entre para ir ao ranking", ""],
+}
+# Retido por conta: texto da linha 1 e do botao de acao por destino do bloqueio (`ContaErros.destino`)
+const TEXTO_PRECISA_CONTA: Dictionary = {
+	ContaErros.Destino.CONTA: ["Entre para ir ao ranking", "Entrar ou criar conta"],
+	ContaErros.Destino.VERIFICAR_EMAIL: ["Confirme seu e-mail", "Verificar e-mail"],
+	ContaErros.Destino.APELIDO: ["Escolha um apelido", "Definir apelido"],
 }
 
 
@@ -64,11 +72,19 @@ static func estado_do_envio(estado_envio: int, codigo_erro: String) -> int:
 	return Estado.ENVIANDO
 
 
+# [linha 1, rotulo do botao de acao] do estado PRECISA_CONTA para o codigo de bloqueio (codigo sem destino = Conta)
+static func texto_precisa_conta(codigo_bloqueio: String) -> Array:
+	var destino: int = ContaErros.destino(codigo_bloqueio)
+	return TEXTO_PRECISA_CONTA.get(destino, TEXTO_PRECISA_CONTA[ContaErros.Destino.CONTA])
+
+
 # As 2 linhas do estado. `posicao` > 0 so afeta ENVIADO (linha 1 `#12 hoje`); Diario usa `Diário enviado!` na linha 2.
-static func linhas(estado_resumo: int, modo_id: String = "", posicao: int = 0) -> Array[String]:
+static func linhas(estado_resumo: int, modo_id: String = "", posicao: int = 0, codigo_bloqueio: String = "") -> Array[String]:
 	var base: Array = TEXTOS.get(estado_resumo, TEXTOS[Estado.OCULTO])
 	var linha1: String = base[0]
 	var linha2: String = base[1]
+	if estado_resumo == Estado.PRECISA_CONTA:
+		linha1 = texto_precisa_conta(codigo_bloqueio)[0]
 	if estado_resumo == Estado.ENVIADO:
 		if modo_id == MODO_DIARIO:
 			linha2 = TEXTO_ENVIADO_DIARIO

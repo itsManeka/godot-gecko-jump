@@ -138,9 +138,9 @@ func test_c1315_ranking_ligado_habilita_apelido_com_foco_inicial_e_desligado_dei
 	assert_true(ligado.item_habilitado(PrivacidadeScreen.Item.APELIDO), "C1315: ranking ligado: apelido habilitado (pele normal)")
 	var ordem_ligado: Array[int] = [
 		PrivacidadeScreen.Item.APELIDO, PrivacidadeScreen.Item.VER_POLITICA, PrivacidadeScreen.Item.APAGAR,
-		PrivacidadeScreen.Item.VOLTAR, PrivacidadeScreen.Item.APELIDO,
+		PrivacidadeScreen.Item.VOLTAR, PrivacidadeScreen.Item.CONTA,
 	]
-	assert_eq(_ordem(ligado, 4), ordem_ligado, "C1315: ligado: Apelido, Ver politica, Apagar, Voltar, foco inicial Apelido")
+	assert_eq(_ordem(ligado, 4), ordem_ligado, "C1315: ligado: Apelido, Ver politica, Apagar, Voltar, Conta (a ordem volta ao topo)")
 
 
 func test_c1316_apelido_aciona_o_sinal_por_toque_e_ui_accept_e_desligado_nao() -> void:

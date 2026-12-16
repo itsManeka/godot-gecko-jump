@@ -20,14 +20,19 @@ signal voltar
 signal apelido_pedido
 # Emitido por Apagar meus dados quando habilitado.
 signal apagar_pedido
+# Emitido pela linha Conta quando habilitada (so com o ranking ligado): a Stage abre a `ContaTela`.
+signal conta_pedida
 
-enum Item { APELIDO, VER_POLITICA, APAGAR, VOLTAR }
+# CONTA fica por ultimo no enum (os valores antigos nao mudam); a ordem na tela e do foco e `ORDEM`.
+enum Item { APELIDO, VER_POLITICA, APAGAR, VOLTAR, CONTA }
 
 # Acima das Opcoes (OptionsScreen.CAMADA = 11)
 const CAMADA: int = 12
 const COR_FUNDO: Color = UiHelpers.COR_VEU
 
-const NOMES: Array[String] = ["Definir apelido", "Ver política", "Apagar meus dados", "Voltar"]
+const NOMES: Array[String] = ["Definir apelido", "Ver política", "Apagar meus dados", "Voltar", "Conta"]
+# De cima para baixo na tela (e na ordem do foco por teclado)
+const ORDEM: Array[int] = [Item.CONTA, Item.APELIDO, Item.VER_POLITICA, Item.APAGAR, Item.VOLTAR]
 const TEXTO_TITULO: String = "Privacidade"
 const TEXTO_AVISO: String = "Só dados do ranking.\nSeu recorde fica aqui."
 const TEXTO_APELIDO_VAZIO: String = "Definir apelido"
@@ -50,8 +55,13 @@ const APELIDO_TEXTO_Y: float = 80.0
 const APELIDO_TEXTO_ALTURA: float = 28.0
 const BOTAO_ALTURA: float = 52.0
 const VOLTAR_ALTURA: float = 72.0
-# Y de Definir apelido, Ver politica, Apagar meus dados e Voltar (yaml: -130, -70, 70, 150)
-const OFFSETS_Y: Array[float] = [116.0, 176.0, 316.0, 396.0]
+# Y de Definir apelido, Ver politica, Apagar meus dados e Voltar (yaml: -130, -70, 70, 150); a linha Conta (so com o ranking
+# ligado, `privacidade_conta.yaml`) toma o y de Definir apelido (116) e empurra o resto 60 px: placa de 552, aviso em 316.
+# Indexado pelo enum `Item` (Conta por ultimo).
+const OFFSETS_Y: Array[float] = [116.0, 176.0, 316.0, 396.0, 116.0]
+const OFFSETS_Y_COM_CONTA: Array[float] = [176.0, 236.0, 376.0, 456.0, 116.0]
+const PLACA_ALTURA_COM_CONTA: float = 552.0
+const AVISO_Y_COM_CONTA: float = 316.0
 const AVISO_Y: float = 256.0
 const AVISO_ALTURA: float = 56.0
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
@@ -83,6 +93,7 @@ var _rect_apelido_texto: Rect2 = Rect2()
 var _rect_aviso: Rect2 = Rect2()
 var _rect_painel: Rect2 = Rect2()
 var _tamanho: Vector2 = Vector2.ZERO
+var _safe: Rect2 = Rect2()
 var _layout_aplicado: bool = false
 var _foco: int = Item.VOLTAR
 var _aberta: bool = false
@@ -161,21 +172,41 @@ func tratar_evento(event: InputEvent) -> bool:
 # Posiciona a placa (classe centro: y0 = s_top + floor((U - 492) / 2)) a partir do tamanho visivel e da safe area.
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
+	_safe = safe
 	_layout_aplicado = true
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
 	var util := visible_size.y - s_top - s_bottom
-	var y0 := s_top + floorf((util - PLACA_ALTURA) / 2.0)
-	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, PLACA_ALTURA)
+	var com_conta := _com_conta()
+	var placa_altura := PLACA_ALTURA_COM_CONTA if com_conta else PLACA_ALTURA
+	var offsets: Array[float] = OFFSETS_Y_COM_CONTA if com_conta else OFFSETS_Y
+	var y0 := s_top + floorf((util - placa_altura) / 2.0)
+	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, placa_altura)
 	_rect_titulo = Rect2(PLACA_X, y0 + TITULO_Y, PLACA_LARGURA, TITULO_ALTURA)
 	_rect_apelido_texto = Rect2(X, y0 + APELIDO_TEXTO_Y, CONTEUDO_LARGURA, APELIDO_TEXTO_ALTURA)
 	for i in NOMES.size():
 		var altura := VOLTAR_ALTURA if i == Item.VOLTAR else BOTAO_ALTURA
-		_rects[i] = Rect2(X, y0 + OFFSETS_Y[i], CONTEUDO_LARGURA, altura)
-	_rect_aviso = Rect2(X, y0 + AVISO_Y, CONTEUDO_LARGURA, AVISO_ALTURA)
+		# A linha Conta nao existe com o ranking desligado: sem retangulo, nao ocupa lugar nem recebe toque
+		_rects[i] = Rect2() if not _visivel(i) else Rect2(X, y0 + offsets[i], CONTEUDO_LARGURA, altura)
+	_rect_aviso = Rect2(X, y0 + (AVISO_Y_COM_CONTA if com_conta else AVISO_Y), CONTEUDO_LARGURA, AVISO_ALTURA)
 	if _fundo != null:
 		_posicionar()
 		_atualizar_visual()
+
+
+# O layout depende do ranking ligado (com a linha Conta a placa cresce): refaz com o tamanho e a safe area da ultima aplicacao
+func _reaplicar_layout() -> void:
+	if _layout_aplicado:
+		aplicar_layout(_tamanho, _safe)
+
+
+func _com_conta() -> bool:
+	return ContaAcoes.linha_conta_visivel(ranking_ligado)
+
+
+# Linha existente na tela: so Conta some (ranking desligado); os demais itens ficam, desabilitados quando for o caso
+func _visivel(item: int) -> bool:
+	return item != Item.CONTA or _com_conta()
 
 
 func rect_titulo() -> Rect2:
@@ -185,6 +216,11 @@ func rect_titulo() -> Rect2:
 ## Texto "Apelido: <nome>" (`placa_esq`).
 func rect_apelido_texto() -> Rect2:
 	return _rect_apelido_texto
+
+
+## Linha Conta (vazia com o ranking desligado).
+func rect_conta() -> Rect2:
+	return _rects[Item.CONTA]
 
 
 ## Botao Definir apelido.
@@ -223,6 +259,8 @@ func esta_aberta() -> bool:
 
 # Item aceita acao (pele normal e dentro da ordem de foco); Voltar sempre.
 func item_habilitado(item: int) -> bool:
+	if item == Item.CONTA:
+		return ContaAcoes.linha_conta_visivel(ranking_ligado)
 	if item == Item.APELIDO:
 		return ranking_ligado
 	if item == Item.VER_POLITICA:
@@ -248,6 +286,7 @@ func configurar_ranking(ligado: bool, novo_ambiente: String) -> void:
 	ranking_ligado = ligado
 	ambiente = novo_ambiente
 	_ranking_injetado = true
+	_reaplicar_layout()
 	_normalizar_foco()
 	_atualizar_visual()
 
@@ -269,6 +308,7 @@ func abrir(foco: int = Item.APELIDO) -> void:
 	if not _ranking_injetado:
 		ranking_ligado = RankingService.ligado
 		ambiente = RankingService.ambiente
+		_reaplicar_layout()
 	_aberta = true
 	_toques.clear()
 	_pressionado = -1
@@ -345,11 +385,11 @@ func _posicionar() -> void:
 
 # Proximo item habilitado a partir do atual, no passo +1 (ui_down) ou -1 (ui_up). Voltar garante ao menos um.
 func _proximo_foco(atual: int, passo: int) -> int:
-	var i := atual
-	for _n in NOMES.size():
-		i = (i + passo + NOMES.size()) % NOMES.size()
-		if item_habilitado(i):
-			return i
+	var i := ORDEM.find(atual)
+	for _n in ORDEM.size():
+		i = (i + passo + ORDEM.size()) % ORDEM.size()
+		if item_habilitado(ORDEM[i]):
+			return ORDEM[i]
 	return Item.VOLTAR
 
 
@@ -412,7 +452,10 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> void:
 func _acionar(item: int) -> void:
 	if not item_habilitado(item):
 		return
-	if item == Item.APELIDO:
+	if item == Item.CONTA:
+		UiSfx.click()
+		conta_pedida.emit()
+	elif item == Item.APELIDO:
 		UiSfx.click()
 		apelido_pedido.emit()
 	elif item == Item.VER_POLITICA:
@@ -427,7 +470,7 @@ func _acionar(item: int) -> void:
 
 func _item_em(pos: Vector2) -> int:
 	for i in NOMES.size():
-		if (_rects[i] as Rect2).has_point(pos):
+		if _visivel(i) and (_rects[i] as Rect2).has_point(pos):
 			return i
 	return -1
 
@@ -436,6 +479,12 @@ func _atualizar_visual() -> void:
 	if _molduras.is_empty():
 		return
 	for i in NOMES.size():
+		var existe := _visivel(i)
+		_botao_paineis[i].visible = existe
+		_botao_rotulos[i].visible = existe
+		if not existe:
+			_molduras[i].visible = false
+			continue
 		var habilitado := item_habilitado(i)
 		var estado := "normal"
 		if not habilitado:

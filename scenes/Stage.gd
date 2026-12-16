@@ -80,6 +80,13 @@ var options_screen: OptionsScreen = null
 var privacidade_screen: PrivacidadeScreen = null
 var apagar_dialogo: ApagarDadosDialogo = null
 var apelido_dialogo: ApelidoDialogo = null
+# f847 T9: tela de conta (camada 12), criada so ao abrir (nunca no boot nem na abertura do menu); `_bloqueio_codigo` = codigo do
+# bloqueio que reteve o recorde desta partida (`ACCOUNT_REQUIRED`/`EMAIL_NOT_VERIFIED`/`NICKNAME_REQUIRED`) e `_origem_conta`
+# = tela por baixo da conta (a que recebe `entrada_suspensa` enquanto a conta esta aberta)
+enum OrigemConta { NENHUMA, PRIVACIDADE, RANKING, DERROTA }
+var conta_tela: ContaTela = null
+var _bloqueio_codigo: String = ""
+var _origem_conta: int = OrigemConta.NENHUMA
 # Botao Ranking do menu e tela de ranking (filhos da Stage, criados em _ready); a tela so abre com o jogo nao iniciado
 var ranking_botao: RankingBotao = null
 var ranking_tela: RankingTela = null
@@ -342,6 +349,12 @@ func _exit_tree() -> void:
 		RankingService.envio_da_partida_concluido.disconnect(_on_envio_da_partida_concluido)
 	if RankingService.posicao_obtida.is_connected(_on_posicao_obtida):
 		RankingService.posicao_obtida.disconnect(_on_posicao_obtida)
+	if RankingService.envio_bloqueado.is_connected(_on_envio_bloqueado):
+		RankingService.envio_bloqueado.disconnect(_on_envio_bloqueado)
+	if RankingService.envio_concluido.is_connected(_on_envio_concluido_retido):
+		RankingService.envio_concluido.disconnect(_on_envio_concluido_retido)
+	if RankingService.conta_alterada.is_connected(_on_conta_alterada):
+		RankingService.conta_alterada.disconnect(_on_conta_alterada)
 
 # Inicializa a tela do jogo
 func _ready():
@@ -502,6 +515,7 @@ func _ready():
 	derrota_overlay.jogar_de_novo.connect(_jogar_de_novo_da_derrota)
 	derrota_overlay.ver_ranking.connect(_ver_ranking_da_derrota)
 	derrota_overlay.menu.connect(_menu_da_derrota)
+	derrota_overlay.conta_pedida.connect(_conta_do_bloqueio)
 	add_child(derrota_overlay)
 	resumo_derrota_mudou.connect(_atualizar_resumo_do_overlay)
 	# Botao Opcoes do menu: filho da Stage, entao o toque nele e consumido antes do _input da Stage (nao inicia a partida)
@@ -547,6 +561,7 @@ func _ready():
 	privacidade_screen.voltar.connect(_voltar_privacidade)
 	privacidade_screen.apagar_pedido.connect(_abrir_apagar_dados)
 	privacidade_screen.apelido_pedido.connect(_abrir_apelido)
+	privacidade_screen.conta_pedida.connect(_abrir_conta_da_privacidade)
 	add_child(privacidade_screen)
 	apagar_dialogo = ApagarDadosDialogo.new()
 	add_child(apagar_dialogo)
@@ -555,6 +570,7 @@ func _ready():
 	ranking_tela = RankingTela.new()
 	ranking_tela.voltar.connect(_voltar_ranking)
 	ranking_tela.apelido_pedido.connect(_abrir_apelido_do_ranking)
+	ranking_tela.convite_pedido.connect(_abrir_conta_do_ranking)
 	add_child(ranking_tela)
 	# Dialogo de apelido (camada 14): add_child DEPOIS da subtela e do apagar_dialogo, para o `_input` (ordem reversa da
 	# arvore) consumir antes deles
@@ -563,7 +579,10 @@ func _ready():
 	add_child(apelido_dialogo)
 	RankingService.dados_apagados.connect(_on_dados_apagados)
 	RankingService.apelido_alterado.connect(_on_apelido_alterado)
-	pause_state = PauseState.new(get_tree(), _partida_ativa)
+	RankingService.envio_bloqueado.connect(_on_envio_bloqueado)
+	RankingService.envio_concluido.connect(_on_envio_concluido_retido)
+	RankingService.conta_alterada.connect(_on_conta_alterada)
+	pause_state =PauseState.new(get_tree(), _partida_ativa)
 
 	# Layout a partir da area visivel real; refaz quando o viewport muda de tamanho
 	# (stretch keep_width: so a altura varia, a largura fica em 180)
@@ -637,6 +656,8 @@ func apply_layout(visible_size: Vector2, safe: Rect2) -> void:
 		apagar_dialogo.aplicar_layout(visible_size, safe)
 	if apelido_dialogo != null:
 		apelido_dialogo.aplicar_layout(visible_size, safe)
+	if conta_tela != null:
+		conta_tela.aplicar_layout(visible_size, safe)
 
 # Zonas mortas do toque de jogo: o botao de pausa e, com a aula aberta, o retangulo do Pular do passo (do JSON, ja
 # deslocado pela safe area). Refeita ao abrir/fechar a aula, a cada passo e no layout.
@@ -1275,7 +1296,8 @@ func _inicio_suspenso() -> bool:
 	var modos := modos_screen != null and modos_screen.esta_aberta()
 	var privacidade := privacidade_screen != null and privacidade_screen.esta_aberta()
 	var ranking := ranking_tela != null and ranking_tela.esta_aberta()
-	return modos or privacidade or ranking or (options_screen != null and options_screen.esta_aberta())
+	var conta := conta_tela != null and conta_tela.esta_aberta()
+	return modos or privacidade or ranking or conta or (options_screen != null and options_screen.esta_aberta())
 
 # Acao `pause` com a arvore rodando: pausa (ignorada fora de partida ativa). Com o overlay aberto, quem escuta
 # e o proprio overlay (ALWAYS), que consome o evento antes daqui.
@@ -1491,6 +1513,7 @@ func _abrir_apelido() -> void:
 func _on_apelido_fechado(salvo: bool, nome: String) -> void:
 	privacidade_screen.entrada_suspensa = false
 	ranking_tela.entrada_suspensa = false
+	_liberar_entrada_da_derrota()
 	if salvo:
 		privacidade_screen.definir_apelido(nome)
 		ranking_tela.definir_apelido(nome)
@@ -1553,7 +1576,126 @@ func abrir_apelido_do_bloqueio() -> void:
 		return
 	apelido_dialogo.abrir(RankingService.apelido_local(), ApelidoDialogo.CONTEXTO_RANKING)
 
+# ---- f847 T9: conta (entradas e roteamento por bloqueio) ----
+
+# Linha Conta da Privacidade: a tela de conta abre por cima, a subtela segue por baixo sem consumir entrada
+func _abrir_conta_da_privacidade() -> void:
+	_origem_conta = OrigemConta.PRIVACIDADE
+	privacidade_screen.entrada_suspensa = true
+	_abrir_conta(ContaFluxo.Passo.CONTA)
+
+# Convite "Entrar para aparecer" do ranking
+func _abrir_conta_do_ranking() -> void:
+	_origem_conta = OrigemConta.RANKING
+	ranking_tela.entrada_suspensa = true
+	_abrir_conta(ContaFluxo.Passo.CONTA)
+
+# Acao do recorde retido na derrota: o destino vem do codigo do bloqueio (`ContaErros.destino`); a derrota nunca espera nem
+# fecha (Jogar de novo e Menu seguem acionaveis ao voltar)
+func _conta_do_bloqueio() -> void:
+	_origem_conta = OrigemConta.DERROTA
+	derrota_overlay.entrada_suspensa = true
+	var destino: int = ContaErros.destino(_bloqueio_codigo)
+	if destino == ContaErros.Destino.APELIDO:
+		abrir_apelido_do_bloqueio()
+	elif destino == ContaErros.Destino.VERIFICAR_EMAIL:
+		_abrir_conta(ContaFluxo.Passo.VERIFICAR_EMAIL)
+	else:
+		_abrir_conta(ContaFluxo.Passo.CONTA)
+
+# Cria a tela so na primeira abertura (nunca no boot): filha da Stage por ultimo, na camada 12 abaixo do apelido (14)
+func _abrir_conta(passo: int) -> void:
+	if conta_tela == null:
+		conta_tela = ContaTela.new()
+		conta_tela.fechado.connect(_on_conta_fechada)
+		conta_tela.passo_alterado.connect(_on_conta_passo_alterado)
+		add_child(conta_tela)
+		conta_tela.aplicar_layout(_tamanho_visivel, safe_area)
+	conta_tela.abrir(passo)
+	_republicar_estado()
+
+func _on_conta_fechada(_concluida: bool) -> void:
+	_liberar_entrada_da_derrota()
+	privacidade_screen.entrada_suspensa = false
+	ranking_tela.entrada_suspensa = false
+	_origem_conta = OrigemConta.NENHUMA
+	if ranking_tela.esta_aberta():
+		ranking_tela.atualizar_conta()
+	_republicar_estado()
+
+# Passo que a tela de conta nao desenha: o apelido abre no dialogo proprio (a tela de conta sai antes, para o dialogo, que
+# fica antes dela na arvore, receber a entrada)
+func _on_conta_passo_alterado(passo: int) -> void:
+	if passo != ContaFluxo.Passo.APELIDO or conta_tela == null:
+		return
+	var origem := _origem_conta
+	conta_tela.fechar(false)
+	_origem_conta = origem
+	_suspender_origem_da_conta()
+	abrir_apelido_do_bloqueio()
+
+func _suspender_origem_da_conta() -> void:
+	if _origem_conta == OrigemConta.PRIVACIDADE:
+		privacidade_screen.entrada_suspensa = true
+	elif _origem_conta == OrigemConta.RANKING:
+		ranking_tela.entrada_suspensa = true
+	elif _origem_conta == OrigemConta.DERROTA:
+		derrota_overlay.entrada_suspensa = true
+
+func _liberar_entrada_da_derrota() -> void:
+	if derrota_overlay != null:
+		derrota_overlay.entrada_suspensa = false
+
+# A conta do servico mudou (entrou, saiu): o convite do ranking acompanha
+func _on_conta_alterada() -> void:
+	if ranking_tela != null:
+		ranking_tela.atualizar_conta()
+
+# Sair da conta: volta a sem conta; o recorde local e o apelido do aparelho ficam (so a sessao do ranking sai)
+func sair_da_conta() -> void:
+	if not ContaAcoes.sair_visivel(RankingService.ligado, ContaAcoes.conta_real(RankingService.conta())):
+		return
+	RankingService.sair()
+	if ranking_tela != null:
+		ranking_tela.atualizar_conta()
+
+# Envio desta partida retido por conta (`envio_bloqueado`, so QUEUED com `blocked_by`: QUEUED por rede nunca chega aqui). Chega
+# depois de `envio_da_partida_concluido` (resumo ja em NA_FILA) ou, fora de ordem, ainda em ENVIANDO. Codigo sem destino
+# (desconhecido) nao muda o resumo.
+func _on_envio_bloqueado(codigo: String) -> void:
+	if _id_envio_ranking <= 0 or not RankingService.ligado:
+		return
+	if ContaErros.destino(codigo) == ContaErros.Destino.NENHUM:
+		return
+	var estados: Array[int] = [
+		RankingResumoDerrota.Estado.ENVIANDO,
+		RankingResumoDerrota.Estado.NA_FILA,
+		RankingResumoDerrota.Estado.PRECISA_CONTA,
+	]
+	if not estados.has(_resumo_estado):
+		return
+	_resumo_escuta = false
+	if _resumo_estado == RankingResumoDerrota.Estado.PRECISA_CONTA and codigo != _bloqueio_codigo:
+		_bloqueio_codigo = codigo
+		resumo_derrota_mudou.emit()
+		return
+	_bloqueio_codigo = codigo
+	_definir_resumo(RankingResumoDerrota.Estado.PRECISA_CONTA)
+
+# Recorde retido que saiu depois do login (`score_flushed` do addon vira `envio_concluido(SENT, modo)`): o resumo vai a
+# enviado. So vale no estado "precisa de conta" e para o modo desta partida (DROPPED nao o fecha: um SENT posterior ainda chega).
+func _on_envio_concluido_retido(estado_envio: int, modo_id: String) -> void:
+	if _resumo_estado != RankingResumoDerrota.Estado.PRECISA_CONTA or modo_id != _resumo_modo:
+		return
+	if estado_envio != int(ChumGamesClient.SubmitState.SENT):
+		return
+	_bloqueio_codigo = ""
+	_definir_resumo(RankingResumoDerrota.Estado.ENVIADO)
+	_pedir_posicao()
+
 func _fechar_privacidade_e_dialogo() -> void:
+	if conta_tela != null and conta_tela.esta_aberta():
+		conta_tela.fechar(false)
 	if apelido_dialogo != null and apelido_dialogo.esta_aberto():
 		apelido_dialogo.fechar()
 	if apagar_dialogo != null and apagar_dialogo.esta_aberta():
@@ -1565,6 +1707,9 @@ func _fechar_privacidade_e_dialogo() -> void:
 func _on_dados_apagados() -> void:
 	if recorde_periodo != null:
 		recorde_periodo.limpar()
+	# Apagar os dados encerra a sessao do ranking: a conta volta a sem conta e o convite reaparece
+	if ranking_tela != null:
+		ranking_tela.atualizar_conta()
 
 # Ver tutorial (f754 T6, D6): fecha Opcoes e abre a aula agora, sobre o runner, por pedido explicito (vale sem touchscreen).
 # A flag `tutorial/visto` nao muda (concluir ou Pular so a regravam como estava). Origem pausa: a partida em curso e descartada
@@ -1876,7 +2021,7 @@ func resumo_derrota_estado() -> int:
 
 
 func resumo_derrota_linhas() -> Array[String]:
-	return RankingResumoDerrota.linhas(_resumo_estado, _resumo_modo, _resumo_posicao)
+	return RankingResumoDerrota.linhas(_resumo_estado, _resumo_modo, _resumo_posicao, _bloqueio_codigo)
 
 
 # Chamado no `_encerrar_partida`, logo depois de `_registrar_no_ranking` (que guardou a decisao e deixou o envio
@@ -1887,6 +2032,7 @@ func _iniciar_resumo_derrota() -> void:
 	_resumo_espera_s = 0.0
 	_resumo_posicao = 0
 	_posicao_espera = false
+	_bloqueio_codigo = ""
 	var enviar: bool = bool(_decisao_ranking.get("enviar", false))
 	var motivo: String = String(_decisao_ranking.get("motivo", ""))
 	var inicial: int = RankingResumoDerrota.estado(
@@ -1999,6 +2145,10 @@ func _congelar_mundo(congelar: bool) -> void:
 # Empurra as 2 linhas do estado atual do resumo (abertura e cada mudanca do estado do envio)
 func _atualizar_resumo_do_overlay() -> void:
 	if derrota_overlay != null:
+		# Retido por falta de conta: o botao de conta aparece com o rotulo do destino; a derrota segue acionavel
+		var precisa := _resumo_estado == RankingResumoDerrota.Estado.PRECISA_CONTA
+		var rotulo: String = String(RankingResumoDerrota.texto_precisa_conta(_bloqueio_codigo)[1]) if precisa else ""
+		derrota_overlay.definir_precisa_conta(precisa, rotulo)
 		derrota_overlay.definir_resumo(resumo_derrota_linhas())
 
 

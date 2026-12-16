@@ -11,8 +11,12 @@ extends CanvasLayer
 signal jogar_de_novo
 signal ver_ranking
 signal menu
+# Botao de conta do recorde retido (`definir_precisa_conta`): quem integra roteia pelo codigo do bloqueio
+signal conta_pedida
 
-enum Botao { JOGAR_DE_NOVO, VER_RANKING, MENU }
+# ENTRAR so existe com o recorde retido por falta de conta e fica acima de Jogar de novo na tela (ORDEM_VISUAL); os
+# valores antigos nao mudam
+enum Botao { JOGAR_DE_NOVO, VER_RANKING, MENU, ENTRAR }
 
 const COR_FUNDO: Color = UiHelpers.COR_VEU
 
@@ -51,9 +55,17 @@ const CAMADA: int = 11
 
 const TEXTO_TITULO: String = "Fim de jogo"
 const TEXTO_PONTOS: String = "Pontos"
-const TEXTOS: Array[String] = ["Jogar de novo", "Ver ranking", "Menu"]
-const ICONES: Array[String] = ["", "trofeu", "casa"]
-const TODOS: Array[int] = [Botao.JOGAR_DE_NOVO, Botao.VER_RANKING, Botao.MENU]
+const TEXTOS: Array[String] = ["Jogar de novo", "Ver ranking", "Menu", "Entrar ou criar conta"]
+const ICONES: Array[String] = ["", "trofeu", "casa", ""]
+const TODOS: Array[int] = [Botao.JOGAR_DE_NOVO, Botao.VER_RANKING, Botao.MENU, Botao.ENTRAR]
+# De cima para baixo na tela (e na ordem do foco por teclado)
+const ORDEM_VISUAL: Array[int] = [Botao.ENTRAR, Botao.JOGAR_DE_NOVO, Botao.VER_RANKING, Botao.MENU]
+# Recorde retido por falta de conta (`derrota_conta.yaml`): o botao de conta ocupa o lugar da 2a linha do resumo (y=198, 48 de
+# altura), Jogar de novo desce para 256 e Ver ranking/Menu viram botoes de 48 com vao de 8 (336 e 392), na mesma placa de 456.
+const CONTA_BOTOES_Y: float = 198.0
+const CONTA_BOTAO_ALTURA: float = 48.0
+const CONTA_VAO_ENTRAR: float = 10.0
+const CONTA_PLACA_MARGEM_BASE: float = 16.0
 
 var _fundo: ColorRect
 var _raiz: Control
@@ -72,7 +84,7 @@ var _paineis: Array[Panel] = []
 var _rotulos: Array[Label] = []
 var _icones: Array[TextureRect] = []
 var _molduras: Array[Panel] = []
-var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2()]
+var _rects: Array[Rect2] = [Rect2(), Rect2(), Rect2(), Rect2()]
 var _rect_titulo: Rect2 = Rect2()
 var _rect_rotulo_pontos: Rect2 = Rect2()
 var _rect_pontos: Rect2 = Rect2()
@@ -80,6 +92,11 @@ var _rect_resumo: Rect2 = Rect2()
 var _conteudo: Rect2 = Rect2()
 # Injetado pela Stage (`regra.permite_reiniciar_pela_pausa()`); o mesmo flag arbitra foco, toque e acao
 var permite_jogar_de_novo: bool = false
+# Dialogo/tela de conta aberto por cima: o overlay nao trata nem consome entrada (o toque no campo precisa chegar ao `LineEdit`)
+var entrada_suspensa: bool = false
+# Recorde retido por falta de conta: mostra o botao de conta (`definir_precisa_conta`)
+var _precisa_conta: bool = false
+var _texto_entrar: String = TEXTOS[Botao.ENTRAR]
 var _tamanho_layout: Vector2 = Vector2.ZERO
 var _safe_layout: Rect2 = Rect2()
 var _foco: int = Botao.VER_RANKING
@@ -169,7 +186,7 @@ func _input(event: InputEvent) -> void:
 
 # Processa um evento de entrada; devolve true se foi consumido (overlay aberto consome todo toque).
 func tratar_evento(event: InputEvent) -> bool:
-	if not _aberto:
+	if not _aberto or entrada_suspensa:
 		return false
 	if event is InputEventScreenTouch:
 		_tratar_toque(event as InputEventScreenTouch)
@@ -203,8 +220,8 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_rect_rotulo_pontos = Rect2(x_faixa, y0 + ROTULO_PONTOS_Y, FAIXA_LARGURA, ROTULO_PONTOS_ALTURA)
 	_rect_pontos = Rect2(x_faixa, y0 + NUMERO_Y, FAIXA_LARGURA, NUMERO_ALTURA)
 	_rect_resumo = Rect2(x_faixa, y0 + RESUMO_Y, FAIXA_LARGURA, RESUMO_LINHA_ALTURA * RESUMO_LINHAS)
-	var y := y0 + BOTOES_Y
-	for b in TODOS:
+	var y := y0 + _y_botoes()
+	for b in ORDEM_VISUAL:
 		if _visivel(b):
 			var h := _altura_botao(b)
 			_rects[b] = Rect2(x_botao, y, BOTAO_LARGURA, h)
@@ -295,6 +312,27 @@ func rect_ver_ranking() -> Rect2:
 
 func rect_menu() -> Rect2:
 	return _rects[Botao.MENU]
+
+
+# Botao de conta do recorde retido; vazio sem `definir_precisa_conta(true)`
+func rect_entrar() -> Rect2:
+	return _rects[Botao.ENTRAR]
+
+
+func precisa_conta() -> bool:
+	return _precisa_conta
+
+
+# Recorde retido por falta de conta: o botao de conta aparece (com o rotulo do destino) e a placa se reorganiza; o resto da
+# derrota segue acionavel (Jogar de novo, Ver ranking, Menu). `rotulo` vazio = o texto padrao.
+func definir_precisa_conta(valor: bool, rotulo: String = "") -> void:
+	_precisa_conta = valor
+	_texto_entrar = rotulo if not rotulo.is_empty() else TEXTOS[Botao.ENTRAR]
+	if not _visivel(_foco):
+		_foco = _primeiro_visivel()
+	if _fundo != null and _tamanho_layout != Vector2.ZERO:
+		aplicar_layout(_tamanho_layout, _safe_layout)
+	_atualizar_visual()
 
 
 # Botao com foco (enum Botao).
@@ -479,6 +517,8 @@ func _acionar(botao: int) -> void:
 		ver_ranking.emit()
 	elif botao == Botao.MENU:
 		menu.emit()
+	elif botao == Botao.ENTRAR:
+		conta_pedida.emit()
 
 
 func _atualizar_visual() -> void:
@@ -494,7 +534,7 @@ func _atualizar_visual() -> void:
 		var estado := "apertado" if _pressionado == b else "normal"
 		_paineis[b].add_theme_stylebox_override("panel", _estilo(b, estado))
 		_molduras[b].visible = _foco == b
-		_rotulos[b].text = ("> " if _foco == b else "") + TEXTOS[b]
+		_rotulos[b].text = ("> " if _foco == b else "") + (_texto_entrar if b == Botao.ENTRAR else TEXTOS[b])
 		var peca := "cta" if b == Botao.JOGAR_DE_NOVO else "botao"
 		UiHelpers.atualizar_grupo_icone(_rotulos[b], _icones[b], (_rects[b] as Rect2).size, estado, peca)
 		UiHelpers.animar_pressao(_rotulos[b], estado, peca)
@@ -508,7 +548,14 @@ func _estilo(b: int, estado: String) -> StyleBoxTexture:
 
 
 func _altura_botao(b: int) -> float:
-	return CTA_ALTURA if b == Botao.JOGAR_DE_NOVO else BOTAO_ALTURA
+	if b == Botao.JOGAR_DE_NOVO:
+		return CTA_ALTURA
+	return CONTA_BOTAO_ALTURA if _precisa_conta else BOTAO_ALTURA
+
+
+# Topo do 1o botao: sem bloqueio, depois das 2 linhas do resumo; com ele, no lugar da 2a linha
+func _y_botoes() -> float:
+	return CONTA_BOTOES_Y if _precisa_conta else BOTOES_Y
 
 
 # Um Label nao encolhe abaixo da altura da linha da fonte (o numero em 3x passa dos 64 px): o no cresce e fica centrado
@@ -519,24 +566,30 @@ func _centrar(rotulo: Label, r: Rect2) -> void:
 
 
 func _vao_depois(b: int) -> float:
-	return VAO_CTA if b == Botao.JOGAR_DE_NOVO else VAO_BOTAO
+	if b == Botao.ENTRAR:
+		return CONTA_VAO_ENTRAR
+	if b == Botao.JOGAR_DE_NOVO and not _precisa_conta:
+		return VAO_CTA
+	return VAO_BOTAO
 
 
 # Altura da placa: do topo ate o fim do ultimo botao visivel + a margem de base. 456 com os 3 botoes, 368 sem
-# `Jogar de novo` (Diario: o bloco encolhe e re-centra).
+# `Jogar de novo` (Diario: o bloco encolhe e re-centra). Com o recorde retido por falta de conta a placa tambem mede 456.
 func _altura_placa() -> float:
-	var y := BOTOES_Y
+	var y := _y_botoes()
 	var fim := y
-	for b in TODOS:
+	for b in ORDEM_VISUAL:
 		if _visivel(b):
 			fim = y + _altura_botao(b)
 			y = fim + _vao_depois(b)
-	return fim + PLACA_MARGEM_BASE
+	return fim + (CONTA_PLACA_MARGEM_BASE if _precisa_conta else PLACA_MARGEM_BASE)
 
 
 func _visivel(b: int) -> bool:
 	if b == Botao.JOGAR_DE_NOVO:
 		return permite_jogar_de_novo
+	if b == Botao.ENTRAR:
+		return _precisa_conta
 	return true
 
 
@@ -549,10 +602,10 @@ func _primeiro_visivel() -> int:
 
 # Proximo botao visivel a partir do foco, em ciclo (`passo` 1 = ui_down, -1 = ui_up); nunca para num oculto
 func _foco_vizinho(passo: int) -> int:
-	var n := Botao.size()
-	var f := _foco
-	for i in n:
-		f = (f + passo + n) % n
-		if _visivel(f):
-			return f
+	var n := ORDEM_VISUAL.size()
+	var i := ORDEM_VISUAL.find(_foco)
+	for _k in n:
+		i = (i + passo + n) % n
+		if _visivel(ORDEM_VISUAL[i]):
+			return ORDEM_VISUAL[i]
 	return _primeiro_visivel()

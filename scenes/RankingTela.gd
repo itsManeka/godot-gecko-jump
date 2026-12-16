@@ -25,8 +25,10 @@ extends CanvasLayer
 signal voltar
 # Emitido pelo botao de apelido (a Stage abre o dialogo).
 signal apelido_pedido
+# Emitido pelo convite "Entrar para aparecer" (so sem conta real; a Stage abre a `ContaTela`).
+signal convite_pedido
 
-enum Item { VOLTAR, PILULA, ESC_GERAL, ESC_SEMANA, ESC_HOJE, LISTA, TENTAR, APELIDO, SETA_ESQ, SETA_DIR }
+enum Item { VOLTAR, PILULA, ESC_GERAL, ESC_SEMANA, ESC_HOJE, LISTA, TENTAR, APELIDO, SETA_ESQ, SETA_DIR, CONVITE }
 
 # Acima da Privacidade (12 = ela mesma, nunca coexistem) e abaixo do dialogo de apelido (ApelidoDialogo.CAMADA = 14).
 const CAMADA: int = 12
@@ -35,7 +37,8 @@ const COR_FUNDO: Color = Color(5.0 / 255.0, 32.0 / 255.0, 24.0 / 255.0, 0.85)
 
 # Ordem de foco 4.4 (as setas nao entram).
 const ORDEM_FOCO: Array[int] = [
-	Item.VOLTAR, Item.PILULA, Item.ESC_GERAL, Item.ESC_SEMANA, Item.ESC_HOJE, Item.LISTA, Item.TENTAR, Item.APELIDO
+	Item.VOLTAR, Item.PILULA, Item.ESC_GERAL, Item.ESC_SEMANA, Item.ESC_HOJE, Item.LISTA, Item.TENTAR, Item.APELIDO,
+	Item.CONVITE
 ]
 const ITENS_ESCOPO: Array[int] = [Item.ESC_GERAL, Item.ESC_SEMANA, Item.ESC_HOJE]
 const ESCOPOS_ID: Array[String] = ["all", "weekly", "daily"]
@@ -46,6 +49,7 @@ const LIMITE_LISTA: int = 20
 const ROTULOS_MODO: Dictionary = {"classico": "Clássico", "diario": "Diário"}
 
 const TEXTO_TITULO: String = "Ranking"
+const TEXTO_CONVITE: String = "Entrar para aparecer"
 const TEXTO_TENTAR: String = "Tentar de novo"
 const TEXTO_CARREGANDO: String = "Carregando"
 const TEXTO_OFFLINE_1: String = "Sem conexão"
@@ -105,6 +109,9 @@ const RODAPE_DESDE_BASE: float = 44.0
 const RODAPE_ALTURA: float = 28.0
 const APELIDO_DESDE_BASE: float = 52.0
 const APELIDO_ALTURA: float = 48.0
+# Convite `Entrar para aparecer` (`ranking_convite.yaml`: `base-64`, 344x48): ocupa o lugar do rodape sem conta real
+const CONVITE_DESDE_BASE: float = 64.0
+const CONVITE_ALTURA: float = 48.0
 # Folga entre a ultima linha da lista e o rodape: a lista so tem as linhas inteiras que cabem ate ela.
 const LISTA_FOLGA_RODAPE: float = 8.0
 const MENSAGEM_1_Y: float = 12.0
@@ -116,6 +123,9 @@ const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
 var entrada_suspensa: bool = false
 # Ranking ligado lido por `abrir()` do autoload, salvo quando `configurar_ranking` foi chamado.
 var ranking_ligado: bool = false
+# Conta real (`is_real_account`) lida por `abrir()` do servico ligado, salvo quando `configurar_conta` foi chamado. Padrao
+# verdadeiro: conta desconhecida (servico desligado) nao convida ninguem a entrar.
+var conta_real: bool = true
 # Seam de teste: objeto com `get_leaderboard(modo, escopo, limite)` e `get_my_rank(modo, escopo)` (corrotinas que
 # devolvem `ChumGamesClient.Result`); null = autoload `ChumGames`.
 var cliente: Object = null
@@ -123,6 +133,8 @@ var cliente: Object = null
 var relogio: Callable = Callable()
 
 var _ranking_injetado: bool = false
+var _conta_injetada: bool = false
+var _safe: Rect2 = Rect2()
 var _modos: Array[GameMode] = []
 var _indice_modo: int = 0
 var _escopo_escolhido: String = ESCOPO_PADRAO
@@ -199,6 +211,7 @@ func _ready() -> void:
 	for item: int in ITENS_ESCOPO:
 		_criar_botao(item, TIPO_ABA)
 	_criar_botao(Item.TENTAR, TIPO_BOTAO)
+	_criar_botao(Item.CONVITE, TIPO_BOTAO)
 	_raiz.add_child(_lista)
 	if _layout_aplicado:
 		_posicionar()
@@ -261,6 +274,7 @@ func tratar_evento(event: InputEvent) -> bool:
 # Posiciona os blocos a partir do tamanho visivel e da safe area (conteudo ancorado em `s_top`, rodape em `base - 44`).
 func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_tamanho = visible_size
+	_safe = safe
 	_layout_aplicado = true
 	var s_top := safe.position.y
 	var s_bottom := visible_size.y - safe.end.y
@@ -274,11 +288,14 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	for i in ITENS_ESCOPO.size():
 		_rects[ITENS_ESCOPO[i]] = Rect2(ABA_X + float(i) * ABA_PASSO, s_top + ABA_Y, ABA_LARGURA, ABA_ALTURA)
 	# 8 linhas (passo 48) em y=192; com a safe area curta so as linhas inteiras que cabem ate o rodape.
-	var linhas := clampi(floori((util - LISTA_Y - RODAPE_DESDE_BASE - LISTA_FOLGA_RODAPE + (LINHA_PASSO - LINHA_ALTURA)) / LINHA_PASSO), 1, LINHAS_MAX)
+	# Com o convite (sem conta real) o rodape sobe para `base - 64`: a lista cede o lugar dele
+	var rodape_desde_base := CONVITE_DESDE_BASE if _convite_reservado() else RODAPE_DESDE_BASE
+	var linhas := clampi(floori((util - LISTA_Y - rodape_desde_base - LISTA_FOLGA_RODAPE + (LINHA_PASSO - LINHA_ALTURA)) / LINHA_PASSO), 1, LINHAS_MAX)
 	_rect_lista = Rect2(CONTEUDO_X, s_top + LISTA_Y, CONTEUDO_LARGURA, float(linhas) * LINHA_PASSO)
 	_rects[Item.LISTA] = _rect_lista
 	_rect_rodape = Rect2(CONTEUDO_X, s_top + util - RODAPE_DESDE_BASE, CONTEUDO_LARGURA, RODAPE_ALTURA)
 	_rects[Item.APELIDO] = Rect2(CONTEUDO_X, s_top + util - APELIDO_DESDE_BASE, CONTEUDO_LARGURA, APELIDO_ALTURA)
+	_rects[Item.CONVITE] = Rect2(CONTEUDO_X, s_top + util - CONVITE_DESDE_BASE, CONTEUDO_LARGURA, CONVITE_ALTURA)
 	_rect_msg_1 = Rect2(CONTEUDO_X, _rect_lista.position.y + MENSAGEM_1_Y, CONTEUDO_LARGURA, LINHA_ALTURA)
 	_rect_msg_2 = Rect2(CONTEUDO_X, _rect_lista.position.y + MENSAGEM_2_Y, CONTEUDO_LARGURA, LINHA_ALTURA)
 	_rects[Item.TENTAR] = Rect2(
@@ -297,6 +314,7 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 func abrir(modo_id: String = "", escopo: String = ESCOPO_PADRAO) -> void:
 	if not _ranking_injetado:
 		ranking_ligado = RankingService.ligado
+	_ler_conta_do_servico()
 	var id := modo_id if not modo_id.is_empty() else String(Global.get_modo_jogo())
 	_indice_modo = _indice_do_modo(id)
 	_escopo_escolhido = escopo if ESCOPOS_ID.has(escopo) else ESCOPO_PADRAO
@@ -356,12 +374,55 @@ func _terminar_saida() -> void:
 func configurar_ranking(ligado: bool) -> void:
 	ranking_ligado = ligado
 	_ranking_injetado = true
+	_reaplicar_layout()
 
 
 # Fixa se o Diario do dia ja foi enviado (5.8); sem isso `abrir` le `RankingService.ja_enviado_hoje()`.
 func configurar_ja_enviado(enviado: bool) -> void:
 	_ja_enviado = enviado
 	_ja_enviado_injetado = true
+
+
+# Fixa se a conta e real (Stage e testes); sem isso `abrir` e `atualizar_conta` leem `RankingService.conta()`.
+func configurar_conta(real: bool) -> void:
+	conta_real = real
+	_conta_injetada = true
+	_reaplicar_layout()
+
+
+# A conta do servico mudou (entrou, saiu, apagou): refaz o convite sem reabrir a tela.
+func atualizar_conta() -> void:
+	_ler_conta_do_servico()
+	_atualizar_visual()
+
+
+func _ler_conta_do_servico() -> void:
+	if _conta_injetada or not RankingService.ligado:
+		return
+	var real := ContaAcoes.conta_real(RankingService.conta())
+	if real == conta_real:
+		return
+	conta_real = real
+	_reaplicar_layout()
+
+
+# O layout depende do convite (o rodape sobe 20 px): refaz com o tamanho e a safe area da ultima aplicacao
+func _reaplicar_layout() -> void:
+	if _layout_aplicado:
+		aplicar_layout(_tamanho, _safe)
+
+
+# Sem conta real e com o ranking ligado o convite ocupa o rodape (o layout reserva o lugar dele)
+func _convite_reservado() -> bool:
+	return ContaAcoes.entrar_visivel(ranking_ligado, conta_real)
+
+
+# Convite na tela: so com a lista (ou a lista vazia) a mostra; erro, carregando e Zen ficam sem ele
+func convite_visivel() -> bool:
+	return (
+		_convite_reservado()
+		and (_estado == RankingTelaDados.Estado.LISTA or _estado == RankingTelaDados.Estado.VAZIO)
+	)
 
 
 # Rotulo do botao de apelido (regra de `RankingTelaDados.rotulo_botao_apelido`).
@@ -458,7 +519,9 @@ func item_habilitado(item: int) -> bool:
 	if item == Item.TENTAR:
 		return _estado == RankingTelaDados.Estado.OFFLINE or _estado == RankingTelaDados.Estado.ERRO
 	if item == Item.APELIDO:
-		return not aviso_5_8_visivel() and _candidatos_posicao().is_empty()
+		return not convite_visivel() and not aviso_5_8_visivel() and _candidatos_posicao().is_empty()
+	if item == Item.CONVITE:
+		return convite_visivel()
 	return true
 
 
@@ -472,6 +535,8 @@ func texto_item(item: int) -> String:
 		return TEXTO_TENTAR
 	if item == Item.APELIDO:
 		return RankingTelaDados.rotulo_botao_apelido(_apelido)
+	if item == Item.CONVITE:
+		return TEXTO_CONVITE
 	return ""
 
 
@@ -884,6 +949,9 @@ func _acionar(item: int) -> void:
 	elif item == Item.TENTAR:
 		UiSfx.click()
 		_pedir()
+	elif item == Item.CONVITE:
+		UiSfx.click()
+		convite_pedido.emit()
 	elif item == Item.SETA_DIR:
 		_trocar_modo(1)
 	elif item == Item.SETA_ESQ:
@@ -893,7 +961,9 @@ func _acionar(item: int) -> void:
 
 
 func _item_em(pos: Vector2) -> int:
+	# CONVITE antes de APELIDO: os dois retangulos se sobrepoem e o convite, quando existe, e o que esta na tela
 	for item: int in [
+		Item.CONVITE,
 		Item.SETA_ESQ,
 		Item.SETA_DIR,
 		Item.VOLTAR,
@@ -905,7 +975,7 @@ func _item_em(pos: Vector2) -> int:
 	]:
 		if not _rects.has(item):
 			continue
-		if item == Item.TENTAR and not item_habilitado(item):
+		if (item == Item.TENTAR or item == Item.CONVITE) and not item_habilitado(item):
 			continue
 		if (_rects[item] as Rect2).has_point(pos):
 			return item
@@ -916,7 +986,7 @@ func _item_em(pos: Vector2) -> int:
 # `Tentar de novo` ganham a moldura `foco` do kit por baixo para o foco de teclado.
 func _criar_botao(item: int, tipo: String, icone: String = "") -> void:
 	var moldura: Panel = null
-	if item == Item.VOLTAR or item == Item.TENTAR:
+	if item == Item.VOLTAR or item == Item.TENTAR or item == Item.CONVITE:
 		moldura = _novo_panel(UiHelpers.estilo_botao("foco"))
 		_raiz.add_child(moldura)
 	var painel := _novo_panel(_estilo_painel(tipo, "normal"))
@@ -991,7 +1061,7 @@ func _atualizar_visual() -> void:
 		var habilitado := item_habilitado(item)
 		var foco_teclado := habilitado and _foco == item
 		var estado := estado_item(item)
-		painel.visible = item != Item.TENTAR or habilitado
+		painel.visible = (item != Item.TENTAR and item != Item.CONVITE) or habilitado
 		if info["moldura"] != null:
 			(info["moldura"] as Panel).visible = foco_teclado and painel.visible
 		painel.add_theme_stylebox_override("panel", _estilo_painel(tipo, estado))
@@ -1007,6 +1077,8 @@ func _atualizar_visual() -> void:
 	_msg_2.text = texto_mensagem_2()
 	_pilula.text = (PREFIXO_FOCO if _foco == Item.PILULA else "") + texto_item(Item.PILULA)
 	_rodape.text = (PREFIXO_FOCO if _foco == Item.APELIDO and item_habilitado(Item.APELIDO) else "") + texto_rodape()
+	# O convite toma o lugar do rodape (a posicao do jogador so existe com conta)
+	_rodape.visible = not convite_visivel()
 	_sincronizar_foco_da_lista()
 	_lista.atualizar_barra()
 	var selecionado := _indice_escopo_visual()
