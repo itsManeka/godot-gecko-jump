@@ -1612,9 +1612,11 @@ func _abrir_conta_da_privacidade() -> void:
 	privacidade_screen.entrada_suspensa = true
 	_abrir_conta(ContaFluxo.Passo.CONTA)
 
-# Convite "Entrar para aparecer" do ranking
+# Convite do rodape do ranking: "Entrar para aparecer" (sem conta real) vai ao passo Conta; "Verificar e-mail" (conta real com
+# e-mail nao verificado, 09 linha 45) vai ao passo Verificar e-mail, o mesmo do `_passo_antes_do_apelido`
 func _abrir_conta_do_ranking() -> void:
-	_abrir_conta_do_ranking_no_passo(ContaFluxo.Passo.CONTA)
+	var passo := _passo_antes_do_apelido()
+	_abrir_conta_do_ranking_no_passo(ContaFluxo.Passo.CONTA if passo == PASSO_LIVRE else passo)
 
 func _abrir_conta_do_ranking_no_passo(passo: int) -> void:
 	_origem_conta = OrigemConta.RANKING

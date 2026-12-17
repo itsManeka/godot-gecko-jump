@@ -972,3 +972,23 @@ func test_corr1_soltar_sensibilidade_grava_o_valor_saneado_quando_o_valor_em_mem
 	o.tratar_evento(_toque(Vector2(20, cy), false))
 	assert_almost_eq(_sensibilidade_salva(), TouchTuning.SENSIBILIDADE_PADRAO, 0.0001, "NaN em memoria grava o padrao 1,0x")
 	Global.set_touch_sensibilidade(TouchTuning.SENSIBILIDADE_PADRAO, false)
+
+
+# f847 T9.corr3 (09 linha 42): o botao das Opcoes que leva a Privacidade chama "Conta e privacidade". O rotulo, com a fonte e o
+# estilo reais do botao (sem encolher a fonte), cabe na largura util dele: 288 px menos o recuo interno do estilo (as duas margens).
+func test_t9_corr3_rotulo_conta_e_privacidade_cabe_no_botao_sem_encolher_a_fonte() -> void:
+	var o := _nova()
+	var rotulo: Label = o._botao_rotulos[OptionsScreen.Item.PRIVACIDADE]
+	assert_eq(OptionsScreen.NOMES[OptionsScreen.Item.PRIVACIDADE], "Conta e privacidade", "o botao se chama Conta e privacidade")
+	assert_eq(rotulo.text.trim_prefix("> "), "Conta e privacidade", "o no do rotulo mostra Conta e privacidade")
+	assert_eq(rotulo.label_settings.font_size, OptionsScreen.TAMANHO_TEXTO, "a fonte do rotulo nao encolheu")
+	var estilo: StyleBox = o._botao_paineis[OptionsScreen.Item.PRIVACIDADE].get_theme_stylebox("panel")
+	var recuo: float = estilo.get_margin(SIDE_LEFT) + estilo.get_margin(SIDE_RIGHT)
+	var util: float = o.rect_privacidade().size.x - recuo
+	var fonte: Font = rotulo.label_settings.font if rotulo.label_settings.font != null else rotulo.get_theme_default_font()
+	var largura: float = fonte.get_string_size("Conta e privacidade", HORIZONTAL_ALIGNMENT_LEFT, -1, rotulo.label_settings.font_size).x
+	gut.p("largura do rotulo %s px; largura util %s px (botao %s menos recuo %s)" % [largura, util, o.rect_privacidade().size.x, recuo])
+	assert_lte(largura, util, "o rotulo (%s px) cabe na largura util do botao (%s px)" % [largura, util])
+	# Com o foco do teclado o rotulo leva o marcador "> " (o desenhado de fato)
+	var com_foco: float = fonte.get_string_size("> Conta e privacidade", HORIZONTAL_ALIGNMENT_LEFT, -1, rotulo.label_settings.font_size).x
+	assert_lte(com_foco, util, "o rotulo com o marcador de foco (%s px) tambem cabe (%s px)" % [com_foco, util])

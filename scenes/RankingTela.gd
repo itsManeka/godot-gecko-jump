@@ -27,7 +27,8 @@ extends CanvasLayer
 signal voltar
 # Emitido pelo botao de apelido (a Stage abre o dialogo).
 signal apelido_pedido
-# Emitido pelo convite "Entrar para aparecer" (so sem conta real; a Stage abre a `ContaTela`).
+# Emitido pelo convite do rodape: "Entrar para aparecer" (sem conta real) ou "Verificar e-mail" (conta real nao verificada); a
+# Stage abre a `ContaTela` no passo certo.
 signal convite_pedido
 
 enum Item { VOLTAR, PILULA, ESC_GERAL, ESC_SEMANA, ESC_HOJE, LISTA, TENTAR, APELIDO, SETA_ESQ, SETA_DIR, CONVITE }
@@ -52,6 +53,10 @@ const ROTULOS_MODO: Dictionary = {"classico": "Clássico", "diario": "Diário"}
 
 const TEXTO_TITULO: String = "Ranking"
 const TEXTO_CONVITE: String = "Entrar para aparecer"
+# Conta real com e-mail NAO verificado: o convite toma o lugar do apelido e leva ao passo Verificar e-mail (09 linha 45).
+const TEXTO_CONVITE_VERIFICAR: String = "Verificar e-mail"
+# Teto da espera pelo reenvio do recorde local (09 linha 44): passado ele a lista e pedida mesmo sem a resposta do envio.
+const ESPERA_REENVIO_MS: int = 4000
 const TEXTO_TENTAR: String = "Tentar de novo"
 const TEXTO_CARREGANDO: String = "Carregando"
 const TEXTO_OFFLINE_1: String = "Sem conexão"
@@ -127,6 +132,10 @@ var ranking_ligado: bool = false
 # Conta real (`is_real_account`) lida por `abrir()` do servico ligado, salvo quando `configurar_conta` foi chamado. Padrao
 # verdadeiro: conta desconhecida (servico desligado) nao convida ninguem a entrar.
 var conta_real: bool = true
+# E-mail da conta verificado, lido como `conta_real`. Padrao verdadeiro: conta desconhecida nao convida a verificar nada.
+var conta_verificada: bool = true
+# Seam de teste: objeto com `reenvio_pendente() -> bool` e o sinal `reenvio_recorde_concluido`; null = autoload `RankingService`.
+var reenvio: Object = null
 # Seam de teste: objeto com `get_leaderboard(modo, escopo, limite)` e `get_my_rank(modo, escopo)` (corrotinas que
 # devolvem `ChumGamesClient.Result`); null = autoload `ChumGames`.
 var cliente: Object = null
@@ -141,6 +150,9 @@ var _indice_modo: int = 0
 var _escopo_escolhido: String = ESCOPO_PADRAO
 var _estado: int = RankingTelaDados.Estado.CARREGANDO
 var _geracao: int = 0
+# Pedido da lista seguro ate o reenvio do recorde local terminar (ou o teto `ESPERA_REENVIO_MS`): sem pedido em voo.
+var _aguardando_reenvio: bool = false
+var _espera_reenvio_ms: float = 0.0
 var _pontos: int = PONTOS_MAX
 var _acumulado_ms: float = 0.0
 var _resultado_lista: ChumGamesClient.Result = null
@@ -236,6 +248,10 @@ func _input(event: InputEvent) -> void:
 
 # Anima os pontos de `Carregando...` (um passo a cada `INTERVALO_PONTOS_MS`); so com a tela aberta e carregando.
 func avancar_tempo(delta: float) -> void:
+	if _aberta and _aguardando_reenvio:
+		_espera_reenvio_ms += delta * 1000.0
+		if _espera_reenvio_ms >= float(ESPERA_REENVIO_MS):
+			_pedir()
 	if not _aberta or _estado != RankingTelaDados.Estado.CARREGANDO:
 		return
 	_acumulado_ms += delta * 1000.0
@@ -328,6 +344,7 @@ func abrir(modo_id: String = "", escopo: String = ESCOPO_PADRAO) -> void:
 	_foco = Item.VOLTAR
 	_parar_tweens()
 	visible = true
+	_ouvir_reenvio()
 	_pedir()
 	# Veu aparece e o conteudo sobe `entra_tela.px` (f752 T6); o consumo de toque vale desde o 1o frame (`_aberta`)
 	_tweens = UiHelpers.tela_entra(_raiz, _fundo)
@@ -337,6 +354,7 @@ func abrir(modo_id: String = "", escopo: String = ESCOPO_PADRAO) -> void:
 # a tela some; `imediato` = some na hora, sem a saida.
 func fechar(imediato: bool = false) -> void:
 	_geracao = _geracao + 1
+	_aguardando_reenvio = false
 	entrada_suspensa = false
 	var estava_visivel := visible
 	_aberta = false
@@ -385,31 +403,59 @@ func configurar_ja_enviado(enviado: bool) -> void:
 
 
 # Fixa se a conta e real (Stage e testes); sem isso `abrir` e `atualizar_conta` leem `RankingService.conta()`.
-func configurar_conta(real: bool) -> void:
+func configurar_conta(real: bool, verificada: bool = true) -> void:
 	conta_real = real
+	conta_verificada = verificada
 	_conta_injetada = true
 	_reaplicar_layout()
 
 
 # A conta do servico mudou (entrou, saiu, apagou): refaz o convite sem reabrir a tela. Com a tela aberta e a conta real
 # trocando de valor (entrou ou saiu), refaz tambem o pedido da lista e da posicao do modo/escopo abertos; a mesma conta nao
-# recarrega nada.
+# recarrega nada. Entrou com reenvio do recorde local em voo (09 linha 44): o pedido espera o reenvio terminar (ou o teto de
+# tempo) e sai UMA vez depois dele, para a 1a lista ja trazer o recorde local; sem reenvio pendente pede na hora.
 func atualizar_conta() -> void:
 	var era_real := conta_real
 	_ler_conta_do_servico()
 	_atualizar_visual()
 	if _aberta and conta_real != era_real:
-		_pedir()
+		_pedir(conta_real and _reenvio_pendente())
 
 
 func _ler_conta_do_servico() -> void:
 	if _conta_injetada or not RankingService.ligado:
 		return
-	var real := ContaAcoes.conta_real(RankingService.conta())
-	if real == conta_real:
+	var dados: Dictionary = RankingService.conta()
+	var real := ContaAcoes.conta_real(dados)
+	var verificada := ContaAcoes.email_verificado(dados)
+	if real == conta_real and verificada == conta_verificada:
 		return
 	conta_real = real
+	conta_verificada = verificada
 	_reaplicar_layout()
+
+
+# Fonte do reenvio do recorde local: o `reenvio` injetado ou o autoload `RankingService`.
+func _fonte_reenvio() -> Object:
+	return reenvio if reenvio != null else RankingService
+
+
+func _reenvio_pendente() -> bool:
+	return bool(_fonte_reenvio().reenvio_pendente())
+
+
+func _ouvir_reenvio() -> void:
+	var fonte := _fonte_reenvio()
+	if not fonte.reenvio_recorde_concluido.is_connected(_on_reenvio_concluido):
+		fonte.reenvio_recorde_concluido.connect(_on_reenvio_concluido)
+
+
+# O reenvio terminou (SENT, QUEUED ou falha): libera o pedido que ficou seguro. Sem pedido seguro (tela fechada, conta que saiu,
+# pedido ja liberado pelo teto) nao faz nada: nunca um 2o pedido.
+func _on_reenvio_concluido() -> void:
+	if not _aberta or not _aguardando_reenvio:
+		return
+	_pedir()
 
 
 # O layout depende do convite (o rodape sobe 20 px): refaz com o tamanho e a safe area da ultima aplicacao
@@ -420,7 +466,12 @@ func _reaplicar_layout() -> void:
 
 # Sem conta real e com o ranking ligado o convite ocupa o rodape (o layout reserva o lugar dele)
 func _convite_reservado() -> bool:
-	return ContaAcoes.entrar_visivel(ranking_ligado, conta_real)
+	return ContaAcoes.entrar_visivel(ranking_ligado, conta_real) or convite_verificar()
+
+
+# Conta real com e-mail nao verificado: o convite e "Verificar e-mail" (no lugar do apelido; leva ao passo Verificar e-mail).
+func convite_verificar() -> bool:
+	return ContaAcoes.reenviar_verificacao_visivel(ranking_ligado, conta_real, conta_verificada)
 
 
 # Convite na tela: so com a lista (ou a lista vazia) a mostra; erro, carregando e Zen ficam sem ele
@@ -542,7 +593,7 @@ func texto_item(item: int) -> String:
 	if item == Item.APELIDO:
 		return RankingTelaDados.rotulo_botao_apelido(_apelido)
 	if item == Item.CONVITE:
-		return TEXTO_CONVITE
+		return TEXTO_CONVITE_VERIFICAR if convite_verificar() else TEXTO_CONVITE
 	return ""
 
 
@@ -758,8 +809,11 @@ func _cliente() -> Object:
 
 
 # Abre uma geracao nova de pedido e decide o estado: Zen (sem pedido), desligado (5.3 direto) ou carregando.
-func _pedir() -> void:
+func _pedir(segurar_ate_o_reenvio: bool = false) -> void:
 	_geracao += 1
+	# Todo pedido novo substitui o que estava seguro: o pedido sai (ou e seguro de novo) so por aqui, nunca dois.
+	_aguardando_reenvio = false
+	_espera_reenvio_ms = 0.0
 	_resultado_lista = null
 	_resultado_meu_rank = null
 	_limpar_lista()
@@ -773,6 +827,9 @@ func _pedir() -> void:
 	_pontos = PONTOS_MAX
 	_acumulado_ms = 0.0
 	_definir_estado(RankingTelaDados.Estado.CARREGANDO)
+	if segurar_ate_o_reenvio:
+		_aguardando_reenvio = true
+		return
 	# Fire-and-forget: o envio vai para o fim do frame (o Godot nao deixa chamar corrotina sem `await`).
 	_executar.call_deferred(_geracao, id, escopo_atual())
 

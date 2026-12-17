@@ -1007,6 +1007,25 @@ class EspiaoAddon:
 		chamadas.append("cancel_google_login")
 
 
+# Addon cujo `submit_score` fica em voo ate `liberar(indice)` (indice = ordem da chamada): o reenvio do recorde fica pendente.
+class EspiaoAdiavel:
+	extends EspiaoAddon
+	signal liberado(indice: int)
+
+	func submit_score(modo: String, score: int, duracao: int, _seed: Variant = null) -> ChumGamesClient.Result:
+		var indice := envios.size()
+		chamadas.append("submit_score")
+		envios.append([modo, score, duracao])
+		while true:
+			var liberada: int = await liberado
+			if liberada == indice:
+				break
+		return resultado_envio
+
+	func liberar(indice: int) -> void:
+		liberado.emit(indice)
+
+
 func _espiao() -> EspiaoAddon:
 	var espiao := EspiaoAddon.new()
 	add_child_autofree(espiao)
@@ -1224,6 +1243,96 @@ func test_criar_conta_sem_sessao_anonima_previa_reenvia_o_recorde_local() -> voi
 	assert_eq(envios[0][1], 40, "o Classico envia o recorde local")
 	assert_eq(envios[1][0], "puro", "o Puro e reenviado")
 	assert_eq(envios[1][1], 25, "o Puro envia o recorde local")
+
+
+# ---- f847 T9.corr3 (09 linha 44): o reenvio do recorde local e observavel (`reenvio_pendente`, `reenvio_recorde_concluido`) ----
+
+func _servico_adiavel(conta: Array, stores: Dictionary) -> Array:
+	var espiao := EspiaoAdiavel.new()
+	add_child_autofree(espiao)
+	espiao.resultado_envio = _resultado_estado(ChumGamesClient.SubmitState.SENT)
+	return [_servico_de_conta(espiao, conta, stores), espiao]
+
+
+func test_t9_corr3_reenvio_fica_pendente_ate_o_ultimo_envio_voltar_e_avisa_uma_vez() -> void:
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var par := _servico_adiavel(conta, {"classico": _store_com("classico", 40), "puro": _store_com("puro", 25)})
+	var servico: Node = par[0]
+	var espiao: EspiaoAdiavel = par[1]
+	var avisos: Array[int] = [0]
+	servico.reenvio_recorde_concluido.connect(func() -> void: avisos[0] += 1)
+	assert_false(servico.reenvio_pendente(), "sem reenvio em voo nao ha pendencia")
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(espiao.envios.size(), 2, "os 2 envios saem na hora")
+	assert_true(servico.reenvio_pendente(), "com os envios em voo o reenvio esta pendente")
+	espiao.liberar(0)
+	assert_true(servico.reenvio_pendente(), "volta so o 1o envio: ainda pendente")
+	assert_eq(avisos[0], 0, "volta so o 1o envio: nenhum aviso")
+	espiao.liberar(1)
+	assert_false(servico.reenvio_pendente(), "voltaram os dois: nao esta mais pendente")
+	assert_eq(avisos[0], 1, "o aviso sai UMA vez, quando o ultimo envio volta")
+
+
+func _reenvio_com_desfecho(desfecho: ChumGamesClient.SubmitState, rotulo: String) -> void:
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var par := _servico_adiavel(conta, {"classico": _store_com("classico", 40)})
+	var servico: Node = par[0]
+	var espiao: EspiaoAdiavel = par[1]
+	espiao.resultado_envio = _resultado_estado(desfecho)
+	var avisos: Array[int] = [0]
+	servico.reenvio_recorde_concluido.connect(func() -> void: avisos[0] += 1)
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_true(servico.reenvio_pendente(), "%s: pendente enquanto em voo" % rotulo)
+	espiao.liberar(0)
+	assert_eq(avisos[0], 1, "%s: 1 aviso (a lista nunca fica presa)" % rotulo)
+	assert_false(servico.reenvio_pendente(), "%s: nao pendente depois" % rotulo)
+
+
+func test_t9_corr3_reenvio_avisa_quando_o_envio_volta_sent() -> void:
+	_reenvio_com_desfecho(ChumGamesClient.SubmitState.SENT, "SENT")
+
+
+func test_t9_corr3_reenvio_avisa_quando_o_envio_volta_queued() -> void:
+	_reenvio_com_desfecho(ChumGamesClient.SubmitState.QUEUED, "QUEUED")
+
+
+func test_t9_corr3_reenvio_avisa_quando_o_envio_volta_com_erro() -> void:
+	_reenvio_com_desfecho(ChumGamesClient.SubmitState.ERROR, "ERROR")
+
+
+func test_t9_corr3_conta_alterada_sai_com_o_reenvio_ja_disparado_e_pendente() -> void:
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var par := _servico_adiavel(conta, {"classico": _store_com("classico", 40)})
+	var servico: Node = par[0]
+	var espiao: EspiaoAdiavel = par[1]
+	var pendentes: Array[bool] = []
+	var envios_vistos: Array[int] = []
+	servico.conta_alterada.connect(
+		func() -> void:
+			pendentes.append(servico.reenvio_pendente())
+			envios_vistos.append(espiao.envios.size())
+	)
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(pendentes.size(), 1, "conta_alterada sai 1x")
+	assert_true(pendentes[0], "quem ouve conta_alterada ja ve o reenvio pendente (o pedido da lista espera o POST)")
+	assert_eq(envios_vistos[0], 1, "quem ouve conta_alterada ja ve o envio do recorde disparado")
+
+
+func test_t9_corr3_sem_recorde_local_nao_ha_reenvio_pendente_nem_aviso() -> void:
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	var par := _servico_adiavel(conta, {"classico": _store_com("classico", 0)})
+	var servico: Node = par[0]
+	var avisos: Array[int] = [0]
+	servico.reenvio_recorde_concluido.connect(func() -> void: avisos[0] += 1)
+	var pendentes: Array[bool] = []
+	servico.conta_alterada.connect(func() -> void: pendentes.append(servico.reenvio_pendente()))
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	assert_eq(pendentes, [false], "sem recorde nada em voo: quem ouve conta_alterada pede a lista na hora")
+	assert_eq(avisos[0], 0, "sem envio nao ha aviso")
 
 
 func test_c2183_sem_recorde_local_nao_envia_e_modo_com_zero_ao_lado_de_recorde_envia_so_o_segundo() -> void:

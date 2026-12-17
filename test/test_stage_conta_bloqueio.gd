@@ -35,6 +35,27 @@ class EspiaoLista:
 		return r
 
 
+# Falso que segura o POST do envio de score ate `liberar_post` (o reenvio do recorde fica em voo, como na rede) e registra a ordem
+# dos pedidos do ranking: POST_inicio, POST_fim e GET_lista.
+class FalsoPostSegurado:
+	extends RankingBackendFalso
+	signal liberar_post
+	var segurar_post: bool = false
+	var eventos: Array[String] = []
+
+	func request(method: String, url: String, headers: PackedStringArray, body: String) -> ChumGamesHttpResponse:
+		var caminho := url.split("?")[0]
+		var verbo := method.to_upper()
+		if verbo == "GET" and caminho.ends_with("/leaderboard"):
+			eventos.append("GET_lista")
+		if verbo == "POST" and caminho.ends_with("/scores"):
+			eventos.append("POST_inicio")
+			if segurar_post:
+				await liberar_post
+			eventos.append("POST_fim")
+		return super.request(method, url, headers, body)
+
+
 var _dir: String = ""
 var _recordes: RecordePeriodoStore = null
 var _stages: Array[Node] = []
@@ -121,6 +142,10 @@ func after_each() -> void:
 	RankingService.motivo_desligado = _motivo_original
 	RankingService.flush_disparos = _flush_original
 	RankingService.ultimo_codigo_erro = ""
+	RankingService.fonte_conta = Callable()
+	RankingService.fonte_stores = Callable()
+	RankingService._uid_conhecido = ""
+	RankingService._reenvios_em_voo = 0
 	DirAccess.remove_absolute(CAMINHO_DIARIO)
 	await get_tree().process_frame
 	for arquivo: String in DirAccess.get_files_at(_dir):
@@ -424,6 +449,84 @@ func test_t9c2_conta_sem_mudanca_de_real_nao_recarrega_o_ranking() -> void:
 	assert_true(stage.ranking_tela.conta_real, "fixture: segue conta real")
 	assert_eq(espiao.listas, 1, "T9.corr2: a mesma conta nao pede a lista de novo")
 	assert_eq(espiao.posicoes, 1, "T9.corr2: a mesma conta nao pede a posicao de novo")
+
+
+# ---- f847 T9.corr3 ----
+
+# 09 linha 45: o convite do rodape do ranking leva ao passo certo (Verificar e-mail para a conta real nao verificada)
+func test_t9_corr3_convite_verificar_email_do_ranking_abre_a_conta_no_passo_verificar_email() -> void:
+	_ligar_falso("nao-verificada")
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	await wait_process_frames(3)
+	assert_true(stage.ranking_tela.convite_visivel(), "o convite aparece no rodape")
+	assert_eq(stage.ranking_tela.texto_item(RankingTela.Item.CONVITE), "Verificar e-mail", "o convite da conta nao verificada")
+	stage.ranking_tela.convite_pedido.emit()
+	assert_true(stage.conta_tela != null and stage.conta_tela.esta_aberta(), "o convite abre a tela de conta")
+	assert_eq(stage.conta_tela.passo(), ContaFluxo.Passo.VERIFICAR_EMAIL, "leva ao passo Verificar e-mail")
+	assert_true(stage.ranking_tela.entrada_suspensa, "o ranking nao consome a entrada por baixo")
+
+
+func test_t9_corr3_convite_entrar_do_ranking_segue_no_passo_conta() -> void:
+	_ligar_falso("anonima")
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	await wait_process_frames(3)
+	assert_eq(stage.ranking_tela.texto_item(RankingTela.Item.CONVITE), "Entrar para aparecer", "o convite sem conta")
+	stage.ranking_tela.convite_pedido.emit()
+	assert_eq(stage.conta_tela.passo(), ContaFluxo.Passo.CONTA, "sem conta o convite leva ao passo Conta")
+
+
+# 09 linha 44, ponta a ponta: servico real + falso dinamico + Stage real. O recorde local (6) e maior que o do servidor (4); ao
+# entrar na conta o POST do reenvio sai antes do GET da lista e a 1a lista depois do login ja traz o 6, sem trocar de aba.
+func test_t9_corr3_c2188_entrar_em_conta_com_recorde_local_maior_a_primeira_lista_ja_traz_o_recorde_local() -> void:
+	var backend := FalsoPostSegurado.new()
+	# Conta existente do falso com apelido e 4 pontos no servidor; o recorde local do jogador e 6
+	backend.aplicar_modo_conta("anonima")
+	backend.apelido = "Gecko"
+	backend.aplicar_lista_dinamica(true)
+	backend._scores[backend._chave_score("classico", RankingBackendFalso.CONTA_EXISTENTE_UID)] = 4
+	RankingService.caminho_apelido = _dir.path_join("apelido.cfg")
+	RankingService.caminho_enviado = _dir.path_join("enviado.cfg")
+	var config := ChumGamesConfig.for_dev(RankingService.URL_FALSA, RankingService.CHAVE_FALSA, RankingConfigJogo.GAME_ID)
+	var caminhos := {"sessao": _dir.path_join("sessao.cfg"), "fila": _dir.path_join("fila.json")}
+	assert_true(RankingService.usar(config, backend, caminhos), "fixture: o servico ligou no transporte falso dinamico")
+	var store := BestScoreStore.new(_dir.path_join("best_classico.cfg"))
+	store.save_best(6)
+	RankingService.fonte_stores = func() -> Dictionary: return {"classico": store}
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	var n := 0
+	while stage.ranking_tela.estado_atual() != RankingTelaDados.Estado.LISTA and n < 600:
+		await wait_process_frames(1)
+		n += 1
+	assert_eq(stage.ranking_tela.estado_atual(), RankingTelaDados.Estado.LISTA, "fixture: a 1a lista (sem conta) chegou")
+	assert_false(stage.ranking_tela.conta_real, "fixture: a tela abriu sem conta real")
+	# Entra na conta existente pelo login de verdade: o reenvio do recorde (POST) fica em voo, retido pelo falso
+	backend.eventos.clear()
+	backend.segurar_post = true
+	var resultado: ChumGamesAuth.AccountResult = await RankingService.entrar_email(
+		RankingBackendFalso.CONTA_EXISTENTE_EMAIL, RankingBackendFalso.CONTA_EXISTENTE_SENHA
+	)
+	assert_true(resultado.ok, "fixture: entrou na conta existente")
+	await wait_process_frames(10)
+	assert_true(stage.ranking_tela.conta_real, "fixture: a tela leu a conta real")
+	assert_true(RankingService.reenvio_pendente(), "C2188: o reenvio do recorde local esta em voo")
+	assert_true(backend.eventos.has("POST_inicio"), "C2188: o POST do reenvio saiu")
+	assert_false(backend.eventos.has("GET_lista"), "C2188: com o reenvio em voo a lista NAO e pedida (nenhum GET antes do POST)")
+	backend.liberar_post.emit()
+	n = 0
+	while stage.ranking_tela.estado_atual() != RankingTelaDados.Estado.LISTA and n < 600:
+		await wait_process_frames(1)
+		n += 1
+	await wait_process_frames(5)
+	assert_eq(stage.ranking_tela.estado_atual(), RankingTelaDados.Estado.LISTA, "C2188: a lista chegou depois do reenvio")
+	var ordem: Array = backend.eventos.filter(func(e: String) -> bool: return e == "POST_fim" or e == "GET_lista")
+	assert_eq(ordem.size(), 2, "C2188: um POST concluido e UM GET da lista depois do login")
+	assert_eq(String(ordem[0]), "POST_fim", "C2188: o GET da lista sai depois do fim do POST")
+	var meu: ChumGamesClient.Result = stage.ranking_tela.resultado_meu_rank()
+	assert_not_null(meu, "C2188: a posicao veio com a lista")
+	assert_eq(int((meu.data as Dictionary)["score"]), 6, "C2188: a 1a lista apos o login ja traz o recorde local maior (6, nao o 4 do servidor)")
 
 
 func test_c2157_sair_volta_a_sem_conta_com_o_recorde_local_e_apagar_dados_termina_sem_conta() -> void:

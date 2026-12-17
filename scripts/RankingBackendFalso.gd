@@ -41,12 +41,22 @@ const OUTROS: Array[Dictionary] = [
 	{"nickname": "Folha", "score": 700},
 	{"nickname": "Brisa", "score": 410},
 ]
+## Seam `?lista=dinamica` (`aplicar_lista_dinamica`): o falso guarda o maior score aceito por modo e conta (uid) e monta a lista
+## e o `/leaderboard/me` a partir dele. `TOPO_DINAMICO` corta a lista (menor que o total possivel: um score baixo do jogador cai
+## FORA do topo); `SCORE_INICIAL_DINAMICO` e o score que o servidor ja guarda da conta real com apelido (abaixo de todos os OUTROS).
+const TOPO_DINAMICO: int = 5
+const SCORE_INICIAL_DINAMICO: int = 4
+const MODOS_SCORE_INICIAL: Array[StringName] = [GameModes.ID_CLASSICO, GameModes.ID_PURO, GameModes.ID_TEMPO]
 
 # Apelido aceito (so em memoria); "" = sem apelido.
 var apelido: String = ""
 var chamadas: Array[Dictionary] = []
 # Seam `?conta=`: "" = comportamento de sempre (aceita todo envio); senao um valor de `ModoContaFalso.VALORES`.
 var modo_conta: String = ""
+# Seam `?lista=dinamica`: false = lista estatica de sempre.
+var lista_dinamica: bool = false
+# "<modo>|<uid>" -> maior score aceito (so com `lista_dinamica`).
+var _scores: Dictionary = {}
 # Consultas ao `redeem` do login Google que voltam pendentes antes do resgate.
 var consultas_para_resgate: int = CONSULTAS_PARA_RESGATE_PADRAO
 var login_cancelado: bool = false
@@ -83,6 +93,17 @@ func aplicar_modo_conta(modo: String) -> void:
 	_email = EMAIL_REAL
 	_verificado = modo != "nao-verificada"
 	apelido = "" if modo == "sem-apelido" else APELIDO_CONTA
+
+
+## Liga o seam `?lista=dinamica`. Chamar DEPOIS de `aplicar_modo_conta`: com conta real com apelido o jogador ja comeca com
+## `SCORE_INICIAL_DINAMICO` guardado em cada modo (servidor atras do recorde local); sem conta real nao ha score inicial.
+func aplicar_lista_dinamica(ligada: bool) -> void:
+	lista_dinamica = ligada
+	_scores.clear()
+	if not ligada or not _conta_real() or apelido.is_empty():
+		return
+	for modo_id: StringName in MODOS_SCORE_INICIAL:
+		_scores[_chave_score(String(modo_id), _uid_sessao)] = SCORE_INICIAL_DINAMICO
 
 
 ## Sessao inicial do seam `?conta=` ja pronta (campos do `signUp`), para o servico adota-la no addon ANTES da 1a tela, sem
@@ -146,15 +167,16 @@ func request(method: String, url: String, headers: PackedStringArray, body: Stri
 	if verbo == "GET" and caminho.ends_with("/leaderboard/me"):
 		return _ok(_meu_rank(url))
 	if verbo == "GET" and caminho.ends_with("/leaderboard"):
-		return _ok({"items": _itens()})
+		return _ok({"items": _itens(url)})
 	if verbo == "POST" and caminho.ends_with("/scores"):
-		return _receber_score()
+		return _receber_score(body)
 	return _erro(404, "NOT_FOUND", "rota desconhecida do ranking falso")
 
 
 # `POST scores`: sem o seam aceita tudo; com ele aplica as regras de conta do servidor.
-func _receber_score() -> ChumGamesHttpResponse:
+func _receber_score(body: String) -> ChumGamesHttpResponse:
 	if modo_conta.is_empty():
+		_guardar_score(body)
 		return _ok({})
 	if not _conta_real():
 		return _erro(403, "ACCOUNT_REQUIRED", "entre ou crie uma conta")
@@ -162,7 +184,23 @@ func _receber_score() -> ChumGamesHttpResponse:
 		return _erro(403, "EMAIL_NOT_VERIFIED", "verifique o e-mail")
 	if apelido.is_empty():
 		return _erro(409, "NICKNAME_REQUIRED", "defina um apelido")
+	_guardar_score(body)
 	return _ok({})
+
+
+func _chave_score(modo_id: String, uid: String) -> String:
+	return "%s|%s" % [modo_id, uid]
+
+
+# Lista dinamica: guarda o MAIOR score aceito do modo para o uid da sessao (envio menor depois de um maior nao rebaixa).
+func _guardar_score(body: String) -> void:
+	if not lista_dinamica:
+		return
+	var dados: Dictionary = _corpo(body)
+	if not (dados.get("score", null) is float or dados.get("score", null) is int):
+		return
+	var chave: String = _chave_score(str(dados.get("modeId", "")), _uid_sessao)
+	_scores[chave] = maxi(int(_scores.get(chave, 0)), int(dados["score"]))
 
 
 func _conta_real() -> bool:
@@ -317,7 +355,9 @@ func _apelido_em_uso(nome: String) -> bool:
 
 
 # Lista do ranking: os outros jogadores em volta e o jogador em `POSICAO_JOGADOR` (rank 1..6, sem repeticao).
-func _itens() -> Array:
+func _itens(url: String = "") -> Array:
+	if lista_dinamica:
+		return _itens_dinamicos(url)
 	var itens: Array = []
 	var proximo := 0
 	for rank in range(1, OUTROS.size() + 2):
@@ -331,11 +371,69 @@ func _itens() -> Array:
 	return itens
 
 
-func _meu_rank(url: String) -> Dictionary:
+# Lista dinamica: os OUTROS + o jogador (so com score guardado no modo pedido) ordenados por score (empate: os outros antes),
+# rank recalculado e corte em `mini(limit do cliente, TOPO_DINAMICO)`.
+func _itens_dinamicos(url: String) -> Array:
+	var linhas: Array[Dictionary] = []
+	for outro: Dictionary in OUTROS:
+		linhas.append({"nickname": outro["nickname"], "score": int(outro["score"]), "jogador": false})
+	var meu: Variant = _score_do_jogador(_parametro(url, "modeId", "classico"))
+	if meu != null:
+		linhas.append({"nickname": _nome_do_jogador(), "score": int(meu), "jogador": true})
+	linhas.sort_custom(
+		func(a: Dictionary, b: Dictionary) -> bool:
+			if a["score"] != b["score"]:
+				return a["score"] > b["score"]
+			return not a["jogador"] and b["jogador"]
+	)
+	var limite: int = mini(int(_parametro(url, "limit", str(TOPO_DINAMICO))), TOPO_DINAMICO)
+	var itens: Array = []
+	for i in mini(linhas.size(), maxi(limite, 0)):
+		var linha: Dictionary = linhas[i]
+		itens.append({"rank": i + 1, "nickname": linha["nickname"], "score": linha["score"], "updatedAt": "2026-12-07T12:00:00Z"})
+	return itens
+
+
+# Score guardado do jogador (uid da sessao) no modo; null = nunca enviou.
+func _score_do_jogador(modo_id: String) -> Variant:
+	return _scores.get(_chave_score(modo_id, _uid_sessao), null)
+
+
+func _nome_do_jogador() -> String:
+	return apelido if not apelido.is_empty() else APELIDO_SEM_NOME
+
+
+func _parametro(url: String, nome: String, padrao: String) -> String:
+	var partes := url.split("?")
+	if partes.size() < 2:
+		return padrao
+	for parte in partes[-1].split("&"):
+		if parte.begins_with(nome + "="):
+			return parte.substr(nome.length() + 1).uri_decode()
+	return padrao
+
+
+# `data` null = ainda sem ranking (o addon devolve `ok` com `data` null; `RankingTelaDados.rank_do_jogador` le 0).
+func _meu_rank(url: String) -> Variant:
 	var escopo := "all"
 	for parte in url.split("?")[-1].split("&"):
 		if parte.begins_with("scope="):
 			escopo = parte.substr("scope=".length())
+	if lista_dinamica:
+		var meu: Variant = _score_do_jogador(_parametro(url, "modeId", "classico"))
+		if meu == null:
+			return null
+		var acima: int = 0
+		for outro: Dictionary in OUTROS:
+			if int(outro["score"]) >= int(meu):
+				acima += 1
+		return {
+			"rank": acima + 1,
+			"score": int(meu),
+			"nickname": _nome_do_jogador(),
+			"scope": escopo,
+			"periodKey": "falso",
+		}
 	return {
 		"rank": POSICAO_JOGADOR,
 		"score": PONTOS_JOGADOR,

@@ -33,11 +33,12 @@ func after_each() -> void:
 	RankingDadosLocais.restaurar_lista()
 
 
-func _servico(raw_conta: Variant, debug: bool = true) -> Node:
+func _servico(raw_conta: Variant, debug: bool = true, raw_lista: Variant = null) -> Node:
 	var servico: Node = ServicoScript.new()
 	servico.fonte_sinais = func() -> Dictionary: return SINAIS_AUTOMACAO
 	servico.fonte_modo_falso = func() -> Variant: return "falso"
 	servico.fonte_modo_conta = func() -> Variant: return raw_conta
+	servico.fonte_modo_lista = func() -> Variant: return raw_lista
 	servico.is_debug = debug
 	servico.caminho_config = _dir.path_join("nao_existe.cfg")
 	servico.caminhos_iniciais = {"sessao": _dir.path_join("sessao.cfg"), "fila": _dir.path_join("fila.json")}
@@ -78,6 +79,119 @@ func _claims(resposta: ChumGamesHttpResponse) -> Dictionary:
 
 func _provedor(resposta: ChumGamesHttpResponse) -> String:
 	return String(((_claims(resposta)["firebase"]) as Dictionary)["sign_in_provider"])
+
+
+func _backend_dinamico(modo: String = "") -> RankingBackendFalso:
+	var backend := _backend(modo)
+	backend.aplicar_lista_dinamica(true)
+	return backend
+
+
+func _enviar_pontos(backend: RankingBackendFalso, pontos: int, modo_id: String = "classico") -> ChumGamesHttpResponse:
+	return await _pedir(backend, "POST", GAME + "/scores", {"modeId": modo_id, "score": pontos, "durationMs": 600000})
+
+
+func _itens_da_lista(backend: RankingBackendFalso, limite: int = 20) -> Array:
+	var resposta := await _pedir(backend, "GET", GAME + "/leaderboard?modeId=classico&scope=all&limit=%d" % limite)
+	return ((resposta.json as Dictionary)["data"] as Dictionary)["items"]
+
+
+# `data` do `/leaderboard/me`: Dictionary, ou null quando o jogador ainda nao tem posicao.
+func _meu_rank_data(backend: RankingBackendFalso) -> Variant:
+	var resposta := await _pedir(backend, "GET", GAME + "/leaderboard/me?modeId=classico&scope=all")
+	return (resposta.json as Dictionary)["data"]
+
+
+func test_lista_dinamica_desligada_mantem_lista_e_meu_rank_identicos_aos_de_hoje() -> void:
+	var backend := _backend()
+	await _enviar_pontos(backend, 99999)
+	var itens := await _itens_da_lista(backend)
+	assert_eq(itens.size(), 6, "lista puro: 6 linhas como hoje")
+	assert_eq(int((itens[RankingBackendFalso.POSICAO_JOGADOR - 1] as Dictionary)["score"]), RankingBackendFalso.PONTOS_JOGADOR, "lista puro: jogador fixo na posicao fixa, ignora o envio")
+	var meu: Dictionary = await _meu_rank_data(backend)
+	assert_eq(int(meu["rank"]), RankingBackendFalso.POSICAO_JOGADOR, "lista puro: my_rank fixo")
+	assert_eq(int(meu["score"]), RankingBackendFalso.PONTOS_JOGADOR, "lista puro: pontos fixos")
+	assert_false(backend.lista_dinamica, "lista puro: parametro desligado")
+
+
+func test_lista_dinamica_sem_score_deixa_o_jogador_fora_da_lista_e_sem_posicao() -> void:
+	var backend := _backend_dinamico()
+	var itens := await _itens_da_lista(backend)
+	assert_eq(itens.size(), RankingBackendFalso.TOPO_DINAMICO, "dinamica sem score: so os outros, cortados no topo")
+	for item: Dictionary in itens:
+		assert_ne(String(item["nickname"]), RankingBackendFalso.APELIDO_SEM_NOME, "dinamica sem score: o jogador nao esta na lista")
+	assert_null(await _meu_rank_data(backend), "dinamica sem score: my_rank sem posicao (data null)")
+	var anonima := _backend_dinamico("anonima")
+	assert_null(await _meu_rank_data(anonima), "dinamica sem conta real: nao ha score inicial")
+
+
+func test_lista_dinamica_com_score_alto_entra_no_topo_na_posicao_certa() -> void:
+	var backend := _backend_dinamico()
+	assert_true((await _enviar_pontos(backend, 1000)).ok, "dinamica alto: envio aceito")
+	var itens := await _itens_da_lista(backend)
+	assert_eq(itens.size(), RankingBackendFalso.TOPO_DINAMICO, "dinamica alto: lista cortada no topo")
+	var terceiro: Dictionary = itens[2]
+	assert_eq(int(terceiro["score"]), 1000, "dinamica alto: 1000 fica entre Lagarto (1800) e Nuvem (980)")
+	assert_eq(int(terceiro["rank"]), 3, "dinamica alto: rank 3 recalculado")
+	assert_eq(String(terceiro["nickname"]), RankingBackendFalso.APELIDO_SEM_NOME, "dinamica alto: a linha e a do jogador")
+	assert_eq(int((itens[3] as Dictionary)["rank"]), 4, "dinamica alto: os de baixo descem 1")
+	var meu: Dictionary = await _meu_rank_data(backend)
+	assert_eq(int(meu["rank"]), 3, "dinamica alto: my_rank igual ao da lista")
+	assert_eq(int(meu["score"]), 1000, "dinamica alto: my_rank traz o score guardado")
+	var curta := await _itens_da_lista(backend, 2)
+	assert_eq(curta.size(), 2, "dinamica alto: o limit do cliente corta antes do topo")
+
+
+func test_lista_dinamica_com_score_baixo_fica_fora_do_topo_e_o_rank_real_passa_do_topo() -> void:
+	var backend := _backend_dinamico("real")
+	var itens := await _itens_da_lista(backend)
+	assert_eq(itens.size(), RankingBackendFalso.TOPO_DINAMICO, "dinamica baixo: lista cortada no topo")
+	for item: Dictionary in itens:
+		assert_ne(int(item["score"]), RankingBackendFalso.SCORE_INICIAL_DINAMICO, "dinamica baixo: o jogador (score inicial 4) fica fora do topo")
+	var meu: Dictionary = await _meu_rank_data(backend)
+	assert_eq(int(meu["score"]), RankingBackendFalso.SCORE_INICIAL_DINAMICO, "dinamica baixo: o servidor ja guarda o score inicial da conta real")
+	assert_eq(int(meu["rank"]), RankingBackendFalso.OUTROS.size() + 1, "dinamica baixo: rank real depois de todos os outros")
+	assert_gt(int(meu["rank"]), RankingBackendFalso.TOPO_DINAMICO, "dinamica baixo: rank acima do topo")
+	await _enviar_pontos(backend, 6)
+	var depois: Dictionary = await _meu_rank_data(backend)
+	assert_eq(int(depois["score"]), 6, "dinamica baixo: o reenvio do recorde local (6) sobe o servidor de 4 para 6")
+	assert_gt(int(depois["rank"]), RankingBackendFalso.TOPO_DINAMICO, "dinamica baixo: 6 ainda fora do topo")
+
+
+func test_lista_dinamica_mantem_o_maior_score_do_modo() -> void:
+	var backend := _backend_dinamico("real")
+	await _enviar_pontos(backend, 1000)
+	await _enviar_pontos(backend, 7)
+	var meu: Dictionary = await _meu_rank_data(backend)
+	assert_eq(int(meu["score"]), 1000, "dinamica maior: envio menor nao rebaixa o score guardado")
+	assert_eq(int(meu["rank"]), 3, "dinamica maior: o rank segue o maior")
+	await _enviar_pontos(backend, 3000)
+	var no_topo: Dictionary = await _meu_rank_data(backend)
+	assert_eq(int(no_topo["rank"]), 1, "dinamica maior: score maior sobe e vira 1o")
+
+
+func test_lista_dinamica_envio_recusado_por_conta_nao_grava() -> void:
+	var backend := _backend_dinamico("anonima")
+	var resposta := await _enviar_pontos(backend, 5000)
+	assert_eq(resposta.status, 403, "dinamica recusado: anonima recusada")
+	assert_null(await _meu_rank_data(backend), "dinamica recusado: nada gravado")
+	var nao_verificada := _backend_dinamico("nao-verificada")
+	await _enviar_pontos(nao_verificada, 5000)
+	var meu: Dictionary = await _meu_rank_data(nao_verificada)
+	assert_eq(int(meu["score"]), RankingBackendFalso.SCORE_INICIAL_DINAMICO, "dinamica recusado: e-mail nao verificado nao sobrescreve o guardado")
+
+
+func test_lista_dinamica_valor_invalido_do_parametro_e_a_lista_de_hoje() -> void:
+	assert_true(ModoListaFalso.decide("dinamica", true), "lista: dinamica liga em debug")
+	assert_false(ModoListaFalso.decide("dinamica", false), "lista: release ignora")
+	for raw in [null, "", "Dinamica", "DINAMICA", "dinamica ", " dinamica", "1", "dinamica|x", 1, true, ["dinamica"]]:
+		assert_false(ModoListaFalso.decide(raw, true), "lista: %s e ignorado" % str(raw))
+	assert_false(_servico("real", true, "Dinamica").backend_falso.lista_dinamica, "lista: Dinamica = lista de hoje")
+	assert_false(_servico("real", true, "").backend_falso.lista_dinamica, "lista: vazio = lista de hoje")
+	var ligado := _servico("real", true, "dinamica")
+	assert_true(ligado.backend_falso.lista_dinamica, "lista: dinamica liga o falso do servico")
+	var do_servico: Dictionary = await _meu_rank_data(ligado.backend_falso)
+	assert_gt(int(do_servico["rank"]), RankingBackendFalso.TOPO_DINAMICO, "lista: com conta=real o servico nasce com o score inicial baixo")
 
 
 func test_c2118_ranking_falso_puro_aceita_o_envio_como_hoje() -> void:

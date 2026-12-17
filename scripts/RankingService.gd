@@ -30,6 +30,10 @@ signal envio_bloqueado(codigo: String)
 # f847 T3: a conta do addon mudou (entrada, saida, conversao, verificacao); as telas de conta releem `conta()`.
 signal conta_alterada
 
+# f847 T9.corr3 (09 linha 44): o reenvio do recorde local (entrada em conta existente) terminou, qualquer que seja o desfecho
+# (SENT, QUEUED, falha). Emitido UMA vez, quando o ultimo envio em voo volta; quem segurava o pedido da lista o libera aqui.
+signal reenvio_recorde_concluido
+
 # f847 T3: o addon gerou o codigo do login Google; repassado identico (o `secret` nunca chega ao jogo).
 signal google_code_ready(display_code: String, url: String)
 
@@ -70,6 +74,8 @@ var fonte_sinais: Callable = Callable()
 var fonte_modo_falso: Callable = Callable()
 # Valor bruto do parametro `conta` (Callable() -> Variant); so vale com o falso ligado; invalido = `ModoContaFalso.read_raw()`.
 var fonte_modo_conta: Callable = Callable()
+# Valor bruto do parametro `lista` (Callable() -> Variant); so vale com o falso ligado; invalido = `ModoListaFalso.read_raw()`.
+var fonte_modo_lista: Callable = Callable()
 # Transporte falso em uso (so com `?ranking=falso`); null nos demais.
 var backend_falso: RankingBackendFalso = null
 var caminho_config: String = RankingConfigJogo.CAMINHO_PADRAO
@@ -108,6 +114,8 @@ var _ultimo_id_partida: int = 0
 var _uid_conhecido: String = ""
 # Config com que o addon foi ligado (`url_excluir_conta` le o `web_base_url` dela).
 var _config_ativa: ChumGamesConfig = null
+# Envios do reenvio do recorde local ainda sem resposta (`reenvio_pendente`).
+var _reenvios_em_voo: int = 0
 
 
 func _ready() -> void:
@@ -118,7 +126,8 @@ func _ready() -> void:
 	var raw_falso: Variant = fonte_modo_falso.call() if fonte_modo_falso.is_valid() else ModoRankingFalso.read_raw()
 	if ModoRankingFalso.decide(raw_falso, is_debug):
 		var raw_conta: Variant = fonte_modo_conta.call() if fonte_modo_conta.is_valid() else ModoContaFalso.read_raw()
-		_ligar_falso(ModoContaFalso.decide(raw_conta, is_debug))
+		var raw_lista: Variant = fonte_modo_lista.call() if fonte_modo_lista.is_valid() else ModoListaFalso.read_raw()
+		_ligar_falso(ModoContaFalso.decide(raw_conta, is_debug), ModoListaFalso.decide(raw_lista, is_debug))
 		ready_concluido = true
 		return
 	var sinais: Dictionary = fonte_sinais.call() if fonte_sinais.is_valid() else RankingDesligamento.coletar()
@@ -357,8 +366,15 @@ func _conta_nao_configurada() -> ChumGamesAuth.AccountResult:
 
 
 func _on_account_changed() -> void:
-	conta_alterada.emit()
+	# O reenvio sai ANTES do sinal: quem reage a `conta_alterada` (a lista do ranking) ja ve `reenvio_pendente()` e espera o POST
+	# antes do GET (09 linha 44). Sem `await`: o handler nunca espera a rede.
 	_avaliar_reenvio_do_recorde()
+	conta_alterada.emit()
+
+
+# Ha reenvio do recorde local em voo (entrada em conta existente): a lista do ranking espera `reenvio_recorde_concluido`.
+func reenvio_pendente() -> bool:
+	return _reenvios_em_voo > 0
 
 
 func _on_google_code_ready(display_code: String, url: String) -> void:
@@ -385,6 +401,7 @@ func _avaliar_reenvio_do_recorde() -> void:
 # Melhor recorde local de cada modo (nunca o Diario; recorde 0 nao envia). O servidor guarda o maior; o local nao muda.
 func _reenviar_recorde_local() -> void:
 	var stores: Dictionary = fonte_stores.call() if fonte_stores.is_valid() else _stores_do_jogo()
+	var envios: Array[Dictionary] = []
 	for chave: Variant in stores.keys():
 		var modo_id: String = String(chave)
 		if modo_id == String(GameModes.ID_DIARIO):
@@ -398,7 +415,19 @@ func _reenviar_recorde_local() -> void:
 		var recorde: int = store.load_best()
 		if recorde <= 0:
 			continue
-		_addon().submit_score(modo_id, recorde, duracao_do_reenvio_ms(modo_id, recorde), null)
+		envios.append({"modo": modo_id, "recorde": recorde})
+	# Conta tudo antes de disparar: um envio que volta na hora nao pode zerar o contador com os outros ainda por sair.
+	_reenvios_em_voo += envios.size()
+	for envio: Dictionary in envios:
+		_reenviar_um(String(envio["modo"]), int(envio["recorde"]))
+
+
+# Um envio do reenvio (chamado sem `await`: dispara e segue). Qualquer desfecho conta como terminado; o ultimo avisa uma vez.
+func _reenviar_um(modo_id: String, recorde: int) -> void:
+	await _addon().submit_score(modo_id, recorde, duracao_do_reenvio_ms(modo_id, recorde), null)
+	_reenvios_em_voo = maxi(_reenvios_em_voo - 1, 0)
+	if _reenvios_em_voo == 0:
+		reenvio_recorde_concluido.emit()
 
 
 # Menor duracao que passa a plausibilidade do servidor para `pontos` (ceil(pontos*1000/6)), com piso e teto do modo.
@@ -495,9 +524,10 @@ func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) 
 
 
 # Liga com o transporte falso e caminhos isolados (os injetados pelo teste tem precedencia). Sem `await`, sem `push_error`.
-func _ligar_falso(modo_conta: String = "") -> void:
+func _ligar_falso(modo_conta: String = "", lista_dinamica: bool = false) -> void:
 	var backend := RankingBackendFalso.new()
 	backend.aplicar_modo_conta(modo_conta)
+	backend.aplicar_lista_dinamica(lista_dinamica)
 	var caminhos: Dictionary = caminhos_iniciais
 	if caminhos.is_empty():
 		caminhos = {"sessao": CAMINHO_FALSO_SESSAO, "fila": CAMINHO_FALSO_FILA}

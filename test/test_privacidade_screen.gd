@@ -242,3 +242,19 @@ func test_aviso_tem_as_duas_linhas_e_camada_12() -> void:
 	assert_eq(p.texto_aviso(), "Só dados do ranking.\nSeu recorde fica aqui.", "aviso de 2 linhas")
 	assert_eq(p.layer, 12, "camada 12")
 	assert_eq(p.process_mode, Node.PROCESS_MODE_ALWAYS, "roda com a arvore pausada")
+
+
+# f847 T9.corr3 (09 linha 42): o titulo da subtela so acompanha o botao ("Conta e privacidade") se couber na placa com a fonte do
+# titulo (`titulo_placa`); largura util = placa 328 menos as margens horizontais do painel. Se nao couber, o titulo fica "Privacidade".
+func test_t9_corr3_titulo_acompanha_o_botao_so_se_o_rotulo_couber_na_placa() -> void:
+	var p := _nova()
+	var candidato := "Conta e privacidade"
+	var titulo: Label = p._titulo
+	var fonte: Font = titulo.label_settings.font if titulo.label_settings.font != null else titulo.get_theme_default_font()
+	var tamanho: int = titulo.label_settings.font_size
+	var util: float = PrivacidadeScreen.PLACA_LARGURA - UiHelpers.PAINEL_MARGENS_H.x - UiHelpers.PAINEL_MARGENS_H.y
+	var largura_candidato: float = fonte.get_string_size(candidato, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+	var largura_atual: float = fonte.get_string_size(titulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+	gut.p("titulo: '%s' = %s px de %s px uteis; candidato '%s' = %s px (fonte %s)" % [titulo.text, largura_atual, util, candidato, largura_candidato, tamanho])
+	assert_lte(largura_atual, util, "o titulo em uso cabe na placa")
+	assert_eq(titulo.text == candidato, largura_candidato <= util, "o titulo vira '%s' so se couber (%s px de %s)" % [candidato, largura_candidato, util])

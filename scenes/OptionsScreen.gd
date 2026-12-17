@@ -13,7 +13,7 @@ extends CanvasLayer
 # centrada no trilho e 328 de largura. Sensibilidade so no modo A (Flick): em B (Joy invisivel) o bloco recompoe sem buraco
 # e a ordem de foco pula o item.
 # Botoes: Toque (alterna o modo Flick <-> Joy invisivel pelo Global; decisao P2 A da f752: fica entre o ultimo slider e Ver
-# tutorial, fora do yaml, a placa cresce 60), Ver tutorial (sinal `ver_tutorial`), Privacidade (sinal `privacidade`) e Voltar.
+# tutorial, fora do yaml, a placa cresce 60), Ver tutorial (sinal `ver_tutorial`), "Conta e privacidade" (item `PRIVACIDADE`, sinal `privacidade`; 09 linha 42) e Voltar.
 # `rect_bloco()` = a propria placa.
 
 # Emitido por Voltar e pela acao `pause` com a tela aberta.
@@ -32,7 +32,7 @@ const CAMADA: int = 11
 
 # Itens na ordem de foco e de cima para baixo
 const TIPOS: Array[int] = [Tipo.SLIDER, Tipo.SLIDER, Tipo.SLIDER, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO, Tipo.BOTAO]
-const NOMES: Array[String] = ["Música", "Efeitos", "Sensibilidade", "Toque", "Ver tutorial", "Privacidade", "Voltar"]
+const NOMES: Array[String] = ["Música", "Efeitos", "Sensibilidade", "Toque", "Ver tutorial", "Conta e privacidade", "Voltar"]
 
 # Medidas em px logicos de 360x640 (`opcoes.yaml`); os y sao relativos ao topo da placa (yaml: placa y 50, titulo 66, trilho 170)
 const LARGURA: float = 360.0
