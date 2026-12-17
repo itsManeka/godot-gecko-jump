@@ -61,6 +61,9 @@ var _scores: Dictionary = {}
 var consultas_para_resgate: int = CONSULTAS_PARA_RESGATE_PADRAO
 var login_cancelado: bool = false
 var consultas_resgate: int = 0
+# Teste: o `accounts:signInWithIdp` devolve a resposta que o Identity Toolkit deu ao dono (200 com `errorMessage`
+# `FEDERATED_USER_ID_ALREADY_LINKED` e sem `idToken`/`localId`/`refreshToken`). Nao e seam de URL (ADR 0023): so propriedade.
+var troca_google_sem_sessao: bool = false
 var oob_enviados: Array[String] = []
 
 # Sessao simulada ("" = anonima legada, token `tk-falso`; "anonymous", "password", "google.com").
@@ -256,6 +259,16 @@ func _entrar_com_senha(body: String) -> ChumGamesHttpResponse:
 func _entrar_com_google(body: String) -> ChumGamesHttpResponse:
 	var dados: Dictionary = _corpo(body)
 	_sessao_inicial_pendente = false
+	if troca_google_sem_sessao:
+		return _sessao_json(
+			{
+				"kind": "identitytoolkit#VerifyAssertionResponse",
+				"errorMessage": "FEDERATED_USER_ID_ALREADY_LINKED",
+				"federatedId": "https://accounts.google.com/uid-google-falso",
+				"providerId": "google.com",
+				"oauthIdToken": TOKEN_GOOGLE,
+			}
+		)
 	if not dados.has("idToken"):
 		_uid_sessao = UID_GOOGLE
 	_provider = "google.com"

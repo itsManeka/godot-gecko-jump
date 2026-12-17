@@ -429,8 +429,9 @@ func texto_base_botao(acao: int) -> String:
 
 # Linha de erro desenhada ("! " + texto do jogo para o `error_code`); "" sem erro.
 func texto_erro() -> String:
-	if fluxo.estado != ContaFluxo.Estado.ERRO or fluxo.error_code.is_empty():
+	if fluxo.estado != ContaFluxo.Estado.ERRO:
 		return ""
+	# Falha sem codigo (resposta do servico sem `error_code`) cai na mensagem generica: a placa de erro nunca fica sem texto.
 	return PREFIXO_ERRO + ContaErros.texto(fluxo.error_code)
 
 
@@ -813,6 +814,7 @@ func _aplicar() -> void:
 	var texto_de_erro := texto_erro()
 	_erro.text = texto_de_erro
 	_erro.visible = not texto_de_erro.is_empty() and _rect_erro.size != Vector2.ZERO
+	_limitar_linhas_do_erro()
 	_colocar(_erro, _rect_erro)
 	_ajustar_erro()
 	var placeholder_email := "voce@exemplo.com" if fluxo.passo == ContaFluxo.Passo.RECUPERAR else "nome@exemplo.com"
@@ -920,6 +922,13 @@ func texto_email_da_conta() -> String:
 func _texto_do_codigo() -> String:
 	var codigo := texto_codigo()
 	return TEXTO_GERANDO_CODIGO if codigo.is_empty() else codigo
+
+
+# O Label de erro quebra a linha, e o minimo dele fica em cache com a largura antiga (1 px: uma letra por linha, ~1000 px de
+# altura) ate o proximo ciclo; o `size` colocado e limitado por ele e o texto, centrado, sai da placa (o corpo da placa Google
+# ficava vazio). Limitar as linhas visiveis as da faixa (1 ou 2) mantem o minimo dentro dela desde o 1o quadro.
+func _limitar_linhas_do_erro() -> void:
+	_erro.max_lines_visible = maxi(1, floori(_rect_erro.size.y / LINHA_ALTURA))
 
 
 # A mensagem tem de caber no retangulo do erro (1 linha na dica de Recuperar, 2 nas telas com senha): a fonte encolhe ate

@@ -1213,3 +1213,102 @@ func test_recuperar_erro_de_email_invalido_tem_a_mesma_fonte_que_entrar_e_nao_en
 	assert_lte(recuperar.rect_painel().end.y, 640.0, "a placa cabe na tela")
 	assert_gte(recuperar.rect_acao(ContaTela.Acao.VOLTAR).end.y, 0.0, "Voltar dentro da placa")
 	assert_lte(recuperar.rect_acao(ContaTela.Acao.VOLTAR).end.y, recuperar.rect_painel().end.y, "Voltar dentro da placa")
+
+
+# ---- f847 T8.corr5: a placa de erro do Google nunca fica sem texto ----
+
+
+# Login Google de verdade (addon sobre o falso) cuja troca do token devolve a resposta sem sessao que o dono viu no F12; espera o erro.
+func _google_com_troca_sem_sessao(raw_conta: Variant) -> ContaTela:
+	var servico := _servico_falso(raw_conta)
+	(servico.backend_falso as RankingBackendFalso).troca_google_sem_sessao = true
+	ChumGames.client.google_login().poll_interval = 0.01
+	var tela := _nova(servico)
+	tela.abrir(ContaFluxo.Passo.GOOGLE)
+	var tentativas := 0
+	while tela.estado() != ContaFluxo.Estado.ERRO and tentativas < 300:
+		await wait_process_frames(1)
+		tentativas += 1
+	return tela
+
+
+# Placa de erro do Google (agnostica do codigo): rotulo visivel, com texto, e o retangulo do no dentro da faixa de erro e da placa.
+func _conferir_placa_de_erro_google(tela: ContaTela, rotulo: String) -> void:
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "%s: segue no passo Google" % rotulo)
+	assert_eq(tela.estado(), ContaFluxo.Estado.ERRO, "%s: o fluxo esta em erro" % rotulo)
+	var no: Label = tela._erro
+	assert_true(tela.erro_visivel(), "%s: o rotulo de erro esta visivel" % rotulo)
+	assert_true(no.is_visible_in_tree(), "%s: o rotulo de erro aparece na arvore" % rotulo)
+	assert_false(no.text.strip_edges().is_empty(), "%s: o rotulo de erro tem texto" % rotulo)
+	assert_false(tela.texto_erro().is_empty(), "%s: a tela tem texto de erro" % rotulo)
+	var faixa := tela.rect_erro()
+	assert_gt(faixa.size.y, 0.0, "%s: a faixa de erro existe" % rotulo)
+	var r := Rect2(no.position, no.size)
+	assert_true(faixa.grow(0.5).encloses(r), "%s: o rotulo cabe na faixa de erro (rotulo %s, faixa %s)" % [rotulo, r, faixa])
+	assert_true(tela.rect_painel().encloses(r), "%s: o rotulo cabe na placa (rotulo %s, placa %s)" % [rotulo, r, tela.rect_painel()])
+	assert_lte(tela.altura_texto_erro(), faixa.size.y + 0.5, "%s: o texto cabe na faixa de erro" % rotulo)
+
+
+func _conferir_placa_de_erro_google_em_2_quadros(tela: ContaTela, rotulo: String) -> void:
+	_conferir_placa_de_erro_google(tela, rotulo)
+	await wait_process_frames(2)
+	_conferir_placa_de_erro_google(tela, rotulo + " (2 quadros depois)")
+
+
+func test_f847_corr5_google_que_falha_na_troca_mostra_o_erro_dentro_da_placa_com_conta_senha_logada() -> void:
+	var tela := await _google_com_troca_sem_sessao("real")
+	await _conferir_placa_de_erro_google_em_2_quadros(tela, "conta senha logada")
+
+
+func test_f847_corr5_google_que_falha_na_troca_mostra_o_erro_dentro_da_placa_com_sessao_anonima() -> void:
+	var tela := await _google_com_troca_sem_sessao("anonima")
+	await _conferir_placa_de_erro_google_em_2_quadros(tela, "sessao anonima")
+
+
+# Placa de erro do Google com o codigo pedido, partindo de uma conta senha logada (servico duplo; o fluxo vai a ERRO com `codigo`).
+func _google_com_erro(codigo: String) -> ContaTela:
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	await _abrir_google(tela, espiao)
+	tela.fluxo.estado = ContaFluxo.Estado.ERRO
+	tela.fluxo.error_code = codigo
+	tela._aplicar_com_foco_inicial()
+	return tela
+
+
+func test_f847_corr5_placa_de_erro_do_google_cabe_para_todo_codigo_conhecido() -> void:
+	for codigo: String in ContaErros.TEXTOS.keys():
+		var tela := await _google_com_erro(codigo)
+		await _conferir_placa_de_erro_google_em_2_quadros(tela, "codigo " + codigo)
+		tela.queue_free()
+
+
+func test_f847_corr5_placa_de_erro_do_google_com_codigo_longo_ocupa_2_linhas_dentro_da_placa() -> void:
+	var tela := await _google_com_erro("GOOGLE_EXCHANGE_FAILED")
+	assert_true(tela.erro_em_duas_linhas(), "o texto desse codigo e mais largo que a placa: 2 linhas")
+	assert_eq(tela.rect_erro().size.y, ContaTela.ERRO_ALTURA_2_LINHAS, "faixa de 2 linhas")
+	await _conferir_placa_de_erro_google_em_2_quadros(tela, "codigo longo")
+
+
+func test_f847_corr5_placa_de_erro_do_google_com_codigo_desconhecido_mostra_a_mensagem_generica() -> void:
+	var tela := await _google_com_erro("CODIGO_QUE_O_JOGO_NAO_CONHECE")
+	assert_eq(tela.texto_erro(), ContaTela.PREFIXO_ERRO + ContaErros.MSG_GENERICA, "codigo desconhecido: mensagem generica")
+	await _conferir_placa_de_erro_google_em_2_quadros(tela, "codigo desconhecido")
+
+
+func test_f847_corr5_placa_de_erro_do_google_com_codigo_vazio_mostra_a_mensagem_generica() -> void:
+	var tela := await _google_com_erro("")
+	assert_eq(tela.texto_erro(), ContaTela.PREFIXO_ERRO + ContaErros.MSG_GENERICA, "codigo vazio: mensagem generica")
+	await _conferir_placa_de_erro_google_em_2_quadros(tela, "codigo vazio")
+
+
+func test_f847_corr5_voltar_da_placa_de_erro_do_google_volta_a_conta_sem_piscar_erro() -> void:
+	var tela := await _google_com_erro("GOOGLE_EXCHANGE_FAILED")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	for quadro in 3:
+		assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "Voltar leva ao passo Conta (quadro %d)" % quadro)
+		assert_false(tela.erro_visivel(), "o passo Conta nao mostra o rotulo de erro (quadro %d)" % quadro)
+		assert_eq(tela.texto_erro(), "", "o passo Conta nao tem texto de erro (quadro %d)" % quadro)
+		for texto: String in _textos_dos_labels(tela):
+			assert_false(texto.begins_with(ContaTela.PREFIXO_ERRO), "nenhum rotulo mostra erro depois de Voltar: '%s'" % texto)
+		await wait_process_frames(1)
