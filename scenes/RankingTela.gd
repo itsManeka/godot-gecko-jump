@@ -15,10 +15,12 @@ extends CanvasLayer
 # Com pedido em voo, `fechar` so esconde: nao libere o no (`queue_free`) antes da resposta chegar.
 # Lista: o estado de rolagem e as linhas vivem em `RankingLista` (filha desta tela); `_montar_lista()` e `_limpar_lista()` rodam
 # ao entrar/sair do estado LISTA e delegam. A area rolavel tem 8 linhas (n x 48, ate `U - 240`); so a linha do jogador no
-# top fica em estado `foco` (fora do top, anonimo e Zen: nenhuma). Rolagem por arrasto vertical (acima do limiar, sem
-# inercia) e por `ui_up|ui_down` com a lista focada (48 px; no limite o foco passa adiante). O rodape (`base-44`) mostra a
-# posicao do jogador fora do top (`#137 Você 1.240`) ou `Sem posição ainda`, com `Próximo envio: N min` junto no Diario ja
-# enviado (o que couber em 344 px); sem nada disso, o botao de apelido (alvo de 48 px ao redor do rodape).
+# top fica em estado `foco`; fora do top, com conta real e posicao conhecida (`get_my_rank`), a lista ganha no fim uma linha
+# extra `#137 Você 1.240` tambem em `foco` (f847 T5.corr1; sem posicao, anonimo e Zen: nenhuma). Rolagem por arrasto vertical
+# (acima do limiar, sem inercia) e por `ui_up|ui_down` com a lista focada (48 px; no limite o foco passa adiante). O rodape
+# (`base-44`) e so o botao de apelido (alvo de 48 px ao redor do rodape), fixo desde a abertura (f847 T9.corr2); no Diario ja
+# enviado leva `Próximo envio: N min` junto do apelido (se couber em 344 px) ou sozinho. A conta que muda com a tela aberta
+# (entrou, saiu) refaz o pedido da lista e da posicao.
 # `resultado_lista()` e `resultado_meu_rank()` expoem a resposta ja classificada.
 
 # Emitido pelo fechar e pela acao `pause` com a tela aberta (quem a abriu chama `fechar`).
@@ -61,7 +63,6 @@ const TEXTO_VAZIO_2: String = "Seja o primeiro!"
 const TEXTO_ZEN_1: String = "Zen não tem ranking"
 const TEXTO_ZEN_2: String = "Sem recorde, sem pressa."
 const PREFIXO_FOCO: String = "> "
-const TEXTO_SEM_POSICAO: String = "Sem posição ainda"
 const SEPARADOR_RODAPE: String = " · "
 const PONTOS_MAX: int = 3
 const TIPO_BOTAO: String = "botao"
@@ -390,10 +391,15 @@ func configurar_conta(real: bool) -> void:
 	_reaplicar_layout()
 
 
-# A conta do servico mudou (entrou, saiu, apagou): refaz o convite sem reabrir a tela.
+# A conta do servico mudou (entrou, saiu, apagou): refaz o convite sem reabrir a tela. Com a tela aberta e a conta real
+# trocando de valor (entrou ou saiu), refaz tambem o pedido da lista e da posicao do modo/escopo abertos; a mesma conta nao
+# recarrega nada.
 func atualizar_conta() -> void:
+	var era_real := conta_real
 	_ler_conta_do_servico()
 	_atualizar_visual()
+	if _aberta and conta_real != era_real:
+		_pedir()
 
 
 func _ler_conta_do_servico() -> void:
@@ -519,7 +525,7 @@ func item_habilitado(item: int) -> bool:
 	if item == Item.TENTAR:
 		return _estado == RankingTelaDados.Estado.OFFLINE or _estado == RankingTelaDados.Estado.ERRO
 	if item == Item.APELIDO:
-		return not convite_visivel() and not aviso_5_8_visivel() and _candidatos_posicao().is_empty()
+		return not convite_visivel() and not aviso_5_8_visivel()
 	if item == Item.CONVITE:
 		return convite_visivel()
 	return true
@@ -586,39 +592,16 @@ func aviso_5_8_visivel() -> bool:
 	)
 
 
-# Texto do rodape sem o marcador de foco: proximo envio no 5.8, senao o rotulo do botao de apelido.
+# Texto do rodape sem o marcador de foco: o rotulo do botao de apelido, fixo desde a abertura (a posicao do jogador nao vem
+# mais para ca: fora do top e a linha extra da lista). No aviso 5.8 o `Próximo envio` fica junto do apelido quando cabe, senao
+# sozinho.
 func texto_rodape() -> String:
-	var proximo := ""
-	if aviso_5_8_visivel():
-		proximo = RankingTelaDados.texto_proximo_envio_em_min(_agora_unix())
-	var candidatos := _candidatos_posicao()
-	if proximo != "":
-		var com_proximo: Array[String] = []
-		for c: String in candidatos:
-			com_proximo.append(c + SEPARADOR_RODAPE + proximo)
-		com_proximo.append(proximo)
-		candidatos = com_proximo
-	for c: String in candidatos:
-		if _cabe_no_rodape(c):
-			return c
-	return texto_item(Item.APELIDO) if candidatos.is_empty() else candidatos[candidatos.size() - 1]
-
-
-# Posicao do jogador fora do yaml (decisao do dono): fora do top `#N Você <pontos>`, sem posicao `Sem posição ainda`, dentro do
-# top nada (a linha em `foco` ja mostra). Do mais completo ao mais curto; so com a lista na tela.
-func _candidatos_posicao() -> Array[String]:
-	var saida: Array[String] = []
-	if _estado != RankingTelaDados.Estado.LISTA:
-		return saida
-	var posicao := RankingTelaDados.posicao_do_jogador(_resultado_lista, _resultado_meu_rank)
-	if posicao == RankingTelaDados.Posicao.SEM_POSICAO:
-		saida.append(TEXTO_SEM_POSICAO)
-	elif posicao == RankingTelaDados.Posicao.FORA_DO_TOP:
-		var rank := RankingTelaDados.texto_posicao(RankingTelaDados.rank_do_jogador(_resultado_meu_rank))
-		var pontos := RankingTelaDados.formatar_pontos(RankingTelaDados.pontos_do_jogador(_resultado_meu_rank))
-		var voce := rank + " " + RankingTelaDados.TEXTO_VOCE
-		saida.append_array([voce + " " + pontos, voce, rank])
-	return saida
+	var apelido := texto_item(Item.APELIDO)
+	if not aviso_5_8_visivel():
+		return apelido
+	var proximo := RankingTelaDados.texto_proximo_envio_em_min(_agora_unix())
+	var junto := apelido + SEPARADOR_RODAPE + proximo
+	return junto if _cabe_no_rodape(junto) else proximo
 
 
 # Segundos Unix do relogio injetado (`relogio`), ou o do sistema.
@@ -700,6 +683,11 @@ func _montar_lista() -> void:
 	for linha: Dictionary in linhas:
 		var textos: Array[String] = [str(linha["rank"]), str(linha["apelido"]), str(linha["pontos"])]
 		linhas_ui.append({"textos": textos, "voce": bool(linha["voce"]), "completo": str(linha["apelido_completo"])})
+	# Fora do top, com conta real: a posicao do jogador vira a ultima linha da lista (`#N Você <pontos>`, em `foco`)
+	var fora := RankingTelaDados.linha_fora_do_top(_resultado_lista, _resultado_meu_rank)
+	if conta_real and not fora.is_empty():
+		var textos_fora: Array[String] = ["", str(fora["apelido"]), str(fora["pontos"])]
+		linhas_ui.append({"textos": textos_fora, "voce": true, "completo": str(fora["apelido"])})
 	_sincronizar_foco_da_lista()
 	_lista.montar(area, linhas_ui)
 

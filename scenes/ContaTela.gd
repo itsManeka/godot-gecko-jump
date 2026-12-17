@@ -12,8 +12,11 @@ extends CanvasLayer
 # Voltar ("continuar sem conta" no menu) nunca fica `desligado`, nem com envio pendente nem com o ranking desligado: a
 # resposta tardia de um pedido abandonado e ignorada pelo contador `_pedido`. O jogo nunca espera a rede para voltar.
 # Entrar nao avisa de recorde nao enviado: o servico reenvia o recorde local ao entrar em conta existente.
-# Google: o codigo exibido e o `display_code` do addon, intacto (o `secret` nunca chega aqui); o link manual (`url`) existe so
-# enquanto se espera o login. Cancelar chama `cancelar_google` e volta ao menu Conta. Verificar e-mail: Reenviar e "Ja
+# Google: o codigo exibido e o `display_code` do addon, intacto (o `secret` nunca chega aqui), so no bloco secundario "Se a janela
+# nao abrir:" (estilo `placa_sec`, uma linha) com Copiar link; o link manual (`url`) existe so enquanto se espera o login. Antes de
+# "Abrir pagina" a instrucao pede entrar no navegador (placa 432); depois, a tela troca (local) para "Termine o login no
+# navegador." + "Aguardando..." sem o botao Abrir pagina (placa 384; `telas/google_aguardando.yaml`) e o foco vai a Copiar link.
+# Cancelar chama `cancelar_google` e volta ao menu Conta. Verificar e-mail: Reenviar e "Ja
 # verifiquei" (relê a conta); com o e-mail ainda nao verificado o passo fica e mostra o aviso. O link "Excluir conta (site)"
 # abre `url_excluir_conta()` do servico no navegador (so com conta real e URL nao vazia).
 # Conta real: o passo Conta ganha o desenho de `ContaPassoLogado` (e-mail da conta, Reenviar verificacao so com e-mail nao
@@ -78,8 +81,12 @@ const TEXTO_DICA_RECUPERAR: String = "E-mail da sua conta"
 # Resposta de Recuperar senha: a mesma para e-mail com conta e sem conta (o servidor nao pode ser usado para descobrir quem tem conta).
 const TEXTO_RESPOSTA_RECUPERAR: String = "Pronto! Confira seu e-mail."
 const TEXTO_AVISO_RECUPERAR: String = "O link chega por e-mail.\nEle abre uma página\nfora do jogo."
-const TEXTO_INSTRUCAO_GOOGLE: String = "Confira se a página mostra\no mesmo código:"
-const TEXTO_GERANDO_CODIGO: String = "Gerando\ncódigo..."
+const TEXTO_INSTRUCAO_GOOGLE: String = "Entre com sua conta\nGoogle no navegador."
+const TEXTO_INSTRUCAO_GOOGLE_ESPERA: String = "Termine o login\nno navegador."
+const TEXTO_AGUARDANDO: String = "Aguardando..."
+const TEXTO_GERANDO_CODIGO: String = "Gerando código..."
+# O codigo do login e referencia do plano B (janela barrada), nao um passo do jogador: estilo secundario do kit.
+const ESTILO_CODIGO: String = "placa_sec"
 const TEXTO_LINK_MANUAL: String = "Se a janela não abrir:"
 const TEXTO_INSTRUCAO_VERIFICAR: String = "Abra o link que enviamos\npor e-mail para ativar\nsua conta."
 const TEXTO_NAO_VERIFICADO: String = "Ainda não confirmado.\nAbra o link do e-mail\ne tente de novo."
@@ -113,6 +120,8 @@ var _tweens: Array[Tween] = []
 var _url_google: String = ""
 var _aviso_verificacao: String = ""
 var _google_ligado: bool = false
+# O jogador tocou "Abrir pagina": a tela espera o login no navegador (estado local, o fluxo segue AGUARDANDO).
+var _pagina_aberta: bool = false
 
 var _fundo: ColorRect
 var _raiz: Control
@@ -125,8 +134,8 @@ var _dica_tamanho_base: int = 0
 var _erro: Label
 var _aviso: Label
 var _estado: Label
-var _bloco_codigo: Panel
 var _codigo: Label
+var _codigo_tamanho_base: int = 0
 var _rot_link: Label
 var _campo_email: LineEdit
 var _campo_senha: LineEdit
@@ -196,11 +205,11 @@ func _ready() -> void:
 	_raiz.add_child(_aviso)
 	_estado = UiHelpers.novo_label_placa("", "placa_sec")
 	_raiz.add_child(_estado)
-	_bloco_codigo = _novo_panel(UiHelpers.estilo_campo("normal"))
-	_raiz.add_child(_bloco_codigo)
-	_codigo = UiHelpers.novo_label_placa("", "titulo_placa")
-	_codigo.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_codigo.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_codigo = UiHelpers.novo_label_placa("", ESTILO_CODIGO)
+	if _codigo.label_settings != null:
+		# Copia propria: o encolher da fonte (codigo largo) nao muda os outros rotulos do mesmo estilo.
+		_codigo.label_settings = _codigo.label_settings.duplicate() as LabelSettings
+		_codigo_tamanho_base = _codigo.label_settings.font_size
 	_raiz.add_child(_codigo)
 	_rot_link = UiHelpers.novo_label_placa(TEXTO_LINK_MANUAL, "placa_sec")
 	_raiz.add_child(_rot_link)
@@ -241,6 +250,7 @@ func abrir(passo: int = ContaFluxo.Passo.CONTA) -> void:
 	_pedido += 1
 	fluxo = ContaFluxo.new(relogio)
 	_url_google = ""
+	_pagina_aberta = false
 	_aviso_verificacao = ""
 	if passo == ContaFluxo.Passo.VERIFICAR_EMAIL:
 		fluxo.passo = ContaFluxo.Passo.VERIFICAR_EMAIL
@@ -268,6 +278,7 @@ func fechar(concluida: bool = false) -> void:
 	if fluxo.passo == ContaFluxo.Passo.GOOGLE and fluxo.estado == ContaFluxo.Estado.AGUARDANDO:
 		_cancelar_no_servico()
 	_url_google = ""
+	_pagina_aberta = false
 	_aviso_verificacao = ""
 	_desligar_google()
 	_toques.clear()
@@ -356,6 +367,24 @@ func rect_aviso() -> Rect2:
 
 func rect_item(item: int) -> Rect2:
 	return _rects[item]
+
+
+# Linha do codigo do login Google (bloco secundario, abaixo de "Se a janela nao abrir:").
+func rect_codigo() -> Rect2:
+	return _rect_codigo
+
+
+func rect_rotulo_link() -> Rect2:
+	return _rect_rot_link
+
+
+func tamanho_fonte_codigo() -> int:
+	return _codigo.label_settings.font_size if _codigo != null and _codigo.label_settings != null else 0
+
+
+# O jogador tocou "Abrir pagina" e a tela espera o login no navegador.
+func esperando_login_no_navegador() -> bool:
+	return _pagina_aberta and not link_manual().is_empty()
 
 
 # Retangulo do botao que dispara a acao no passo atual (Rect2() se o passo nao a tem).
@@ -542,21 +571,35 @@ static func definicao(passo_alvo: int, opcoes: Dictionary = {}) -> Dictionary:
 					"erro": 70.0,
 					"botoes": [_botao(Acao.VOLTAR, TEXTO_VOLTAR, 140.0, false)],
 				}
-			var botoes_google: Array = [_botao(Acao.ABRIR_PAGINA, "Abrir página", 276.0, true)]
+			# `telas/google_aguardando.yaml`: depois de "Abrir pagina" (so com o link), sem a acao principal.
+			if bool(opcoes.get("aguardando", false)):
+				return {
+					"altura": 384.0,
+					"titulo": "Google",
+					"titulo_h": 48.0,
+					"aviso": 72.0,
+					"aviso_h": 56.0,
+					"estado": 136.0,
+					"rot_link": 180.0,
+					"codigo": 204.0,
+					"botoes": [_botao(Acao.COPIAR_LINK, "Copiar link", 236.0, false), _botao(Acao.VOLTAR, "Cancelar", 304.0, false)],
+				}
+			# `telas/google.yaml`: instrucao, Abrir pagina, e o bloco secundario (rotulo + codigo + Copiar link) com o link.
+			var botoes_google: Array = [_botao(Acao.ABRIR_PAGINA, "Abrir página", 144.0, true)]
 			if bool(opcoes.get("link", false)):
-				botoes_google.append(_botao(Acao.COPIAR_LINK, "Copiar link", 388.0, false))
-			botoes_google.append(_botao(Acao.VOLTAR, "Cancelar", 456.0, false))
+				botoes_google.append(_botao(Acao.COPIAR_LINK, "Copiar link", 288.0, false))
+			botoes_google.append(_botao(Acao.VOLTAR, "Cancelar", 356.0, false))
 			var google: Dictionary = {
-				"altura": 532.0,
+				"altura": 432.0,
 				"titulo": "Google",
 				"titulo_h": 48.0,
-				"aviso": 70.0,
+				"aviso": 72.0,
 				"aviso_h": 56.0,
-				"codigo": 136.0,
+				"codigo": 256.0,
 				"botoes": botoes_google,
 			}
 			if bool(opcoes.get("link", false)):
-				google["rot_link"] = 356.0
+				google["rot_link"] = 232.0
 			return google
 		ContaFluxo.Passo.VERIFICAR_EMAIL:
 			return {
@@ -672,6 +715,7 @@ func _calcular() -> void:
 	elif fluxo.passo == ContaFluxo.Passo.GOOGLE:
 		opcoes["erro"] = fluxo.estado == ContaFluxo.Estado.ERRO
 		opcoes["link"] = not link_manual().is_empty()
+		opcoes["aguardando"] = esperando_login_no_navegador()
 	var d := definicao(fluxo.passo, opcoes)
 	var tem_campo := d.has("campo_email")
 	var compacto := _teclado_ativo and tem_campo
@@ -704,8 +748,8 @@ func _calcular() -> void:
 	_rect_aviso = _faixa(d, "aviso", y0, baixo, float(d.get("aviso_h", 84.0)))
 	_rect_estado = _faixa(d, "estado", y0, dy, LINHA_ALTURA)
 	_com_aviso = d.has("aviso")
-	_rect_codigo = _faixa(d, "codigo", y0, dy, 124.0)
-	_rect_rot_link = _faixa(d, "rot_link", y0, dy, LINHA_ALTURA)
+	_rect_codigo = _faixa(d, "codigo", y0, dy, ROTULO_ALTURA)
+	_rect_rot_link = _faixa(d, "rot_link", y0, dy, ROTULO_ALTURA)
 	_rects[Item.CAMPO_EMAIL] = _faixa(d, "campo_email", y0, baixo, CAMPO_ALTURA)
 	_rects[Item.CAMPO_SENHA] = _faixa(d, "campo_senha", y0, dy, CAMPO_ALTURA)
 	_visivel[Item.CAMPO_EMAIL] = d.has("campo_email")
@@ -784,11 +828,9 @@ func _aplicar() -> void:
 	_estado.text = _texto_do_estado()
 	_ajustar_fonte(_estado, TAMANHO_TEXTO, CONTEUDO_LARGURA - 8.0)
 	_colocar(_estado, _rect_estado)
-	var com_codigo := _rect_codigo.size != Vector2.ZERO
-	_bloco_codigo.visible = com_codigo
-	_colocar(_bloco_codigo, _rect_codigo)
-	_codigo.visible = com_codigo
+	_codigo.visible = _rect_codigo.size != Vector2.ZERO
 	_codigo.text = _texto_do_codigo()
+	_ajustar_fonte(_codigo, _codigo_tamanho_base, CONTEUDO_LARGURA - 8.0)
 	_colocar(_codigo, _rect_codigo)
 	_rot_link.visible = _rect_rot_link.size != Vector2.ZERO
 	_colocar(_rot_link, _rect_rot_link)
@@ -849,7 +891,7 @@ func _texto_do_aviso() -> String:
 			if conta_logada():
 				return ContaPassoLogado.texto_email(texto_email_da_conta(), func(texto: String) -> float: return largura_texto(texto))
 		ContaFluxo.Passo.GOOGLE:
-			return TEXTO_INSTRUCAO_GOOGLE
+			return TEXTO_INSTRUCAO_GOOGLE_ESPERA if esperando_login_no_navegador() else TEXTO_INSTRUCAO_GOOGLE
 		ContaFluxo.Passo.VERIFICAR_EMAIL:
 			return _aviso_verificacao if not _aviso_verificacao.is_empty() else TEXTO_INSTRUCAO_VERIFICAR
 	return TEXTO_AVISO_RECUPERAR
@@ -857,6 +899,8 @@ func _texto_do_aviso() -> String:
 
 # Linha de estado do passo Conta logado: o aviso de e-mail nao verificado, ou o resultado do ultimo Reenviar.
 func _texto_do_estado() -> String:
+	if fluxo.passo == ContaFluxo.Passo.GOOGLE:
+		return TEXTO_AGUARDANDO
 	if _aviso_verificacao.is_empty():
 		return ContaPassoLogado.TEXTO_NAO_VERIFICADO
 	return _aviso_verificacao
@@ -872,14 +916,10 @@ func texto_email_da_conta() -> String:
 	return String((dados as Dictionary).get("email", "")) if dados is Dictionary else ""
 
 
-# O codigo desenhado em 2 linhas (`ABCDEFG-` / `HJKMNPQ`); o texto completo, intacto, e `texto_codigo()`.
+# O codigo desenhado em 1 linha, intacto (`texto_codigo()`); a fonte encolhe se ele passar da coluna.
 func _texto_do_codigo() -> String:
 	var codigo := texto_codigo()
-	if codigo.is_empty():
-		return TEXTO_GERANDO_CODIGO
-	if codigo.length() > ContaFluxo.CODIGO_HIFEN + 1 and codigo[ContaFluxo.CODIGO_HIFEN] == "-":
-		return codigo.substr(0, ContaFluxo.CODIGO_HIFEN + 1) + "\n" + codigo.substr(ContaFluxo.CODIGO_HIFEN + 1)
-	return codigo
+	return TEXTO_GERANDO_CODIGO if codigo.is_empty() else codigo
 
 
 # A mensagem tem de caber no retangulo do erro (1 linha na dica de Recuperar, 2 nas telas com senha): a fonte encolhe ate
@@ -979,6 +1019,7 @@ func _limpar_senha() -> void:
 func _ir_ao_passo(destino: int) -> void:
 	_pedido += 1
 	_url_google = ""
+	_pagina_aberta = false
 	_aviso_verificacao = ""
 	_limpar_senha()
 	_toques.clear()
@@ -1005,6 +1046,7 @@ func _executar_acao(acao: int) -> void:
 			_submeter()
 		Acao.ABRIR_PAGINA:
 			_abrir_no_navegador(_url_google)
+			_esperar_login_no_navegador()
 		Acao.COPIAR_LINK:
 			_copiar(_url_google)
 		Acao.JA_VERIFIQUEI:
@@ -1032,6 +1074,17 @@ func _abrir_no_navegador(url: String) -> void:
 		abrir_url.call(url)
 	else:
 		OS.shell_open(url)
+
+
+# Depois de "Abrir pagina": a placa passa a "Termine o login no navegador" (sem o botao); o login segue esperando o resultado.
+# O foco vai ao 1o botao habilitado (Copiar link). URL recusada nao abriu nada: a tela fica como estava.
+func _esperar_login_no_navegador() -> void:
+	if not url_segura(_url_google):
+		return
+	_pagina_aberta = true
+	_toques.clear()
+	_pressionado = -1
+	_aplicar_com_foco_inicial()
 
 
 func _copiar(texto: String) -> void:
@@ -1077,6 +1130,7 @@ func _iniciar_google() -> void:
 	_toques.clear()
 	_pressionado = -1
 	_url_google = ""
+	_pagina_aberta = false
 	fluxo.voltar_a_conta()
 	fluxo.iniciar_google("")
 	_ligar_google()

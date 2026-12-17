@@ -358,9 +358,8 @@ func test_c1317_salvar_ana_mostra_apelido_ana_nome_longo_corta_e_cancelar_nao_mu
 	_digitar_apelido(stage, "Ana")
 	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_salvar())
 	await wait_process_frames(2)
-	assert_eq(stage.apelido_dialogo.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C1317: servico falso aceitou")
-	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_ok())
-	assert_false(stage.apelido_dialogo.esta_aberto(), "C1317: OK fecha o dialogo")
+	assert_eq(duplo.chamadas, 1, "C1317: servico falso recebeu o pedido")
+	assert_false(stage.apelido_dialogo.esta_aberto(), "C1317: salvar com sucesso fecha o dialogo direto (sem passo OK)")
 	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Ana", "C1317: rotulo com o apelido salvo")
 	assert_eq(stage.privacidade_screen.foco_atual(), PrivacidadeScreen.Item.APELIDO, "C1317: foco em Apelido")
 	# Nome acima de 10 caracteres: 7 + "..."
@@ -369,7 +368,6 @@ func test_c1317_salvar_ana_mostra_apelido_ana_nome_longo_corta_e_cancelar_nao_mu
 	_digitar_apelido(stage, "Abcdefghijkl")
 	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_salvar())
 	await wait_process_frames(2)
-	_tocar_no_dialogo(stage, stage.apelido_dialogo.rect_ok())
 	assert_eq(stage.privacidade_screen.texto_item(PrivacidadeScreen.Item.APELIDO), "Apelido: Abcdefg...", "C1317: 12 caracteres cortam em 7 + ...")
 
 
@@ -475,10 +473,18 @@ class DuploHttpApelido:
 		return ChumGamesHttpResponse.from_status(400, "{}")
 
 
+# `id_token` (JWT sem assinatura) de conta real com e-mail verificado: so ela pode ter apelido (f847 T9.corr2), e a Stage
+# manda as outras para a tela de conta antes do dialogo
+func _id_token_de_conta_verificada() -> String:
+	var corpo := JSON.stringify({"firebase": {"sign_in_provider": "password"}, "email_verified": true})
+	var payload := Marshalls.utf8_to_base64(corpo).replace("+", "-").replace("/", "_").replace("=", "")
+	return "e30.%s.assinatura" % payload
+
+
 # Liga o autoload `RankingService` real ao duplo (seam `usar`), com sessao valida em disco temporario.
-func _ligar_servico_real(duplo: DuploHttpApelido, dir: String) -> void:
+func _ligar_servico_real(duplo: DuploHttpApelido, dir: String, conta_verificada: bool = false) -> void:
 	var cfg := ConfigFile.new()
-	cfg.set_value("session", "id_token", "tk")
+	cfg.set_value("session", "id_token", _id_token_de_conta_verificada() if conta_verificada else "tk")
 	cfg.set_value("session", "refresh_token", "rt")
 	cfg.set_value("session", "uid", "uid-teste")
 	cfg.set_value("session", "expires_at", Time.get_unix_time_from_system() + 3600.0)
@@ -496,7 +502,7 @@ func test_cancelar_com_pedido_em_voo_e_servidor_aceitando_depois_grava_o_cache_e
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stage := await _novo_stage_no_menu()
 	var duplo := DuploHttpApelido.new()
-	_ligar_servico_real(duplo, dir)
+	_ligar_servico_real(duplo, dir, true)
 	var fechamentos: Array = []
 	stage.apelido_dialogo.fechado.connect(func(salvo: bool, nome: String) -> void: fechamentos.append([salvo, nome]))
 	stage.privacidade_screen.configurar_ranking(true, "dev")

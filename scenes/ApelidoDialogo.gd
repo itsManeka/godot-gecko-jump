@@ -6,21 +6,23 @@ extends CanvasLayer
 # fundo COR_VEU, painel do kit. Texto sem acento.
 # Layout (f752 T3, `apelido.yaml`): placa 336x332 com titulo, dica (`3 a 24 caracteres`; Verificando, `OK` e erros de rede
 # trocam o texto da mesma linha), campo 288x52, Salvar `cta` 288x64 e Cancelar 288x52. Movimento (f752 T6): conteudo em `_raiz` (`entra_tela`/`sai_tela`).
+# Salvar com sucesso (resultado `SALVO`) fecha direto, com a animacao de saida, sem passo de confirmacao (f847 T10.corr1).
 # Entrada de texto: um `LineEdit` real (so ele abre o teclado do sistema), entao o `_input` do dialogo NAO consome
 # toque/clique dentro do retangulo do campo; todo o resto e consumido e o fundo nao fecha nada. Botao aciona ao soltar
 # com o dedo dentro do retangulo. Com o campo focado so Esc cancela: a letra P (acao `pause`) e o Espaco (`ui_accept`)
 # sao inseridos no texto aqui mesmo (a tela de baixo consome a acao antes do `LineEdit` e engoliria a tecla); Enter
-# salva so com Salvar habilitado. Sem o campo focado, `pause` cancela (no sucesso, fecha como salvo).
+# salva so com Salvar habilitado. Sem o campo focado, `pause` cancela.
 # Cancelar/Esc fecha sem gravar em qualquer estado, tambem com o pedido em voo: o contador `_pedido` ignora a resposta
 # tardia. O prazo do pedido e o do transporte do addon (sem timer proprio); os pontos de `Verificando...` ciclam em
 # `_process` a cada 0,4 s, como `Apagando...`. Fechar so esconde: nao libere o no com pedido em voo.
 # O cache do apelido e do servico (`RankingService`), nunca do dialogo.
 
-# Emitido ao fechar: `salvo` e true so quando o jogador fechou o sucesso; `apelido` = o devolvido pelo servidor ("" sem salvar).
+# Emitido ao fechar: `salvo` e true so quando o servidor aceitou o apelido (o dialogo fecha sozinho nesse momento); `apelido` =
+# o devolvido pelo servidor ("" sem salvar).
 signal fechado(salvo: bool, apelido: String)
 
-enum Estado { EDITANDO, VALIDANDO, SUCESSO, RECUSADO, INVALIDO, SEM_CONEXAO, ERRO_SERVIDOR, EM_USO }
-enum Item { CAMPO, SALVAR, CANCELAR, OK }
+enum Estado { EDITANDO, VALIDANDO, RECUSADO, INVALIDO, SEM_CONEXAO, ERRO_SERVIDOR, EM_USO }
+enum Item { CAMPO, SALVAR, CANCELAR }
 
 # Acima do Apagar dados (ApagarDadosDialogo.CAMADA = 13)
 const CAMADA: int = 14
@@ -66,7 +68,6 @@ const TEXTO_TITULO: String = "Seu apelido"
 const TEXTO_DICA: String = "3 a 24 caracteres"
 const TEXTO_SALVAR: String = "Salvar"
 const TEXTO_CANCELAR: String = "Cancelar"
-const TEXTO_OK: String = "OK"
 const PREFIXO_FOCO: String = "> "
 # Margem interna (px) e fonte minima da dica ao encolher um texto longo.
 const DICA_MARGEM: float = 16.0
@@ -84,7 +85,6 @@ var _estado: int = Estado.EDITANDO
 var _foco: int = Item.CAMPO
 var _aberto: bool = false
 var _atual: String = ""
-var _salvo: String = ""
 # Texto de contexto da abertura ("" = a dica padrao); so vale em repouso (editando, sem erro local).
 var _contexto: String = ""
 # Contador do pedido: cancelar, reabrir e novo pedido o incrementam; resposta de pedido antigo e ignorada.
@@ -115,7 +115,7 @@ var _pressionado: int = -1
 
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for i in 4:
+	for i in Item.size():
 		_rects.append(Rect2())
 	aplicar_layout(Vector2(LARGURA, 640.0), Rect2(Vector2.ZERO, Vector2(LARGURA, 640.0)))
 
@@ -139,7 +139,7 @@ func _ready() -> void:
 	_raiz.add_child(_titulo)
 	_dica = UiHelpers.novo_label_placa(TEXTO_DICA, "placa_sec")
 	_raiz.add_child(_dica)
-	for i in 4:
+	for i in Item.size():
 		if i == Item.CAMPO:
 			# O estado `foco` do campo e o `normal` do proprio LineEdit trocado ao focar (sem moldura a parte)
 			_campo = _novo_campo()
@@ -234,8 +234,6 @@ func aplicar_layout(visible_size: Vector2, safe: Rect2) -> void:
 	_rects[Item.CAMPO] = Rect2(X, y0 + campo_y, CONTEUDO_LARGURA, CAMPO_ALTURA)
 	_rects[Item.SALVAR] = Rect2(X, y0 + salvar_y, CONTEUDO_LARGURA, SALVAR_ALTURA)
 	_rects[Item.CANCELAR] = Rect2(X, y0 + cancelar_y, CONTEUDO_LARGURA, CANCELAR_ALTURA)
-	# `OK` (sucesso) ocupa o lugar do Salvar, tambem `cta`
-	_rects[Item.OK] = _rects[Item.SALVAR]
 	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, altura)
 	if _fundo != null:
 		_posicionar()
@@ -285,7 +283,7 @@ func rect_dica() -> Rect2:
 	return _rect_dica
 
 
-# Retangulo de um item (enum Item); o `OK` ocupa o lugar de Salvar+Cancelar so no sucesso.
+# Retangulo de um item (enum Item).
 func rect_item(item: int) -> Rect2:
 	return _rects[item]
 
@@ -300,10 +298,6 @@ func rect_salvar() -> Rect2:
 
 func rect_cancelar() -> Rect2:
 	return _rects[Item.CANCELAR]
-
-
-func rect_ok() -> Rect2:
-	return _rects[Item.OK]
 
 
 func campo() -> LineEdit:
@@ -336,7 +330,7 @@ func texto_contador() -> String:
 	return RankingApelido.contador(_texto_campo())
 
 
-# Linha de dica do yaml: `3 a 24 caracteres` ao editar; Verificando, sucesso e os erros (recusado, invalido, rede,
+# Linha de dica do yaml: `3 a 24 caracteres` ao editar; Verificando e os erros (recusado, invalido, rede,
 # servidor) trocam o texto dela (linha 1 da mensagem), sem no novo.
 func texto_dica() -> String:
 	if _estado != Estado.EDITANDO:
@@ -348,9 +342,9 @@ func texto_dica() -> String:
 	return local
 
 
-# `Salvar` e `OK` (mesmo lugar) sao `cta` 288x64; `Cancelar` e `botao` 288x52.
+# `Salvar` e `cta` 288x64; `Cancelar` e `botao` 288x52.
 func _e_cta(item: int) -> bool:
-	return item == Item.SALVAR or item == Item.OK
+	return item == Item.SALVAR
 
 
 # Estado do campo no kit: `foco` com o LineEdit focado, `normal` sem foco (`desligado` fica no `read_only`).
@@ -366,8 +360,6 @@ func texto_item(item: int) -> String:
 			return TEXTO_SALVAR
 		Item.CANCELAR:
 			return TEXTO_CANCELAR
-		Item.OK:
-			return TEXTO_OK
 	return ""
 
 
@@ -381,21 +373,10 @@ func prefixo_cabe() -> bool:
 	return largura_texto(PREFIXO_FOCO + TEXTO_CANCELAR) <= LARGURA_ROTULO_MAX
 
 
-# Item aparece: Salvar e Cancelar fora do sucesso; `OK` so no sucesso; o campo sempre.
-func item_visivel(item: int) -> bool:
-	if item == Item.OK:
-		return _estado == Estado.SUCESSO
-	if item == Item.SALVAR or item == Item.CANCELAR:
-		return _estado != Estado.SUCESSO
-	return true
-
-
-# Item aceita acao: visivel e, conforme o estado, campo editavel / Salvar com texto valido.
+# Item aceita acao: conforme o estado, campo editavel / Salvar com texto valido.
 func item_habilitado(item: int) -> bool:
-	if not item_visivel(item):
-		return false
 	if item == Item.CAMPO:
-		return _estado != Estado.VALIDANDO and _estado != Estado.SUCESSO
+		return _estado != Estado.VALIDANDO
 	if item == Item.SALVAR:
 		if _estado == Estado.VALIDANDO or _estado == Estado.RECUSADO or _estado == Estado.INVALIDO or _estado == Estado.EM_USO:
 			return false
@@ -409,7 +390,6 @@ func abrir(apelido_atual: String = "", contexto: String = "") -> void:
 	_pedido += 1
 	_atual = apelido_atual
 	_contexto = contexto
-	_salvo = ""
 	_estado = Estado.EDITANDO
 	_pontos = PONTOS_MAX
 	_acumulado = 0.0
@@ -441,8 +421,6 @@ func _linhas_mensagem() -> Array[String]:
 	match _estado:
 		Estado.VALIDANDO:
 			return ["Verificando" + ".".repeat(_pontos), ""]
-		Estado.SUCESSO:
-			return ["Apelido salvo!", ""]
 		Estado.RECUSADO:
 			return ["Apelido não permitido.", "Escolha outro."]
 		Estado.INVALIDO:
@@ -456,12 +434,10 @@ func _linhas_mensagem() -> Array[String]:
 	return [RankingApelido.texto_estado(RankingApelido.estado_local(_texto_campo(), _atual)), ""]
 
 
-# Foco de cada estado: Cancelar com o pedido em voo, `OK` no sucesso, o campo nos demais.
+# Foco de cada estado: Cancelar com o pedido em voo, o campo nos demais.
 func _foco_padrao() -> int:
 	if _estado == Estado.VALIDANDO:
 		return Item.CANCELAR
-	if _estado == Estado.SUCESSO:
-		return Item.OK
 	return Item.CAMPO
 
 
@@ -540,11 +516,11 @@ func _executar(id: int, texto: String) -> void:
 	# Cancelado, reaberto ou refeito enquanto esperava: a resposta antiga nao muda nada.
 	if id != _pedido or _estado != Estado.VALIDANDO:
 		return
-	var proximo := _estado_do_resultado(int(resultado))
-	if proximo == Estado.SUCESSO:
-		_salvo = _apelido_devolvido(alvo, texto)
-		_campo.text = _salvo
-	_mudar_estado(proximo)
+	# Salvo: o dialogo fecha direto (animacao de saida) e avisa 1x, sem passo de confirmacao
+	if int(resultado) == RankingApelido.ResultadoApelido.SALVO:
+		_fechar(true, _apelido_devolvido(alvo, texto))
+		return
+	_mudar_estado(_estado_do_resultado(int(resultado)))
 
 
 # O apelido que o servidor devolveu fica no cache do servico; sem ele, o texto enviado (ja normalizado).
@@ -558,8 +534,6 @@ func _apelido_devolvido(alvo: Object, enviado: String) -> String:
 
 func _estado_do_resultado(resultado: int) -> int:
 	match resultado:
-		RankingApelido.ResultadoApelido.SALVO:
-			return Estado.SUCESSO
 		RankingApelido.ResultadoApelido.RECUSADO:
 			return Estado.RECUSADO
 		RankingApelido.ResultadoApelido.INVALIDO:
@@ -580,7 +554,7 @@ func _posicionar() -> void:
 	_titulo.visible = not _teclado_ativo
 	_colocar(_titulo, _rect_titulo)
 	_colocar(_dica, _rect_dica)
-	for i in 4:
+	for i in Item.size():
 		var r: Rect2 = _rects[i]
 		if i == Item.CAMPO:
 			_colocar(_campo, r)
@@ -610,10 +584,7 @@ func _tratar_acao(event: InputEvent) -> bool:
 		if key.echo:
 			return false
 	if event.is_action_pressed("pause"):
-		if _estado == Estado.SUCESSO:
-			_fechar(true, _salvo)
-		else:
-			_fechar(false, "")
+		_fechar(false, "")
 		return true
 	if event.is_action_pressed("ui_down"):
 		_mover_foco(1)
@@ -678,10 +649,10 @@ func _inserir_no_campo(key: InputEventKey) -> void:
 		_on_texto_mudou(_campo.text)
 
 
-# Itens com foco possivel, na ordem campo, Salvar, Cancelar (ou so o `OK`); botao `disabled` sai da ordem.
+# Itens com foco possivel, na ordem campo, Salvar, Cancelar; botao `disabled` sai da ordem.
 func _itens_foco() -> Array[int]:
 	var itens: Array[int] = []
-	for i: int in [Item.CAMPO, Item.SALVAR, Item.CANCELAR, Item.OK]:
+	for i: int in [Item.CAMPO, Item.SALVAR, Item.CANCELAR]:
 		if item_habilitado(i):
 			itens.append(i)
 	return itens
@@ -744,21 +715,19 @@ func _acionar(item: int) -> void:
 	match item:
 		Item.CANCELAR:
 			_fechar(false, "")
-		Item.OK:
-			_fechar(true, _salvo)
 		Item.SALVAR:
 			_pedir()
 
 
 func _item_em(pos: Vector2) -> int:
-	for i: int in [Item.SALVAR, Item.CANCELAR, Item.OK]:
-		if item_visivel(i) and (_rects[i] as Rect2).has_point(pos):
+	for i: int in [Item.SALVAR, Item.CANCELAR]:
+		if (_rects[i] as Rect2).has_point(pos):
 			return i
 	return -1
 
 
 func _on_texto_mudou(_texto: String) -> void:
-	if _estado == Estado.VALIDANDO or _estado == Estado.SUCESSO:
+	if _estado == Estado.VALIDANDO:
 		return
 	# Recusado, invalido, sem conexao e erro de servidor valem ate o texto mudar: a mensagem passa a ser a do tamanho.
 	_estado = Estado.EDITANDO
@@ -785,9 +754,8 @@ func _atualizar_visual() -> void:
 	_campo.editable = campo_ativo
 	_campo.focus_mode = Control.FOCUS_ALL if campo_ativo else Control.FOCUS_NONE
 	var com_prefixo := prefixo_cabe()
-	for i: int in [Item.SALVAR, Item.CANCELAR, Item.OK]:
+	for i: int in [Item.SALVAR, Item.CANCELAR]:
 		var cta := _e_cta(i)
-		var visivel := item_visivel(i)
 		var habilitado := item_habilitado(i)
 		var estado := "normal"
 		if not habilitado:
@@ -796,10 +764,9 @@ func _atualizar_visual() -> void:
 			estado = "apertado"
 		var focado := habilitado and _foco == i
 		_molduras[i].visible = focado
-		_botao_paineis[i].visible = visivel
 		var estilo := UiHelpers.estilo_cta(estado) if cta else UiHelpers.estilo_botao(estado)
 		_botao_paineis[i].add_theme_stylebox_override("panel", estilo)
-		var prefixo := PREFIXO_FOCO if focado and (com_prefixo or i == Item.OK) else ""
+		var prefixo := PREFIXO_FOCO if focado and com_prefixo else ""
 		_botao_rotulos[i].text = prefixo + texto_item(i)
 		# Botao desligado (Salvar sem texto valido ou Verificando): cor `cor_desligado` do kit, sem cor nova
 		var cor := UiHelpers.cor_rotulo("rotulo_cta" if cta else "rotulo", not habilitado)

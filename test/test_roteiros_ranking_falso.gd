@@ -70,7 +70,6 @@ func _centros() -> Dictionary:
 		"definir_apelido": stage.privacidade_screen.rect_apelido().get_center(),
 		"apagar_meus_dados": stage.privacidade_screen.rect_apagar().get_center(),
 		"apelido_salvar": apelido.rect_salvar().get_center(),
-		"apelido_ok": apelido.rect_ok().get_center(),
 		"apagar_primario": apagar.rect_primario().get_center(),
 		"menu_ranking": stage.ranking_botao.rect_botao().get_center(),
 		"play": (stage.get_node("CanvasLayer/Play") as Control).get_global_rect().get_center(),
@@ -156,9 +155,13 @@ func test_c1733_roteiros_novos_abrem_com_o_seam_esperam_o_estado_e_clicam_os_alv
 			if passo.has("shots"):
 				var anterior: Dictionary = passos[i - 1]
 				assert_gte(int(anterior.get("wait", 0)), ESPERA_MIN_MS, "C1733: %s: a rajada %s vem depois de esperar a entrada da tela (>= 300 ms)" % [nome, str(passo.get("name", ""))])
-	_confere_cliques("apelido", ["play", "pausa_opcoes", "privacidade", "definir_apelido", "apelido_salvar", "apelido_ok"], centros)
+	# f847 T10.corr1: o dialogo fecha direto ao salvar, sem o clique no OK
+	_confere_cliques("apelido", ["play", "pausa_opcoes", "privacidade", "definir_apelido", "apelido_salvar"], centros)
+	# f847 T9.corr2: so conta real verificada tem apelido, entao o roteiro que abre o dialogo usa o seam `?conta=sem-apelido`
+	assert_true("conta=sem-apelido" in str(_carregar("apelido").get("path", "")), "T9.corr2: apelido abre com a conta real sem apelido")
+	assert_true("conta=sem-apelido" in str(_carregar("ranking-foco").get("path", "")), "T9.corr2: ranking-foco abre com a conta real sem apelido")
 	_confere_cliques("apagar-dados", ["play", "pausa_opcoes", "privacidade", "apagar_meus_dados", "apagar_primario", "apagar_primario", "apagar_primario"], centros)
-	_confere_cliques("ranking-foco", ["menu_ranking", "apelido_salvar", "apelido_ok"], centros)
+	_confere_cliques("ranking-foco", ["menu_ranking", "apelido_salvar"], centros)
 	var passos_foco := _passos("ranking-foco")
 	assert_true((passos_foco[passos_foco.size() - 1] as Dictionary).has("shots"), "C1733: ranking-foco termina com a rajada do Ranking")
 	# Nenhum roteiro anterior passa a usar o parametro do seam
@@ -219,7 +222,7 @@ func test_c2170_roteiro_derrota_convite_continuar_sem_conta_termina_no_menu_com_
 	_confere_roteiro_de_conta(nome)
 	_confere_cliques(
 		nome,
-		["play", "menu_ranking", "apelido_salvar", "apelido_ok", "ranking_convite", "conta_voltar", "ranking_voltar", "play"],
+		["play", "menu_ranking", "ranking_convite", "conta_voltar", "ranking_voltar", "play"],
 		centros
 	)
 	assert_false("semderrota" in str(_carregar(nome).get("path", "")), "C2170: derrota com a regra real (sem semderrota)")
@@ -228,7 +231,7 @@ func test_c2170_roteiro_derrota_convite_continuar_sem_conta_termina_no_menu_com_
 		if (passo as Dictionary).has("expect"):
 			estados.append((passo["expect"] as Dictionary).get("state", null))
 	assert_eq(estados, ["menu", "playing", "lost", "menu", "menu", "playing"], "C2170: menu, partida, derrota, Menu, Menu depois de continuar sem conta e outra partida (nao travou)")
-	assert_eq(_texto_digitado(nome), "gecko", "C2170: digita o apelido 'gecko' no dialogo do Ranking")
+	assert_eq(_texto_digitado(nome), "", "C2170: sem conta real o Ranking nao abre o dialogo de apelido: nada a digitar")
 	var passos := _passos(nome)
 	assert_true((passos[passos.size() - 2] as Dictionary).has("click"), "C2170: o Play do Menu inicia a partida depois de continuar sem conta")
 

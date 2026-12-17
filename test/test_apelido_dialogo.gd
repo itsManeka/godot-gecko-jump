@@ -4,7 +4,7 @@ extends GutTest
 # roteirizado (conta chamadas e textos; resultado adiavel por sinal).
 # Origem das coordenadas: `esteira-sprites/jogos/gecko-jump/telas/apelido.yaml`, `ancora: meio` em 360x640 (centro y = 320):
 # placa y=-166 -> 154 (336x332, x=12); titulo -150 -> 170 (336x48); dica -98 -> 222 (336x28); campo -58 -> 262 (288x52, x=36);
-# Salvar `cta` 10 -> 330 (288x64); Cancelar 90 -> 410 (288x52). OK (sucesso) ocupa o lugar do Salvar.
+# Salvar `cta` 10 -> 330 (288x64); Cancelar 90 -> 410 (288x52). Salvar com sucesso fecha direto (sem passo OK, f847 T10.corr1).
 const Resultado := RankingApelido.ResultadoApelido
 const PAINEL := Rect2(12, 154, 336, 332)
 const TITULO := Rect2(12, 170, 336, 48)
@@ -12,7 +12,6 @@ const DICA := Rect2(12, 222, 336, 28)
 const CAMPO := Rect2(36, 262, 288, 52)
 const SALVAR := Rect2(36, 330, 288, 64)
 const CANCELAR := Rect2(36, 410, 288, 52)
-const OK := Rect2(36, 330, 288, 64)
 
 
 class Duplo:
@@ -103,7 +102,7 @@ func _salvar(d: ApelidoDialogo, texto: String) -> void:
 
 
 func _retangulos(d: ApelidoDialogo) -> Array[Rect2]:
-	return [d.rect_painel(), d.rect_titulo(), d.rect_dica(), d.rect_campo(), d.rect_salvar(), d.rect_cancelar(), d.rect_ok()]
+	return [d.rect_painel(), d.rect_titulo(), d.rect_dica(), d.rect_campo(), d.rect_salvar(), d.rect_cancelar()]
 
 
 func test_c1297_abrir_vazio_pede_apelido_e_abrir_com_atual_mostra_igual_ao_atual() -> void:
@@ -162,28 +161,15 @@ func test_c1300_salvar_verifica_e_sucesso_fecha_com_o_apelido_devolvido() -> voi
 	assert_eq(d.foco_atual(), ApelidoDialogo.Item.CANCELAR, "C1300: foco em Cancelar em Verificando")
 	duplo.liberado.emit()
 	await _esperar()
-	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C1300: SALVO -> sucesso")
-	assert_eq(d.mensagem_linha1(), "Apelido salvo!", "C1300: mensagem de sucesso")
-	assert_true(d.item_visivel(ApelidoDialogo.Item.OK), "C1300: botao OK visivel")
-	assert_false(d.item_visivel(ApelidoDialogo.Item.SALVAR), "C1300: Salvar some no sucesso")
-	assert_false(d.item_visivel(ApelidoDialogo.Item.CANCELAR), "C1300: Cancelar some no sucesso")
-	assert_eq(d.rect_ok().size, Vector2(288, 64), "C1300: OK tem 288x64 (cta, no lugar do Salvar)")
-	assert_false(d.campo().editable, "C1300: campo disabled no sucesso")
-	assert_eq(d.campo().text, "Ana Maria", "C1300: campo mostra o apelido devolvido")
-	assert_eq(d.foco_atual(), ApelidoDialogo.Item.OK, "C1300: foco no OK")
-	_tocar(d, d.rect_ok())
-	assert_false(d.esta_aberto(), "C1300: OK fecha")
-	assert_eq(_fechamentos, [[true, "Ana Maria"]], "C1300: OK emite fechado(true, nome devolvido) 1x")
-	for nome: String in ["ui_accept", "pause"]:
-		_fechamentos.clear()
-		var outro := Duplo.new()
-		outro.devolve = "Zeca"
-		var e := _novo(outro)
-		await _salvar(e, "Zeca")
-		assert_eq(e.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C1300: %s - sucesso" % nome)
-		assert_true(e.tratar_evento(_acao(nome)), "C1300: %s consumido no sucesso" % nome)
-		assert_false(e.esta_aberto(), "C1300: %s fecha o sucesso" % nome)
-		assert_eq(_fechamentos, [[true, "Zeca"]], "C1300: %s emite fechado(true, Zeca)" % nome)
+	assert_false(d.esta_aberto(), "C1300: SALVO fecha o dialogo direto, sem passo de confirmacao")
+	assert_eq(_fechamentos, [[true, "Ana Maria"]], "C1300: SALVO emite fechado(true, nome devolvido) 1x")
+	# A saida apaga o dialogo em `sai_tela.ms` e so depois ele some; nenhum 2o fechado sai
+	await wait_process_frames(140)
+	assert_false(d.visible, "C1300: o dialogo some depois da animacao de saida")
+	assert_eq(_fechamentos.size(), 1, "C1300: fechado emitido uma vez so")
+	# Sem passo de confirmacao: Enter/Espaco/P depois de salvar nao reabrem nem emitem de novo
+	assert_false(d.tratar_evento(_acao("ui_accept")), "C1300: fechado nao consome entrada")
+	assert_eq(_fechamentos.size(), 1, "C1300: entrada depois de salvar nao emite outro fechado")
 
 
 func test_c1301_recusado_e_invalido_mantem_texto_e_desabilita_salvar_ate_mudar() -> void:
@@ -230,7 +216,8 @@ func test_c1302_sem_conexao_e_erro_de_servidor_permitem_salvar_de_novo() -> void
 	_tocar(d, d.rect_salvar())
 	await _esperar()
 	assert_eq(rede.chamadas, 2, "C1302: salvar de novo chama o servico de novo")
-	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C1302: o retry aceito leva ao sucesso sem reabrir")
+	assert_false(d.esta_aberto(), "C1302: o retry aceito salva e fecha sem reabrir")
+	assert_eq(_fechamentos, [[true, "Ana"]], "C1302: o retry aceito emite fechado(true, Ana) 1x")
 	var servidor := Duplo.new()
 	servidor.roteiro = [Resultado.ERRO_SERVIDOR]
 	var e := _novo(servidor)
@@ -375,7 +362,7 @@ func test_c1305_toque_no_campo_passa_e_o_resto_e_consumido() -> void:
 
 func test_c1306_retangulos_exatos_sem_sobreposicao_e_na_safe_area() -> void:
 	var d := _novo(Duplo.new())
-	var esperados: Array[Rect2] = [PAINEL, TITULO, DICA, CAMPO, SALVAR, CANCELAR, OK]
+	var esperados: Array[Rect2] = [PAINEL, TITULO, DICA, CAMPO, SALVAR, CANCELAR]
 	assert_eq(_retangulos(d), esperados, "C1306: retangulos do yaml exatos com U default")
 	assert_eq(d.campo().size, CAMPO.size, "C1306: o LineEdit tem o tamanho do retangulo do campo")
 	assert_eq(d.campo().position, CAMPO.position, "C1306: o LineEdit esta no retangulo do campo")
@@ -485,8 +472,7 @@ func test_c1696_verificando_ok_e_erro_de_rede_aparecem_na_linha_de_dica_sem_no_n
 	assert_eq((d._dica as Label).text, "Verificando...", "C1696: o rotulo da dica mostra Verificando")
 	duplo.liberado.emit()
 	await _esperar()
-	assert_eq((d._dica as Label).text, "Apelido salvo!", "C1696: o sucesso troca o texto da dica")
-	assert_eq(d.texto_item(ApelidoDialogo.Item.OK), "OK", "C1696: botao OK no sucesso")
+	assert_false(d.esta_aberto(), "C1696: o sucesso fecha o dialogo (sem dica 'Apelido salvo!' nem botao OK)")
 	assert_eq(d._raiz.get_child_count(), nos, "C1696: nenhum no novo em sucesso")
 	assert_eq(d.rect_dica(), dica, "C1696: a dica nao muda de lugar")
 	var rede := Duplo.new()

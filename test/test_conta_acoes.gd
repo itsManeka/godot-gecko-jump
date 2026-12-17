@@ -15,6 +15,8 @@ var _convites: int = 0
 
 class Duplo:
 	extends RefCounted
+	# Posicao do jogador devolvida por `get_my_rank` (0 = sem posicao)
+	var posicao: int = 0
 
 	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
 		var itens: Array = []
@@ -28,7 +30,7 @@ class Duplo:
 	func get_my_rank(_modo: String, _escopo: String) -> ChumGamesClient.Result:
 		var r := ChumGamesClient.Result.new()
 		r.ok = true
-		r.data = null
+		r.data = null if posicao <= 0 else {"rank": posicao, "score": 1240, "nickname": "Eu", "scope": "all", "periodKey": ""}
 		return r
 
 
@@ -180,7 +182,7 @@ func test_c2158_nenhuma_conta_tela_no_boot_nem_na_abertura_do_menu() -> void:
 	assert_null(stage.conta_tela, "C2158: a referencia segue vazia")
 
 
-func test_c2153_ranking_sem_conta_real_mostra_a_lista_e_o_convite_e_com_conta_volta_o_proximo_envio() -> void:
+func test_c2153_sem_conta_real_lista_e_convite_com_conta_o_rodape_e_so_o_apelido_fixo_desde_a_abertura() -> void:
 	var sem_conta := await _ranking_com_lista(true, false, "diario", "daily")
 	sem_conta.configurar_ja_enviado(true)
 	sem_conta.abrir("diario", "daily")
@@ -197,14 +199,41 @@ func test_c2153_ranking_sem_conta_real_mostra_a_lista_e_o_convite_e_com_conta_vo
 	assert_eq(_convites, 1, "C2153: tocar no convite pede a conta")
 	var com_conta := await _ranking_com_lista(true, true, "diario", "daily")
 	com_conta.configurar_ja_enviado(true)
+	com_conta.relogio = func() -> int: return 1796169600 - 1420 * 60
 	com_conta.abrir("diario", "daily")
 	await wait_process_frames(3)
 	assert_false(com_conta.convite_visivel(), "C2153: com conta real o convite some")
 	assert_true(com_conta.rotulo_rodape().visible, "C2153: o rodape volta")
-	assert_true(com_conta.texto_rodape().begins_with("Próximo envio"), "C2153: o rodape volta ao Proximo envio")
+	# Diario com envio feito: "Proximo envio" ao lado do apelido se couber, senao so ele (09 linha 37)
+	var proximo := "Próximo envio: 23h40"
+	var junto := "Definir apelido" + RankingTela.SEPARADOR_RODAPE + proximo
+	assert_eq(com_conta.texto_rodape(), junto if com_conta._cabe_no_rodape(junto) else proximo, "C2153: apelido + Proximo envio se couber, senao so o Proximo envio")
+	com_conta.definir_apelido("WWWWWWWWWWWW")
+	var largo := com_conta.texto_item(RankingTela.Item.APELIDO) + RankingTela.SEPARADOR_RODAPE + proximo
+	assert_false(com_conta._cabe_no_rodape(largo), "fixture: o apelido largo + Proximo envio passa de 344 px")
+	assert_eq(com_conta.texto_rodape(), proximo, "C2153: sem espaco, o rodape do Diario fica so com o Proximo envio")
 	var entrando := await _ranking_com_lista(true, false)
 	entrando.configurar_conta(true)
 	assert_false(entrando.convite_visivel(), "C2153: ao entrar na conta o convite some sem reabrir")
+	# Rodape = so o apelido, fixo desde a abertura: nem fora do top ("#N Voce") nem sem posicao ("Sem posicao ainda") trocam o texto
+	for posicao: int in [137, 0, 5]:
+		var duplo := Duplo.new()
+		duplo.posicao = posicao
+		var t := RankingTela.new()
+		add_child_autofree(t)
+		t.configurar_ranking(true)
+		t.configurar_conta(true)
+		t.cliente = duplo
+		t.aplicar_layout(VISIVEL, SAFE)
+		t.abrir("classico", "all")
+		assert_eq(t.estado_atual(), RankingTelaDados.Estado.CARREGANDO, "fixture: a lista ainda nao chegou (posicao %d)" % posicao)
+		assert_eq(t.rotulo_rodape().text, "Definir apelido", "C2153: rodape = so o apelido ao abrir (posicao %d)" % posicao)
+		await wait_process_frames(3)
+		assert_eq(t.estado_atual(), RankingTelaDados.Estado.LISTA, "fixture: a lista chegou (posicao %d)" % posicao)
+		assert_eq(t.texto_rodape(), "Definir apelido", "C2153: o rodape nao troca quando a lista chega (posicao %d)" % posicao)
+		assert_eq(t.rotulo_rodape().text, "Definir apelido", "C2153: o rotulo do rodape segue so o apelido (posicao %d)" % posicao)
+		t.definir_apelido("Zeca")
+		assert_eq(t.rotulo_rodape().text, "Apelido: Zeca", "C2153: com apelido o rodape e o rotulo do botao (posicao %d)" % posicao)
 
 
 func _cliques_do_roteiro(nome: String) -> Array[Vector2]:

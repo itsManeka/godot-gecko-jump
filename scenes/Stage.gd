@@ -84,6 +84,8 @@ var apelido_dialogo: ApelidoDialogo = null
 # bloqueio que reteve o recorde desta partida (`ACCOUNT_REQUIRED`/`EMAIL_NOT_VERIFIED`/`NICKNAME_REQUIRED`) e `_origem_conta`
 # = tela por baixo da conta (a que recebe `entrada_suspensa` enquanto a conta esta aberta)
 enum OrigemConta { NENHUMA, PRIVACIDADE, RANKING, DERROTA }
+# `_passo_antes_do_apelido`: a conta ja pode ter apelido (nenhum passo de conta antes do dialogo)
+const PASSO_LIVRE: int = -1
 var conta_tela: ContaTela = null
 var _bloqueio_codigo: String = ""
 var _origem_conta: int = OrigemConta.NENHUMA
@@ -1505,6 +1507,14 @@ func _abrir_apagar_dados() -> void:
 
 # Apelido: o dialogo (camada 14) fica sobre a subtela, que segue aberta por baixo sem consumir entrada
 func _abrir_apelido() -> void:
+	# O servidor so aceita apelido de conta real com e-mail verificado (`403 ACCOUNT_REQUIRED`/`EMAIL_NOT_VERIFIED`): sem isso
+	# o pedido vai para a tela de conta, no passo que resolve (o apelido e pedido depois do login)
+	var passo := _passo_antes_do_apelido()
+	if passo != PASSO_LIVRE:
+		_origem_conta = OrigemConta.PRIVACIDADE
+		privacidade_screen.entrada_suspensa = true
+		_abrir_conta(passo)
+		return
 	privacidade_screen.entrada_suspensa = true
 	apelido_dialogo.abrir(RankingService.apelido_local())
 
@@ -1551,7 +1561,8 @@ func abrir_ranking(modo_id: String = "", escopo: String = RankingTela.ESCOPO_PAD
 	ranking_tela.definir_apelido(apelido)
 	RankingService.carregar_apelido()
 	_republicar_estado()
-	if ranking_tela.modo_id() != "zen" and apelido.is_empty() and ranking_tela.ranking_ligado:
+	# Sem conta real com e-mail verificado nada abre sozinho (o servidor recusaria o apelido): so a lista e o convite
+	if ranking_tela.modo_id() != "zen" and apelido.is_empty() and ranking_tela.ranking_ligado and _passo_antes_do_apelido() == PASSO_LIVRE:
 		_abrir_apelido_do_ranking()
 
 # Voltar (ou pause) da tela: devolve o menu com o mesmo modo e o foco no botao Ranking
@@ -1566,8 +1577,25 @@ func _voltar_ranking() -> void:
 
 # Apelido pela tela de ranking: o dialogo (camada 14) fica sobre ela, com a entrada da tela suspensa ate `fechado`
 func _abrir_apelido_do_ranking() -> void:
+	var passo := _passo_antes_do_apelido()
+	if passo != PASSO_LIVRE:
+		_abrir_conta_do_ranking_no_passo(passo)
+		return
 	ranking_tela.entrada_suspensa = true
 	apelido_dialogo.abrir(RankingService.apelido_local())
+
+# Passo da `ContaTela` que vem antes de poder ter apelido: sem conta real = Conta; real com e-mail nao verificado = Verificar
+# e-mail (o mesmo roteamento do bloqueio `EMAIL_NOT_VERIFIED` da derrota); `PASSO_LIVRE` = o dialogo pode abrir. Servico
+# desligado (conta desconhecida) nao bloqueia: o dialogo segue o comportamento de sempre.
+func _passo_antes_do_apelido() -> int:
+	if not RankingService.ligado:
+		return PASSO_LIVRE
+	var dados: Dictionary = RankingService.conta()
+	if not ContaAcoes.conta_real(dados):
+		return ContaFluxo.Passo.CONTA
+	if not ContaAcoes.email_verificado(dados):
+		return ContaFluxo.Passo.VERIFICAR_EMAIL
+	return PASSO_LIVRE
 
 # Envio barrado por `NICKNAME_REQUIRED`: o mesmo dialogo, com o texto de contexto do ranking (o score retido sai no
 # `set_nickname` do addon). Quem roteia o bloqueio (entrada publica) chama isto.
@@ -1586,9 +1614,12 @@ func _abrir_conta_da_privacidade() -> void:
 
 # Convite "Entrar para aparecer" do ranking
 func _abrir_conta_do_ranking() -> void:
+	_abrir_conta_do_ranking_no_passo(ContaFluxo.Passo.CONTA)
+
+func _abrir_conta_do_ranking_no_passo(passo: int) -> void:
 	_origem_conta = OrigemConta.RANKING
 	ranking_tela.entrada_suspensa = true
-	_abrir_conta(ContaFluxo.Passo.CONTA)
+	_abrir_conta(passo)
 
 # Acao do recorde retido na derrota: o destino vem do codigo do bloqueio (`ContaErros.destino`); a derrota nunca espera nem
 # fecha (Jogar de novo e Menu seguem acionaveis ao voltar)

@@ -299,7 +299,7 @@ func test_c1354_apelido_emite_pedido_pause_volta_e_voltar_sempre_habilitado() ->
 	var I := RankingTela.Item
 	var apelidos: Array[int] = [0]
 	var voltas: Array[int] = [0]
-	# Offline: o rodape mostra o rotulo do apelido (com posicao do jogador o item fica desligado, T5.corr1).
+	# Offline: o rodape mostra o rotulo do apelido.
 	var t := _nova(_duplo([_falha("OFFLINE")]))
 	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
 	t.voltar.connect(func() -> void: voltas[0] += 1)
@@ -328,8 +328,8 @@ func test_c1354_apelido_emite_pedido_pause_volta_e_voltar_sempre_habilitado() ->
 		var saidas: Array[int] = [0]
 		u.voltar.connect(func() -> void: saidas[0] += 1)
 		assert_true(u.item_habilitado(I.VOLTAR), "Voltar habilitado no estado %d" % u.estado_atual())
-		# Lista com `get_my_rank` nulo = sem posicao: o rodape mostra a posicao e o apelido fica desligado.
-		assert_eq(u.item_habilitado(I.APELIDO), u.estado_atual() != E.LISTA, "apelido habilitado so sem posicao no rodape (estado %d)" % u.estado_atual())
+		# O rodape e so o apelido (fora do Diario ja enviado): habilitado em todo estado, inclusive com a lista na tela.
+		assert_true(u.item_habilitado(I.APELIDO), "apelido habilitado: o rodape e so o apelido (estado %d)" % u.estado_atual())
 		_tocar(u, I.VOLTAR)
 		assert_eq(saidas[0], 1, "toque em Voltar sai no estado %d" % u.estado_atual())
 
@@ -556,26 +556,32 @@ func _apelido_nao_responde(t: RankingTela, apelidos: Array[int]) -> void:
 	assert_eq(apelidos[0], 0, "T5.corr1: toque/accept no rodape com a posicao nao emite apelido_pedido")
 
 
-func test_t5_corr1_fora_do_top_o_apelido_fica_desligado_e_o_toque_no_rodape_nao_emite() -> void:
+func test_t5_corr1_fora_do_top_o_rodape_e_so_o_apelido_habilitado_e_o_toque_emite() -> void:
 	var apelidos: Array[int] = [0]
 	var t := _nova(_duplo_com_meu(_meu_rank(137)))
 	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
 	await _abrir(t)
 	assert_eq(t.estado_atual(), E.LISTA, "T5.corr1: lista na tela")
-	assert_eq(t.texto_rodape(), "#137 Você 1.240", "T5.corr1: o rodape mostra a posicao fora do top")
-	assert_false(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: FORA_DO_TOP desliga o apelido")
-	_apelido_nao_responde(t, apelidos)
+	assert_eq(t.texto_rodape(), "Definir apelido", "T5.corr1: fora do top o rodape e so o apelido (a posicao vai para a lista)")
+	assert_true(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: FORA_DO_TOP mantem o apelido habilitado")
+	var pos := t.rect_rodape().get_center()
+	t.tratar_evento(_toque(true, pos))
+	t.tratar_evento(_toque(false, pos))
+	assert_eq(apelidos[0], 1, "T5.corr1: o toque no rodape emite apelido_pedido")
 
 
-func test_t5_corr1_sem_posicao_o_apelido_fica_desligado_e_o_toque_no_rodape_nao_emite() -> void:
+func test_t5_corr1_sem_posicao_o_rodape_e_so_o_apelido_habilitado_e_o_toque_emite() -> void:
 	var apelidos: Array[int] = [0]
 	var t := _nova(_duplo_com_meu(null))
 	t.apelido_pedido.connect(func() -> void: apelidos[0] += 1)
 	await _abrir(t)
 	assert_eq(t.estado_atual(), E.LISTA, "T5.corr1: lista na tela")
-	assert_eq(t.texto_rodape(), "Sem posição ainda", "T5.corr1: o rodape avisa a falta de posicao")
-	assert_false(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: SEM_POSICAO desliga o apelido")
-	_apelido_nao_responde(t, apelidos)
+	assert_eq(t.texto_rodape(), "Definir apelido", "T5.corr1: sem posicao o rodape segue so o apelido")
+	assert_true(t.item_habilitado(RankingTela.Item.APELIDO), "T5.corr1: SEM_POSICAO mantem o apelido habilitado")
+	var pos := t.rect_rodape().get_center()
+	t.tratar_evento(_toque(true, pos))
+	t.tratar_evento(_toque(false, pos))
+	assert_eq(apelidos[0], 1, "T5.corr1: o toque no rodape emite apelido_pedido")
 
 
 func test_t5_corr1_dentro_do_top_o_apelido_segue_habilitado_e_o_toque_emite() -> void:
@@ -634,10 +640,6 @@ func test_t5_corr1_todo_candidato_do_rodape_cabe_em_344() -> void:
 	t.definir_apelido("WWWWWWWWWWW")
 	var textos: Array[String] = [
 		"Próximo envio: 99 min",
-		"#999 Você",
-		"#99999 Você",
-		"#99999",
-		"Sem posição ainda",
 		t.texto_item(RankingTela.Item.APELIDO),
 		RankingTelaDados.rotulo_botao_apelido(""),
 	]

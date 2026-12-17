@@ -108,7 +108,7 @@ func test_c2162_apelido_em_uso_nao_muda_o_cache_nem_emite_apelido_alterado() -> 
 	watch_signals(servico)
 	var d := _dialogo(servico, APELIDO_ANTERIOR)
 	await _salvar(d, APELIDO_EM_USO)
-	assert_ne(d.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C2162: apelido em uso nunca vira sucesso")
+	assert_true(d.esta_aberto(), "C2162: apelido em uso nunca fecha o dialogo como salvo")
 	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.EM_USO, "C2162: o pedido terminou em apelido em uso")
 	assert_signal_emit_count(servico, "apelido_alterado", 0, "C2162: apelido_alterado nao emite com NICKNAME_TAKEN")
 	assert_eq(servico.apelido_local(), APELIDO_ANTERIOR, "C2162: o cache do apelido segue o valor anterior")
@@ -126,15 +126,13 @@ func test_c2163_segundo_envio_com_nome_livre_salva_emite_1x_e_fecha() -> void:
 	_tocar(d, d.rect_salvar())
 	for i in 60:
 		await get_tree().process_frame
-		if i > 1 and d.estado_atual() != ApelidoDialogo.Estado.VALIDANDO:
+		if i > 1 and (not d.esta_aberto() or d.estado_atual() != ApelidoDialogo.Estado.VALIDANDO):
 			break
-	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C2163: o nome livre salva")
+	assert_false(d.esta_aberto(), "C2163: o nome livre salva e o dialogo fecha direto, sem passo de confirmacao")
 	assert_signal_emit_count(servico, "apelido_alterado", 1, "C2163: apelido_alterado emite 1x")
 	assert_signal_emitted_with_parameters(servico, "apelido_alterado", [APELIDO_LIVRE])
 	assert_eq(servico.apelido_local(), APELIDO_LIVRE, "C2163: o cache guarda o apelido aceito")
-	_tocar(d, d.rect_ok())
-	assert_false(d.esta_aberto(), "C2163: o OK fecha o dialogo")
-	assert_eq(_fechamentos, [[true, APELIDO_LIVRE]], "C2163: fechou como salvo com o apelido aceito")
+	assert_eq(_fechamentos, [[true, APELIDO_LIVRE]], "C2163: fechou como salvo com o apelido aceito, 1x")
 
 
 func test_c2164_nickname_required_abre_com_o_contexto_e_o_score_retido_sai_ao_salvar() -> void:
@@ -151,9 +149,9 @@ func test_c2164_nickname_required_abre_com_o_contexto_e_o_score_retido_sai_ao_sa
 	_tocar(d, d.rect_salvar())
 	for i in 90:
 		await get_tree().process_frame
-		if i > 1 and d.estado_atual() != ApelidoDialogo.Estado.VALIDANDO and get_signal_emit_count(ChumGames, "score_flushed") > 0:
+		if i > 1 and not d.esta_aberto() and get_signal_emit_count(ChumGames, "score_flushed") > 0:
 			break
-	assert_eq(d.estado_atual(), ApelidoDialogo.Estado.SUCESSO, "C2164: o apelido foi salvo")
+	assert_eq(_fechamentos, [[true, APELIDO_LIVRE]], "C2164: o apelido foi salvo e o dialogo fechou 1x")
 	assert_signal_emit_count(ChumGames, "score_flushed", 1, "C2164: o score retido sai (score_flushed) depois de salvar")
 	d.fechar(true)
 	d.abrir("")

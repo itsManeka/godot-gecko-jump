@@ -444,6 +444,17 @@ func test_c1874_proximo_envio_em_horas_acima_de_99_min() -> void:
 	assert_eq(RankingTelaDados.texto_proximo_envio_em_min(1796169600 - 125 * 60), "Próximo envio: 2h05", "C1874: minutos com 2 digitos")
 
 
+func test_t5_corr1_linha_fora_do_top_so_com_posicao_fora_da_lista() -> void:
+	var fora := RankingTelaDados.linha_fora_do_top(_lista(20), _meu(137, 1240))
+	assert_eq(fora.get("apelido"), "#137 Você", "T5.corr1: a linha extra leva `#N Você`")
+	assert_eq(fora.get("pontos"), "1.240", "T5.corr1: pontos com milhar")
+	assert_eq(fora.get("rank"), 137, "T5.corr1: o rank do jogador")
+	assert_eq(fora.get("voce"), true, "T5.corr1: a linha extra e a do jogador")
+	assert_eq(RankingTelaDados.linha_fora_do_top(_lista(20), _meu(5)), {}, "T5.corr1: dentro do top nao ha linha extra")
+	assert_eq(RankingTelaDados.linha_fora_do_top(_lista(20), _sem_posicao()), {}, "T5.corr1: sem posicao nao ha linha extra")
+	assert_eq(RankingTelaDados.linha_fora_do_top(_lista(20), null), {}, "T5.corr1: sem resposta de posicao nao ha linha extra")
+
+
 func test_c1339_texto_tem_no_maximo_20_caracteres() -> void:
 	for utc in [1796083200, 1796093940, 1796126400, 1796094060]:
 		for bias in [-720, -180, 0, 60, 840]:

@@ -12,6 +12,29 @@ const UNIX_FIXO := 1766000000.0
 const SENHA := "S3nh4-Un1ca!"
 const Estado = RankingResumoDerrota.Estado
 
+class EspiaoLista:
+	extends RefCounted
+	var listas: int = 0
+	var posicoes: int = 0
+
+	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
+		listas += 1
+		var itens: Array = []
+		for i in 3:
+			itens.append({"rank": i + 1, "nickname": "Jog%d" % (i + 1), "score": 5000 - i * 10, "updatedAt": "2026-12-01"})
+		var r := ChumGamesClient.Result.new()
+		r.ok = true
+		r.data = {"items": itens}
+		return r
+
+	func get_my_rank(_modo: String, _escopo: String) -> ChumGamesClient.Result:
+		posicoes += 1
+		var r := ChumGamesClient.Result.new()
+		r.ok = true
+		r.data = null
+		return r
+
+
 var _dir: String = ""
 var _recordes: RecordePeriodoStore = null
 var _stages: Array[Node] = []
@@ -255,6 +278,152 @@ func test_c2152_depois_do_login_o_envio_retido_sai_e_o_resumo_atualiza_para_envi
 	assert_eq(stage.resumo_derrota_estado(), Estado.ENVIADO, "C2152: o envio retido saiu e o resumo foi a enviado")
 	assert_false(stage.derrota_overlay.precisa_conta(), "C2152: o botao de conta saiu da derrota")
 	assert_eq(stage.derrota_overlay.rect_conteudo().size.y, 456.0, "C2152: a placa volta ao layout de sempre")
+
+
+# ---- f847 T9.corr2: so conta real com e-mail verificado tem apelido (o servidor recusa a anonima e a nao verificada) ----
+
+# Tira o apelido que o seam alinhou no cache local: a abertura automatica do Ranking so dispara com apelido vazio
+func _limpar_apelido_local() -> void:
+	RankingApelidoStore.new(RankingService.caminho_apelido).limpar()
+	assert_eq(RankingService.apelido_local(), "", "fixture: sem apelido local")
+
+
+func _confere_roteado_para_a_conta(stage: Node, passo: int, rotulo: String) -> void:
+	assert_false(stage.apelido_dialogo.esta_aberto(), "%s: o dialogo de apelido nao abre" % rotulo)
+	assert_not_null(stage.conta_tela, "%s: a ContaTela abre" % rotulo)
+	assert_true(stage.conta_tela != null and stage.conta_tela.esta_aberta(), "%s: ContaTela aberta" % rotulo)
+	assert_eq(stage.conta_tela.passo(), passo, "%s: no passo da conta que resolve" % rotulo)
+
+
+func test_t9c2_abertura_do_ranking_sem_conta_real_nao_abre_o_dialogo_de_apelido() -> void:
+	_ligar_falso("anonima")
+	_limpar_apelido_local()
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	assert_true(stage.ranking_tela.esta_aberta(), "T9.corr2: o ranking abre com a lista e o convite")
+	assert_true(stage.ranking_tela.ranking_ligado, "fixture: ranking ligado (sem conta real)")
+	assert_false(stage.apelido_dialogo.esta_aberto(), "T9.corr2: sem conta real nada abre sozinho (o servidor recusaria o apelido)")
+	assert_null(stage.conta_tela, "T9.corr2: nenhuma ContaTela na abertura do ranking")
+	assert_false(stage.ranking_tela.entrada_suspensa, "T9.corr2: a lista segue acionavel")
+
+
+func test_t9c2_abertura_do_ranking_com_conta_real_nao_verificada_nao_abre_o_dialogo_de_apelido() -> void:
+	_ligar_falso("nao-verificada")
+	_limpar_apelido_local()
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	assert_true(stage.ranking_tela.esta_aberta(), "T9.corr2: o ranking abre")
+	assert_false(stage.apelido_dialogo.esta_aberto(), "T9.corr2: conta real nao verificada nao abre o dialogo sozinho")
+	assert_null(stage.conta_tela, "T9.corr2: nem abre a ContaTela sozinho")
+
+
+func test_t9c2_abertura_do_ranking_com_conta_real_verificada_sem_apelido_abre_o_dialogo() -> void:
+	_ligar_falso("sem-apelido")
+	_limpar_apelido_local()
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	assert_true(stage.apelido_dialogo.esta_aberto(), "T9.corr2: conta real verificada sem apelido abre o dialogo")
+	assert_null(stage.conta_tela, "T9.corr2: sem ContaTela")
+
+
+func test_t9c2_botao_de_apelido_do_ranking_sem_conta_real_abre_a_conta_no_passo_conta() -> void:
+	_ligar_falso("anonima")
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	stage.ranking_tela.apelido_pedido.emit()
+	_confere_roteado_para_a_conta(stage, ContaFluxo.Passo.CONTA, "T9.corr2 ranking sem conta")
+	assert_true(stage.ranking_tela.entrada_suspensa, "T9.corr2: o ranking nao consome a entrada por baixo")
+
+
+func test_t9c2_botao_de_apelido_do_ranking_com_conta_nao_verificada_abre_verificar_email() -> void:
+	_ligar_falso("nao-verificada")
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	stage.ranking_tela.apelido_pedido.emit()
+	_confere_roteado_para_a_conta(stage, ContaFluxo.Passo.VERIFICAR_EMAIL, "T9.corr2 ranking nao verificada")
+
+
+func test_t9c2_botao_de_apelido_do_ranking_com_conta_verificada_abre_o_dialogo() -> void:
+	_ligar_falso("sem-apelido")
+	var stage := _stage()
+	stage.abrir_ranking("classico", "all")
+	stage.apelido_dialogo.fechar(true)
+	stage.ranking_tela.apelido_pedido.emit()
+	assert_true(stage.apelido_dialogo.esta_aberto(), "T9.corr2: conta real verificada abre o dialogo pelo botao")
+	assert_null(stage.conta_tela, "T9.corr2: sem ContaTela")
+
+
+func test_t9c2_apelido_da_privacidade_sem_conta_real_abre_a_conta_no_passo_conta() -> void:
+	_ligar_falso("anonima")
+	var stage := _stage()
+	stage.privacidade_screen.apelido_pedido.emit()
+	_confere_roteado_para_a_conta(stage, ContaFluxo.Passo.CONTA, "T9.corr2 privacidade sem conta")
+	assert_true(stage.privacidade_screen.entrada_suspensa, "T9.corr2: a Privacidade nao consome a entrada por baixo")
+
+
+func test_t9c2_apelido_da_privacidade_com_conta_nao_verificada_abre_verificar_email() -> void:
+	_ligar_falso("nao-verificada")
+	var stage := _stage()
+	stage.privacidade_screen.apelido_pedido.emit()
+	_confere_roteado_para_a_conta(stage, ContaFluxo.Passo.VERIFICAR_EMAIL, "T9.corr2 privacidade nao verificada")
+
+
+func test_t9c2_apelido_da_privacidade_com_conta_verificada_abre_o_dialogo() -> void:
+	_ligar_falso("sem-apelido")
+	var stage := _stage()
+	stage.privacidade_screen.apelido_pedido.emit()
+	assert_true(stage.apelido_dialogo.esta_aberto(), "T9.corr2: conta real verificada abre o dialogo pela Privacidade")
+	assert_null(stage.conta_tela, "T9.corr2: sem ContaTela")
+
+
+# Ranking aberto: a conta real que muda de valor recarrega a lista e a posicao do modo/escopo aberto; a mesma conta nao
+func _ranking_com_espiao() -> Array:
+	var stage := _stage()
+	var espiao := EspiaoLista.new()
+	stage.ranking_tela.cliente = espiao
+	stage.abrir_ranking("classico", "all")
+	await wait_process_frames(3)
+	assert_eq(espiao.listas, 1, "fixture: a abertura pediu a lista 1x")
+	assert_eq(espiao.posicoes, 1, "fixture: a abertura pediu a posicao 1x")
+	return [stage, espiao]
+
+
+func test_t9c2_conta_que_vira_real_com_o_ranking_aberto_recarrega_a_lista_e_a_posicao() -> void:
+	_ligar_falso("anonima")
+	var par := await _ranking_com_espiao()
+	var stage: Node = par[0]
+	var espiao: EspiaoLista = par[1]
+	await _entrar_em_conta_real()
+	stage.ranking_tela.atualizar_conta()
+	await wait_process_frames(3)
+	assert_true(stage.ranking_tela.conta_real, "fixture: a tela leu a conta real")
+	assert_eq(espiao.listas, 2, "T9.corr2: virar conta real pede a lista de novo")
+	assert_eq(espiao.posicoes, 2, "T9.corr2: virar conta real pede a posicao (get_my_rank) de novo")
+
+
+func test_t9c2_sair_da_conta_com_o_ranking_aberto_recarrega_a_lista_e_a_posicao() -> void:
+	_ligar_falso("real")
+	var par := await _ranking_com_espiao()
+	var stage: Node = par[0]
+	var espiao: EspiaoLista = par[1]
+	stage.sair_da_conta()
+	await wait_process_frames(3)
+	assert_false(stage.ranking_tela.conta_real, "fixture: a tela leu a conta nao real")
+	assert_eq(espiao.listas, 2, "T9.corr2: sair da conta pede a lista de novo")
+	assert_eq(espiao.posicoes, 2, "T9.corr2: sair da conta pede a posicao (get_my_rank) de novo")
+
+
+func test_t9c2_conta_sem_mudanca_de_real_nao_recarrega_o_ranking() -> void:
+	_ligar_falso("real")
+	var par := await _ranking_com_espiao()
+	var stage: Node = par[0]
+	var espiao: EspiaoLista = par[1]
+	stage.ranking_tela.atualizar_conta()
+	RankingService.conta_alterada.emit()
+	await wait_process_frames(3)
+	assert_true(stage.ranking_tela.conta_real, "fixture: segue conta real")
+	assert_eq(espiao.listas, 1, "T9.corr2: a mesma conta nao pede a lista de novo")
+	assert_eq(espiao.posicoes, 1, "T9.corr2: a mesma conta nao pede a posicao de novo")
 
 
 func test_c2157_sair_volta_a_sem_conta_com_o_recorde_local_e_apagar_dados_termina_sem_conta() -> void:

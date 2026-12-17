@@ -153,6 +153,20 @@ static func linhas(lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Resu
 	return saida
 
 
+# Linha extra do jogador fora do top (f847 T5.corr1): `{rank, apelido: "#N Você", pontos, voce: true}`; vazio dentro do top e
+# sem posicao. O `#N` vai junto do nome porque a coluna da posicao (32 px) nao comporta tres digitos.
+static func linha_fora_do_top(lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Result) -> Dictionary:
+	if posicao_do_jogador(lista, meu_rank) != Posicao.FORA_DO_TOP:
+		return {}
+	var rank := rank_do_jogador(meu_rank)
+	return {
+		"rank": rank,
+		"apelido": texto_posicao(rank) + " " + TEXTO_VOCE,
+		"pontos": formatar_pontos(pontos_do_jogador(meu_rank)),
+		"voce": true,
+	}
+
+
 # Aviso do Diario: ja enviado hoje = 5.8; senao sem posicao = 5.7; senao nenhum.
 static func aviso_diario(ja_enviado_hoje: bool, lista: ChumGamesClient.Result, meu_rank: ChumGamesClient.Result) -> int:
 	if ja_enviado_hoje:

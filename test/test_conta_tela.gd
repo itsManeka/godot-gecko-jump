@@ -604,13 +604,19 @@ func test_c2143_passo_google_mostra_o_display_code_recebido_intacto_e_nunca_o_se
 	assert_eq(codigo.length(), 15, "C2143: 15 caracteres")
 	assert_eq(codigo[7], "-", "C2143: hifen na posicao 8")
 	assert_true(tela.codigo_visivel(), "C2143: o bloco do codigo aparece")
+	assert_eq(
+		tela.tamanho_fonte_codigo(),
+		UiHelpers.kit().label_settings("placa_sec").font_size,
+		"C2143: codigo no estilo secundario (placa_sec), nao em destaque"
+	)
+	assert_false(tela.texto_aviso().contains(codigo), "C2143: o codigo nao aparece na instrucao")
 	var desenhado := false
 	var segredo := RankingBackendFalso.SEGREDO_GOOGLE
 	for texto: String in _textos_dos_labels(tela):
 		assert_false(texto.contains(segredo), "C2143: o secret nao aparece em nenhum texto da tela")
 		if texto.replace("\n", "") == RankingBackendFalso.CODIGO_GOOGLE_EXIBIDO:
 			desenhado = true
-	assert_true(desenhado, "C2143: o codigo desenhado (em 2 linhas) e o display_code inteiro")
+	assert_true(desenhado, "C2143: o codigo desenhado (em 1 linha) e o display_code inteiro")
 	assert_false(str(tela.fluxo).contains(segredo), "C2143: o secret nao esta no estado do fluxo")
 	assert_false(tela.link_manual().contains(segredo), "C2143: o secret nao esta no link manual")
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
@@ -692,14 +698,28 @@ func test_c2145_cancelar_chama_cancel_google_login_uma_vez_e_volta_a_conta_sem_e
 	assert_eq(espiao.total("cancel_google_login"), 1, "C2145: nenhum cancelamento a mais")
 
 
-func test_c2146_instrucao_do_google_pede_conferir_se_o_codigo_da_pagina_e_o_do_jogo() -> void:
+func test_c2146_instrucao_do_google_antes_e_depois_de_abrir_a_pagina_sem_pedir_para_conferir_o_codigo() -> void:
 	var espiao := _novo_espiao()
 	var tela := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	var abertos: Array[String] = []
+	tela.abrir_url = func(url: String) -> void: abertos.append(url)
 	await _abrir_google(tela, espiao)
-	var instrucao := tela.texto_aviso().replace("\n", " ")
-	assert_ne(instrucao, "", "C2146: ha instrucao")
-	assert_true(instrucao.to_lower().contains("confira"), "C2146: pede para conferir")
-	assert_true(instrucao.to_lower().contains("mesmo código"), "C2146: o codigo da pagina tem de ser o mesmo do jogo")
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	var antes := tela.texto_aviso().replace("\n", " ")
+	assert_eq(antes, "Entre com sua conta Google no navegador.", "C2146: antes de Abrir pagina, entrar com a conta Google no navegador")
+	assert_false(antes.to_lower().contains("confira"), "C2146: nenhum texto pede conferir o codigo")
+	assert_false(antes.to_lower().contains("mesmo código"), "C2146: nenhum texto pede o mesmo codigo")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2146: antes, o botao Abrir pagina existe")
+	assert_eq(tela.rect_painel().size, Vector2(328, 432), "C2146: placa do estado inicial 328x432")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.ABRIR_PAGINA))
+	assert_eq(abertos, [URL_GOOGLE], "C2146: Abrir pagina abre a url")
+	assert_eq(tela.texto_aviso().replace("\n", " "), "Termine o login no navegador.", "C2146: depois de Abrir pagina, termine o login no navegador")
+	assert_eq(tela.texto_estado(), "Aguardando...", "C2146: depois de Abrir pagina, Aguardando...")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2146: depois de Abrir pagina, sem o botao Abrir pagina")
+	assert_eq(tela.rect_painel().size, Vector2(328, 384), "C2146: placa do estado aguardando 328x384")
+	assert_eq(tela.foco_atual(), _item(tela, ContaTela.Acao.COPIAR_LINK), "C2146: o foco vai a Copiar link")
+	assert_eq(tela.estado(), ContaFluxo.Estado.AGUARDANDO, "C2146: o login segue esperando o resultado")
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "C2146: o codigo segue no bloco secundario")
 
 
 func test_c2147_verificar_email_reenvia_confere_e_so_sai_com_o_email_verificado() -> void:
@@ -780,11 +800,17 @@ func test_google_e_verificar_email_tem_as_pecas_nas_medidas_do_yaml() -> void:
 	var espiao := _novo_espiao()
 	var google := _nova(_servico_com_espiao(espiao, _conta_real(true)))
 	await _abrir_google(google, espiao)
-	assert_eq(google.rect_painel(), Rect2(16, 54, 328, 532), "Google: placa 328x532")
-	assert_eq(google.rect_acao(ContaTela.Acao.ABRIR_PAGINA), Rect2(36, 330, 288, 64), "Google: Abrir pagina (cta)")
-	assert_eq(google.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 510, 288, 52), "Google: Cancelar")
+	assert_eq(google.rect_painel(), Rect2(16, 104, 328, 432), "Google: placa 328x432")
+	assert_eq(google.rect_acao(ContaTela.Acao.ABRIR_PAGINA), Rect2(36, 248, 288, 64), "Google: Abrir pagina (cta)")
+	assert_eq(google.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 460, 288, 52), "Google: Cancelar")
 	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
-	assert_eq(google.rect_acao(ContaTela.Acao.COPIAR_LINK), Rect2(36, 442, 288, 52), "Google: Copiar link")
+	assert_eq(google.rect_acao(ContaTela.Acao.COPIAR_LINK), Rect2(36, 392, 288, 52), "Google: Copiar link")
+	assert_eq(google.rect_rotulo_link(), Rect2(36, 336, 288, 24), "Google: Se a janela nao abrir:")
+	assert_eq(google.rect_codigo(), Rect2(36, 360, 288, 24), "Google: codigo (1 linha)")
+	google.acionar_acao(ContaTela.Acao.ABRIR_PAGINA)
+	assert_eq(google.rect_painel(), Rect2(16, 128, 328, 384), "Google aguardando: placa 328x384")
+	assert_eq(google.rect_acao(ContaTela.Acao.COPIAR_LINK), Rect2(36, 364, 288, 52), "Google aguardando: Copiar link")
+	assert_eq(google.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 432, 288, 52), "Google aguardando: Cancelar")
 	var verificar := _nova(Duplo.new(), ContaFluxo.Passo.VERIFICAR_EMAIL)
 	assert_eq(verificar.rect_painel(), Rect2(16, 120, 328, 400), "Verificar e-mail: placa 328x400")
 	assert_eq(verificar.rect_aviso(), Rect2(36, 192, 288, 84), "Verificar e-mail: instrucao")
