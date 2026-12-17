@@ -1315,7 +1315,35 @@ func test_f847_corr6_erro_de_2_linhas_mostra_as_2_linhas() -> void:
 	assert_eq(no.get_visible_line_count(), no.get_line_count(), "o texto inteiro esta visivel")
 
 
-func test_f847_corr6_erro_de_1_linha_na_dica_de_recuperar_segue_com_1_linha() -> void:
+func test_f847_corr7_headless_sem_seam_nao_abre_url_no_navegador() -> void:
+	var abertas: Array[String] = []
+	RankingPrivacidade.abridor_real = func(url: String) -> void: abertas.append(url)
+	RankingPrivacidade.headless_forcado = -1
+	RankingPrivacidade.ultima_url_suprimida = ""
+	assert_eq(DisplayServer.get_name(), "headless", "o GUT roda headless")
+	var aberta: bool = RankingPrivacidade.abrir_url("https://exemplo.invalid/")
+	assert_false(aberta, "headless: abrir_url nao abre")
+	assert_eq(abertas.size(), 0, "headless: o abridor real (OS.shell_open) nao foi chamado")
+	assert_eq(RankingPrivacidade.ultima_url_suprimida, "https://exemplo.invalid/", "a URL suprimida fica registrada")
+	RankingPrivacidade.ultima_url_suprimida = ""
+	assert_true(RankingPrivacidade.abrir_politica(RankingConfigJogo.AMBIENTE_DEV), "politica com URL segue devolvendo true")
+	assert_eq(abertas.size(), 0, "abrir_politica sem seam em headless nao chama o abridor real")
+	assert_eq(RankingPrivacidade.ultima_url_suprimida, RankingPrivacidade.URL_POLITICA_DEV, "abrir_politica passa pelo ponto unico")
+	RankingPrivacidade.abridor_real = Callable()
+
+
+func test_f847_corr7_fora_do_headless_chama_o_abridor_real() -> void:
+	var abertas: Array[String] = []
+	RankingPrivacidade.abridor_real = func(url: String) -> void: abertas.append(url)
+	RankingPrivacidade.headless_forcado = 0
+	var aberta: bool = RankingPrivacidade.abrir_url("https://exemplo.invalid/")
+	RankingPrivacidade.headless_forcado = -1
+	RankingPrivacidade.abridor_real = Callable()
+	assert_true(aberta, "fora do headless: abrir_url abre")
+	assert_eq(abertas, ["https://exemplo.invalid/"] as Array[String], "fora do headless: o abridor real recebe a URL")
+
+
+func test_f847_corr6_erro_de_1_linha_no_passo_google_segue_com_1_linha() -> void:
 	var tela := await _google_com_erro("CANCELLED")
 	await wait_process_frames(2)
 	assert_eq(tela.rect_erro().size.y, ContaTela.LINHA_ALTURA, "mensagem curta: faixa de 1 linha")

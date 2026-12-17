@@ -1086,7 +1086,7 @@ func _abrir_no_navegador(url: String) -> void:
 	if abrir_url.is_valid():
 		abrir_url.call(url)
 	else:
-		OS.shell_open(url)
+		RankingPrivacidade.abrir_url(url)
 
 
 # Depois de "Abrir pagina": a placa passa a "Termine o login no navegador" (sem o botao); o login segue esperando o resultado.
