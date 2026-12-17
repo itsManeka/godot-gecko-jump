@@ -1302,6 +1302,29 @@ func test_f847_corr5_placa_de_erro_do_google_com_codigo_vazio_mostra_a_mensagem_
 	await _conferir_placa_de_erro_google_em_2_quadros(tela, "codigo vazio")
 
 
+# ---- f847 T8.corr6: o numero de linhas visiveis do erro segue a faixa (1 ou 2), sem cortar a 2a linha ----
+
+
+func test_f847_corr6_erro_de_2_linhas_mostra_as_2_linhas() -> void:
+	var tela := await _google_com_erro("GOOGLE_EXCHANGE_FAILED")
+	await wait_process_frames(2)
+	assert_eq(tela.rect_erro().size.y, ContaTela.ERRO_ALTURA_2_LINHAS, "faixa de 2 linhas")
+	var no: Label = tela._erro
+	assert_eq(no.max_lines_visible, 2, "faixa de 2 linhas: o rotulo libera 2 linhas (nao corta a 2a)")
+	assert_eq(no.get_visible_line_count(), 2, "faixa de 2 linhas: as 2 linhas aparecem")
+	assert_eq(no.get_visible_line_count(), no.get_line_count(), "o texto inteiro esta visivel")
+
+
+func test_f847_corr6_erro_de_1_linha_na_dica_de_recuperar_segue_com_1_linha() -> void:
+	var tela := await _google_com_erro("CANCELLED")
+	await wait_process_frames(2)
+	assert_eq(tela.rect_erro().size.y, ContaTela.LINHA_ALTURA, "mensagem curta: faixa de 1 linha")
+	var no: Label = tela._erro
+	assert_eq(no.max_lines_visible, 1, "faixa de 1 linha: 1 linha visivel")
+	assert_eq(no.get_visible_line_count(), 1, "faixa de 1 linha: so 1 linha aparece")
+	assert_eq(no.get_line_count(), 1, "o texto curto cabe inteiro na linha")
+
+
 func test_f847_corr5_voltar_da_placa_de_erro_do_google_volta_a_conta_sem_piscar_erro() -> void:
 	var tela := await _google_com_erro("GOOGLE_EXCHANGE_FAILED")
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))

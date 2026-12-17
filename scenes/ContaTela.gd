@@ -926,9 +926,13 @@ func _texto_do_codigo() -> String:
 
 # O Label de erro quebra a linha, e o minimo dele fica em cache com a largura antiga (1 px: uma letra por linha, ~1000 px de
 # altura) ate o proximo ciclo; o `size` colocado e limitado por ele e o texto, centrado, sai da placa (o corpo da placa Google
-# ficava vazio). Limitar as linhas visiveis as da faixa (1 ou 2) mantem o minimo dentro dela desde o 1o quadro.
+# ficava vazio). Limitar as linhas visiveis as da faixa (1 ou 2, pela constante da faixa, sem divisao arredondada: 54 / 28
+# dava 1 e cortava a 2a linha) mantem o minimo dentro dela desde o 1o quadro.
 func _limitar_linhas_do_erro() -> void:
-	_erro.max_lines_visible = maxi(1, floori(_rect_erro.size.y / LINHA_ALTURA))
+	_erro.max_lines_visible = 2 if _rect_erro.size.y >= ERRO_ALTURA_2_LINHAS else 1
+	# Sem entrelinha: a medida do texto (`_altura_texto`) nao a conta, e 2 linhas + 3 px passariam da faixa de 54 px.
+	if _erro.label_settings != null:
+		_erro.label_settings.line_spacing = 0.0
 
 
 # A mensagem tem de caber no retangulo do erro (1 linha na dica de Recuperar, 2 nas telas com senha): a fonte encolhe ate
