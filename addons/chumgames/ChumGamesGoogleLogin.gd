@@ -193,7 +193,9 @@ func _exchange(run_id: int, code: String, google_token: String) -> ChumGamesAuth
 	if first.ok:
 		if _needs_confirmation(first.json):
 			return _failure("ACCOUNT_EXISTS")
-		return _adopt(first.json, "GOOGLE_EXCHANGE_FAILED")
+		# 200 sem `errorMessage` e o sucesso comum; com ele, o servidor recusou (ver abaixo).
+		if _server_message_of(first).is_empty():
+			return _adopt(first.json, "GOOGLE_EXCHANGE_FAILED")
 	match _server_message_of(first):
 		"EMAIL_EXISTS":
 			return _failure("ACCOUNT_EXISTS")
@@ -202,7 +204,7 @@ func _exchange(run_id: int, code: String, google_token: String) -> ChumGamesAuth
 			var second: ChumGamesHttpResponse = await _sign_in_idp(google_token, code, "")
 			if run_id != _run_id:
 				return _failure("CANCELLED")
-			if second.ok and not _needs_confirmation(second.json):
+			if second.ok and _server_message_of(second).is_empty() and not _needs_confirmation(second.json):
 				return _adopt(second.json, "GOOGLE_ALREADY_LINKED")
 			return _failure("GOOGLE_ALREADY_LINKED")
 	return _failure("GOOGLE_EXCHANGE_FAILED")
@@ -310,14 +312,22 @@ func _error_code_of(resp: ChumGamesHttpResponse, by_status: Dictionary) -> Strin
 	return "HTTP_%d" % resp.status
 
 
-## `error.message` do Identity Toolkit sem o sufixo ` : detalhe`; `""` se nao ha.
+## Codigo do Identity Toolkit: `error.message` (erro) ou `errorMessage` do topo (200 com recusa),
+## sem o sufixo ` : detalhe`; `""` se nao ha.
 func _server_message_of(resp: ChumGamesHttpResponse) -> String:
 	if not (resp.json is Dictionary):
 		return ""
-	var err: Variant = (resp.json as Dictionary).get("error", {})
-	if not (err is Dictionary):
-		return ""
-	return str((err as Dictionary).get("message", "")).split(" : ")[0].strip_edges()
+	var body: Dictionary = resp.json
+	var err: Variant = body.get("error", {})
+	if err is Dictionary:
+		var message: String = _clean_message((err as Dictionary).get("message", ""))
+		if not message.is_empty():
+			return message
+	return _clean_message(body.get("errorMessage", ""))
+
+
+func _clean_message(raw: Variant) -> String:
+	return str(raw).split(" : ")[0].strip_edges()
 
 
 func _config_problem() -> String:
