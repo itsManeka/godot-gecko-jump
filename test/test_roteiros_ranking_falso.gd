@@ -260,7 +260,7 @@ func test_c2172_roteiro_de_entrada_digita_email_e_senha_e_envia_com_enter() -> v
 	var nome: String = "conta-entrada"
 	var centros := _centros()
 	_confere_roteiro_de_conta(nome)
-	_confere_cliques(nome, ["play", "pausa_opcoes", "privacidade", "privacidade_conta", "conta_entrar_email", "campo_email", "campo_senha"], centros)
+	_confere_cliques(nome, ["play", "pausa_opcoes", "privacidade", "privacidade_conta", "conta_entrar_email", "campo_senha"], centros)
 	var email: String = RankingBackendFalso.CONTA_EXISTENTE_EMAIL
 	var senha: String = RankingBackendFalso.CONTA_EXISTENTE_SENHA
-	assert_eq(_texto_digitado(nome), "%s%s|" % [email, senha], "C2172: digita o e-mail e a senha da conta existente do falso (um clique em cada campo) e envia com Enter")
+	assert_eq(_texto_digitado(nome), "%s%s|" % [email, senha], "C2172: digita o e-mail e a senha da conta existente do falso (o e-mail direto no foco inicial, um clique no campo de senha) e envia com Enter")

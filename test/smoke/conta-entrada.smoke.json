@@ -2,7 +2,7 @@
   "path": "index.html?seed=8473&semderrota=1&tutorial=visto&idleparado=1&ranking=falso",
   "viewport": [360, 640],
   "boot_ms": 6000,
-  "notes": "Entrada por e-mail no backend falso (ranking ligado pelo seam debug ?ranking=falso): Privacidade > Conta > Entrar com e-mail, digita a conta existente do falso (conta@falso.test / senha123) e envia com Enter. Digitacao por press: letras e digitos por KeyX/DigitN, '@' por Shift+Digit2 e '.' por Period (o clique no campo da o foco ao LineEdit: ao entrar no passo Entrar o foco do teclado cai no botao Entrar, nao no campo; Enter com o foco na senha envia). Conta existente sem apelido local: depois do login a tela Conta sai e o dialogo 'Seu apelido' abre (rajada final). O envio retido que sai depois do login nao cabe aqui: a seed forca partida de debug (o falso nao recebe o envio), entao essa prova fica no GUT. A senha nunca aparece na tela (campo secreto). Cada tela tem tween de entrada (~180 ms): esperar antes de cada rajada.",
+  "notes": "Entrada por e-mail no backend falso (ranking ligado pelo seam debug ?ranking=falso): Privacidade > Conta > Entrar com e-mail, digita a conta existente do falso (conta@falso.test / senha123) e envia com Enter. Digitacao por press: letras e digitos por KeyX/DigitN, '@' por Shift+Digit2 e '.' por Period (ao entrar no passo Entrar o foco do teclado ja cai no campo de e-mail, entao o e-mail e digitado direto; o clique no campo de senha da o foco ao 2o LineEdit; Enter com o foco na senha envia). Conta existente sem apelido local: depois do login a tela Conta sai e o dialogo 'Seu apelido' abre (rajada final). O envio retido que sai depois do login nao cabe aqui: a seed forca partida de debug (o falso nao recebe o envio), entao essa prova fica no GUT. A senha nunca aparece na tela (campo secreto). Cada tela tem tween de entrada (~180 ms): esperar antes de cada rajada.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "click": [180, 296] },
@@ -20,7 +20,6 @@
     { "click": [180, 262] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "entrar-vazio", "moving": false },
-    { "click": [180, 195] },
     { "wait": 150 },
     { "press": "KeyC" },
     { "press": "KeyO" },

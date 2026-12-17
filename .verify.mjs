@@ -76,7 +76,8 @@ step('import', run(bin, ['--headless', '--path', '.', '--import']));
 step('compile all .gd', run(bin, ['--headless', '--path', '.', '-s', 'res://.verify-compile.gd']));
 if (fs.existsSync(path.join(root, 'addons', 'gut'))) {
   // --fixed-fps 600: wait_frames/wait_seconds deixam de esperar em tempo real a 60 Hz (so no GUT; import, compile e run ficam sem).
-  const gut = run(bin, ['--headless', '--fixed-fps', '600', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', '-gdir=res://test', '-gexit'], 600_000);
+  // Teto de 20 min: ~2900 testes levam ~8 min com a maquina livre e passaram de 15 min com outra suite rodando ao lado.
+  const gut = run(bin, ['--headless', '--fixed-fps', '600', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', '-gdir=res://test', '-gexit'], 1_200_000);
   // Resumo do GUT 9.x: bloco "Totals" impresso por addons/gut/summary.gd (linhas "Tests   <N>" e, so se > 0,
   // "Risky/Pending   <M>"), com codigos ANSI no meio. Pending/risky nao reprovam (o teste de cena e pending de
   // proposito ate a F4): so entram na mensagem. Reprovam exit != 0, erro de script ou N = 0.

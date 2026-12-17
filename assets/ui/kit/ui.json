@@ -266,6 +266,12 @@
    "escala": 1,
    "cor": "#3a1f10",
    "alinha": "esq"
+  },
+  "placa_erro": {
+   "fonte": "pixel",
+   "escala": 1,
+   "cor": "#a01818",
+   "alinha": "esq"
   }
  },
  "fontes": {

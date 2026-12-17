@@ -48,11 +48,6 @@ static func codigo_exibicao(codigo: String) -> String:
 	return codigo
 
 
-# Formato da página do Google: 7 caracteres, hífen, 7 (15 no total).
-static func codigo_formato_valido(codigo: String) -> bool:
-	return codigo.length() == CODIGO_TAMANHO and codigo[CODIGO_HIFEN] == "-"
-
-
 func voltar_a_conta() -> void:
 	passo = Passo.CONTA
 	estado = Estado.OCIOSO

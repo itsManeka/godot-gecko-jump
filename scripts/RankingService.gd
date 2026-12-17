@@ -45,8 +45,8 @@ const SEGUNDOS_POR_DIA := 86400
 const CAMINHO_EXCLUIR_CONTA := "/excluir-conta"
 
 # f847 T3 (D4=B): modos cujo melhor recorde local e reenviado ao entrar em conta existente. O Diario fica de fora (seed por
-# dia). A duracao do reenvio e conservadora: o recorde guardado nao tem duracao, entao `max(minimo, pontos * 1000)` (no maximo
-# 1 ponto/s, abaixo de qualquer teto de pontos por segundo do servidor).
+# dia). A duracao do reenvio e sintetica: o recorde guardado nao tem duracao, entao usa `ceil(pontos * 1000 / 6)` (a menor que
+# passa a plausibilidade de 6 pontos/s do servidor), com piso de 1000 ms e teto do modo.
 const MODOS_REENVIO: Array[StringName] = [GameModes.ID_CLASSICO, GameModes.ID_PURO, GameModes.ID_TEMPO]
 # Plausibilidade do servidor (config do jogo `gecko-jump` no chumgames, igual para todos os modos): `score*1000 <=
 # maxPointsPerSec*durationMs`, `minDurationMs` 1000. `maxDurationMs` por modo: 3600000 no Classico/Puro, 65000 no Tempo.
@@ -367,7 +367,9 @@ func _on_google_code_ready(display_code: String, url: String) -> void:
 
 # D4=B: conta real com `uid` diferente do ultimo visto = entrou em conta existente (o addon descartou o envio retido da
 # sessao anonima). `uid` igual (conversao por e-mail, 1o login Google) o addon envia sozinho; repeticao do mesmo `uid`
-# (`refresh_account_state`, novo `account_changed`) nao reenvia. Sem `await`: o handler nunca espera a rede.
+# (`refresh_account_state`, novo `account_changed`) nao reenvia. Sem sessao anonima previa (`_uid_conhecido` vazio: nada
+# retido no addon), criar conta tambem reenvia o recorde local; o servidor guarda o maior. Sem `await`: o handler nunca
+# espera a rede.
 func _avaliar_reenvio_do_recorde() -> void:
 	if not ligado:
 		return
@@ -513,8 +515,40 @@ func _ligar_falso(modo_conta: String = "") -> void:
 		ligado_falso = true
 		backend_falso = backend
 		motivo_desligado = ""
+		_alinhar_apelido_local_ao_do_seam(backend)
+		_adotar_sessao_do_seam(backend)
 	else:
 		backend.free()
+
+
+# Seam `?conta=` de conta real: a sessao do estado pedido entra no auth do addon ja na abertura (sem rede), senao ela so nasceria no
+# 1o `signUp` (no envio) e a 1a tela leria `conta()` sem conta real. `_uid_conhecido` e recalculado depois, para o reenvio do recorde
+# nao disparar a toa no 1o `account_changed`. Sem seam, anonima ou sessao ja gravada: nada muda.
+func _adotar_sessao_do_seam(backend: RankingBackendFalso) -> void:
+	if ChumGames.client == null or ChumGames.client.auth == null:
+		return
+	var auth: ChumGamesAuth = ChumGames.client.auth
+	auth.restore_session()
+	if auth.is_authenticated:
+		return
+	var sessao: Dictionary = backend.adotar_sessao_inicial()
+	if sessao.is_empty():
+		return
+	var expira_em: float = Time.get_unix_time_from_system() + float(sessao["expires_in"])
+	if auth.store_session(str(sessao["uid"]), str(sessao["id_token"]), str(sessao["refresh_token"]), expira_em):
+		_uid_conhecido = str(_conta_do_addon().get("uid", ""))
+
+
+# Seam `?conta=`: a sessao nasce ja entrada, sem passar pelo login. No jogo de verdade quem entra em conta existente carrega o
+# apelido do perfil para o cache ANTES de abrir o ranking (`ContaTela._processar_resultado` -> `carregar_apelido`), entao o
+# ranking nao pede o apelido de quem ja tem. Aqui o cache local passa a ser o do servidor simulado (vazio = sem apelido).
+func _alinhar_apelido_local_ao_do_seam(backend: RankingBackendFalso) -> void:
+	if backend.modo_conta.is_empty():
+		return
+	if backend.apelido.is_empty():
+		_store_apelido().limpar()
+	else:
+		_store_apelido().gravar(backend.apelido)
 
 
 func _nao_configurado() -> ChumGamesClient.Result:

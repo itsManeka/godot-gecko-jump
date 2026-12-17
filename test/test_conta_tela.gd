@@ -37,9 +37,28 @@ class Duplo:
 	var falhas: Dictionary = {}
 	var verificado: bool = true
 	var url_excluir: String = ""
+	# Conta real (o passo Conta mostra o desenho de conta logada) e o e-mail dela; o padrao e o convidado.
+	var real: bool = false
+	var email_da_conta: String = "geckojumper.teste@exemplo.com.br"
+	var falha_reenvio: String = ""
+	var saidas: int = 0
+	var reenvios: int = 0
 
 	func url_excluir_conta() -> String:
 		return url_excluir
+
+	func sair() -> ChumGamesAuth.AccountResult:
+		saidas += 1
+		real = false
+		return ChumGamesAuth.AccountResult.success()
+
+	func reenviar_verificacao() -> ChumGamesAuth.AccountResult:
+		reenvios += 1
+		if adiar:
+			await liberado
+		if not falha_reenvio.is_empty():
+			return ChumGamesAuth.AccountResult.failure(falha_reenvio)
+		return ChumGamesAuth.AccountResult.success()
 
 	func entrar_email(email: String, _senha: String) -> ChumGamesAuth.AccountResult:
 		return await _responder(email)
@@ -51,7 +70,7 @@ class Duplo:
 		return await _responder(email)
 
 	func conta() -> Dictionary:
-		return {"email_verified": verificado, "is_real_account": true}
+		return {"email_verified": verificado, "is_real_account": real, "email": email_da_conta}
 
 	func _responder(email: String) -> ChumGamesAuth.AccountResult:
 		chamadas += 1
@@ -490,6 +509,7 @@ func test_fechar_esvazia_os_campos_e_avisa() -> void:
 	assert_eq(_fechamentos, [false], "fechar avisa que nao concluiu")
 	assert_eq(tela.campo_senha().text, "", "a senha some ao fechar")
 	assert_eq(tela.campo_email().text, "", "o e-mail some ao fechar")
+	_terminar_saida(tela)
 	assert_false(tela.visible, "a tela some")
 
 
@@ -534,6 +554,8 @@ func test_tela_fechada_nao_consome_entrada() -> void:
 # RankingService real (transporte falso) com o addon trocado pelo espiao e a conta que o teste manda (mutavel).
 func _servico_com_espiao(espiao: EspiaoAddon, conta: Dictionary) -> Node:
 	var servico := _servico_falso("real")
+	# Estes testes exercem o login de conta SEM apelido no cache (o seam `real` ja nasce com o do servidor).
+	RankingApelidoStore.new(APELIDO_USER).limpar()
 	servico.addon = espiao
 	servico.fonte_conta = func() -> Dictionary: return conta
 	return servico
@@ -549,9 +571,11 @@ func _conta_real(verificada: bool) -> Dictionary:
 	return {"uid": "uid-t8b", "is_real_account": true, "email_verified": verificada}
 
 
-# Abre o passo Google pelo botao do menu e espera o login chegar ao addon.
+# Abre o passo Google e espera o login chegar ao addon. Pelo `abrir(GOOGLE)` e nao pelo botao do menu: o servico destes testes
+# ja tem conta real (o login Google a conclui), e o passo Conta de conta real nao tem o botao Google (o do convidado e o
+# C2138, com a tela do convidado).
 func _abrir_google(tela: ContaTela, espiao: EspiaoAddon) -> void:
-	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	tela.abrir(ContaFluxo.Passo.GOOGLE)
 	await wait_process_frames(2)
 	assert_eq(espiao.total("start_google_login"), 1, "o login Google chegou ao addon uma vez")
 
@@ -565,7 +589,8 @@ func _esperar_fechar(tela: ContaTela) -> void:
 
 func test_c2143_passo_google_mostra_o_display_code_recebido_intacto_e_nunca_o_secret() -> void:
 	# Addon real sobre o transporte falso: o `secret` do login existe de verdade (`RankingBackendFalso.SEGREDO_GOOGLE`).
-	var servico := _servico_falso("real")
+	# Falso puro (convidado): com o seam `real` a conta ja nasce real e a tela nao oferece o botao Google.
+	var servico := _servico_falso()
 	var tela := _nova(servico)
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
 	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "C2143: a tela esta no passo Google")
@@ -746,6 +771,7 @@ func test_c2148_excluir_conta_so_com_conta_real_e_abre_web_base_url_mais_excluir
 	var sem_dominio := Duplo.new()
 	assert_eq(_nova(sem_dominio).slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: web_base_url vazio oculta o link")
 	var com_dominio := Duplo.new()
+	com_dominio.real = true
 	com_dominio.url_excluir = URL_EXCLUIR_FALSO
 	assert_ne(_nova(com_dominio).slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "C2148: URL nao vazia mostra o link a conta real")
 
@@ -765,3 +791,399 @@ func test_google_e_verificar_email_tem_as_pecas_nas_medidas_do_yaml() -> void:
 	assert_eq(verificar.rect_acao(ContaTela.Acao.JA_VERIFIQUEI), Rect2(36, 296, 288, 64), "Verificar e-mail: Ja verifiquei (cta)")
 	assert_eq(verificar.rect_acao(ContaTela.Acao.REENVIAR), Rect2(36, 376, 288, 52), "Verificar e-mail: Reenviar")
 	assert_eq(verificar.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 444, 288, 52), "Verificar e-mail: Voltar")
+
+
+# ---- correcao 1: passo Conta com conta real (Sair, Reenviar, Excluir), foco inicial, https, saida, erro de Recuperar ----
+
+const EMAIL_CONTA := "geckojumper.teste@exemplo.com.br"
+
+
+# Servico `Duplo` de conta real; `verificada` = e-mail verificado, `url` = a URL de exclusao do servico.
+func _logado(verificada: bool, url: String = URL_EXCLUIR_FALSO) -> Duplo:
+	var duplo := Duplo.new()
+	duplo.real = true
+	duplo.verificado = verificada
+	duplo.url_excluir = url
+	return duplo
+
+
+# Termina a saida animada (`fechar`): avanca o tween do kit; sem movimento a tela ja sumiu.
+func _terminar_saida(tela: ContaTela) -> void:
+	for t: Tween in tela._tweens:
+		if t != null and t.is_valid():
+			t.custom_step(10.0)
+
+
+func _item(tela: ContaTela, acao: int) -> int:
+	return ContaTela.Item.BOTAO_0 + tela.slot_da_acao(acao)
+
+
+func test_conta_logada_verificada_mostra_email_sair_e_voltar_sem_reenviar_nas_medidas_do_yaml() -> void:
+	var tela := _nova(_logado(true))
+	assert_true(tela.conta_logada(), "o passo Conta com conta real e o desenho de conta logada")
+	assert_eq(tela.texto_titulo(), "Conta", "titulo")
+	assert_eq(tela.rect_painel(), Rect2(16, 132, 328, 376), "placa 328x376 (conta_logada.yaml)")
+	assert_eq(tela.rect_aviso(), Rect2(36, 208, 288, 44), "o e-mail em 44 px de altura")
+	assert_eq(tela.texto_aviso().replace("\n", ""), EMAIL_CONTA, "o e-mail da conta aparece inteiro")
+	assert_eq(tela.texto_aviso(), "geckojumper.teste@\nexemplo.com.br", "e-mail quebrado em 2 linhas depois do @")
+	assert_eq(tela.rect_acao(ContaTela.Acao.SAIR), Rect2(36, 268, 288, 52), "Sair")
+	assert_eq(tela.rect_acao(ContaTela.Acao.EXCLUIR), Rect2(36, 352, 288, 52), "Excluir conta (site), vao de 32 depois de Sair")
+	assert_eq(tela.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 436, 288, 52), "Voltar, vao de 32 depois de Excluir")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.SAIR), -1, "Sair presente")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.VOLTAR), -1, "Voltar presente")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.REENVIAR), -1, "e-mail verificado: sem Reenviar verificacao")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.IR_ENTRAR), -1, "conta real: sem Entrar com e-mail")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.GOOGLE), -1, "conta real: sem Entrar com Google")
+	assert_eq(tela.texto_estado(), "", "sem linha de e-mail nao verificado")
+
+
+func test_conta_logada_nao_verificada_tem_a_linha_de_estado_e_reenviar_acionavel_que_chama_o_servico_uma_vez() -> void:
+	var duplo := _logado(false)
+	var tela := _nova(duplo)
+	assert_eq(tela.rect_painel(), Rect2(16, 84, 328, 472), "placa 328x472 (conta_logada_nao_verificada.yaml)")
+	assert_eq(tela.rect_aviso(), Rect2(36, 160, 288, 44), "e-mail")
+	assert_eq(tela.texto_estado(), "E-mail não verificado", "linha de estado")
+	assert_eq(tela.rect_acao(ContaTela.Acao.REENVIAR), Rect2(36, 244, 288, 52), "Reenviar verificacao")
+	assert_eq(tela.rect_acao(ContaTela.Acao.SAIR), Rect2(36, 304, 288, 52), "Sair, 8 px depois de Reenviar")
+	assert_eq(tela.rect_acao(ContaTela.Acao.EXCLUIR), Rect2(36, 388, 288, 52), "Excluir")
+	assert_eq(tela.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 472, 288, 52), "Voltar")
+	assert_eq(tela.texto_base_botao(ContaTela.Acao.REENVIAR), "Reenviar verificação", "texto")
+	assert_true(tela.item_habilitado(_item(tela, ContaTela.Acao.REENVIAR)), "Reenviar acionavel")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.REENVIAR))
+	await _esperar_envio(tela)
+	assert_eq(duplo.reenvios, 1, "Reenviar chama reenviar_verificacao do servico 1 vez")
+	assert_eq(tela.estado(), ContaFluxo.Estado.OCIOSO, "o envio termina e a tela volta a repouso")
+	assert_eq(tela.texto_estado(), "E-mail reenviado", "o resultado do reenvio aparece na linha de estado")
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "Reenviar nao sai do passo Conta")
+	assert_true(tela.esta_aberta(), "a tela segue aberta")
+
+
+func test_conta_logada_pelo_servico_e_o_falso_com_o_seam_real_mostra_o_email_da_sessao() -> void:
+	var servico := _servico_falso("real")
+	await servico.carregar_apelido()
+	var dados: Dictionary = servico.conta()
+	assert_eq(dados.get("email", ""), RankingBackendFalso.EMAIL_REAL, "C1: o addon le o e-mail da sessao do seam")
+	var tela := _nova(servico)
+	assert_true(tela.conta_logada(), "C1: sessao real do seam = desenho de conta logada")
+	assert_eq(tela.texto_email_da_conta(), RankingBackendFalso.EMAIL_REAL, "C1: a tela le o e-mail do servico")
+	assert_eq(tela.texto_aviso(), RankingBackendFalso.EMAIL_REAL, "C1: o e-mail aparece na tela Conta logada")
+	await wait_process_frames(3)
+	assert_lte(tela._aviso.size.y, tela.rect_aviso().size.y + 8.0, "C1: o rotulo do e-mail tem a altura da faixa (nao ~1500 px que empurra o texto para fora)")
+
+
+func test_recuperar_mostra_o_aviso_do_link_ao_abrir_antes_de_enviar_e_dentro_da_faixa_da_spec() -> void:
+	var tela := _nova(Duplo.new(), ContaFluxo.Passo.RECUPERAR)
+	assert_eq(tela.texto_estado(), "", "o aviso nao depende de envio: nada enviado ainda")
+	assert_eq(tela.estado(), ContaFluxo.Estado.OCIOSO, "antes de enviar")
+	assert_eq(tela.texto_aviso(), "O link chega por e-mail.\nEle abre uma página\nfora do jogo.", "aviso do link visivel ao abrir")
+	assert_eq(tela.rect_aviso(), Rect2(36, 356, 288, 84), "aviso na posicao da spec (x 36, y 260 da placa, 288x84)")
+	await wait_process_frames(3)
+	assert_lte(tela._aviso.size.y, 84.0 + 8.0, "o rotulo tem a altura da faixa: o texto cai dentro dela, nao ~1500 px abaixo")
+
+
+func test_reenviar_do_passo_logado_mostra_o_erro_do_jogo_sem_o_message_do_addon() -> void:
+	var duplo := _logado(false)
+	duplo.falha_reenvio = "INVALID_LOGIN_CREDENTIALS"
+	var tela := _nova(duplo)
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.REENVIAR))
+	await _esperar_envio(tela)
+	assert_eq(tela.texto_estado(), "! " + ContaErros.texto("INVALID_LOGIN_CREDENTIALS"), "mesmo tratamento de erro do passo Verificar")
+	assert_eq(tela.estado(), ContaFluxo.Estado.OCIOSO, "o erro de reenvio nao prende a tela")
+
+
+func test_sair_chama_a_saida_uma_vez_e_volta_ao_passo_conta_de_convidado() -> void:
+	var duplo := _logado(true)
+	var tela := _nova(duplo)
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.SAIR))
+	await _esperar_envio(tela)
+	await wait_process_frames(2)
+	assert_eq(duplo.saidas, 1, "Sair chama a saida do servico 1 vez")
+	assert_false(tela.conta_logada(), "sem conta real o passo e o de convidado")
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "segue no passo Conta")
+	assert_true(tela.esta_aberta(), "Sair nao fecha a tela")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.IR_ENTRAR), -1, "volta o Entrar com e-mail")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.GOOGLE), -1, "volta o Entrar com Google")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.SAIR), -1, "o Sair some")
+	assert_eq(tela.rect_painel(), PAINEL_CONTA, "a placa e a do convidado")
+	assert_eq(tela.foco_atual(), ContaTela.Item.BOTAO_0, "o foco volta ao 1o botao do convidado")
+
+
+func test_resposta_tardia_do_reenvio_depois_de_a_conta_sair_e_descartada_sem_erro_na_tela_de_convidado() -> void:
+	var duplo := _logado(false)
+	duplo.adiar = true
+	var tela := _nova(duplo)
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.REENVIAR))
+	await wait_process_frames(2)
+	assert_eq(duplo.reenvios, 1, "o reenvio esta em voo")
+	assert_eq(tela.estado(), ContaFluxo.Estado.ENVIANDO, "enquanto isso a tela espera a resposta")
+	# O botao Sair fica desligado durante o envio: a conta so some pelo servico (sair em outro lugar), como `Duplo.sair`.
+	duplo.real = false
+	var estado_antes := tela.texto_estado()
+	duplo.liberado.emit()
+	await wait_process_frames(3)
+	assert_ne(tela.texto_estado(), "E-mail reenviado", "a resposta tardia nao escreve o aviso de reenviado")
+	assert_false(tela.texto_estado().begins_with("!"), "a resposta tardia nao escreve erro")
+	assert_eq(estado_antes, "E-mail não verificado", "antes da resposta a linha era a do passo logado (conta sem verificar)")
+	assert_eq(tela.texto_estado(), "", "a tela de convidado redesenha sem a linha de estado do passo logado e sem texto da resposta tardia")
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "segue no passo Conta")
+	assert_false(tela.conta_logada(), "o passo e o de convidado")
+	assert_eq(tela.estado(), ContaFluxo.Estado.OCIOSO, "a resposta tardia devolve o fluxo ao repouso")
+	var slot_entrar := tela.slot_da_acao(ContaTela.Acao.IR_ENTRAR)
+	assert_ne(slot_entrar, -1, "o Entrar com e-mail do convidado esta na tela")
+	assert_true(tela.item_habilitado(ContaTela.Item.BOTAO_0 + slot_entrar), "o Entrar com e-mail do convidado nao fica desligado")
+
+
+func test_recuperar_com_erro_em_2_linhas_nao_move_titulo_nem_campo_e_a_placa_cresce_para_baixo() -> void:
+	var tela := _nova(Duplo.new(), ContaFluxo.Passo.RECUPERAR)
+	var painel_antes := tela.rect_painel()
+	var titulo_antes := tela.rect_titulo()
+	var campo_antes := tela.rect_item(ContaTela.Item.CAMPO_EMAIL)
+	var enviar_antes := tela.rect_acao(ContaTela.Acao.SUBMETER)
+	_preencher(tela, "sem-arroba")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.SUBMETER))
+	await wait_process_frames(2)
+	assert_true(tela.erro_em_duas_linhas(), "o erro ocupa 2 linhas (senao a prova nao mede nada)")
+	var extra := ContaTela.ERRO_ALTURA_2_LINHAS - ContaTela.LINHA_ALTURA
+	assert_gt(extra, 0.0, "a placa cresce com o erro")
+	assert_eq(tela.rect_painel().position.y, painel_antes.position.y, "o topo da placa nao se mexe")
+	assert_eq(tela.rect_painel().size.y, painel_antes.size.y + extra, "a placa cresce para baixo")
+	assert_eq(tela.rect_titulo().position.y, titulo_antes.position.y, "o titulo nao pula quando o erro aparece")
+	assert_eq(tela.rect_item(ContaTela.Item.CAMPO_EMAIL).position.y, campo_antes.position.y + extra, "o campo desce so o que o erro ocupa a mais")
+	assert_eq(tela.rect_acao(ContaTela.Acao.SUBMETER).position.y, enviar_antes.position.y + extra, "o botao Enviar desce o que o erro ocupa a mais")
+
+
+func test_excluir_do_passo_logado_so_existe_com_url_do_servico() -> void:
+	var sem_url := _nova(_logado(true, ""))
+	assert_eq(sem_url.slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "url vazia: sem Excluir conta (site)")
+	assert_eq(sem_url.rect_painel(), Rect2(16, 174, 328, 292), "sem o link a placa perde 84 px (vao + botao)")
+	assert_eq(sem_url.rect_acao(ContaTela.Acao.SAIR), Rect2(36, 310, 288, 52), "Sair")
+	assert_eq(sem_url.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 394, 288, 52), "Voltar, vao de 32 depois de Sair")
+	var com_url := _nova(_logado(true))
+	assert_ne(com_url.slot_da_acao(ContaTela.Acao.EXCLUIR), -1, "url do servico: Excluir conta (site) aparece")
+	var abertos: Array[String] = []
+	com_url.abrir_url = func(url: String) -> void: abertos.append(url)
+	_tocar(com_url, com_url.rect_acao(ContaTela.Acao.EXCLUIR))
+	assert_eq(abertos, [URL_EXCLUIR_FALSO], "o link abre a url do servico")
+
+
+func test_conta_logada_todo_botao_tem_alvo_de_pelo_menos_48_e_voltar_nunca_desliga() -> void:
+	for verificada: bool in [true, false]:
+		var tela := _nova(_logado(verificada))
+		for acao: int in [ContaTela.Acao.SAIR, ContaTela.Acao.EXCLUIR, ContaTela.Acao.VOLTAR]:
+			var r := tela.rect_acao(acao)
+			assert_gte(r.size.y, 48.0, "alvo >= 48 px de altura (acao %d, verificada %s)" % [acao, verificada])
+			assert_gte(r.size.x, 48.0, "alvo >= 48 px de largura (acao %d, verificada %s)" % [acao, verificada])
+			assert_true(tela.item_habilitado(_item(tela, acao)), "acionavel (acao %d, verificada %s)" % [acao, verificada])
+		assert_eq(tela.slot_da_acao(ContaTela.Acao.REENVIAR) != -1, not verificada, "Reenviar so com e-mail nao verificado")
+	var nao_verificada := _nova(_logado(false))
+	assert_gte(nao_verificada.rect_acao(ContaTela.Acao.REENVIAR).size.y, 48.0, "Reenviar com alvo >= 48 px")
+
+
+func test_email_longo_quebra_depois_do_arroba_e_o_que_ainda_nao_cabe_e_cortado_no_meio_com_reticencias() -> void:
+	var medir := func(texto: String) -> float: return ContaTela.largura_texto(texto)
+	assert_eq(ContaPassoLogado.texto_email("a@b.co", medir), "a@b.co", "e-mail curto fica numa linha so")
+	assert_eq(ContaPassoLogado.texto_email(EMAIL_CONTA, medir), "geckojumper.teste@\nexemplo.com.br", "quebra depois do @")
+	var longo := "um.nome.muito.mas.muito.comprido.mesmo.de.verdade@subdominio-extenso.exemplo.com.br"
+	var texto := ContaPassoLogado.texto_email(longo, medir)
+	var linhas := texto.split("\n")
+	assert_eq(linhas.size(), 2, "e-mail longo continua em 2 linhas")
+	for linha: String in linhas:
+		assert_lte(ContaTela.largura_texto(linha), 288.0, "cada linha cabe nos 288 px: %s" % linha)
+	assert_true(linhas[0].contains("..."), "a 1a linha foi cortada pelo meio")
+	assert_true(linhas[0].begins_with("um.nome"), "o inicio do e-mail fica")
+	assert_eq(ContaPassoLogado.texto_email("", medir), "", "sem e-mail nao ha texto")
+	var sem_arroba := "x".repeat(80)
+	var cortado := ContaPassoLogado.texto_email(sem_arroba, medir)
+	assert_lte(ContaTela.largura_texto(cortado), 288.0, "texto sem @ tambem cabe")
+	assert_true(cortado.contains("..."), "texto sem @ cortado no meio")
+
+
+# ---- foco inicial: o foco do passo novo sai do layout do passo novo ----
+
+
+func test_foco_inicial_do_passo_conta_de_convidado_e_o_primeiro_botao() -> void:
+	var tela := _nova(Duplo.new())
+	assert_eq(tela.foco_atual(), _item(tela, ContaTela.Acao.IR_ENTRAR), "Conta de convidado: foco em Entrar com e-mail")
+
+
+func test_foco_inicial_do_passo_conta_logada_e_o_primeiro_botao_do_desenho_logado() -> void:
+	var verificada := _nova(_logado(true))
+	assert_eq(verificada.foco_atual(), _item(verificada, ContaTela.Acao.SAIR), "Conta logada verificada: foco em Sair")
+	var nao_verificada := _nova(_logado(false))
+	assert_eq(nao_verificada.foco_atual(), _item(nao_verificada, ContaTela.Acao.REENVIAR), "nao verificada: foco em Reenviar")
+
+
+func test_foco_inicial_de_entrar_e_o_campo_de_email_ao_abrir_e_ao_vir_do_menu() -> void:
+	var direto := _nova(Duplo.new(), ContaFluxo.Passo.ENTRAR)
+	assert_eq(direto.foco_atual(), ContaTela.Item.CAMPO_EMAIL, "abrir em Entrar: foco no campo de e-mail")
+	var do_menu := _nova(Duplo.new())
+	_tocar(do_menu, do_menu.rect_acao(ContaTela.Acao.IR_ENTRAR))
+	assert_eq(do_menu.passo(), ContaFluxo.Passo.ENTRAR, "foi a Entrar")
+	assert_eq(do_menu.foco_atual(), ContaTela.Item.CAMPO_EMAIL, "do menu a Entrar: foco no campo de e-mail, nao no botao Entrar")
+	assert_true(do_menu.campo_email().has_focus(), "o LineEdit de e-mail tem o foco do teclado")
+
+
+func test_foco_inicial_de_criar_conta_e_o_campo_de_email_ao_vir_do_menu() -> void:
+	var do_menu := _nova(Duplo.new())
+	_tocar(do_menu, do_menu.rect_acao(ContaTela.Acao.IR_CRIAR))
+	assert_eq(do_menu.passo(), ContaFluxo.Passo.CRIAR, "foi a Criar conta")
+	assert_eq(do_menu.foco_atual(), ContaTela.Item.CAMPO_EMAIL, "do menu a Criar: foco no campo de e-mail")
+	assert_eq(_nova(Duplo.new(), ContaFluxo.Passo.CRIAR).foco_atual(), ContaTela.Item.CAMPO_EMAIL, "abrir em Criar: campo de e-mail")
+
+
+func test_foco_inicial_de_recuperar_e_o_campo_de_email_ao_vir_de_entrar() -> void:
+	var de_entrar := _nova(Duplo.new(), ContaFluxo.Passo.ENTRAR)
+	_tocar(de_entrar, de_entrar.rect_acao(ContaTela.Acao.ESQUECI))
+	assert_eq(de_entrar.passo(), ContaFluxo.Passo.RECUPERAR, "foi a Recuperar")
+	assert_eq(de_entrar.foco_atual(), ContaTela.Item.CAMPO_EMAIL, "de Entrar a Recuperar: foco no campo de e-mail")
+	assert_eq(_nova(Duplo.new(), ContaFluxo.Passo.RECUPERAR).foco_atual(), ContaTela.Item.CAMPO_EMAIL, "abrir em Recuperar: campo")
+
+
+func test_foco_inicial_do_passo_google_e_o_botao_que_esta_habilitado() -> void:
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	await _abrir_google(tela, espiao)
+	assert_eq(tela.foco_atual(), _item(tela, ContaTela.Acao.VOLTAR), "Google sem o codigo: so o Cancelar esta habilitado, e leva o foco")
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela.foco_atual(), _item(tela, ContaTela.Acao.ABRIR_PAGINA), "com o codigo, o foco vai a Abrir pagina")
+
+
+func test_foco_inicial_do_passo_verificar_e_ja_verifiquei() -> void:
+	var tela := _nova(_logado(false), ContaFluxo.Passo.VERIFICAR_EMAIL)
+	assert_eq(tela.foco_atual(), _item(tela, ContaTela.Acao.JA_VERIFIQUEI), "Verificar e-mail: foco em Ja verifiquei")
+
+
+# ---- so https:// sai da tela ----
+
+
+# Abre o passo Google e o servico de exclusao com `url`; devolve o que chegou ao seam de abrir e ao de copiar. A acao vai pelo
+# `_executar_acao` (o ponto onde a URL sai), sem passar pelo botao: o botao recusado ja fica inativo ou oculto pela tela.
+func _saidas_da_url(url: String) -> Dictionary:
+	var espiao := _novo_espiao()
+	var google := _nova(_servico_com_espiao(espiao, _conta_real(true)))
+	var abertos: Array[String] = []
+	var copiados: Array[String] = []
+	google.abrir_url = func(u: String) -> void: abertos.append(u)
+	google.copiar_texto = func(t: String) -> void: copiados.append(t)
+	await _abrir_google(google, espiao)
+	ChumGames.google_code_ready.emit(CODIGO_GOOGLE, url)
+	google._executar_acao(ContaTela.Acao.ABRIR_PAGINA)
+	google._executar_acao(ContaTela.Acao.COPIAR_LINK)
+	var google_botoes := not google.link_manual().is_empty()
+	var excluir := _nova(_logado(true, url))
+	excluir.abrir_url = func(u: String) -> void: abertos.append(u)
+	excluir._executar_acao(ContaTela.Acao.EXCLUIR)
+	return {
+		"abertos": abertos,
+		"copiados": copiados,
+		"botoes_do_google": google_botoes,
+		"link_excluir": excluir.slot_da_acao(ContaTela.Acao.EXCLUIR) != -1,
+	}
+
+
+func _conferir_url_recusada(url: String) -> void:
+	var saidas := await _saidas_da_url(url)
+	assert_eq(saidas["abertos"], [], "url recusada nao chega ao seam de abrir (Google e Excluir): '%s'" % url)
+	assert_eq(saidas["copiados"], [], "url recusada nao e copiada: '%s'" % url)
+	assert_false(saidas["botoes_do_google"], "url recusada: sem link manual nem Copiar link ('%s')" % url)
+	assert_false(saidas["link_excluir"], "url recusada: sem Excluir conta (site) ('%s')" % url)
+
+
+func _conferir_url_aceita(url: String) -> void:
+	var saidas := await _saidas_da_url(url)
+	assert_eq(saidas["abertos"], [url, url], "url https abre (Google e Excluir), intacta: '%s'" % url)
+	assert_eq(saidas["copiados"], [url], "url https e copiada intacta: '%s'" % url)
+	assert_true(saidas["botoes_do_google"], "url https: o link manual existe ('%s')" % url)
+	assert_true(saidas["link_excluir"], "url https: Excluir conta (site) existe ('%s')" % url)
+
+
+func test_url_http_nao_abre() -> void:
+	await _conferir_url_recusada("http://x.test/a")
+
+
+func test_url_javascript_nao_abre() -> void:
+	await _conferir_url_recusada("javascript:alert(1)")
+
+
+func test_url_file_nao_abre() -> void:
+	await _conferir_url_recusada("file:///c:/x")
+
+
+func test_url_vazia_nao_abre() -> void:
+	await _conferir_url_recusada("")
+
+
+func test_url_com_espaco_antes_do_esquema_nao_abre() -> void:
+	await _conferir_url_recusada("  https://x.test")
+
+
+func test_url_data_nao_abre() -> void:
+	await _conferir_url_recusada("data:text/html,x")
+
+
+func test_url_https_em_maiusculas_abre() -> void:
+	await _conferir_url_aceita("HTTPS://X.TEST/a")
+
+
+func test_url_https_com_arroba_no_host_abre_porque_e_https() -> void:
+	# `https://ok.test@mal.test/` e uma URL https valida (o host real e `mal.test`): a regra e so o esquema, e a pagina
+	# ja foi escolhida pelo servidor/addon (nunca digitada). Registrado como aceito de proposito.
+	await _conferir_url_aceita("https://ok.test@mal.test/")
+
+
+# ---- fechar com a animacao de saida ----
+
+
+func test_fechar_usa_a_animacao_de_saida_e_so_depois_esconde_a_tela() -> void:
+	var tela := _nova(Duplo.new())
+	assert_true(tela.visible, "aberta")
+	tela.fechar()
+	assert_false(tela.esta_aberta(), "fechada para quem a usa na hora")
+	assert_eq(_fechamentos, [false], "o aviso de fechamento sai na hora")
+	assert_true(tela.visible, "a tela ainda esta visivel logo depois de fechar: a saida e animada")
+	assert_gt(tela._tweens.size(), 0, "ha o tween de saida do kit")
+	_terminar_saida(tela)
+	assert_false(tela.visible, "depois do tween a tela some")
+	var reaberta := _nova(Duplo.new())
+	reaberta.fechar()
+	reaberta.abrir()
+	_terminar_saida(reaberta)
+	assert_true(reaberta.visible, "abrir no meio da saida cancela o desaparecimento")
+
+
+# ---- cores do kit ----
+
+
+func test_a_linha_de_erro_usa_a_cor_placa_erro_do_kit_e_o_exemplo_dos_campos_a_placa_sec() -> void:
+	var tela := _nova(Duplo.new(), ContaFluxo.Passo.ENTRAR)
+	assert_eq(tela.cor_fonte_erro(), UiHelpers.kit().label_settings("placa_erro").font_color, "erro na cor `placa_erro` do kit")
+	assert_eq(tela.cor_fonte_erro(), Color("a01818"), "o `placa_erro` do kit e o vermelho aprovado da esteira")
+	var sec := UiHelpers.kit().label_settings("placa_sec").font_color
+	assert_eq(sec, Color("7a5636"), "`placa_sec` do kit ja e a tinta da proposta da esteira")
+	assert_eq(tela.campo_email().get_theme_color("font_placeholder_color"), sec, "exemplo do campo de e-mail na tinta da proposta")
+	assert_eq(tela.campo_senha().get_theme_color("font_placeholder_color"), sec, "exemplo do campo de senha na tinta da proposta")
+
+
+# ---- Recuperar: a linha de erro tem o estilo e o espaco da de Entrar ----
+
+
+func test_recuperar_erro_de_email_invalido_tem_a_mesma_fonte_que_entrar_e_nao_encolhe() -> void:
+	var entrar := _nova(Duplo.new(), ContaFluxo.Passo.ENTRAR)
+	_preencher(entrar, "sem-arroba", "123456")
+	_tocar(entrar, entrar.rect_acao(ContaTela.Acao.SUBMETER))
+	await wait_process_frames(2)
+	var recuperar := _nova(Duplo.new(), ContaFluxo.Passo.RECUPERAR)
+	_preencher(recuperar, "sem-arroba")
+	_tocar(recuperar, recuperar.rect_acao(ContaTela.Acao.SUBMETER))
+	await wait_process_frames(2)
+	assert_eq(recuperar.texto_erro(), entrar.texto_erro(), "o mesmo texto de erro nos dois passos")
+	assert_eq(entrar.tamanho_fonte_erro(), ContaTela.TAMANHO_TEXTO, "Entrar: erro no tamanho do kit")
+	assert_eq(recuperar.tamanho_fonte_erro(), entrar.tamanho_fonte_erro(), "Recuperar: o erro tem a fonte de Entrar (nao encolhe)")
+	assert_eq(recuperar.erro_em_duas_linhas(), entrar.erro_em_duas_linhas(), "quebra em 2 linhas como Entrar")
+	assert_lte(recuperar.altura_texto_erro(), recuperar.rect_erro().size.y, "o texto cabe no retangulo")
+	var campo := recuperar.rect_item(ContaTela.Item.CAMPO_EMAIL)
+	assert_gte(campo.position.y - recuperar.rect_erro().end.y, 8.0, "o erro nao cola no campo: vao de 8 px, como o da dica")
+	assert_gte(recuperar.rect_acao(ContaTela.Acao.SUBMETER).position.y, campo.end.y, "o campo nao passa por cima do botao Enviar")
+	assert_lte(recuperar.rect_painel().end.y, 640.0, "a placa cabe na tela")
+	assert_gte(recuperar.rect_acao(ContaTela.Acao.VOLTAR).end.y, 0.0, "Voltar dentro da placa")
+	assert_lte(recuperar.rect_acao(ContaTela.Acao.VOLTAR).end.y, recuperar.rect_painel().end.y, "Voltar dentro da placa")

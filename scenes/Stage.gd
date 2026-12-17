@@ -582,7 +582,7 @@ func _ready():
 	RankingService.envio_bloqueado.connect(_on_envio_bloqueado)
 	RankingService.envio_concluido.connect(_on_envio_concluido_retido)
 	RankingService.conta_alterada.connect(_on_conta_alterada)
-	pause_state =PauseState.new(get_tree(), _partida_ativa)
+	pause_state = PauseState.new(get_tree(), _partida_ativa)
 
 	# Layout a partir da area visivel real; refaz quando o viewport muda de tamanho
 	# (stretch keep_width: so a altura varia, a largura fica em 180)

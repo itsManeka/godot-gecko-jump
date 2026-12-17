@@ -86,7 +86,7 @@ const SHA_KIT := {
 	"trilho-desligado.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
 	"trilho-foco.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
 	"trilho-normal.png": "b75a152c2d759522299353cbe8a799d35fc7b7ce8acfc447cfb9204c7a0398b6",
-	"ui.json": "1f83779c91fc26c9b1e9272f359d285c5a855f3cc73900ed278e7ee1501db84d",
+	"ui.json": "ba407d6077dce3322e3b29f0a41e724fbf02f2f9ab172e1230731b05c02bea94",
 }
 const SHA_JERSEY_TTF := "dbe00479d62bb3b9fcf0d28f88a021ffc4bd7b01d6ad5c6f74b5fa371bb210ed"
 

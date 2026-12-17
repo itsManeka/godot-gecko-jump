@@ -13,7 +13,7 @@ extends ChumGamesHttp
 ## a sessao inicial nasce no estado pedido (anonima, real, sem apelido, nao verificada) e `POST scores` aplica as regras do
 ## servidor: `403 ACCOUNT_REQUIRED`, `403 EMAIL_NOT_VERIFIED`, `409 NICKNAME_REQUIRED`. Identity Toolkit (signUp, signInWithPassword,
 ## signInWithIdp, sendOobCode, lookup, securetoken) e o login por codigo do Google (`login-codes`, `redeem`) respondem em memoria.
-## O `PUT nickname` devolve `409 NICKNAME_TAKEN` para um apelido dos outros jogadores da lista.
+## Com o seam, o `PUT nickname` devolve `409 NICKNAME_TAKEN` para um apelido dos outros jogadores da lista.
 const UID: String = "uid-falso"
 const TOKEN_LEGADO: String = "tk-falso"
 const CONTA_EXISTENTE_EMAIL: String = "conta@falso.test"
@@ -83,6 +83,22 @@ func aplicar_modo_conta(modo: String) -> void:
 	_email = EMAIL_REAL
 	_verificado = modo != "nao-verificada"
 	apelido = "" if modo == "sem-apelido" else APELIDO_CONTA
+
+
+## Sessao inicial do seam `?conta=` ja pronta (campos do `signUp`), para o servico adota-la no addon ANTES da 1a tela, sem
+## esperar o 1o `accounts:signUp`. So para os estados de conta real: a anonima nasce no `signUp` de sempre. Entrega 1 vez
+## ({} depois, ou se o `signUp` ja a consumiu) e marca a sessao inicial como consumida.
+func adotar_sessao_inicial() -> Dictionary:
+	if not _sessao_inicial_pendente or modo_conta.is_empty() or modo_conta == "anonima":
+		return {}
+	_sessao_inicial_pendente = false
+	var sessao: Dictionary = _corpo_sessao()
+	return {
+		"uid": _uid_sessao,
+		"id_token": String(sessao["idToken"]),
+		"refresh_token": String(sessao["refreshToken"]),
+		"expires_in": str(sessao["expiresIn"]).to_float(),
+	}
 
 
 ## O jogador abriu o link do e-mail: a proxima consulta (`lookup`) e o refresh do token ja o veem verificado.
@@ -287,8 +303,11 @@ func _definir_apelido(body: String) -> ChumGamesHttpResponse:
 	return _ok({"nickname": apelido})
 
 
-# Apelido ja usado por outro jogador do estado simulado (os da lista); o proprio apelido do jogador nao conta.
+# Apelido ja usado por outro jogador do estado simulado (os da lista); o proprio apelido do jogador nao conta. So com o
+# seam `?conta=`: o falso puro aceita qualquer apelido valido, como antes.
 func _apelido_em_uso(nome: String) -> bool:
+	if modo_conta.is_empty():
+		return false
 	if nome.to_lower() == apelido.to_lower():
 		return false
 	for outro: Dictionary in OUTROS:

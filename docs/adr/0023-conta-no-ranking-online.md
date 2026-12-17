@@ -49,6 +49,14 @@ fazer com o recorde jogado antes de entrar.
   `max(1000, ceil(pontos * 1000 / 6))`, limitado ao teto do modo (65000 ms no Contra o tempo; 3600000 ms nos demais),
   para passar a plausibilidade do servidor. Sem recorde local nada e enviado. Offline, o envio fica na fila do addon. O
   handler nao espera a rede e o recorde local nao muda.
+  Sem sessao anonima previa (nenhum `uid` visto, nada retido no addon), criar conta tambem reenvia o recorde local: o
+  servidor guarda o maior, entao o reenvio so pode elevar a pontuacao. Conversao com o mesmo `uid` nao reenvia.
+  O `duration_ms` sintetico (`ceil(pontos * 1000 / 6)`, piso 1000, teto do modo) existe so para passar a plausibilidade
+  do servidor; o score ja era confiado ao cliente, entao isso nao cria risco novo.
+- **Build debug e seams:** o build debug aceita os seams `?conta=` e `?ranking=falso`; so o export de release vira
+  artefato publico, e nele os seams sao ignorados.
+- **Codigos de apelido:** `NICKNAME_TAKEN`, `INVALID_NICKNAME` e `PROFANE_NICKNAME` vem do servidor (chumgames,
+  `functions/src/application/errors/AppError.ts`); o addon so os repassa e eles nao constam do README do addon.
 - **Seam `?conta=` do backend falso:** `ModoContaFalso` escolhe o estado simulado (`anonima`, `real`, `sem-apelido` ou
   `nao-verificada`). So vale em build de debug e junto de `?ranking=falso`, com valor exato; release e valor fora da lista
   sao ignorados. `?ranking=falso` sem o seam continua aceitando todo envio, como antes, porque os smokes de ranking

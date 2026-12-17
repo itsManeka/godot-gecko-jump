@@ -1210,6 +1210,22 @@ func test_c2182_uid_preservado_na_conversao_nao_reenvia() -> void:
 	assert_eq(espiao.envios.size(), 0, "C2182: mesmo uid (conversao/1o Google): 0 submit_score")
 
 
+func test_criar_conta_sem_sessao_anonima_previa_reenvia_o_recorde_local() -> void:
+	var espiao := _espiao()
+	var conta: Array = [_dados_conta("", false)]
+	var stores := {"classico": _store_com("classico", 40), "puro": _store_com("puro", 25), "tempo": _store_com("tempo", 0)}
+	var servico := _servico_de_conta(espiao, conta, stores)
+	assert_eq(servico._uid_conhecido, "", "sem sessao anonima previa nada foi visto")
+	conta[0] = _dados_conta("conta-real-nova", true)
+	ChumGames.account_changed.emit()
+	var envios := _envios_ordenados(espiao)
+	assert_eq(envios.size(), 2, "uid vazio + conta real nova: reenvia os modos com recorde > 0")
+	assert_eq(envios[0][0], "classico", "o Classico e reenviado")
+	assert_eq(envios[0][1], 40, "o Classico envia o recorde local")
+	assert_eq(envios[1][0], "puro", "o Puro e reenviado")
+	assert_eq(envios[1][1], 25, "o Puro envia o recorde local")
+
+
 func test_c2183_sem_recorde_local_nao_envia_e_modo_com_zero_ao_lado_de_recorde_envia_so_o_segundo() -> void:
 	var espiao := _espiao()
 	var conta: Array = [_dados_conta("anonimo-1", false)]

@@ -113,7 +113,6 @@ func test_entrar_completo_conclui() -> void:
 
 func test_c2134_codigo_google_exibido_identico_ao_recebido() -> void:
 	var valido := "ABCDEFG-HJKMNPQ"
-	assert_true(ContaFluxo.codigo_formato_valido(valido), "15 caracteres, hifen na posicao 8")
 	assert_eq(ContaFluxo.codigo_exibicao(valido), valido, "codigo valido exibido identico")
 	var caixa_baixa := "abcdefg-hjkmnpq"
 	assert_eq(ContaFluxo.codigo_exibicao(caixa_baixa), caixa_baixa, "sem mudar a caixa")
@@ -121,7 +120,6 @@ func test_c2134_codigo_google_exibido_identico_ao_recebido() -> void:
 	var longo := "ABCDEFGH-HJKMNPQ"
 	var hifen_fora := "ABCDEF-GHJKMNPQ"
 	for outro: String in [curto, longo, hifen_fora]:
-		assert_false(ContaFluxo.codigo_formato_valido(outro), "formato invalido: %s" % outro)
 		assert_eq(ContaFluxo.codigo_exibicao(outro), outro, "fora do formato exibido como veio: %s" % outro)
 	var f := _novo()
 	f.iniciar_google(valido)

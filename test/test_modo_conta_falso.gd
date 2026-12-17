@@ -125,8 +125,36 @@ func test_c2176_conta_real_aceita_o_envio() -> void:
 	assert_eq(resposta.status, 200, "C2176: 200 para conta real")
 
 
+func test_com_o_seam_real_logo_apos_ligar_a_conta_ja_e_real_com_o_email_do_falso() -> void:
+	var servico := _servico("real")
+	assert_eq(servico.backend_falso.chamadas.size(), 0, "A1: ligar nao faz nenhum request")
+	var conta: Dictionary = servico.conta()
+	assert_true(bool(conta.get("is_real_account", false)), "A1: com o seam real a conta ja e real na abertura")
+	assert_eq(str(conta.get("email", "")), RankingBackendFalso.EMAIL_REAL, "A1: o e-mail e o do falso")
+	assert_true(bool(conta.get("email_verified", false)), "A1: real nasce verificada")
+	assert_eq(servico._uid_conhecido, RankingBackendFalso.UID, "A1: o uid conhecido ja e o da sessao adotada")
+
+
+func test_com_o_seam_nao_verificada_logo_apos_ligar_a_conta_ja_e_real_sem_verificacao() -> void:
+	var servico := _servico("nao-verificada")
+	assert_eq(servico.backend_falso.chamadas.size(), 0, "A1: ligar nao faz nenhum request")
+	var conta: Dictionary = servico.conta()
+	assert_true(bool(conta.get("is_real_account", false)), "A1: nao-verificada tambem e conta real na abertura")
+	assert_eq(str(conta.get("email", "")), RankingBackendFalso.EMAIL_REAL, "A1: o e-mail e o do falso")
+	assert_false(bool(conta.get("email_verified", true)), "A1: nao-verificada nasce sem verificacao")
+
+
+func test_falso_puro_e_anonima_nao_nascem_com_sessao_adotada() -> void:
+	var puro := _servico(null)
+	assert_false(bool(puro.conta().get("is_real_account", false)), "A1: falso puro sem conta real na abertura")
+	assert_eq(puro.backend_falso.chamadas.size(), 0, "A1: falso puro sem request ao ligar")
+	var anonima := _servico("anonima")
+	assert_false(bool(anonima.conta().get("is_real_account", false)), "A1: anonima segue sem conta real")
+	assert_false(bool(anonima.conta().get("is_authenticated", false)), "A1: anonima nao tem sessao pre-adotada")
+
+
 func test_c2120_apelido_em_uso_volta_409_e_livre_passa() -> void:
-	var backend := _backend()
+	var backend := _backend("sem-apelido")
 	var usado := await _pedir(backend, "PUT", "/v1/me/nickname", {"nickname": "Pixel"})
 	assert_eq(usado.status, 409, "C2120: apelido ja usado = 409")
 	assert_eq(_codigo_do_erro(usado), "NICKNAME_TAKEN", "C2120: codigo NICKNAME_TAKEN")
@@ -136,6 +164,16 @@ func test_c2120_apelido_em_uso_volta_409_e_livre_passa() -> void:
 	assert_eq(String(((livre.json as Dictionary)["data"] as Dictionary)["nickname"]), "gecko", "C2120: o apelido volta no data")
 	var de_novo := await _pedir(backend, "PUT", "/v1/me/nickname", {"nickname": "gecko"})
 	assert_true(de_novo.ok, "C2120: o proprio apelido do jogador nao conta como em uso")
+
+
+func test_falso_puro_aceita_apelido_dos_outros_e_com_modo_de_conta_recusa() -> void:
+	var puro := _backend()
+	var aceito := await _pedir(puro, "PUT", "/v1/me/nickname", {"nickname": "Pixel"})
+	assert_eq(aceito.status, 200, "falso puro: apelido da lista de outros e aceito")
+	assert_eq(puro.apelido, "Pixel", "falso puro: o apelido fica salvo")
+	var com_conta := _backend("real")
+	var recusado := await _pedir(com_conta, "PUT", "/v1/me/nickname", {"nickname": "Pixel"})
+	assert_eq(_codigo_do_erro(recusado), "NICKNAME_TAKEN", "com modo de conta: Pixel volta NICKNAME_TAKEN")
 
 
 func test_c2121_entrar_com_senha_certa_abre_sessao_real_e_errada_recusa() -> void:
@@ -214,6 +252,23 @@ func test_c2124_cancelar_o_login_interrompe_o_resgate() -> void:
 	var servico := _servico(null)
 	servico.cancelar_google()
 	assert_true(servico.backend_falso.login_cancelado, "C2124: cancelar_google do servico invalida o codigo no falso")
+
+
+func test_seam_com_apelido_no_servidor_ja_nasce_com_o_apelido_no_cache_local() -> void:
+	for modo: String in ["real", "nao-verificada"]:
+		RankingApelidoStore.new(APELIDO_USER).limpar()
+		var servico := _servico(modo)
+		assert_eq(servico.apelido_local(), RankingBackendFalso.APELIDO_CONTA, "A2: %s abre com o apelido do servidor no cache" % modo)
+
+
+func test_seam_sem_apelido_ou_anonimo_limpa_o_apelido_velho_do_cache_e_o_falso_puro_nao_mexe() -> void:
+	for modo: String in ["sem-apelido", "anonima"]:
+		RankingApelidoStore.new(APELIDO_USER).gravar("Antigo")
+		var servico := _servico(modo)
+		assert_eq(servico.apelido_local(), "", "A2: %s nao herda o apelido de uma execucao anterior" % modo)
+	RankingApelidoStore.new(APELIDO_USER).gravar("Mantido")
+	var puro := _servico(null)
+	assert_eq(puro.apelido_local(), "Mantido", "A2: sem o seam de conta o cache do jogador fica como esta")
 
 
 func test_c2125_seam_so_vale_exato_e_em_debug() -> void:
