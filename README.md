@@ -77,6 +77,16 @@ mostra o top 20 com a sua linha destacada como **Você** e, se você estiver for
 tela avisa e oferece **Tentar de novo**; no Desafio diário já enviado, o rodapé mostra quanto falta para o próximo envio. Quando
 o rodapé mostra o apelido, tocá-lo troca o nome que aparece no ranking (o apelido também se troca em **Opções > Privacidade**).
 Com o teclado, `↓` a partir de **Opções** leva ao **Ranking**; o **X** no canto, `Esc` ou `P` fecham a tela.
+Apelidos longos aparecem cortados no meio (começo, `...` e final), para distinguir nomes parecidos.
+
+A **conta** é opcional: jogar, guardar o recorde e ver o ranking não pedem conta, mas para a pontuação ir ao ranking é
+preciso entrar com e-mail e senha ou com o Google, com o e-mail confirmado e um apelido. Sem conta, o **Fim de jogo** avisa
+que a pontuação não foi ao ranking e oferece **Entrar ou criar conta**, o rodapé do ranking mostra **Entrar para aparecer**
+e **Opções > Privacidade** tem a linha **Conta**. Nenhum desses convites bloqueia o jogo, e **Voltar** sempre segue sem
+conta. A tela **Conta** oferece **Entrar com e-mail**, **Criar conta** (com recuperação de senha e confirmação do e-mail) e
+**Entrar com Google**: o jogo mostra um código e abre a página do login, e você confere se ela mostra o mesmo código. Ao
+entrar numa conta que já existe, o seu melhor recorde de cada modo (menos Desafio diário e Zen) é enviado a ela. Com a
+conta aberta, a tela mostra **Excluir conta (site)**.
 
 ## ⚡ Modos e Power-ups
 
@@ -192,7 +202,9 @@ No Windows, defina `GODOT_PATH` com o caminho do executavel antes de rodar o mes
 
 O jogo envia pontuacoes ao ranking online (ChumGames) nos modos Classico, Puro, Contra o tempo e Desafio diario; o Zen
 e partidas com parametro de debug nunca enviam. Sem rede, a pontuacao fica numa fila local e e reenviada na proxima
-partida; a derrota e a recarga nunca esperam a rede. Decisao completa em [`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md).
+partida; a derrota e a recarga nunca esperam a rede. O envio exige conta real com e-mail verificado e apelido; sem isso o
+servidor bloqueia e o jogo convida a entrar, sem travar. Decisao completa em [`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md)
+e [`docs/adr/0023`](docs/adr/0023-conta-no-ranking-online.md).
 
 O ranking so liga com um arquivo local `ranking_local.cfg` na raiz do projeto (fora do git: o repositorio e publico e o
 arquivo leva a chave web do Firebase). Copie `ranking_local.cfg.example` para `ranking_local.cfg`, escolha o
@@ -204,10 +216,12 @@ ranking sozinhos. As regras e armadilhas do ranking estao em [`architecture/rank
 Os roteiros `ranking`, `privacidade`, `derrota-ranking` e `derrota-ver-ranking` (em `test/smoke/`) provam que a tela de
 ranking, a subtela de Privacidade e o overlay de derrota abrem e nao travam com o ranking indisponivel. Os roteiros
 `apelido`, `apagar-dados` e `ranking-foco` ligam o ranking so em build debug com `?ranking=falso` (nativo: `-- --ranking=falso`),
-que troca o backend por um falso em memoria, sem rede; em release o parametro e ignorado. Nenhum smoke exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
+que troca o backend por um falso em memoria, sem rede; em release o parametro e ignorado. Junto dele, `?conta=` (`anonima`,
+`real`, `sem-apelido` ou `nao-verificada`) escolhe o estado da conta simulada; os roteiros `conta-entrada`, `conta-google`
+e `derrota-convite-sem-conta` usam os dois. Nenhum smoke exercita rede nem CORS. Para conferir o ranking de verdade, rode contra o backend de
 desenvolvimento, fora de automacao: com `ranking_local.cfg` em `dev`, jogue no Godot (janela) e no export web servido por
-`localhost` (outro navegador ou perfil = outra conta anonima), bata recordes nos modos Classico e Puro e confira a tela de
-ranking, o apelido, a fila offline (cortar a rede, perder uma partida, religar), o Diario ja enviado e, na Privacidade,
+`localhost`, entre com uma conta de e-mail confirmado (ou pelo Google), bata recordes nos modos Classico e Puro e confira a tela de
+ranking, o apelido, o convite sem conta, a verificacao de e-mail, a fila offline (cortar a rede, perder uma partida, religar), o Diario ja enviado e, na Privacidade,
 **Ver politica** e **Apagar meus dados**. O backend de desenvolvimento aceita as origens `https://chumgames-dev.web.app` e
 `localhost`; o backend de producao aceita a origem do itch.io e o proprio host de prod, sem `localhost`.
 
@@ -419,7 +433,18 @@ list shows the top 20 with your row highlighted as **Você** and, if you are out
 no connection the screen says so and offers **Tentar de novo**; in an already submitted Desafio diario the footer shows how
 long until the next submission. When the footer shows your nickname, tapping it changes the name shown in the ranking (the
 nickname can also be changed in **Opcoes > Privacidade**). With the keyboard, `↓` from **Opcoes** leads to **Ranking**; the
-**X** in the corner, `Esc` or `P` close the screen.
+**X** in the corner, `Esc` or `P` close the screen. Long nicknames are cut in the middle (start, `...` and end), so
+similar names can be told apart.
+
+An **account** is optional: playing, keeping your best score and viewing the ranking need no account, but for a score to
+reach the ranking you must sign in with e-mail and password or with Google, with a confirmed e-mail and a nickname. Without
+an account, **Fim de jogo** says the score did not reach the ranking and offers **Entrar ou criar conta**, the ranking
+footer shows **Entrar para aparecer** and **Opcoes > Privacidade** has a **Conta** row. None of these invitations blocks
+the game, and **Voltar** always goes on without an account. The **Conta** screen offers **Entrar com e-mail**, **Criar
+conta** (with password recovery and e-mail confirmation) and **Entrar com Google**: the game shows a code and opens the
+sign-in page, and you check that the page shows the same code. When you sign in to an existing account, your best score
+in each mode (except Desafio diario and Zen) is sent to it. With the account open, the screen shows **Excluir conta
+(site)**.
 
 ### 🚀 How to Play
 
@@ -498,8 +523,10 @@ opens ~2.3 s after Play, and a still screen inside the burst becomes `canvas con
 
 The game submits scores to the online ranking (ChumGames) in Classico, Puro, Contra o tempo and Desafio diario; Zen and
 matches with a debug parameter never submit. With no connection the score waits in a local queue and is resent on the next
-match; the defeat screen and the reload never wait for the network. Full decision in
-[`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md); rules and pitfalls in
+match; the defeat screen and the reload never wait for the network. Submitting requires a real account with a verified
+e-mail and a nickname; otherwise the server blocks it and the game invites you to sign in, without freezing. Full decision in
+[`docs/adr/0017`](docs/adr/0017-ranking-online-politica-de-envio-e-ambientes.md) and
+[`docs/adr/0023`](docs/adr/0023-conta-no-ranking-online.md); rules and pitfalls in
 [`architecture/ranking-online.md`](architecture/ranking-online.md).
 
 The ranking only turns on with a local `ranking_local.cfg` file in the project root (outside git: the repository is public
@@ -512,10 +539,12 @@ The `ranking`, `privacidade`, `derrota-ranking` and `derrota-ver-ranking` smoke 
 ranking screen, the Privacy subscreen and the defeat overlay open and do not freeze with the ranking unavailable. Since the
 smoke runs with the ranking off, it does **not** exercise the network or CORS. The `apelido`, `apagar-dados` and
 `ranking-foco` scripts turn the ranking on only in a debug build with `?ranking=falso` (native: `-- --ranking=falso`), which
-swaps the backend for an in-memory fake, with no network; release builds ignore the parameter. To check the real ranking, run against the
+swaps the backend for an in-memory fake, with no network; release builds ignore the parameter. Alongside it, `?conta=`
+(`anonima`, `real`, `sem-apelido` or `nao-verificada`) picks the simulated account state; the `conta-entrada`,
+`conta-google` and `derrota-convite-sem-conta` scripts use both. To check the real ranking, run against the
 development backend, outside automation: with `ranking_local.cfg` on `dev`, play in Godot (window) and in the web export
-served on `localhost` (another browser or profile = another anonymous account), set records in Classico and Puro and check
-the ranking screen, the nickname, the offline queue (cut the network, lose a match, reconnect), Desafio diario already
+served on `localhost`, sign in with an account with a confirmed e-mail (or with Google), set records in Classico and Puro and check
+the ranking screen, the nickname, the no-account invitation, e-mail verification, the offline queue (cut the network, lose a match, reconnect), Desafio diario already
 submitted and, in Privacy, **Ver politica** and **Apagar meus dados**. The development backend accepts the origins
 `https://chumgames-dev.web.app` and `localhost`; the production backend accepts the itch.io origin and the prod host itself, without `localhost`.
 
