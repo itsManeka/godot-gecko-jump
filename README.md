@@ -233,6 +233,58 @@ Para publicar com ranking, o workflow `CI` gera o `ranking_local.cfg` de `prod` 
 Para testar o export web no celular sem deploy, suba-o por um túnel HTTPS temporário. Passo a passo em
 [`wiki/playtest-remoto-por-tunel.md`](wiki/playtest-remoto-por-tunel.md).
 
+### Build Android (APK e AAB)
+
+Pré-requisitos, na máquina de build (fora do repo):
+
+- JDK 21 (Liberica testado com o Gradle do Godot 4.7.2).
+- Android SDK com build-tools 36.1.0, NDK 29.0.14206865, CMake 3.22.1 e platform android-36. Caminhos em `editor_settings-4.7.tres` (`export/android/java_sdk_path` e `export/android/android_sdk_path`).
+- Export templates do Godot 4.7.2 instalados.
+
+Keystores (nunca no git, nunca no `export_presets.cfg`):
+
+- Debug: `%APPDATA%/Godot/keystores/debug.keystore`, alias `androiddebugkey`, senha padrão do Godot.
+- Release: keystore numa pasta fora de qualquer repositório (ex.: `D:/android/keys/gecko-jump/`), alias `geckojump`.
+- Os campos `keystore/*` dos presets ficam vazios. As credenciais entram por variáveis de ambiente, só no processo do build: `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` e `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` (e as `GODOT_ANDROID_KEYSTORE_DEBUG_*` para o debug). A senha do keystore e a da chave devem ser iguais. Nunca escreva a senha em arquivo do repo, em log ou em comando colado no chat.
+- Impressões digitais (públicas, para conferir o certificado):
+
+| Keystore | SHA-1                                             | SHA-256                                                                                                           |
+| -------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Debug    | `40:84:65:62:7A:F6:D4:E0:7B:8F:0F:22:3E:50:12:0C:31:D5:9A:CE` | `76:BC:F1:C8:3F:3B:38:67:58:BD:0C:8E:FF:37:87:19:AA:94:86:94:50:DC:46:02:7B:7E:53:E6:13:85:46:1D` |
+| Release  | `41:93:55:59:6A:5A:B4:3A:22:21:9E:AA:99:0B:4E:86:CD:19:A0:AD` | `FB:AB:FA:B1:38:EB:53:4F:2D:35:27:31:82:88:B0:28:24:F9:28:FC:21:F2:48:49:72:20:B0:D6:25:97:3A:47` |
+
+Gerar. Rode um comando por vez. O Godot pode ficar pendurado depois de concluir o export: use limite de tempo e confira o resultado pelo arquivo e pela linha `[ DONE ] export` no log. O `--install-android-build-template` vai só no primeiro export (ele recria `android/build/`):
+
+```
+timeout 900 <godot> --headless --path . --install-android-build-template --export-release "Android" export/android/gecko-jump.apk
+timeout 900 <godot> --headless --path . --export-release "Android AAB" export/android/gecko-jump.aab
+timeout 900 <godot> --headless --path . --export-debug "Android" export/android/gecko-jump-debug.apk
+```
+
+Conferir (exit 0 sozinho não basta):
+
+```
+apksigner verify --print-certs export/android/gecko-jump.apk
+jarsigner -verify export/android/gecko-jump.aab
+aapt dump badging export/android/gecko-jump.apk
+aapt dump permissions export/android/gecko-jump.apk
+```
+
+- `apksigner`: o SHA-256 do certificado tem de ser o de **release** da tabela. `apksigner verify` só passa com o esquema de assinatura v2, que é o que o Godot gera.
+- `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, orientação retrato.
+- `aapt dump permissions`: só `android.permission.INTERNET`.
+
+Guarda da keystore de release:
+
+- Nunca no git: o `.gitignore` ignora `*.keystore`, `*.jks` e `*.p12`, e `git ls-files` não pode listar keystore, `.apk` ou `.aab`.
+- A pasta da keystore não pode estar sob nenhum repositório git (`git -C <pasta> rev-parse` deve falhar).
+- Backup obrigatório em pelo menos 2 locais fora da máquina e do git, com a senha e o alias guardados separados do arquivo.
+- Perda da keystore de release = não há como publicar atualização do mesmo app. Vale para o AAB da Play Store também.
+- Não assine release com a keystore de debug: confira o SHA-256 acima.
+- `android/build/` é ignorado pelo git. Se sumir, recrie com `--install-android-build-template`.
+
+Estado: preset e build prontos. Instalação e teste em aparelho ficam para o E7 (o item de Android do E7 não é concluído por este build).
+
 ### Smoke do build web
 
 O roteiro `test/smoke/gecko.smoke.json` joga o export web num navegador headless (iniciar, pular, morrer, reiniciar,
@@ -473,6 +525,58 @@ To build the web version (no threads):
    <godot> --headless --path . --export-release "Web" export/web/index.html
    ```
 3. Serve the `export/web/` folder with a local static server, for example `npx serve export/web`. Do not open `index.html` directly in the browser (`file://`): loading the `.wasm`/`.pck` fails.
+
+### Android build (APK and AAB)
+
+Prerequisites, on the build machine (outside the repo):
+
+- JDK 21 (Liberica, tested with the Godot 4.7.2 Gradle build).
+- Android SDK with build-tools 36.1.0, NDK 29.0.14206865, CMake 3.22.1 and platform android-36. Paths in `editor_settings-4.7.tres` (`export/android/java_sdk_path` and `export/android/android_sdk_path`).
+- Godot 4.7.2 export templates installed.
+
+Keystores (never in git, never in `export_presets.cfg`):
+
+- Debug: `%APPDATA%/Godot/keystores/debug.keystore`, alias `androiddebugkey`, Godot's default password.
+- Release: keystore in a folder outside any repository (e.g. `D:/android/keys/gecko-jump/`), alias `geckojump`.
+- The `keystore/*` fields of the presets stay empty. Credentials come from environment variables, only in the build process: `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` and `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` (and `GODOT_ANDROID_KEYSTORE_DEBUG_*` for debug). The keystore password and the key password must be the same. Never write the password into a repo file, a log, or a command pasted in chat.
+- Fingerprints (public, to check the certificate):
+
+| Keystore | SHA-1                                                         | SHA-256                                                                                                           |
+| -------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Debug    | `40:84:65:62:7A:F6:D4:E0:7B:8F:0F:22:3E:50:12:0C:31:D5:9A:CE` | `76:BC:F1:C8:3F:3B:38:67:58:BD:0C:8E:FF:37:87:19:AA:94:86:94:50:DC:46:02:7B:7E:53:E6:13:85:46:1D` |
+| Release  | `41:93:55:59:6A:5A:B4:3A:22:21:9E:AA:99:0B:4E:86:CD:19:A0:AD` | `FB:AB:FA:B1:38:EB:53:4F:2D:35:27:31:82:88:B0:28:24:F9:28:FC:21:F2:48:49:72:20:B0:D6:25:97:3A:47` |
+
+Build. Run one command at a time. Godot may hang after finishing the export: use a time limit and check the result by the file and by the `[ DONE ] export` line in the log. `--install-android-build-template` goes only in the first export (it recreates `android/build/`):
+
+```
+timeout 900 <godot> --headless --path . --install-android-build-template --export-release "Android" export/android/gecko-jump.apk
+timeout 900 <godot> --headless --path . --export-release "Android AAB" export/android/gecko-jump.aab
+timeout 900 <godot> --headless --path . --export-debug "Android" export/android/gecko-jump-debug.apk
+```
+
+Check (exit 0 alone is not enough):
+
+```
+apksigner verify --print-certs export/android/gecko-jump.apk
+jarsigner -verify export/android/gecko-jump.aab
+aapt dump badging export/android/gecko-jump.apk
+aapt dump permissions export/android/gecko-jump.apk
+```
+
+- `apksigner`: the certificate SHA-256 must be the **release** one from the table. `apksigner verify` only passes with signature scheme v2, which is what Godot generates.
+- `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, portrait orientation.
+- `aapt dump permissions`: only `android.permission.INTERNET`.
+
+Release keystore safekeeping:
+
+- Never in git: `.gitignore` ignores `*.keystore`, `*.jks` and `*.p12`, and `git ls-files` must not list any keystore, `.apk` or `.aab`.
+- The keystore folder must not sit under any git repository (`git -C <folder> rev-parse` must fail).
+- Mandatory backup in at least 2 places outside the machine and git, with the password and the alias stored apart from the file.
+- Losing the release keystore = no way to publish an update of the same app. This also applies to the Play Store AAB.
+- Do not sign a release with the debug keystore: check the SHA-256 above.
+- `android/build/` is git-ignored. If it disappears, recreate it with `--install-android-build-template`.
+
+Status: preset and build are ready. Installing and testing on a device stays with E7 (this build does not close the Android item of E7).
 
 ### Web build smoke
 
