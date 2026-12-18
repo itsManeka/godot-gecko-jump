@@ -238,8 +238,10 @@ var apelido: ChumGamesClient.Result = await client.set_nickname("Ana")
 var apagado: ChumGamesClient.Result = await client.delete_my_data()
 ```
 
-- `get_leaderboard(mode_id, scope = "all", limit = 20)`: `scope` e `all`, `daily` ou `weekly`; `limit` de 1 a 50. Os
-  itens ficam em `board.data["items"]`, cada um com `rank`, `nickname`, `score` e `updatedAt`. O ranking e publico.
+- `get_leaderboard(mode_id, scope = "all", limit = 20, fresh = false)`: `scope` e `all`, `daily` ou `weekly`;
+  `limit` de 1 a 50. `fresh = true` pede a lista sem cache: use so na recarga logo depois do proprio envio
+  (`submit_score`); o resto do ranking aproveita o cache de 15 s/30 s. Os itens ficam em `board.data["items"]`, cada
+  um com `rank`, `nickname`, `score` e `updatedAt`. O ranking e publico.
 - `get_my_rank(mode_id, scope = "all")`: `data` igual a `null` quando o jogador ainda nao tem ranking.
 - `set_nickname(nickname)` e `get_profile()`: apelido de 3 a 24 caracteres, sem palavroes, unico na plataforma (sem
   diferenciar caixa nem acento). Definir o apelido exige conta real; sessao anonima recebe `ACCOUNT_REQUIRED`.

@@ -43,6 +43,8 @@ var queue: ChumGamesQueue = null
 var http: ChumGamesHttp = null
 
 var _flushing: bool = false
+## Contador de pedidos frescos: junto de `Time.get_ticks_usec()`, torna a query unica mesmo no mesmo tick.
+var _fresh_seq: int = 0
 var _google: ChumGamesGoogleLogin = null
 ## Ultimo resultado de envio por chave `game_id|mode_id` (lido por `submit_score`).
 var _results: Dictionary = {}
@@ -174,8 +176,10 @@ func flush_queue() -> String:
 
 
 ## Ranking publico (sem autenticacao). `scope` em all|daily|weekly; `limit` em 1..50.
+## `fresh = true` acrescenta `&_=<unico>` a URL: navegador e CDN guardam por URL, entao a query nova
+## fura o cache. Usar so depois do proprio envio; o resto aproveita o cache de 15 s/30 s.
 func get_leaderboard(
-	mode_id: String, scope: String = "all", limit: int = 20
+	mode_id: String, scope: String = "all", limit: int = 20, fresh: bool = false
 ) -> ChumGamesClient.Result:
 	var invalid: ChumGamesClient.Result = _validate_query(mode_id, scope)
 	if invalid != null:
@@ -186,6 +190,9 @@ func get_leaderboard(
 		"%s/leaderboard?modeId=%s&scope=%s&limit=%d"
 		% [_game_path(config.game_id), mode_id.uri_encode(), scope, limit]
 	)
+	if fresh:
+		_fresh_seq += 1
+		path += "&_=%d_%d" % [Time.get_ticks_usec(), _fresh_seq]
 	var resp: ChumGamesHttpResponse = await _call("GET", path, "", "")
 	return _to_result(resp)
 

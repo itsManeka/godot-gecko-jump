@@ -89,11 +89,11 @@ func flush_queue() -> void:
 
 
 func get_leaderboard(
-	mode_id: String, scope: String = "all", limit: int = 20
+	mode_id: String, scope: String = "all", limit: int = 20, fresh: bool = false
 ) -> ChumGamesClient.Result:
 	if not _require_client():
 		return _unconfigured_result(false)
-	return await client.get_leaderboard(mode_id, scope, limit)
+	return await client.get_leaderboard(mode_id, scope, limit, fresh)
 
 
 func get_my_rank(mode_id: String, scope: String = "all") -> ChumGamesClient.Result:
