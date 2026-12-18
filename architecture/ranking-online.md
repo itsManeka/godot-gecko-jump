@@ -143,8 +143,8 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 2. Contra o backend dev, sem o jogo: chamadas diretas a API do ChumGames cobrem as rejeicoes de plausibilidade, o CORS e o
    `DELETE` do usuario de teste. O usuario anonimo criado e apagado no fim.
 3. Com o jogo, a mao: copie `ranking_local.cfg.example` para `ranking_local.cfg`, ambiente `dev`, e jogue no Godot em
-   janela e no export web servido por `localhost` (dois perfis = duas contas anonimas). Confira recorde nas duas
-   posicoes, apelido, fila offline (cortar a rede, perder, reabrir o Ranking, religar), Diario "ja enviado hoje" e
+   janela e no export web servido por `localhost` (dois perfis = duas contas reais, de e-mail confirmado: sessao anonima nao
+   envia). Confira recorde nas duas posicoes, convite sem conta, verificacao de e-mail, reenvio do recorde ao entrar, apelido, fila offline (cortar a rede, perder, reabrir o Ranking, religar), Diario "ja enviado hoje" e
    Privacidade com `Ver politica` e apagar em 2 passos.
 4. No celular: o CORS dev so aceita `localhost`/`127.0.0.1`, e o IP da rede local nao e origem permitida. Com o aparelho
    Android no cabo, `adb reverse tcp:8060 tcp:8060` e abra `http://localhost:8060` no navegador do celular. Sem cabo, a
@@ -153,6 +153,11 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 ## Gotchas
 
 - Smoke verde nao prova rede, CORS nem envio. Quem precisa disso roda o jogo fora de automacao.
+- A lista publica tem cache de ate 30 s (navegador 15 s, CDN 30 s): logo depois de um score proprio aceito, so o pedido
+  `fresh` mostra o score novo. O `RankingService` pede fresco nessa janela (ADR 0023); quem pedir a lista por fora dele
+  ve a copia antiga.
+- Para ver a lista mudar com o score no backend falso, use `?lista=dinamica` junto de `?ranking=falso`; sem ele a lista
+  do falso e fixa (contrato dos smokes).
 - Sob webdriver o servico se desliga antes de ler o arquivo: nao adianta colocar `ranking_local.cfg` no export web do
   smoke para tentar exercitar o ranking.
 - O `ranking_local.cfg` nunca entra no git (o repo e publico e o arquivo leva a chave); nao cole a chave em issue, log ou

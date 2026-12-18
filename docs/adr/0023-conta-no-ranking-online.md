@@ -60,7 +60,13 @@ fazer com o recorde jogado antes de entrar.
 - **Seam `?conta=` do backend falso:** `ModoContaFalso` escolhe o estado simulado (`anonima`, `real`, `sem-apelido` ou
   `nao-verificada`). So vale em build de debug e junto de `?ranking=falso`, com valor exato; release e valor fora da lista
   sao ignorados. `?ranking=falso` sem o seam continua aceitando todo envio, como antes, porque os smokes de ranking
-  dependem disso.
+  dependem disso. Junto de `?ranking=falso`, `?lista=dinamica` (`ModoListaFalso`, mesmas regras de debug e valor exato)
+  faz o falso guardar o maior score aceito e montar a lista e a posicao a partir dele; sem o parametro a lista do falso
+  fica estatica, como os smokes esperam.
+- **Lista fresca depois do proprio envio:** a lista publica do servidor sai com `Cache-Control: public, max-age=15,
+  s-maxage=30`, entao navegador e CDN devolvem a copia guardada por ate 30 s e o score recem-aceito (inclusive o reenvio
+  ao entrar em conta) nao aparece. Por 30 s depois de um score proprio aceito, o `RankingService` pede a lista com
+  `get_leaderboard(..., fresh = true)` do addon; passada a janela, o pedido normal (com cache) volta a servir.
 - **Excluir conta (site):** a tela Conta mostra o link para a pagina de exclusao so com conta real. A URL e o
   `web_base_url` da config ativa mais `/excluir-conta`; o jogo nao fixa dominio. Com o ranking desligado ou sem
   `web_base_url`, o link fica oculto.
