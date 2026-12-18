@@ -141,7 +141,18 @@ func _violacoes_permissoes(texto: String) -> Array[String]:
 		for esperada: String in PERMISSOES_ESPERADAS:
 			if not marcadas.has(esperada):
 				achados.append("%s: permissao esperada %s desligada" % [nome_preset, esperada])
+		if _tem_permissao_custom(cfg.get_value(secao + ".options", "permissions/custom_permissions", "")):
+			achados.append("%s: custom_permissions preenchido" % nome_preset)
 	return achados
+
+
+# `custom_permissions` vem como String no 4.x atual; aceita tambem lista, caso o formato mude.
+func _tem_permissao_custom(valor: Variant) -> bool:
+	if valor is String:
+		return not (valor as String).strip_edges().is_empty()
+	if valor is PackedStringArray or valor is Array:
+		return valor.size() > 0
+	return false
 
 
 func _violacoes_gradle(texto: String) -> Array[String]:
@@ -194,6 +205,7 @@ func test_fixture_valida_nao_tem_violacao_em_nenhuma_regra() -> void:
 	_assert_sem_violacao(_violacoes_gradle(texto), "gradle")
 
 
+# C2189
 func test_preset_android_sem_keystore_preenchida() -> void:
 	_assert_sem_violacao(_violacoes_keystore(_presets_reais(), "Android"), "preset Android do repo")
 	var mentira := _texto_preset("Android", "", "", _opcoes_validas(FORMATO_APK) + 'keystore/release_password="%s"\n' % SENHA_DE_MENTIRA)
@@ -203,12 +215,14 @@ func test_preset_android_sem_keystore_preenchida() -> void:
 		assert_gt(_violacoes_keystore(outro, "Android").size(), 0, "%s preenchido deve reprovar" % campo)
 
 
+# C2190
 func test_preset_android_aab_sem_keystore_preenchida() -> void:
 	_assert_sem_violacao(_violacoes_keystore(_presets_reais(), "Android AAB"), "preset Android AAB do repo")
 	var mentira := _texto_preset("Android AAB", "", "", _opcoes_validas(FORMATO_AAB) + 'keystore/release_password="%s"\n' % SENHA_DE_MENTIRA)
 	assert_gt(_violacoes_keystore(mentira, "Android AAB").size(), 0, "senha preenchida no preset Android AAB deve reprovar")
 
 
+# C2191
 func test_preset_ausente_reprova_em_vez_de_passar_vazio() -> void:
 	for nome_preset: String in PRESETS_ANDROID:
 		assert_gt(_violacoes_keystore("[preset.0]\n\nname=\"Web\"\n", nome_preset).size(), 0, "'%s' ausente deve reprovar" % nome_preset)
@@ -216,18 +230,21 @@ func test_preset_ausente_reprova_em_vez_de_passar_vazio() -> void:
 		assert_eq(_secao_do_preset(_carregar(_presets_reais()), nome_preset).is_empty(), false, "'%s' existe no repo" % nome_preset)
 
 
+# C2192
 func test_include_filter_do_preset_android_tem_ranking_local() -> void:
 	_assert_sem_violacao(_violacoes_include(_presets_reais(), "Android"), "preset Android do repo")
 	var sem := _texto_preset("Android", "outro.cfg", "", _opcoes_validas(FORMATO_APK))
 	assert_gt(_violacoes_include(sem, "Android").size(), 0, "include_filter sem ranking_local.cfg deve reprovar")
 
 
+# C2193
 func test_include_filter_do_preset_android_aab_tem_ranking_local() -> void:
 	_assert_sem_violacao(_violacoes_include(_presets_reais(), "Android AAB"), "preset Android AAB do repo")
 	var sem := _texto_preset("Android AAB", "", "", _opcoes_validas(FORMATO_AAB))
 	assert_gt(_violacoes_include(sem, "Android AAB").size(), 0, "include_filter sem ranking_local.cfg deve reprovar")
 
 
+# C2194
 func test_exclude_filter_dos_presets_android_exclui_test_e_gut() -> void:
 	_assert_sem_violacao(_violacoes_exclude(_presets_reais()), "presets do repo")
 	var ok := _texto_dois_presets("test/*, addons/gut/*", _opcoes_validas(FORMATO_APK), _opcoes_validas(FORMATO_AAB))
@@ -238,22 +255,26 @@ func test_exclude_filter_dos_presets_android_exclui_test_e_gut() -> void:
 	assert_true(_tem_violacao_com(_violacoes_exclude(sem_gut), "sem addons/gut/*"), "exclude sem addons/gut/* deve reprovar")
 
 
+# C2195
 func test_gitignore_tem_keystore() -> void:
 	assert_eq(_faltando_no_gitignore(_gitignore_real(), ["*.keystore"]).size(), 0, ".gitignore do repo ignora *.keystore")
 	assert_gt(_faltando_no_gitignore("*.jks\n*.apk\n*.aab\n", ["*.keystore"]).size(), 0, "sem *.keystore deve reprovar")
 
 
+# C2196
 func test_gitignore_tem_jks() -> void:
 	assert_eq(_faltando_no_gitignore(_gitignore_real(), ["*.jks"]).size(), 0, ".gitignore do repo ignora *.jks")
 	assert_gt(_faltando_no_gitignore("*.keystore\n*.apk\n*.aab\n", ["*.jks"]).size(), 0, "sem *.jks deve reprovar")
 
 
+# C2197
 func test_gitignore_tem_apk_e_aab() -> void:
 	assert_eq(_faltando_no_gitignore(_gitignore_real(), ["*.apk", "*.aab"]).size(), 0, ".gitignore do repo ignora *.apk e *.aab")
 	assert_gt(_faltando_no_gitignore("*.keystore\n*.jks\n*.aab\n", ["*.apk", "*.aab"]).size(), 0, "sem *.apk deve reprovar")
 	assert_gt(_faltando_no_gitignore("*.keystore\n*.jks\n*.apk\n", ["*.apk", "*.aab"]).size(), 0, "sem *.aab deve reprovar")
 
 
+# C2198
 func test_permissoes_android_so_internet() -> void:
 	_assert_sem_violacao(_violacoes_permissoes(_presets_reais()), "presets do repo")
 	var ok := _texto_dois_presets("", _opcoes_validas(FORMATO_APK), _opcoes_validas(FORMATO_AAB))
@@ -263,8 +284,18 @@ func test_permissoes_android_so_internet() -> void:
 	var sem_internet := _opcoes_validas(FORMATO_AAB).replace("permissions/internet=true", "permissions/internet=false")
 	var desligada := _texto_dois_presets("", _opcoes_validas(FORMATO_APK), sem_internet)
 	assert_true(_tem_violacao_com(_violacoes_permissoes(desligada), "desligada"), "internet desligada deve reprovar")
+	for nome_preset: String in PRESETS_ANDROID:
+		var custom := 'permissions/custom_permissions="com.exemplo.MENTIRA"\n'
+		var apk := _opcoes_validas(FORMATO_APK) + (custom if nome_preset == "Android" else "")
+		var aab := _opcoes_validas(FORMATO_AAB) + (custom if nome_preset == "Android AAB" else "")
+		var com_custom := _texto_dois_presets("", apk, aab)
+		assert_true(
+			_tem_violacao_com(_violacoes_permissoes(com_custom), "%s: custom_permissions" % nome_preset),
+			"custom_permissions preenchido no preset %s deve reprovar" % nome_preset
+		)
 
 
+# C2199
 func test_gradle_ligado_e_formato_de_cada_preset_android() -> void:
 	_assert_sem_violacao(_violacoes_gradle(_presets_reais()), "presets do repo")
 	var ok := _texto_dois_presets("", _opcoes_validas(FORMATO_APK), _opcoes_validas(FORMATO_AAB))

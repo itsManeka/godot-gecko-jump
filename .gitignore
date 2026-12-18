@@ -5,8 +5,9 @@ export/*
 !export/.gdignore
 *.apk
 *.aab
-# Android: keystores nunca no git; template Gradle regenerado por `--install-android-build-template` (f725)
+# Android: keystores nunca no git; template Gradle regenerado por `--install-android-build-template`
 *.keystore
+keystore-password*
 *.jks
 *.p12
 android/build/

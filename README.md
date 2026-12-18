@@ -92,13 +92,13 @@ conta aberta, a tela mostra **Excluir conta (site)**.
 
 ### Modos de jogo
 
-| Modo | Como se joga |
-| --- | --- |
-| **Clássico** | A partida de sempre: pule, suba o máximo que puder e não caia. |
-| **Puro** | O Clássico sem power-ups: só você, o pulo e a cor. |
-| **Contra o tempo** | Pontue o máximo antes do relógio zerar (60 s). |
-| **Zen** | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem **Melhor pontuação**. |
-| **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups e sem **Reiniciar** na pausa. |
+| Modo               | Como se joga                                                                                                                                                                                                                |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Clássico**       | A partida de sempre: pule, suba o máximo que puder e não caia.                                                                                                                                                              |
+| **Puro**           | O Clássico sem power-ups: só você, o pulo e a cor.                                                                                                                                                                          |
+| **Contra o tempo** | Pontue o máximo antes do relógio zerar (60 s).                                                                                                                                                                              |
+| **Zen**            | Sem pressa e sem derrota: a tela não sobe sozinha e, se você cair, o gecko volta para a última plataforma em que pisou. Sem power-ups e sem recorde; o menu mostra só os pontos da partida atual, sem **Melhor pontuação**. |
+| **Desafio diário** | Uma tentativa por dia, com a fase sorteada pela data; o resultado vale só para hoje. Sem power-ups e sem **Reiniciar** na pausa.                                                                                            |
 
 Cada modo guarda o seu próprio recorde (o melhor pouso), menos o Zen, que não grava recorde, e o Desafio diário, que
 guarda só o resultado do dia.
@@ -108,11 +108,11 @@ guarda só o resultado do dia.
 De vez em quando, uma plataforma elegível traz um power-up (ícone em branco e preto, no topo da plataforma). Enquanto
 ele está ativo, o HUD mostra o ícone e uma barra com o tempo que resta:
 
-| Power-up | Efeito |
-| --- | --- |
-| **Camaleão** | Por 5 s, o gecko pousa em plataformas de qualquer cor. Enquanto dura, ele pisca pelas quatro cores com brilhos em volta; no último segundo volta à cor real, avisando que vai acabar. |
-| **Desacelera** | Por 5 s, a tela sobe (e a dificuldade avança) pela metade da velocidade. Enquanto dura, o céu e as nuvens ficam num tom frio e as partículas do fundo caem mais devagar. |
-| **Segunda chance** | Uma carga única: se o gecko cair, ele volta em vez de acabar a partida. |
+| Power-up           | Efeito                                                                                                                                                                                |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Camaleão**       | Por 5 s, o gecko pousa em plataformas de qualquer cor. Enquanto dura, ele pisca pelas quatro cores com brilhos em volta; no último segundo volta à cor real, avisando que vai acabar. |
+| **Desacelera**     | Por 5 s, a tela sobe (e a dificuldade avança) pela metade da velocidade. Enquanto dura, o céu e as nuvens ficam num tom frio e as partículas do fundo caem mais devagar.              |
+| **Segunda chance** | Uma carga única: se o gecko cair, ele volta em vez de acabar a partida.                                                                                                               |
 
 No **Puro**, no **Zen** e no **Desafio diário** não há power-ups.
 
@@ -248,8 +248,8 @@ Keystores (nunca no git, nunca no `export_presets.cfg`):
 - Os campos `keystore/*` dos presets ficam vazios. As credenciais entram por variáveis de ambiente, só no processo do build: `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` e `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` (e as `GODOT_ANDROID_KEYSTORE_DEBUG_*` para o debug). A senha do keystore e a da chave devem ser iguais. Nunca escreva a senha em arquivo do repo, em log ou em comando colado no chat.
 - Impressões digitais (públicas, para conferir o certificado):
 
-| Keystore | SHA-1                                             | SHA-256                                                                                                           |
-| -------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Keystore | SHA-1                                                         | SHA-256                                                                                           |
+| -------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Debug    | `40:84:65:62:7A:F6:D4:E0:7B:8F:0F:22:3E:50:12:0C:31:D5:9A:CE` | `76:BC:F1:C8:3F:3B:38:67:58:BD:0C:8E:FF:37:87:19:AA:94:86:94:50:DC:46:02:7B:7E:53:E6:13:85:46:1D` |
 | Release  | `41:93:55:59:6A:5A:B4:3A:22:21:9E:AA:99:0B:4E:86:CD:19:A0:AD` | `FB:AB:FA:B1:38:EB:53:4F:2D:35:27:31:82:88:B0:28:24:F9:28:FC:21:F2:48:49:72:20:B0:D6:25:97:3A:47` |
 
@@ -270,7 +270,7 @@ aapt dump badging export/android/gecko-jump.apk
 aapt dump permissions export/android/gecko-jump.apk
 ```
 
-- `apksigner`: o SHA-256 do certificado tem de ser o de **release** da tabela. `apksigner verify` só passa com o esquema de assinatura v2, que é o que o Godot gera.
+- `apksigner`: o SHA-256 do certificado tem de ser o de **release** da tabela. O Godot assina com o esquema v2; `apksigner verify` mostra qual esquema verificou.
 - `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, orientação retrato.
 - `aapt dump permissions`: só `android.permission.INTERNET`.
 
@@ -282,8 +282,9 @@ Guarda da keystore de release:
 - Perda da keystore de release = não há como publicar atualização do mesmo app. Vale para o AAB da Play Store também.
 - Não assine release com a keystore de debug: confira o SHA-256 acima.
 - `android/build/` é ignorado pelo git. Se sumir, recrie com `--install-android-build-template`.
+- O APK e o AAB gerados localmente embarcam o `ranking_local.cfg` local (dev): não distribua. O build de produção sai com o `ranking_local.cfg` de produção.
 
-Estado: preset e build prontos. Instalação e teste em aparelho ficam para o E7 (o item de Android do E7 não é concluído por este build).
+Estado: preset e build prontos. Instalação e teste em aparelho ficam para o QA final do E7 (o item de Android do E7 não é concluído por este build).
 
 ### Smoke do build web
 
@@ -455,13 +456,13 @@ illustration and its full description. Drag sideways or use the arrows to change
 
 #### Game modes
 
-| Mode | How it plays |
-| --- | --- |
-| **Classico** | The usual run: jump, climb as high as you can and do not fall. |
-| **Puro** | Classico without power-ups: just you, the jump and the color. |
-| **Contra o tempo** | Score as much as you can before the clock runs out (60 s). |
-| **Zen** | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no **Melhor pontuação**. |
-| **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups and no **Reiniciar** in the pause. |
+| Mode               | How it plays                                                                                                                                                                                                                                       |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Classico**       | The usual run: jump, climb as high as you can and do not fall.                                                                                                                                                                                     |
+| **Puro**           | Classico without power-ups: just you, the jump and the color.                                                                                                                                                                                      |
+| **Contra o tempo** | Score as much as you can before the clock runs out (60 s).                                                                                                                                                                                         |
+| **Zen**            | No rush and no defeat: the screen does not climb on its own and, if you fall, the gecko comes back to the last platform it stepped on. No power-ups and no best score; the menu shows only the points of the current run, no **Melhor pontuação**. |
+| **Desafio diario** | One attempt per day, on the stage drawn from the date; the result only counts for today. No power-ups and no **Reiniciar** in the pause.                                                                                                           |
 
 Each mode keeps its own best score (your best landing), except Zen, which does not keep one, and Desafio diario,
 which only keeps the result of the day.
@@ -471,11 +472,11 @@ which only keeps the result of the day.
 Every now and then an eligible platform carries a power-up (a white and black icon, on top of the platform). While it is
 active, the HUD shows the icon and a bar with the time left:
 
-| Power-up | Effect |
-| --- | --- |
-| **Camaleao** | For 5 s the gecko lands on platforms of any color. While it lasts, the gecko flashes through the four colors with sparkles around it; in the last second it goes back to its real color, as a warning that it is about to end. |
-| **Desacelera** | For 5 s the screen (and the difficulty) climbs at half speed. While it lasts, the sky and the clouds take a cold tint and the background particles fall more slowly. |
-| **Segunda chance** | A single charge: if the gecko falls, it comes back instead of ending the run. |
+| Power-up           | Effect                                                                                                                                                                                                                         |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Camaleao**       | For 5 s the gecko lands on platforms of any color. While it lasts, the gecko flashes through the four colors with sparkles around it; in the last second it goes back to its real color, as a warning that it is about to end. |
+| **Desacelera**     | For 5 s the screen (and the difficulty) climbs at half speed. While it lasts, the sky and the clouds take a cold tint and the background particles fall more slowly.                                                           |
+| **Segunda chance** | A single charge: if the gecko falls, it comes back instead of ending the run.                                                                                                                                                  |
 
 **Puro**, **Zen** and **Desafio diario** have no power-ups.
 
@@ -541,8 +542,8 @@ Keystores (never in git, never in `export_presets.cfg`):
 - The `keystore/*` fields of the presets stay empty. Credentials come from environment variables, only in the build process: `GODOT_ANDROID_KEYSTORE_RELEASE_PATH`, `GODOT_ANDROID_KEYSTORE_RELEASE_USER` and `GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD` (and `GODOT_ANDROID_KEYSTORE_DEBUG_*` for debug). The keystore password and the key password must be the same. Never write the password into a repo file, a log, or a command pasted in chat.
 - Fingerprints (public, to check the certificate):
 
-| Keystore | SHA-1                                                         | SHA-256                                                                                                           |
-| -------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Keystore | SHA-1                                                         | SHA-256                                                                                           |
+| -------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Debug    | `40:84:65:62:7A:F6:D4:E0:7B:8F:0F:22:3E:50:12:0C:31:D5:9A:CE` | `76:BC:F1:C8:3F:3B:38:67:58:BD:0C:8E:FF:37:87:19:AA:94:86:94:50:DC:46:02:7B:7E:53:E6:13:85:46:1D` |
 | Release  | `41:93:55:59:6A:5A:B4:3A:22:21:9E:AA:99:0B:4E:86:CD:19:A0:AD` | `FB:AB:FA:B1:38:EB:53:4F:2D:35:27:31:82:88:B0:28:24:F9:28:FC:21:F2:48:49:72:20:B0:D6:25:97:3A:47` |
 
@@ -563,7 +564,7 @@ aapt dump badging export/android/gecko-jump.apk
 aapt dump permissions export/android/gecko-jump.apk
 ```
 
-- `apksigner`: the certificate SHA-256 must be the **release** one from the table. `apksigner verify` only passes with signature scheme v2, which is what Godot generates.
+- `apksigner`: the certificate SHA-256 must be the **release** one from the table. Godot signs with scheme v2; `apksigner verify` shows which scheme it verified.
 - `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, portrait orientation.
 - `aapt dump permissions`: only `android.permission.INTERNET`.
 
@@ -575,8 +576,9 @@ Release keystore safekeeping:
 - Losing the release keystore = no way to publish an update of the same app. This also applies to the Play Store AAB.
 - Do not sign a release with the debug keystore: check the SHA-256 above.
 - `android/build/` is git-ignored. If it disappears, recreate it with `--install-android-build-template`.
+- The APK and AAB built locally embed the local (dev) `ranking_local.cfg`: do not distribute them. The production build ships with the production `ranking_local.cfg`.
 
-Status: preset and build are ready. Installing and testing on a device stays with E7 (this build does not close the Android item of E7).
+Status: preset and build are ready. Installing and testing on a device stays with the final QA of E7 (this build does not close the Android item of E7).
 
 ### Web build smoke
 
