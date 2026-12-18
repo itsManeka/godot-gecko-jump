@@ -21,7 +21,8 @@ func _scan(dir_path: String) -> void:
 		if not entry.begins_with("."):
 			var full := dir_path.path_join(entry)
 			if dir.current_is_dir():
-				if entry != "addons" and entry != "export":
+				# Pasta com .gdignore (ex.: android/build, template Gradle) nao e do jogo: o Godot a ignora.
+				if entry != "addons" and entry != "export" and not FileAccess.file_exists(full.path_join(".gdignore")):
 					_scan(full)
 			elif entry.ends_with(".gd"):
 				total += 1

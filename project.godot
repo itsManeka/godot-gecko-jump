@@ -33,6 +33,7 @@ window/size/viewport_width=360
 window/size/viewport_height=640
 window/size/window_width_override=360
 window/size/window_height_override=640
+window/handheld/orientation=1
 window/stretch/mode="viewport"
 window/stretch/aspect="keep_width"
 window/stretch/scale_mode="integer"
@@ -86,6 +87,7 @@ enabled=PackedStringArray("res://addons/gut/plugin.cfg")
 [rendering]
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 2d/snap/snap_2d_vertices_to_pixel=true
 2d/snap/snap_2d_transforms_to_pixel=true
 environment/defaults/default_clear_color=Color(0.1216, 0.1529, 0.2196, 1)

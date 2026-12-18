@@ -5,6 +5,12 @@ export/*
 !export/.gdignore
 *.apk
 *.aab
+# Android: keystores nunca no git; template Gradle regenerado por `--install-android-build-template` (f725)
+*.keystore
+*.jks
+*.p12
+android/build/
+android/.build_version
 # Mono/.NET (nao usado, mas o editor pode criar)
 .mono/
 data_*/
