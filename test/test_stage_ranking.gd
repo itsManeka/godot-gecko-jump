@@ -9,7 +9,7 @@ class DuploLista:
 	extends RefCounted
 	var chamadas: int = 0
 
-	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
+	func get_leaderboard(_modo: String, _escopo: String, _limite: int, _fresco: bool = false) -> ChumGamesClient.Result:
 		chamadas += 1
 		return _falha()
 

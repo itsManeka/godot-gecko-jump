@@ -17,7 +17,7 @@ class EspiaoLista:
 	var listas: int = 0
 	var posicoes: int = 0
 
-	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
+	func get_leaderboard(_modo: String, _escopo: String, _limite: int, _fresco: bool = false) -> ChumGamesClient.Result:
 		listas += 1
 		var itens: Array = []
 		for i in 3:

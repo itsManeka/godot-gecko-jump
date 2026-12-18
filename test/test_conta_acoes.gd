@@ -18,7 +18,7 @@ class Duplo:
 	# Posicao do jogador devolvida por `get_my_rank` (0 = sem posicao)
 	var posicao: int = 0
 
-	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
+	func get_leaderboard(_modo: String, _escopo: String, _limite: int, _fresco: bool = false) -> ChumGamesClient.Result:
 		var itens: Array = []
 		for i in 3:
 			itens.append({"rank": i + 1, "nickname": "Jog%d" % (i + 1), "score": 5000 - i * 10, "updatedAt": "2026-12-01"})

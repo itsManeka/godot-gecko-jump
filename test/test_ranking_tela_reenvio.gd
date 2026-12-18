@@ -13,9 +13,12 @@ class Duplo:
 	extends RefCounted
 	var listas: int = 0
 	var posicoes: int = 0
+	# 4o argumento (`fresco`) de cada `get_leaderboard`, na ordem dos pedidos.
+	var frescos: Array[bool] = []
 
-	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
+	func get_leaderboard(_modo: String, _escopo: String, _limite: int, fresco: bool = false) -> ChumGamesClient.Result:
 		listas += 1
+		frescos.append(fresco)
 		var itens: Array = []
 		for i in 3:
 			itens.append({"rank": i + 1, "nickname": "Jog%d" % (i + 1), "score": 5000 - i * 10, "updatedAt": "2026-12-01"})
@@ -37,13 +40,32 @@ class ReenvioFalso:
 	extends RefCounted
 	signal reenvio_recorde_concluido
 	var pendente: bool = false
+	# O que `lista_fresca()` devolve (score proprio aceito na janela do cache da lista).
+	var fresca: bool = false
 
 	func reenvio_pendente() -> bool:
 		return pendente
 
+	func lista_fresca() -> bool:
+		return fresca
+
 	func concluir() -> void:
 		pendente = false
 		reenvio_recorde_concluido.emit()
+
+	# O reenvio terminou com o score aceito pelo servidor (SENT): o servico marca o instante e so depois avisa.
+	func concluir_aceito() -> void:
+		fresca = true
+		concluir()
+
+
+# Duplo antigo da fonte do reenvio: so `reenvio_pendente` e o sinal, sem `lista_fresca` (a tela trata como falso).
+class ReenvioAntigo:
+	extends RefCounted
+	signal reenvio_recorde_concluido
+
+	func reenvio_pendente() -> bool:
+		return false
 
 
 func before_each() -> void:
@@ -54,6 +76,8 @@ func before_each() -> void:
 func after_each() -> void:
 	RankingService.ligado = false
 	RankingService.fonte_conta = Callable()
+	RankingService.relogio_ms = Callable()
+	RankingService._ultimo_envio_aceito_ms = -1
 
 
 func _anonima() -> Dictionary:
@@ -65,10 +89,10 @@ func _real(verificada: bool = true) -> Dictionary:
 
 
 # Tela aberta (modo classico, escopo geral) com a conta `conta[0]`; devolve [tela, duplo, reenvio].
-func _aberta(conta: Array) -> Array:
+func _aberta(conta: Array, fonte: Object = null) -> Array:
 	RankingService.fonte_conta = func() -> Dictionary: return conta[0]
 	var duplo := Duplo.new()
-	var reenvio := ReenvioFalso.new()
+	var reenvio: Object = fonte if fonte != null else ReenvioFalso.new()
 	var t := RankingTela.new()
 	add_child_autofree(t)
 	t.configurar_ranking(true)
@@ -228,6 +252,94 @@ func test_t9_corr3_c2188_zen_nao_segura_nem_pede() -> void:
 	reenvio.concluir()
 	await wait_process_frames(3)
 	assert_eq(duplo.listas, 0, "o Zen nunca pede a lista")
+
+
+# ---- 09 linha 53: depois do proprio envio aceito, todo pedido da lista fura o cache HTTP (`fresco`) ----
+
+func test_t9_corr4_fonte_com_lista_fresca_verdadeira_o_cliente_recebe_fresco_true_e_falsa_recebe_false() -> void:
+	var conta: Array = [_anonima()]
+	var fonte_fresca := ReenvioFalso.new()
+	fonte_fresca.fresca = true
+	var par := await _aberta(conta, fonte_fresca)
+	var duplo_fresco: Duplo = par[1]
+	assert_eq(duplo_fresco.frescos, [true] as Array[bool], "T9.corr4: lista_fresca() verdadeiro: o pedido da lista leva fresco == true")
+	var par2 := await _aberta(conta, ReenvioFalso.new())
+	var duplo_normal: Duplo = par2[1]
+	assert_eq(duplo_normal.frescos, [false] as Array[bool], "T9.corr4: lista_fresca() falso: o pedido da lista leva fresco == false")
+
+
+func test_t9_corr4_c2188_conta_vira_real_com_reenvio_pendente_e_aceito_o_unico_pedido_liberado_chega_fresco() -> void:
+	var conta: Array = [_anonima()]
+	var par := await _aberta(conta)
+	var t: RankingTela = par[0]
+	var duplo: Duplo = par[1]
+	var reenvio: ReenvioFalso = par[2]
+	await _entrar(t, conta, reenvio, true)
+	assert_eq(duplo.listas, 1, "fixture: o pedido da conta real espera o reenvio")
+	reenvio.concluir_aceito()
+	await wait_process_frames(3)
+	assert_eq(duplo.listas, 2, "T9.corr4: o reenvio aceito libera exatamente 1 pedido")
+	assert_eq(duplo.frescos, [false, true] as Array[bool], "T9.corr4: o pedido liberado pelo reenvio aceito chega com fresco == true")
+
+
+func test_t9_corr4_teto_de_4000_ms_com_envio_aceito_na_janela_pede_a_lista_fresca() -> void:
+	var conta: Array = [_anonima()]
+	var par := await _aberta(conta)
+	var t: RankingTela = par[0]
+	var duplo: Duplo = par[1]
+	var reenvio: ReenvioFalso = par[2]
+	await _entrar(t, conta, reenvio, true)
+	reenvio.fresca = true
+	t.avancar_tempo(float(RankingTela.ESPERA_REENVIO_MS) / 1000.0 + 0.1)
+	await wait_process_frames(3)
+	assert_eq(duplo.listas, 2, "fixture: o teto de tempo liberou o pedido")
+	assert_eq(duplo.frescos, [false, true] as Array[bool], "T9.corr4: o pedido do teto de tempo chega com fresco == true")
+
+
+func test_t9_corr4_troca_de_modo_e_de_escopo_na_janela_pedem_a_lista_fresca() -> void:
+	# 06-rereview-7 Aviso (09 linha 55): trocar de aba (modo/escopo) logo depois do proprio envio tambem fura o cache.
+	var conta: Array = [_anonima()]
+	var fonte := ReenvioFalso.new()
+	fonte.fresca = true
+	var par := await _aberta(conta, fonte)
+	var t: RankingTela = par[0]
+	var duplo: Duplo = par[1]
+	t._trocar_modo(1)
+	await wait_process_frames(3)
+	t._escolher_escopo(RankingTela.Item.ESC_SEMANA)
+	await wait_process_frames(3)
+	assert_eq(duplo.listas, 3, "fixture: abertura + troca de modo + troca de escopo = 3 pedidos")
+	assert_eq(duplo.frescos, [true, true, true] as Array[bool], "T9.corr4: troca de modo e de escopo na janela pedem fresco")
+
+
+func test_t9_corr4_fonte_do_reenvio_sem_lista_fresca_vale_falso_sem_erro() -> void:
+	var conta: Array = [_anonima()]
+	var par := await _aberta(conta, ReenvioAntigo.new())
+	var duplo: Duplo = par[1]
+	assert_eq(duplo.frescos, [false] as Array[bool], "T9.corr4: duble sem lista_fresca = fresco == false")
+
+
+func test_t9_corr4_sem_reenvio_injetado_o_autoload_ranking_service_e_consultado() -> void:
+	# Fio de producao: o `RankingService` real (relogio injetado) decide o `fresco` que a tela entrega ao cliente.
+	var agora: Array[int] = [1000]
+	RankingService.relogio_ms = func() -> int: return agora[0]
+	ChumGames.score_flushed.emit("gecko-jump", "classico", 10)
+	RankingService.fonte_conta = func() -> Dictionary: return _anonima()
+	var duplo := Duplo.new()
+	var t := RankingTela.new()
+	add_child_autofree(t)
+	t.configurar_ranking(true)
+	t.configurar_ja_enviado(false)
+	t.cliente = duplo
+	t.aplicar_layout(VISIVEL, SAFE)
+	t.abrir("classico", "all")
+	await wait_process_frames(2)
+	assert_eq(duplo.frescos, [true] as Array[bool], "T9.corr4: autoload com envio aceito agora: a tela pede fresco")
+	agora[0] = 1000 + RankingService.JANELA_LISTA_FRESCA_MS
+	t.fechar(true)
+	t.abrir("classico", "all")
+	await wait_process_frames(2)
+	assert_eq(duplo.frescos, [true, false] as Array[bool], "T9.corr4: passada a janela de 30 s a tela volta ao pedido normal")
 
 
 # ---- 09 linha 45: o rodape de conta real com e-mail nao verificado e o convite "Verificar e-mail" ----

@@ -134,9 +134,10 @@ var ranking_ligado: bool = false
 var conta_real: bool = true
 # E-mail da conta verificado, lido como `conta_real`. Padrao verdadeiro: conta desconhecida nao convida a verificar nada.
 var conta_verificada: bool = true
-# Seam de teste: objeto com `reenvio_pendente() -> bool` e o sinal `reenvio_recorde_concluido`; null = autoload `RankingService`.
+# Seam de teste: objeto com `reenvio_pendente() -> bool`, o sinal `reenvio_recorde_concluido` e (opcional, ausente = falso)
+# `lista_fresca() -> bool`; null = autoload `RankingService`.
 var reenvio: Object = null
-# Seam de teste: objeto com `get_leaderboard(modo, escopo, limite)` e `get_my_rank(modo, escopo)` (corrotinas que
+# Seam de teste: objeto com `get_leaderboard(modo, escopo, limite, fresco)` (4o argumento = `lista_fresca()` da fonte do reenvio) e `get_my_rank(modo, escopo)` (corrotinas que
 # devolvem `ChumGamesClient.Result`); null = autoload `ChumGames`.
 var cliente: Object = null
 # Seam de teste: `Callable` sem argumentos que devolve os segundos Unix "de agora" (rodape do Diario); invalido = relogio do sistema.
@@ -442,6 +443,16 @@ func _fonte_reenvio() -> Object:
 
 func _reenvio_pendente() -> bool:
 	return bool(_fonte_reenvio().reenvio_pendente())
+
+
+# f847 T9.corr4 (09 linha 53): ha score proprio aceito na janela do cache HTTP da lista publica (`s-maxage=30`)? Entao todo pedido da
+# lista (abertura, troca de modo/escopo, liberacao pelo reenvio, teto de tempo, Tentar de novo) fura o cache (`fresh`). Fonte sem
+# `lista_fresca` (dubles antigos) = falso.
+func _lista_fresca() -> bool:
+	var fonte := _fonte_reenvio()
+	if not fonte.has_method("lista_fresca"):
+		return false
+	return bool(fonte.lista_fresca())
 
 
 func _ouvir_reenvio() -> void:
@@ -838,7 +849,7 @@ func _executar(geracao: int, id: String, escopo: String) -> void:
 	if not _vigente(geracao):
 		return
 	var origem := _cliente()
-	var bruto_lista: Variant = await origem.get_leaderboard(id, escopo, LIMITE_LISTA)
+	var bruto_lista: Variant = await origem.get_leaderboard(id, escopo, LIMITE_LISTA, _lista_fresca())
 	if not _vigente(geracao):
 		return
 	var lista := bruto_lista as ChumGamesClient.Result

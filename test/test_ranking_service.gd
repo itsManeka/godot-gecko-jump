@@ -1436,3 +1436,69 @@ func test_c2187_ranking_desligado_account_changed_nao_dispara_reenvio() -> void:
 	assert_false(servico.ligado, "servico desligado")
 	ChumGames.account_changed.emit()
 	assert_eq(espiao.chamadas.size(), 0, "C2187: desligado: 0 chamadas ao addon")
+
+
+# ---- f847 T9.corr4 (09 linha 53): lista fresca = score proprio aceito ha menos de 30 s (cache `s-maxage=30` da lista publica) ----
+
+
+# Servico LIGADO ao transporte duplo, com o relogio da janela em `agora[0]` (ms).
+func _servico_com_relogio(agora: Array, duplo: ChumGamesHttp = null) -> Node:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.relogio_ms = func() -> int: return agora[0]
+	assert_true(servico.usar(_config(), duplo if duplo != null else DuploEstado.new(), _caminhos()), "servico liga com o duplo")
+	return servico
+
+
+func test_t9_corr4_sem_nenhum_envio_a_lista_nao_e_fresca() -> void:
+	var servico := _servico_com_relogio([5000])
+	assert_false(servico.lista_fresca(), "T9.corr4: sem envio aceito a lista nao e fresca")
+
+
+func test_t9_corr4_score_flushed_marca_a_janela_de_30_s_e_29999_ms_ainda_vale_e_30000_ms_nao() -> void:
+	var agora: Array = [5000]
+	var servico := _servico_com_relogio(agora)
+	ChumGames.score_flushed.emit("gecko-jump", "classico", 10)
+	assert_true(servico.lista_fresca(), "T9.corr4: SENT agora: fresca")
+	agora[0] = 5000 + 29999
+	assert_true(servico.lista_fresca(), "T9.corr4: 29999 ms depois ainda e fresca")
+	agora[0] = 5000 + 30000
+	assert_false(servico.lista_fresca(), "T9.corr4: 30000 ms depois a janela fechou")
+
+
+func test_t9_corr4_reenvio_do_recorde_local_que_termina_em_sent_marca_a_lista_fresca() -> void:
+	# Caminho real: o servico reenvia pelo addon de verdade (transporte duplo com 200) e o SENT chega por `score_flushed`.
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	var agora: Array = [7000]
+	var conta: Array = [_dados_conta("anonimo-1", false)]
+	servico.relogio_ms = func() -> int: return agora[0]
+	servico.fonte_conta = func() -> Dictionary: return conta[0]
+	servico.fonte_stores = func() -> Dictionary: return {"classico": _store_com("classico", 40)}
+	assert_true(servico.usar(_config(), DuploEstado.new(), _caminhos()), "servico liga com o duplo 200")
+	assert_false(servico.lista_fresca(), "fixture: antes do reenvio a lista nao e fresca")
+	conta[0] = _dados_conta("conta-real-2", true)
+	ChumGames.account_changed.emit()
+	await wait_until(func() -> bool: return not servico.reenvio_pendente(), 5.0)
+	assert_false(servico.reenvio_pendente(), "fixture: o reenvio terminou")
+	assert_true(servico.lista_fresca(), "T9.corr4: reenvio SENT: a lista passa a ser pedida fresca")
+
+
+func test_t9_corr4_dropped_erro_e_queued_nao_marcam_a_lista_fresca() -> void:
+	var offline := DuploHttp.new()
+	offline.modo = "offline"
+	var servico := _servico_com_relogio([5000], offline)
+	ChumGames.score_dropped.emit("gecko-jump", "classico", "GAME_NOT_FOUND")
+	assert_false(servico.lista_fresca(), "T9.corr4: DROPPED nao marca")
+	var erro: ChumGamesClient.Result = await servico.enviar_partida("", 5, 1000)
+	assert_eq(erro.state, ChumGamesClient.SubmitState.ERROR, "fixture: modo vazio = ERROR")
+	assert_false(servico.lista_fresca(), "T9.corr4: ERROR nao marca")
+	var fila: ChumGamesClient.Result = await servico.enviar_partida("classico", 5, 1000, 1)
+	assert_eq(fila.state, ChumGamesClient.SubmitState.QUEUED, "fixture: sem rede = QUEUED")
+	assert_false(servico.lista_fresca(), "T9.corr4: QUEUED (ainda nao enviado) nao marca")
+
+
+func test_t9_corr4_ranking_desligado_nunca_e_fresca() -> void:
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.relogio_ms = func() -> int: return 5000
+	assert_false(servico.ligado, "fixture: servico desligado")
+	ChumGames.score_flushed.emit("gecko-jump", "classico", 10)
+	assert_false(servico.lista_fresca(), "T9.corr4: desligado nao e fresca")

@@ -59,6 +59,11 @@ const REENVIO_DURACAO_MINIMA_MS := 1000
 const REENVIO_DURACAO_MAXIMA_PADRAO_MS := 3600000
 const REENVIO_DURACAO_MAXIMA_MS := {"tempo": 65000}
 
+# f847 T9.corr4 (09 linha 53): a lista publica do servidor sai com `Cache-Control: public, max-age=15, s-maxage=30`, entao o navegador
+# e o CDN podem devolver a copia guardada por ate 30 s. Depois de um score PROPRIO aceito (SENT) a lista tem de ser pedida fresca
+# (`get_leaderboard(..., fresh = true)`) durante essa janela; passada ela a copia do CDN ja expirou e o pedido normal serve.
+const JANELA_LISTA_FRESCA_MS := 30000
+
 # f752 T16: seam de debug `?ranking=falso` (`ModoRankingFalso`): liga com o transporte falso (`RankingBackendFalso`) mesmo
 # sob automacao, sem rede, sem o `ranking_local.cfg` e sem tocar os arquivos locais do jogador (caminhos proprios abaixo).
 const URL_FALSA := "https://ranking-falso.exemplo.test/api"
@@ -94,6 +99,8 @@ var fonte_stores: Callable = Callable()
 var caminho_enviado: String = ""
 # Arquivo do cache do apelido ("" = RankingApelidoStore.caminho_padrao(), isolado pela suite do GUT).
 var caminho_apelido: String = ""
+# Relogio monotonico em ms (Callable() -> int) da janela da lista fresca; invalido = `Time.get_ticks_msec()`.
+var relogio_ms: Callable = Callable()
 
 # Estado observavel.
 var ligado: bool = false
@@ -116,6 +123,8 @@ var _uid_conhecido: String = ""
 var _config_ativa: ChumGamesConfig = null
 # Envios do reenvio do recorde local ainda sem resposta (`reenvio_pendente`).
 var _reenvios_em_voo: int = 0
+# Instante (`_agora_ms`) do ultimo score PROPRIO aceito pelo servidor (`score_flushed`); -1 = nenhum.
+var _ultimo_envio_aceito_ms: int = -1
 
 
 func _ready() -> void:
@@ -624,7 +633,24 @@ func _emitir_se_bloqueado(resultado: ChumGamesClient.Result) -> void:
 		envio_bloqueado.emit(resultado.blocked_by)
 
 
+# Ha score proprio aceito pelo servidor (qualquer modo) ha menos de `JANELA_LISTA_FRESCA_MS`: a lista publica pode estar na copia
+# antiga do cache HTTP e o pedido dela tem de furar o cache. Falso sem envio aceito, passada a janela e com o ranking desligado.
+func lista_fresca() -> bool:
+	if not ligado or _ultimo_envio_aceito_ms < 0:
+		return false
+	return _agora_ms() - _ultimo_envio_aceito_ms < JANELA_LISTA_FRESCA_MS
+
+
+func _agora_ms() -> int:
+	if relogio_ms.is_valid():
+		return int(relogio_ms.call())
+	return Time.get_ticks_msec()
+
+
+# Todo SENT do addon (envio da partida, reenvio do recorde local e o QUEUED que sai depois) chega por aqui; DROPPED, ERROR e QUEUED
+# ainda nao enviado nao marcam o instante.
 func _on_score_flushed(_game_id: String, modo_id: String, _pontos: int) -> void:
+	_ultimo_envio_aceito_ms = _agora_ms()
 	envio_concluido.emit(int(ChumGamesClient.SubmitState.SENT), modo_id)
 
 

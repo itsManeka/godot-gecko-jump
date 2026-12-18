@@ -22,7 +22,7 @@ class Duplo:
 	# Resposta de `get_my_rank`; null = sem posicao (`data` nulo).
 	var meu: ChumGamesClient.Result = null
 
-	func get_leaderboard(modo: String, escopo: String, limite: int) -> ChumGamesClient.Result:
+	func get_leaderboard(modo: String, escopo: String, limite: int, _fresco: bool = false) -> ChumGamesClient.Result:
 		var indice := chamadas.size()
 		chamadas.append([modo, escopo, limite])
 		if adiar.has(indice):

@@ -22,7 +22,7 @@ class Duplo:
 	var lista: ChumGamesClient.Result
 	var meu: ChumGamesClient.Result
 
-	func get_leaderboard(_modo: String, _escopo: String, _limite: int) -> ChumGamesClient.Result:
+	func get_leaderboard(_modo: String, _escopo: String, _limite: int, _fresco: bool = false) -> ChumGamesClient.Result:
 		return lista
 
 	func get_my_rank(_modo: String, _escopo: String) -> ChumGamesClient.Result:
