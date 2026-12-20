@@ -22,6 +22,12 @@ extends RefCounted
 signal code_ready(display_code: String, url: String)
 ## Fim do login (sucesso, erro ou `cancel()`).
 signal finished(result: ChumGamesAuth.AccountResult)
+## `check_now()` acordou o polling para consultar a reserva ja (o jogo mostra "conferindo").
+signal check_started
+## A resposta daquela consulta chegou (ou o login acabou antes dela); sempre pareado com `check_started`.
+signal check_finished
+## Interno: a espera entre consultas acabou (fim do `waiter` ou `check_now()`).
+signal _wake
 
 ## Texto de instrucao que o jogo deve mostrar junto do codigo (contra o link forcado).
 const INSTRUCTION_TEXT: String = (
@@ -57,6 +63,12 @@ var _http: ChumGamesHttp = null
 var _active: bool = false
 var _run_id: int = 0
 var _secret: String = ""
+## Numero da espera atual: o fim de um `waiter` de espera antiga e ignorado.
+var _wait_seq: int = 0
+## O laco de polling esta parado na espera entre consultas (so entao `check_now()` age).
+var _sleeping: bool = false
+## `check_started` emitido e `check_finished` ainda nao.
+var _check_open: bool = false
 
 
 func _init(p_auth: ChumGamesAuth, p_http: ChumGamesHttp) -> void:
@@ -70,19 +82,38 @@ func _init(p_auth: ChumGamesAuth, p_http: ChumGamesHttp) -> void:
 ## Executa o login inteiro e devolve o resultado final. O jogo escuta `code_ready` para
 ## mostrar o codigo enquanto isto espera (chamar sem `await` tambem funciona).
 func start() -> ChumGamesAuth.AccountResult:
+	return await _launch("", "", true)
+
+
+## Entrada publica sem navegador: o jogo ja tem o ID token do Google e o nonce usado para pedi-lo
+## (ex.: folha nativa do Android). Troca por sessao (`accounts:signInWithIdp`) sobre a sessao atual.
+## Nao emite `code_ready`, nao abre URL e nao chama `/v1/auth/login-codes`; `web_base_url` nao e exigida.
+## Nunca loga nem devolve o token ou o nonce.
+func sign_in_with_google_token(id_token: String, nonce: String) -> ChumGamesAuth.AccountResult:
+	return await _launch(id_token, nonce, false)
+
+
+## Trecho comum: trava de login unico, validacao de config e relatorio final.
+func _launch(id_token: String, nonce: String, by_code: bool) -> ChumGamesAuth.AccountResult:
 	if _active:
 		return ChumGamesAuth.AccountResult.failure("LOGIN_IN_PROGRESS")
-	var problem: String = _config_problem()
+	var problem: String = _config_problem(by_code)
 	if not problem.is_empty():
 		var unconfigured: ChumGamesAuth.AccountResult = ChumGamesAuth.AccountResult.failure(
 			"NOT_CONFIGURED"
 		)
 		unconfigured.message = problem
 		return unconfigured
+	if not by_code and (id_token.is_empty() or nonce.is_empty()):
+		return ChumGamesAuth.AccountResult.failure("VALIDATION_ERROR")
 	_run_id += 1
 	var run_id: int = _run_id
 	_active = true
-	var result: ChumGamesAuth.AccountResult = await _run(run_id)
+	var result: ChumGamesAuth.AccountResult
+	if by_code:
+		result = await _run(run_id)
+	else:
+		result = await _run_token(run_id, id_token, nonce)
 	if run_id != _run_id:
 		return result
 	_active = false
@@ -98,7 +129,30 @@ func cancel() -> void:
 	_run_id += 1
 	_active = false
 	_secret = ""
+	_close_check()
+	_end_sleep()
 	finished.emit(ChumGamesAuth.AccountResult.failure("CANCELLED"))
+
+
+## Consulta a reserva agora, sem esperar o `poll_interval`. So ACORDA o laco de polling (nao faz
+## requisicao propria): sem login por codigo esperando a proxima consulta (sem login, antes de
+## `code_ready`, `redeem` em voo, troca do token, login por token) e no-op e sem sinal.
+func check_now() -> void:
+	if not _active or not _sleeping:
+		return
+	_sleeping = false
+	_check_open = true
+	check_started.emit()
+	_wake.emit()
+
+
+func _run_token(run_id: int, id_token: String, nonce: String) -> ChumGamesAuth.AccountResult:
+	var token: String = await auth.ensure_session()
+	if run_id != _run_id:
+		return _failure("CANCELLED")
+	if token.is_empty():
+		return _failure("NO_SESSION")
+	return await _exchange(run_id, nonce, id_token)
 
 
 func _run(run_id: int) -> ChumGamesAuth.AccountResult:
@@ -131,12 +185,11 @@ func _run(run_id: int) -> ChumGamesAuth.AccountResult:
 func _poll(run_id: int, api: String, code: String, deadline: float) -> ChumGamesAuth.AccountResult:
 	var attempts: int = 0
 	while true:
-		await waiter.call(poll_interval)
+		await _sleep()
 		if run_id != _run_id:
 			return _failure("CANCELLED")
-		if _now() > deadline:
-			return _failure("LOGIN_CODE_EXPIRED")
-		if attempts >= MAX_REDEEM_ATTEMPTS:
+		if _now() > deadline or attempts >= MAX_REDEEM_ATTEMPTS:
+			_close_check()
 			return _failure("LOGIN_CODE_EXPIRED")
 		attempts += 1
 		var resp: ChumGamesHttpResponse = await _http.request(
@@ -147,6 +200,7 @@ func _poll(run_id: int, api: String, code: String, deadline: float) -> ChumGames
 		)
 		if run_id != _run_id:
 			return _failure("CANCELLED")
+		_close_check()
 		if not resp.ok:
 			var verdict: String = _redeem_failure(resp)
 			if not verdict.is_empty():
@@ -166,6 +220,34 @@ func _poll(run_id: int, api: String, code: String, deadline: float) -> ChumGames
 	return _failure("INVALID_RESPONSE")
 
 
+## Espera entre consultas: termina no fim do `waiter` ou em `check_now()`/`cancel()`.
+## O `waiter` pode terminar de forma sincrona: a bandeira e conferida antes do `await`.
+func _sleep() -> void:
+	_wait_seq += 1
+	_sleeping = true
+	_run_timer(_wait_seq)
+	if _sleeping:
+		await _wake
+
+
+func _run_timer(seq: int) -> void:
+	await waiter.call(poll_interval)
+	if seq == _wait_seq and _sleeping:
+		_end_sleep()
+
+
+func _end_sleep() -> void:
+	if _sleeping:
+		_sleeping = false
+		_wake.emit()
+
+
+func _close_check() -> void:
+	if _check_open:
+		_check_open = false
+		check_finished.emit()
+
+
 ## Falha do `redeem`: `""` = transitoria (rede, 429, 5xx), segue ate o prazo.
 func _redeem_failure(resp: ChumGamesHttpResponse) -> String:
 	match resp.error:
@@ -181,13 +263,13 @@ func _redeem_failure(resp: ChumGamesHttpResponse) -> String:
 
 
 ## `idToken` do Google (uso unico) -> sessao. Falha transitoria nao reaproveita o codigo.
-func _exchange(run_id: int, code: String, google_token: String) -> ChumGamesAuth.AccountResult:
+func _exchange(run_id: int, nonce: String, google_token: String) -> ChumGamesAuth.AccountResult:
 	var session_token: String = await auth.ensure_session()
 	if run_id != _run_id:
 		return _failure("CANCELLED")
 	if session_token.is_empty():
 		return _failure("GOOGLE_EXCHANGE_FAILED")
-	var first: ChumGamesHttpResponse = await _sign_in_idp(google_token, code, session_token)
+	var first: ChumGamesHttpResponse = await _sign_in_idp(google_token, nonce, session_token)
 	if run_id != _run_id:
 		return _failure("CANCELLED")
 	if first.ok:
@@ -201,7 +283,7 @@ func _exchange(run_id: int, code: String, google_token: String) -> ChumGamesAuth
 			return _failure("ACCOUNT_EXISTS")
 		"FEDERATED_USER_ID_ALREADY_LINKED":
 			# Google ja vinculado a outra conta: entra nela (sem `idToken`), o uid muda.
-			var second: ChumGamesHttpResponse = await _sign_in_idp(google_token, code, "")
+			var second: ChumGamesHttpResponse = await _sign_in_idp(google_token, nonce, "")
 			if run_id != _run_id:
 				return _failure("CANCELLED")
 			if second.ok and _server_message_of(second).is_empty() and not _needs_confirmation(second.json):
@@ -211,9 +293,9 @@ func _exchange(run_id: int, code: String, google_token: String) -> ChumGamesAuth
 
 
 func _sign_in_idp(
-	google_token: String, code: String, session_token: String
+	google_token: String, nonce: String, session_token: String
 ) -> ChumGamesHttpResponse:
-	var post_body: String = "id_token=%s&providerId=google.com&nonce=%s" % [google_token.uri_encode(), code]
+	var post_body: String = "id_token=%s&providerId=google.com&nonce=%s" % [google_token.uri_encode(), nonce.uri_encode()]
 	var payload: Dictionary = {
 		"requestUri": REQUEST_URI,
 		"postBody": post_body,
@@ -330,10 +412,10 @@ func _clean_message(raw: Variant) -> String:
 	return str(raw).split(" : ")[0].strip_edges()
 
 
-func _config_problem() -> String:
+func _config_problem(needs_web: bool = true) -> String:
 	if auth == null or auth.config == null:
 		return "config ausente"
-	if auth.config.web_base_url.strip_edges().is_empty():
+	if needs_web and auth.config.web_base_url.strip_edges().is_empty():
 		return "ChumGamesConfig: web_base_url ausente (necessaria para o login Google)"
 	if not auth.config.is_valid():
 		return auth.config.validate()

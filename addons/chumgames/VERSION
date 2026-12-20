@@ -1,5 +1,5 @@
 Chumpress/chumgames (addon Godot)
-commit: 3b411c8d (f869: get_leaderboard fresh)
+commit: e2b0d2ea959b452995a3280b049f940ed39363ec (f848: token nativo do Google e check_now)
 versao do plugin.cfg: 0.2.0
 copiado com: cp -r ecossistemas/chumgames/chumgames/addons/chumgames addons/chumgames
 Nao editar esta pasta: a mudanca nasce no repo do ChumGames e volta por nova copia (como o GUT).

@@ -18,6 +18,9 @@ signal auth_failed(reason: String)
 signal account_changed
 ## O login Google ja tem codigo para mostrar (`display_code` = `ABCDEFG-HJKMNPQ`) e abriu `url`.
 signal google_code_ready(display_code: String, url: String)
+## `check_google_login_now()` acordou a consulta da reserva / a resposta dela chegou (sempre em par).
+signal google_check_started
+signal google_check_finished
 ## Interno: o flush em andamento terminou (para quem espera); carrega o `error.code` do RETAIN que o parou (`""` se nenhum).
 signal _flush_finished(retain_code: String)
 
@@ -279,9 +282,20 @@ func start_google_login() -> ChumGamesAuth.AccountResult:
 	return await google_login().start()
 
 
+## Login Google com o ID token e o nonce ja obtidos pelo jogo (sem navegador nem codigo).
+func sign_in_with_google_token(id_token: String, nonce: String) -> ChumGamesAuth.AccountResult:
+	return await google_login().sign_in_with_google_token(id_token, nonce)
+
+
 func cancel_google_login() -> void:
 	if _google != null:
 		_google.cancel()
+
+
+## Consulta a reserva do login por codigo ja (ex.: o jogador voltou do navegador); no-op sem login por codigo esperando.
+func check_google_login_now() -> void:
+	if _google != null:
+		_google.check_now()
 
 
 ## Instancia do login Google (criada na 1a chamada; refeita se o Auth foi trocado).
@@ -289,6 +303,8 @@ func google_login() -> ChumGamesGoogleLogin:
 	if _google == null or _google.auth != auth:
 		_google = ChumGamesGoogleLogin.new(auth, http)
 		_google.code_ready.connect(_on_google_code_ready)
+		_google.check_started.connect(_on_google_check_started)
+		_google.check_finished.connect(_on_google_check_finished)
 	return _google
 
 
@@ -321,6 +337,14 @@ func _on_account_changed() -> void:
 
 func _on_google_code_ready(display_code: String, url: String) -> void:
 	google_code_ready.emit(display_code, url)
+
+
+func _on_google_check_started() -> void:
+	google_check_started.emit()
+
+
+func _on_google_check_finished() -> void:
+	google_check_finished.emit()
 
 
 func _validate_query(mode_id: String, scope: String) -> ChumGamesClient.Result:

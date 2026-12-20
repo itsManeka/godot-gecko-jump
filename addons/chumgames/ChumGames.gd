@@ -18,6 +18,8 @@ signal signed_in(uid: String)
 signal auth_failed(reason: String)
 signal account_changed
 signal google_code_ready(display_code: String, url: String)
+signal google_check_started
+signal google_check_finished
 
 const CODE_NOT_CONFIGURED: String = "NOT_CONFIGURED"
 
@@ -61,6 +63,8 @@ func configure(
 	client.auth_failed.connect(_on_auth_failed)
 	client.account_changed.connect(_on_account_changed)
 	client.google_code_ready.connect(_on_google_code_ready)
+	client.google_check_started.connect(_on_google_check_started)
+	client.google_check_finished.connect(_on_google_check_finished)
 	_config_error = ""
 	return true
 
@@ -168,10 +172,24 @@ func start_google_login() -> ChumGamesAuth.AccountResult:
 	return await client.start_google_login()
 
 
+## Login Google com o ID token e o nonce ja obtidos (sem navegador); `web_base_url` nao e exigida.
+func sign_in_with_google_token(id_token: String, nonce: String) -> ChumGamesAuth.AccountResult:
+	if not _require_client():
+		return _unconfigured_account()
+	return await client.sign_in_with_google_token(id_token, nonce)
+
+
 func cancel_google_login() -> void:
 	if not _require_client():
 		return
 	client.cancel_google_login()
+
+
+## Consulta a reserva do login por codigo ja, sem esperar o intervalo (no-op sem login por codigo esperando).
+func check_google_login_now() -> void:
+	if not _require_client():
+		return
+	client.check_google_login_now()
 
 
 ## Estado da conta (`uid`, `email`, `provider`, `email_verified`, `is_real_account`,
@@ -245,3 +263,11 @@ func _on_account_changed() -> void:
 
 func _on_google_code_ready(display_code: String, url: String) -> void:
 	google_code_ready.emit(display_code, url)
+
+
+func _on_google_check_started() -> void:
+	google_check_started.emit()
+
+
+func _on_google_check_finished() -> void:
+	google_check_finished.emit()
