@@ -1006,6 +1006,18 @@ class EspiaoAddon:
 	func cancel_google_login() -> void:
 		chamadas.append("cancel_google_login")
 
+	# f848 T9: troca do ID token nativo; `resultado_google` null = sucesso. `tokens` = [[id_token, nonce], ...].
+	var tokens: Array[Array] = []
+	var resultado_google: ChumGamesAuth.AccountResult = null
+
+	func sign_in_with_google_token(id_token: String, nonce: String) -> ChumGamesAuth.AccountResult:
+		chamadas.append("sign_in_with_google_token")
+		tokens.append([id_token, nonce])
+		return resultado_google if resultado_google != null else ChumGamesAuth.AccountResult.success()
+
+	func check_google_login_now() -> void:
+		chamadas.append("check_google_login_now")
+
 
 # Addon cujo `submit_score` fica em voo ate `liberar(indice)` (indice = ordem da chamada): o reenvio do recorde fica pendente.
 class EspiaoAdiavel:
@@ -1502,3 +1514,195 @@ func test_t9_corr4_ranking_desligado_nunca_e_fresca() -> void:
 	assert_false(servico.ligado, "fixture: servico desligado")
 	ChumGames.score_flushed.emit("gecko-jump", "classico", 10)
 	assert_false(servico.lista_fresca(), "T9.corr4: desligado nao e fresca")
+
+
+# ---- f848 T9: login Google nativo (plugin falso por seam; addon espiao) ----
+
+const CLIENT_ID_GOOGLE := "123456789-abcdef.apps.googleusercontent.com"
+const TOKEN_GOOGLE := "id-token-sentinela-t9"
+
+
+class PluginGoogleFalso:
+	extends RefCounted
+	signal sign_in_success(id_token: String)
+	signal sign_in_failed(codigo: String)
+	var chamadas: Array[Array] = []
+	# [] = pendente; [true, token] / [false, codigo] responde dentro do `signIn`.
+	var resposta: Array = []
+
+	func signIn(client_id: String, nonce: String) -> void:
+		chamadas.append([client_id, nonce])
+		if resposta.is_empty():
+			return
+		if bool(resposta[0]):
+			sign_in_success.emit(str(resposta[1]))
+		else:
+			sign_in_failed.emit(str(resposta[1]))
+
+
+func _nativo_falso(plugin: PluginGoogleFalso, android: bool = true) -> GoogleNativo:
+	var nativo := GoogleNativo.new()
+	nativo.fonte_android = func() -> bool: return android
+	nativo.fonte_singleton = func() -> Object: return plugin
+	nativo.fonte_client_id = func() -> String: return CLIENT_ID_GOOGLE
+	return nativo
+
+
+# Servico ligado ao espiao, com a ponte nativa falsa. `resposta` = o que o plugin devolve.
+func _servico_google(espiao: EspiaoAddon, plugin: PluginGoogleFalso, android: bool = true) -> Node:
+	var servico := _servico_de_conta(espiao, [_dados_conta("u1", false)], {})
+	servico.google_nativo = _nativo_falso(plugin, android)
+	return servico
+
+
+func _disparar_google(servico: Node, saida: Array) -> void:
+	saida.append(await servico.entrar_com_google())
+
+
+func test_c2207_sucesso_nativo_troca_o_token_com_o_mesmo_nonce_enviado_ao_plugin() -> void:
+	var espiao := _espiao()
+	var plugin := PluginGoogleFalso.new()
+	plugin.resposta = [true, TOKEN_GOOGLE]
+	var servico := _servico_google(espiao, plugin)
+	var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_true(resultado.ok, "C2207: sucesso do addon repassado")
+	assert_eq(plugin.chamadas.size(), 1, "C2207: 1 chamada ao plugin")
+	assert_eq(plugin.chamadas[0][0], CLIENT_ID_GOOGLE, "C2207: client ID ao plugin")
+	var nonce: String = plugin.chamadas[0][1]
+	assert_gte(nonce.length(), 64, "C2207: nonce de 32+ bytes (hex)")
+	assert_eq(espiao.tokens.size(), 1, "C2207: 1 troca de token no addon")
+	assert_eq(espiao.tokens[0][0], TOKEN_GOOGLE, "C2207: o id_token do plugin vai ao addon")
+	assert_eq(espiao.tokens[0][1] == nonce, true, "C2207: o MESMO nonce gerado antes do plugin vai ao addon")
+	assert_false(espiao.chamadas.has("start_google_login"), "C2207: sem fluxo por codigo")
+
+
+func test_c2208_cancelamento_nativo_e_cancelled_sem_erro_e_sem_reserva() -> void:
+	var espiao := _espiao()
+	var plugin := PluginGoogleFalso.new()
+	plugin.resposta = [false, "cancelled"]
+	var servico := _servico_google(espiao, plugin)
+	var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_false(resultado.ok, "C2208: nao e sucesso")
+	assert_eq(resultado.error_code, "CANCELLED", "C2208: cancelamento")
+	assert_false(servico.oferece_reserva_google(resultado.error_code), "C2208: cancelar nao oferece a reserva")
+	assert_false(espiao.chamadas.has("start_google_login"), "C2208: navegador nao acionado")
+	assert_false(espiao.chamadas.has("sign_in_with_google_token"), "C2208: addon nao chamado")
+	assert_push_error_count(0, "C2208: nenhum push_error")
+
+
+func test_c2209_sem_credencial_e_nao_suportado_habilitam_a_reserva_sem_aciona_la() -> void:
+	for codigo: String in ["no_credential", "unsupported", "network", "unknown"]:
+		var espiao := _espiao()
+		var plugin := PluginGoogleFalso.new()
+		plugin.resposta = [false, codigo]
+		var servico := _servico_google(espiao, plugin)
+		var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+		assert_eq(resultado.error_code, "GOOGLE_NATIVE_UNAVAILABLE", "C2209: %s habilita a reserva" % codigo)
+		assert_true(servico.oferece_reserva_google(resultado.error_code), "C2209: %s oferece a reserva" % codigo)
+		assert_false(espiao.chamadas.has("start_google_login"), "C2209: %s nao abre o navegador sozinho" % codigo)
+		assert_false(espiao.chamadas.has("sign_in_with_google_token"), "C2209: %s nao chama o addon" % codigo)
+		await servico.entrar_com_google_navegador()
+		assert_eq(espiao.chamadas.count("start_google_login"), 1, "C2209: so a escolha da reserva chama start_google_login")
+	var servico_unico := _servico_google(_espiao(), PluginGoogleFalso.new())
+	for codigo: String in ["CANCELLED", "GOOGLE_ALREADY_LINKED", "ACCOUNT_EXISTS", "OFFLINE", "LOGIN_IN_PROGRESS", ""]:
+		assert_false(servico_unico.oferece_reserva_google(codigo), "C2209: '%s' nao oferece a reserva" % codigo)
+	assert_true(servico_unico.oferece_reserva_google("GOOGLE_NATIVE_UNAVAILABLE"), "C2209: so este codigo oferece")
+
+
+func test_c2210_erros_do_addon_depois_do_token_propagam_intactos() -> void:
+	for codigo: String in ["GOOGLE_ALREADY_LINKED", "ACCOUNT_EXISTS", "GOOGLE_EXCHANGE_FAILED", "OFFLINE"]:
+		var espiao := _espiao()
+		espiao.resultado_google = ChumGamesAuth.AccountResult.failure(codigo)
+		var plugin := PluginGoogleFalso.new()
+		plugin.resposta = [true, TOKEN_GOOGLE]
+		var servico := _servico_google(espiao, plugin)
+		var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+		assert_false(resultado.ok, "C2210: %s nao ok" % codigo)
+		assert_eq(resultado.error_code, codigo, "C2210: %s propaga intacto" % codigo)
+		assert_false(servico.oferece_reserva_google(resultado.error_code), "C2210: %s nao oferece a reserva" % codigo)
+		assert_false(espiao.chamadas.has("start_google_login"), "C2210: %s nao cai no navegador" % codigo)
+
+
+func test_c2211_web_desktop_e_transporte_falso_seguem_por_start_google_login_sem_tocar_o_plugin() -> void:
+	var espiao := _espiao()
+	var plugin := PluginGoogleFalso.new()
+	plugin.resposta = [true, TOKEN_GOOGLE]
+	var servico := _servico_google(espiao, plugin, false)
+	assert_false(servico.google_nativo_disponivel(), "C2211: fora do Android o nativo nao esta disponivel")
+	await servico.entrar_com_google()
+	assert_eq(espiao.chamadas.count("start_google_login"), 1, "C2211: web/desktop = fluxo por codigo")
+	assert_eq(plugin.chamadas.size(), 0, "C2211: o plugin nao e tocado")
+	assert_false(espiao.chamadas.has("sign_in_with_google_token"), "C2211: sem troca de token")
+	var espiao_falso := _espiao()
+	var plugin_falso := PluginGoogleFalso.new()
+	plugin_falso.resposta = [true, TOKEN_GOOGLE]
+	var servico_falso := _servico_google(espiao_falso, plugin_falso, true)
+	servico_falso.ligado_falso = true
+	assert_false(servico_falso.google_nativo_disponivel(), "C2211: transporte falso nunca usa o nativo")
+	await servico_falso.entrar_com_google()
+	assert_eq(espiao_falso.chamadas.count("start_google_login"), 1, "C2211: ligado_falso = fluxo por codigo")
+	assert_eq(plugin_falso.chamadas.size(), 0, "C2211: ligado_falso nao toca o plugin")
+
+
+func test_c2213_nativo_disponivel_so_no_android_com_plugin_e_o_falso_aceita_a_troca() -> void:
+	var servico := _servico_google(_espiao(), PluginGoogleFalso.new())
+	assert_true(servico.google_nativo_disponivel(), "Android + plugin + client ID = nativo disponivel")
+	var backend := RankingBackendFalso.new()
+	var corpo: String = JSON.stringify({"postBody": "id_token=%s&providerId=google.com&nonce=n" % TOKEN_GOOGLE, "returnSecureToken": true})
+	var resposta: ChumGamesHttpResponse = backend.request("POST", "https://x.test/v1/accounts:signInWithIdp?key=k", PackedStringArray(), corpo)
+	assert_true(resposta.ok, "C2213: o falso aceita a troca do ID token (mesma superficie do servico)")
+	assert_eq((resposta.json as Dictionary).get("localId", ""), RankingBackendFalso.UID_GOOGLE, "C2213: sessao Google do falso")
+	backend.free()
+
+
+func test_login_nativo_com_outro_em_andamento_devolve_login_in_progress_e_cancelar_descarta_o_token_tardio() -> void:
+	var espiao := _espiao()
+	var plugin := PluginGoogleFalso.new()
+	var servico := _servico_google(espiao, plugin)
+	var primeiro: Array = []
+	_disparar_google(servico, primeiro)
+	var segundo: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_eq(segundo.error_code, "LOGIN_IN_PROGRESS", "2o login com o 1o em andamento")
+	assert_eq(plugin.chamadas.size(), 1, "o plugin so foi chamado 1x")
+	servico.cancelar_google()
+	assert_eq(primeiro.size(), 1, "cancelar encerra a 1a tentativa")
+	assert_eq((primeiro[0] as ChumGamesAuth.AccountResult).error_code, "CANCELLED", "a tentativa termina como CANCELLED")
+	var durante: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_eq(durante.error_code, "LOGIN_IN_PROGRESS", "a trava so solta quando o plugin responder")
+	plugin.sign_in_success.emit(TOKEN_GOOGLE)
+	assert_false(espiao.chamadas.has("sign_in_with_google_token"), "o token tardio e descartado sem chamar o addon")
+	plugin.resposta = [true, "token-novo"]
+	var depois: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_true(depois.ok, "depois da resposta do plugin um login novo funciona")
+	assert_eq(espiao.tokens.size(), 1, "so o token novo chegou ao addon")
+	assert_eq(espiao.tokens[0][0], "token-novo", "o token trocado e o novo")
+
+
+func test_desligado_os_metodos_novos_do_google_nao_tocam_o_addon_nem_o_plugin() -> void:
+	var espiao := _espiao()
+	var plugin := PluginGoogleFalso.new()
+	plugin.resposta = [true, TOKEN_GOOGLE]
+	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
+	servico.addon = espiao
+	servico.google_nativo = _nativo_falso(plugin)
+	assert_false(servico.ligado, "fixture: desligado")
+	var navegador: ChumGamesAuth.AccountResult = await servico.entrar_com_google_navegador()
+	assert_eq(navegador.error_code, "NOT_CONFIGURED", "navegador desligado: NOT_CONFIGURED")
+	var nativo: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_eq(nativo.error_code, "NOT_CONFIGURED", "nativo desligado: NOT_CONFIGURED")
+	servico.conferir_login_google()
+	assert_eq(espiao.chamadas.size(), 0, "o addon nao e tocado")
+	assert_eq(plugin.chamadas.size(), 0, "o plugin nao e tocado")
+
+
+func test_conferir_login_google_chama_o_addon_e_repassa_os_sinais_da_conferencia() -> void:
+	var espiao := _espiao()
+	var servico := _servico_google(espiao, PluginGoogleFalso.new())
+	var eventos: Array[String] = []
+	servico.google_conferencia_iniciada.connect(func() -> void: eventos.append("iniciada"))
+	servico.google_conferencia_concluida.connect(func() -> void: eventos.append("concluida"))
+	servico.conferir_login_google()
+	assert_eq(espiao.chamadas.count("check_google_login_now"), 1, "conferir chama check_google_login_now 1x")
+	ChumGames.google_check_started.emit()
+	ChumGames.google_check_finished.emit()
+	assert_eq(eventos, ["iniciada", "concluida"], "os sinais do addon chegam 1x cada, na ordem")

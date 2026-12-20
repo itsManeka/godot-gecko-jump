@@ -37,6 +37,10 @@ signal reenvio_recorde_concluido
 # f847 T3: o addon gerou o codigo do login Google; repassado identico (o `secret` nunca chega ao jogo).
 signal google_code_ready(display_code: String, url: String)
 
+# f848 T9: o addon comecou/terminou a conferencia do login por codigo (repasse de `google_check_started`/`google_check_finished`).
+signal google_conferencia_iniciada
+signal google_conferencia_concluida
+
 # Resultado de `apagar_meus_dados`.
 enum ResultadoApagar { APAGADO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO }
 
@@ -45,6 +49,9 @@ const ResultadoApelido = RankingApelido.ResultadoApelido
 
 const CODIGO_NAO_CONFIGURADO := "NOT_CONFIGURED"
 const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
+const CODIGO_CANCELADO := "CANCELLED"
+# f848 T9: o login nativo nao deu certo por motivo que a reserva por navegador pode resolver.
+const CODIGO_GOOGLE_NATIVO_INDISPONIVEL := "GOOGLE_NATIVE_UNAVAILABLE"
 const SEGUNDOS_POR_DIA := 86400
 const CAMINHO_EXCLUIR_CONTA := "/excluir-conta"
 
@@ -91,6 +98,8 @@ var relogio_dia: Callable = Callable()
 var aviso: Callable = Callable()
 # f847 T3: duplo do addon para os metodos (null = o autoload `ChumGames`); os sinais vem sempre do autoload.
 var addon: Node = null
+# f848 T9: ponte do plugin Android (null = criada sob demanda); o teste injeta uma com seams.
+var google_nativo: GoogleNativo = null
 # `account()` do addon (Callable() -> Dictionary); invalido = `addon.account()`.
 var fonte_conta: Callable = Callable()
 # Stores do reenvio do recorde (Callable() -> Dictionary modo_id -> BestScoreStore); invalido = os do `Global`.
@@ -132,6 +141,8 @@ func _ready() -> void:
 	ChumGames.score_dropped.connect(_on_score_dropped)
 	ChumGames.account_changed.connect(_on_account_changed)
 	ChumGames.google_code_ready.connect(_on_google_code_ready)
+	ChumGames.google_check_started.connect(_on_google_check_started)
+	ChumGames.google_check_finished.connect(_on_google_check_finished)
 	var raw_falso: Variant = fonte_modo_falso.call() if fonte_modo_falso.is_valid() else ModoRankingFalso.read_raw()
 	if ModoRankingFalso.decide(raw_falso, is_debug):
 		var raw_conta: Variant = fonte_modo_conta.call() if fonte_modo_conta.is_valid() else ModoContaFalso.read_raw()
@@ -330,15 +341,48 @@ func sair() -> ChumGamesAuth.AccountResult:
 	return _addon().sign_out()
 
 
+# f848 T9: no Android com o plugin e o client ID, o login e nativo (o plugin devolve o ID token e o addon troca por
+# `sign_in_with_google_token`); web, desktop e o transporte falso seguem pelo fluxo por codigo.
 func entrar_com_google() -> ChumGamesAuth.AccountResult:
+	if not ligado:
+		return _conta_nao_configurada()
+	if not google_nativo_disponivel():
+		return await _addon().start_google_login()
+	var nativo: GoogleNativo = _nativo()
+	var resultado: GoogleNativo.Resultado = await nativo.entrar()
+	if not resultado.ok:
+		return _falha_google_nativa(resultado.codigo)
+	return await _addon().sign_in_with_google_token(resultado.id_token, resultado.nonce)
+
+
+# Escolha explicita da reserva por navegador (nunca disparada sozinha): sempre o fluxo por codigo.
+func entrar_com_google_navegador() -> ChumGamesAuth.AccountResult:
 	if not ligado:
 		return _conta_nao_configurada()
 	return await _addon().start_google_login()
 
 
+func google_nativo_disponivel() -> bool:
+	return not ligado_falso and _nativo().disponivel()
+
+
+# Unica fonte da condicao que a tela usa para mostrar o botao da reserva por navegador.
+func oferece_reserva_google(codigo: String) -> bool:
+	return codigo == CODIGO_GOOGLE_NATIVO_INDISPONIVEL
+
+
+# Pede ao addon a conferencia imediata do login por codigo (o jogador voltou do navegador).
+func conferir_login_google() -> void:
+	if not ligado:
+		return
+	_addon().check_google_login_now()
+
+
 func cancelar_google() -> ChumGamesAuth.AccountResult:
 	if not ligado:
 		return _conta_nao_configurada()
+	if google_nativo != null:
+		google_nativo.abandonar()
 	_addon().cancel_google_login()
 	if is_instance_valid(backend_falso):
 		backend_falso.cancelar_login()
@@ -388,6 +432,33 @@ func reenvio_pendente() -> bool:
 
 func _on_google_code_ready(display_code: String, url: String) -> void:
 	google_code_ready.emit(display_code, url)
+
+
+func _on_google_check_started() -> void:
+	google_conferencia_iniciada.emit()
+
+
+func _on_google_check_finished() -> void:
+	google_conferencia_concluida.emit()
+
+
+func _nativo() -> GoogleNativo:
+	if google_nativo == null:
+		google_nativo = GoogleNativo.new()
+	return google_nativo
+
+
+# `cancelled` e cancelamento; `LOGIN_IN_PROGRESS` e a trava da ponte; o resto (sem credencial, nao suportado, rede,
+# desconhecido) habilita a reserva por navegador. Erro do addon depois do token nunca passa por aqui.
+func _falha_google_nativa(codigo: String) -> ChumGamesAuth.AccountResult:
+	var codigo_do_jogo: String = CODIGO_GOOGLE_NATIVO_INDISPONIVEL
+	if codigo == GoogleNativo.CODIGO_CANCELADO:
+		codigo_do_jogo = CODIGO_CANCELADO
+	elif codigo == GoogleNativo.CODIGO_EM_ANDAMENTO:
+		codigo_do_jogo = GoogleNativo.CODIGO_EM_ANDAMENTO
+	var resultado := ChumGamesAuth.AccountResult.failure(codigo_do_jogo)
+	resultado.message = "login Google nativo"
+	return resultado
 
 
 # D4=B: conta real com `uid` diferente do ultimo visto = entrou em conta existente (o addon descartou o envio retido da
