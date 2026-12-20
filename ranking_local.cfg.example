@@ -4,7 +4,11 @@
 ; ambiente: dev | emulador (so build debug). `prod` so no build publicado: o CI gera esse arquivo, nao preencha a mao.
 ; api_base_url: em dev, so `https://chumgames-dev.web.app` (porta 443 ou nenhuma); o emulador aceita http local.
 ; firebase_api_key: chave web do projeto Firebase do ambiente (preencha so no seu arquivo local).
+; google_web_client_id: Client ID web do Google do ambiente (`<numero>-<hash>.apps.googleusercontent.com`), usado pelo
+; login Google nativo no Android. Opcional: vazio ou fora do formato = login Google nativo indisponivel (so o ranking
+; segue). Preencha so no seu arquivo local; em prod, o `gerar-ranking-cfg.mjs` le GECKO_GOOGLE_WEB_CLIENT_ID.
 [ranking]
 ambiente="dev"
 api_base_url="https://chumgames-dev.web.app/api"
 firebase_api_key=""
+google_web_client_id=""

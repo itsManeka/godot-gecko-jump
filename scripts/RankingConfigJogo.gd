@@ -20,8 +20,12 @@ const PORTA_HTTPS := "443"
 const PADRAO_SECAO := "^\\[[a-z_]+\\]$"
 const PADRAO_VALOR := "^[a-z_]+=(\"[^\"\\\\]*\"|-?[0-9][0-9.e+-]*)$"
 
+# f848 T11: formato do Client ID web do Google (`<numero>-<hash>.apps.googleusercontent.com`).
+const PADRAO_GOOGLE_WEB_CLIENT_ID := "^[0-9]+-[a-z0-9]+\\.apps\\.googleusercontent\\.com$"
+
 static var _secao_re: RegEx = RegEx.create_from_string(PADRAO_SECAO)
 static var _valor_re: RegEx = RegEx.create_from_string(PADRAO_VALOR)
+static var _google_id_re: RegEx = RegEx.create_from_string(PADRAO_GOOGLE_WEB_CLIENT_ID)
 
 
 # `aviso`: Callable(String) chamado no maximo 1 vez (padrao: push_warning). `is_debug` injetavel para o teste.
@@ -82,6 +86,23 @@ static func ambiente_de(caminho: String = CAMINHO_PADRAO) -> String:
 	if cfg.parse(texto) != OK:
 		return ""
 	return str(cfg.get_value(SECAO, "ambiente", "")).strip_edges()
+
+
+# f848 T11: Client ID web do Google (`google_web_client_id`) do arquivo; "" com arquivo ausente/malformado, chave
+# ausente ou valor fora do formato. Sem aviso: a falta da chave nunca desliga o ranking (so o login Google nativo).
+static func google_web_client_id_de(caminho: String = CAMINHO_PADRAO) -> String:
+	if not FileAccess.file_exists(caminho):
+		return ""
+	var texto := FileAccess.get_file_as_string(caminho)
+	if not _bem_formado(texto):
+		return ""
+	var cfg := ConfigFile.new()
+	if cfg.parse(texto) != OK:
+		return ""
+	var valor := str(cfg.get_value(SECAO, "google_web_client_id", "")).strip_edges()
+	if _google_id_re.search(valor) == null:
+		return ""
+	return valor
 
 
 # Allowlist por ambiente (07-security Baixo #1): a chave web e o token anonimo so saem para o host do ambiente. Regra:

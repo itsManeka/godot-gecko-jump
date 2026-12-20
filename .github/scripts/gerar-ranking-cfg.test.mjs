@@ -18,6 +18,7 @@ let fora;
 function rodar(args, env = {}) {
   const base = { ...process.env };
   delete base.GECKO_FIREBASE_API_KEY;
+  delete base.GECKO_GOOGLE_WEB_CLIENT_ID;
   const r = spawnSync(process.execPath, [SCRIPT, `--root=${raiz}`, ...args], {
     encoding: 'utf8',
     env: { ...base, ...env },
@@ -174,6 +175,37 @@ describe('gerar-ranking-cfg', () => {
     assert.equal(r.out, 'ambiente gerado: prod\n');
     assert.equal(r.err, '');
     assert.ok(!(r.out + r.err).includes(CHAVE));
+  });
+
+  it('GECKO_GOOGLE_WEB_CLIENT_ID ausente ou vazio gera o mesmo cfg de antes, byte a byte', () => {
+    const esperado = `[ranking]\nambiente="prod"\napi_base_url="https://chumgames-prod.web.app/api"\nfirebase_api_key="${CHAVE}"\n`;
+    for (const env of [{}, { GECKO_GOOGLE_WEB_CLIENT_ID: '' }, { GECKO_GOOGLE_WEB_CLIENT_ID: '  ' }]) {
+      const r = rodar(['--force'], { GECKO_FIREBASE_API_KEY: CHAVE, ...env });
+      assert.equal(r.code, 0);
+      assert.equal(fs.readFileSync(path.join(raiz, 'ranking_local.cfg'), 'utf8'), esperado);
+    }
+  });
+
+  it('GECKO_GOOGLE_WEB_CLIENT_ID valido (ficticio) entra no cfg e continua bem formado', () => {
+    const id = '123456789012-abcdef0123456789.apps.googleusercontent.com';
+    const r = rodar([], { GECKO_FIREBASE_API_KEY: CHAVE, GECKO_GOOGLE_WEB_CLIENT_ID: id });
+    assert.equal(r.code, 0);
+    const texto = fs.readFileSync(path.join(raiz, 'ranking_local.cfg'), 'utf8');
+    assert.ok(texto.endsWith(`google_web_client_id="${id}"\n`));
+    for (const linha of texto.split('\n').filter((l) => l.trim() !== '')) {
+      assert.ok(RE_SECAO.test(linha) || RE_VALOR.test(linha), `linha mal formada: ${linha.slice(0, 20)}`);
+    }
+    assert.ok(!(r.out + r.err).includes(id));
+  });
+
+  it('GECKO_GOOGLE_WEB_CLIENT_ID fora do formato falha com exit 2 sem imprimir o valor nem criar arquivo', () => {
+    for (const ruim of ['abc', '123-abc.apps.googleusercontent.com.evil', '123-ABC.apps.googleusercontent.com', 'x"y']) {
+      const r = rodar([], { GECKO_FIREBASE_API_KEY: CHAVE, GECKO_GOOGLE_WEB_CLIENT_ID: ruim });
+      assert.equal(r.code, 2);
+      assert.match(r.err, /GECKO_GOOGLE_WEB_CLIENT_ID fora do formato/);
+      assert.ok(!(r.out + r.err).includes(ruim));
+      assert.ok(!fs.existsSync(path.join(raiz, 'ranking_local.cfg')));
+    }
   });
 
   it('le a chave de --key-file', () => {

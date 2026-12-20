@@ -288,6 +288,44 @@ func test_example_existe_com_as_chaves_e_nao_liga_o_servico() -> void:
 	)
 
 
+func test_example_documenta_google_web_client_id_sem_valor_real() -> void:
+	var texto := FileAccess.get_file_as_string("res://ranking_local.cfg.example")
+	assert_true(texto.contains("google_web_client_id"), "o .example documenta a chave google_web_client_id")
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://ranking_local.cfg.example"), OK, "o .example parseia")
+	assert_true(cfg.has_section_key("ranking", "google_web_client_id"), "o .example tem a chave google_web_client_id")
+	assert_eq(
+		str(cfg.get_value("ranking", "google_web_client_id", "x")),
+		"",
+		"google_web_client_id do .example sem valor real (vazio)"
+	)
+	assert_eq(RankingConfigJogo.google_web_client_id_de("res://ranking_local.cfg.example"), "", "example: id vazio")
+
+
+func test_google_web_client_id_le_valor_valido_do_arquivo() -> void:
+	var id := "123456789012-abcdef0123456789.apps.googleusercontent.com"
+	var texto := _cfg("prod", URL_PROD, CHAVE_TESTE) + 'google_web_client_id="%s"\n' % id
+	var caminho := _escrever(texto)
+	assert_eq(RankingConfigJogo.google_web_client_id_de(caminho), id, "google_web_client_id lido do arquivo")
+	assert_not_null(_carregar(caminho), "a chave extra nao atrapalha o carregar()")
+	assert_eq(_avisos.size(), 0, "sem aviso")
+
+
+func test_google_web_client_id_ausente_ou_invalido_vira_string_vazia_sem_crash() -> void:
+	var sem_chave := _escrever(_cfg("prod", URL_PROD, CHAVE_TESTE), "sem_google.cfg")
+	assert_eq(RankingConfigJogo.google_web_client_id_de(sem_chave), "", "chave ausente: string vazia")
+	assert_not_null(_carregar(sem_chave), "sem a chave o ranking segue ligado (carregar() valido)")
+	var ruins: Array[String] = ["abc", "123-ABC.apps.googleusercontent.com", "123-abc.apps.googleusercontent.com.evil", ""]
+	for ruim: String in ruins:
+		var caminho := _escrever(_cfg("prod", URL_PROD, CHAVE_TESTE) + 'google_web_client_id="%s"\n' % ruim, "ruim.cfg")
+		assert_eq(RankingConfigJogo.google_web_client_id_de(caminho), "", "valor '%s' fora do formato: vazio" % ruim)
+	assert_eq(RankingConfigJogo.google_web_client_id_de(_dir.path_join("nao_existe.cfg")), "", "arquivo ausente: vazio")
+	assert_eq(
+		RankingConfigJogo.google_web_client_id_de(_escrever("isso nao e cfg\n[ranking", "mal.cfg")), "", "malformado: vazio"
+	)
+	assert_eq(_avisos.size(), 0, "nenhum aviso em nenhum desses casos")
+
+
 func test_gitignore_ignora_o_cfg_local_e_nao_o_example() -> void:
 	var linhas := _linhas("res://.gitignore")
 	assert_true(linhas.has("ranking_local.cfg"), ".gitignore tem ranking_local.cfg")

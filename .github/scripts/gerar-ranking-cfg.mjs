@@ -8,10 +8,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 export const ENV_CHAVE = 'GECKO_FIREBASE_API_KEY';
 export const API_BASE_URL_PROD = 'https://chumgames-prod.web.app/api';
 export const PADRAO_CHAVE = /^AIza[0-9A-Za-z_-]{35}$/;
+export const ENV_GOOGLE_ID = 'GECKO_GOOGLE_WEB_CLIENT_ID';
+export const PADRAO_GOOGLE_ID = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/;
 const SAIDA_PADRAO = 'ranking_local.cfg';
 
-export function montarCfg(chave) {
-  return `[ranking]\nambiente="prod"\napi_base_url="${API_BASE_URL_PROD}"\nfirebase_api_key="${chave}"\n`;
+export function montarCfg(chave, googleId) {
+  const base = `[ranking]\nambiente="prod"\napi_base_url="${API_BASE_URL_PROD}"\nfirebase_api_key="${chave}"\n`;
+  return googleId ? `${base}google_web_client_id="${googleId}"\n` : base;
 }
 
 export function validarChave(chave) {
@@ -94,6 +97,15 @@ export function gerar({ argv, env, defaultRoot }) {
   }
   const motivo = validarChave(chave);
   if (motivo) return { code: 2, stdout: '', stderr: `gerar-ranking-cfg: ${motivo}\n` };
+  const googleBruto = env[ENV_GOOGLE_ID];
+  const googleId = googleBruto === undefined ? '' : googleBruto.trim();
+  if (googleId !== '' && !PADRAO_GOOGLE_ID.test(googleId)) {
+    return {
+      code: 2,
+      stdout: '',
+      stderr: `gerar-ranking-cfg: ${ENV_GOOGLE_ID} fora do formato (<numero>-<hash>.apps.googleusercontent.com)\n`,
+    };
+  }
   if (!dentroDaRaizReal(raiz, alvo)) {
     return { code: 2, stdout: '', stderr: 'gerar-ranking-cfg: caminho de saida fora da raiz do projeto\n' };
   }
@@ -105,7 +117,7 @@ export function gerar({ argv, env, defaultRoot }) {
     };
   }
   fs.mkdirSync(path.dirname(alvo), { recursive: true });
-  fs.writeFileSync(alvo, montarCfg(chave.trim()), 'utf8');
+  fs.writeFileSync(alvo, montarCfg(chave.trim(), googleId), 'utf8');
   return { code: 0, stdout: 'ambiente gerado: prod\n', stderr: '' };
 }
 
