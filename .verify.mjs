@@ -3,7 +3,7 @@
 // A checagem de scripts usa .verify-compile.gd (compila todos os .gd com os autoloads registrados), porque o
 // `--check-only --script` do 4.7.2 nao carrega autoload e acusa `Identifier not found: Global`.
 // Caminho do Godot: env GODOT_PATH, senao `ecosystems.game-gecko.tools.godot` do workspace-config.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,55 @@ function run(bin, args, timeoutMs = 120_000) {
   const r = spawnSync(bin, args, { cwd: root, encoding: 'utf8', timeout: timeoutMs, maxBuffer: 64 * 1024 * 1024 });
   const out = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   return { status: r.status, out, error: r.error };
+}
+
+// GUT: o Godot as vezes imprime o resumo inteiro e nao encerra o processo. O veredito sai do resumo: depois da linha
+// final dele, espera SAIDA_GUT_MS e derruba o processo (com aviso). Sem a linha final, vale o teto, como nos outros passos.
+// `taskkill /T` porque o `_console.exe` e so um lancador: matar so ele deixa o Godot orfao.
+const SAIDA_GUT_MS = 20_000;
+const FIM_DO_GUT = /^---- (All tests passed!|\d+ pending\/risky tests\.|\d+ failing tests|\d+ assert\(s\) in .* failed) ----$/m;
+const GUT_VERDE = /^---- (All tests passed!|\d+ pending\/risky tests\.) ----$/m;
+
+function runGut(bin, args, timeoutMs) {
+  return new Promise((resolve) => {
+    const child = spawn(bin, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '';
+    let error;
+    let preso = false;
+    let espera;
+    const derrubar = () => {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/F', '/T', '/PID', String(child.pid)]);
+      else child.kill('SIGKILL');
+    };
+    const teto = setTimeout(() => {
+      error = new Error(`teto de ${timeoutMs / 1000} s sem o resumo do GUT; ultimas linhas:\n${out.slice(-1500)}`);
+      derrubar();
+    }, timeoutMs);
+    const ler = (parte) => {
+      const antes = Math.max(0, out.length - 200);
+      out += parte;
+      const linhas = out.slice(antes).replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/);
+      if (espera || !linhas.some((l) => FIM_DO_GUT.test(l.trim()))) return;
+      clearTimeout(teto);
+      espera = setTimeout(() => {
+        preso = true;
+        derrubar();
+      }, SAIDA_GUT_MS);
+    };
+    child.stdout.setEncoding('utf8').on('data', ler);
+    child.stderr.setEncoding('utf8').on('data', ler);
+    child.on('error', (e) => {
+      error = e;
+    });
+    child.on('close', (code) => {
+      clearTimeout(teto);
+      clearTimeout(espera);
+      if (preso) console.log(`warn GUT terminou o resumo e o Godot nao encerrou em ${SAIDA_GUT_MS / 1000} s: processo derrubado`);
+      // Processo derrubado nao tem exit proprio: o resumo decide.
+      const status = preso ? (GUT_VERDE.test(out.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, '')) ? 0 : 1) : code;
+      resolve({ status, out, error });
+    });
+  });
 }
 
 function warningsIn(out) {
@@ -77,7 +126,7 @@ step('compile all .gd', run(bin, ['--headless', '--path', '.', '-s', 'res://.ver
 if (fs.existsSync(path.join(root, 'addons', 'gut'))) {
   // --fixed-fps 600: wait_frames/wait_seconds deixam de esperar em tempo real a 60 Hz (so no GUT; import, compile e run ficam sem).
   // Teto de 20 min: ~2900 testes levam ~8 min com a maquina livre e passaram de 15 min com outra suite rodando ao lado.
-  const gut = run(bin, ['--headless', '--fixed-fps', '600', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', '-gdir=res://test', '-gexit'], 1_200_000);
+  const gut = await runGut(bin, ['--headless', '--fixed-fps', '600', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', '-gdir=res://test', '-gexit'], 1_200_000);
   // Resumo do GUT 9.x: bloco "Totals" impresso por addons/gut/summary.gd (linhas "Tests   <N>" e, so se > 0,
   // "Risky/Pending   <M>"), com codigos ANSI no meio. Pending/risky nao reprovam (o teste de cena e pending de
   // proposito ate a F4): so entram na mensagem. Reprovam exit != 0, erro de script ou N = 0.
