@@ -32,7 +32,7 @@ signal fechado(concluida: bool)
 signal passo_alterado(passo: int)
 
 enum Item { CAMPO_EMAIL, CAMPO_SENHA, BOTAO_0, BOTAO_1, BOTAO_2, BOTAO_3, BOTAO_4 }
-enum Acao { IR_ENTRAR, IR_CRIAR, GOOGLE, SUBMETER, ESQUECI, VOLTAR, ABRIR_PAGINA, COPIAR_LINK, JA_VERIFIQUEI, REENVIAR, EXCLUIR, SAIR }
+enum Acao { IR_ENTRAR, IR_CRIAR, GOOGLE, SUBMETER, ESQUECI, VOLTAR, ABRIR_PAGINA, COPIAR_LINK, JA_VERIFIQUEI, REENVIAR, EXCLUIR, SAIR, GOOGLE_NAVEGADOR }
 
 const N_BOTOES: int = 5
 const N_ITENS: int = 7
@@ -46,6 +46,7 @@ const ACAO_DO_ID: Dictionary = {
 	ContaPassoLogado.ID_VOLTAR: Acao.VOLTAR,
 }
 const ESQUEMA_SEGURO: String = "https://"
+const CODIGO_CANCELADO: String = "CANCELLED"
 
 # Medidas de `esteira-sprites/jogos/gecko-jump/telas/*.yaml`, em px logicos de 360x640 (y relativo ao topo da placa).
 const LARGURA: float = 360.0
@@ -84,6 +85,10 @@ const TEXTO_AVISO_RECUPERAR: String = "O link chega por e-mail.\nEle abre uma pÃ
 const TEXTO_INSTRUCAO_GOOGLE: String = "Entre com sua conta\nGoogle no navegador."
 const TEXTO_INSTRUCAO_GOOGLE_ESPERA: String = "Termine o login\nno navegador."
 const TEXTO_AGUARDANDO: String = "Aguardando..."
+# f848: "Entrando" (`telas/google_entrando`): folha nativa aberta, ou o jogador voltou do navegador e o login esta sendo conferido.
+const TEXTO_ENTRANDO: String = "Entrando..."
+const TEXTO_UM_MOMENTO: String = "Um momento."
+const TEXTO_ENTRAR_PELO_NAVEGADOR: String = "Entrar pelo navegador"
 const TEXTO_GERANDO_CODIGO: String = "Gerando cÃ³digo..."
 # O codigo do login e referencia do plano B (janela barrada), nao um passo do jogador: estilo secundario do kit.
 const ESTILO_CODIGO: String = "placa_sec"
@@ -120,6 +125,8 @@ var _tweens: Array[Tween] = []
 var _url_google: String = ""
 var _aviso_verificacao: String = ""
 var _google_ligado: bool = false
+# O jogador voltou do navegador e o addon esta conferindo o login por codigo: a tela mostra "Entrando...".
+var _conferindo: bool = false
 # O jogador tocou "Abrir pagina": a tela espera o login no navegador (estado local, o fluxo segue AGUARDANDO).
 var _pagina_aberta: bool = false
 
@@ -242,6 +249,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		ao_voltar_foco()
+
+
 # ---- API ----
 
 
@@ -251,6 +263,7 @@ func abrir(passo: int = ContaFluxo.Passo.CONTA) -> void:
 	fluxo = ContaFluxo.new(relogio)
 	_url_google = ""
 	_pagina_aberta = false
+	_conferindo = false
 	_aviso_verificacao = ""
 	if passo == ContaFluxo.Passo.VERIFICAR_EMAIL:
 		fluxo.passo = ContaFluxo.Passo.VERIFICAR_EMAIL
@@ -279,6 +292,7 @@ func fechar(concluida: bool = false) -> void:
 		_cancelar_no_servico()
 	_url_google = ""
 	_pagina_aberta = false
+	_conferindo = false
 	_aviso_verificacao = ""
 	_desligar_google()
 	_toques.clear()
@@ -385,6 +399,33 @@ func tamanho_fonte_codigo() -> int:
 # O jogador tocou "Abrir pagina" e a tela espera o login no navegador.
 func esperando_login_no_navegador() -> bool:
 	return _pagina_aberta and not link_manual().is_empty()
+
+
+# "Entrando...": login nativo em andamento, ou o login por codigo sendo conferido depois da volta do navegador.
+func entrando() -> bool:
+	if fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO:
+		return false
+	return fluxo.via_nativo or _conferindo
+
+
+# O nativo nao abriu e a tela oferece "Entrar pelo navegador" (condicao do servico, `oferece_reserva_google`).
+func reserva_oferecida() -> bool:
+	return fluxo.passo == ContaFluxo.Passo.CONTA and fluxo.reserva_google and not conta_logada()
+
+
+# O jogo voltou ao primeiro plano. So a reserva por codigo, com a pagina aberta, confere o login (uma vez por retorno): o
+# nativo fecha a folha e devolve o foco sem precisar conferir nada, e a tela parada antes de "Abrir pagina" nao muda.
+func ao_voltar_foco() -> void:
+	if not _aberto or fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO:
+		return
+	if fluxo.via_nativo or not _pagina_aberta or _conferindo:
+		return
+	var alvo := _alvo()
+	if not alvo.has_method("conferir_login_google"):
+		return
+	# "Entrando..." liga so quando o addon anuncia a conferencia (`google_conferencia_iniciada`): conferencia que nao comeca
+	# nao deixa a tela presa sem codigo nem Copiar link.
+	alvo.conferir_login_google()
 
 
 # Retangulo do botao que dispara a acao no passo atual (Rect2() se o passo nao a tem).
@@ -552,6 +593,20 @@ static func definicao(passo_alvo: int, opcoes: Dictionary = {}) -> Dictionary:
 		ContaFluxo.Passo.CONTA:
 			if opcoes.has("logado"):
 				return _definicao_logado(bool(opcoes.get("reenviar", false)), bool(opcoes.get("excluir", false)))
+			# `telas/google_falha`: o Google nativo nao abriu; o aviso fica sob o titulo e "Entrar pelo navegador" toma o lugar do Google.
+			if bool(opcoes.get("reserva", false)):
+				return {
+					"altura": 384.0,
+					"titulo": "Conta",
+					"titulo_h": 56.0,
+					"erro": 80.0,
+					"botoes": [
+						_botao(Acao.IR_ENTRAR, "Entrar com e-mail", 120.0, false),
+						_botao(Acao.IR_CRIAR, "Criar conta", 180.0, false),
+						_botao(Acao.GOOGLE_NAVEGADOR, TEXTO_ENTRAR_PELO_NAVEGADOR, 240.0, false),
+						_botao(Acao.VOLTAR, TEXTO_VOLTAR, 308.0, false),
+					],
+				}
 			return {
 				"altura": 344.0,
 				"titulo": "Conta",
@@ -571,6 +626,17 @@ static func definicao(passo_alvo: int, opcoes: Dictionary = {}) -> Dictionary:
 					"titulo_h": 48.0,
 					"erro": 70.0,
 					"botoes": [_botao(Acao.VOLTAR, TEXTO_VOLTAR, 140.0, false)],
+				}
+			# `telas/google_entrando`: folha nativa aberta ou login sendo conferido; so o texto e Cancelar.
+			if bool(opcoes.get("entrando", false)):
+				return {
+					"altura": 240.0,
+					"titulo": "Google",
+					"titulo_h": 48.0,
+					"aviso": 72.0,
+					"aviso_h": 56.0,
+					"estado": 136.0,
+					"botoes": [_botao(Acao.VOLTAR, "Cancelar", 176.0, false)],
 				}
 			# `telas/google_aguardando.yaml`: depois de "Abrir pagina" (so com o link), sem a acao principal.
 			if bool(opcoes.get("aguardando", false)):
@@ -707,7 +773,9 @@ static func url_segura(url: String) -> bool:
 
 func _calcular() -> void:
 	var opcoes: Dictionary = {}
-	if conta_logada():
+	if reserva_oferecida():
+		opcoes["reserva"] = true
+	elif conta_logada():
 		opcoes["logado"] = true
 		opcoes["reenviar"] = ContaAcoes.reenviar_verificacao_visivel(
 			_ranking_ligado(), true, ContaAcoes.email_verificado(_dados_conta())
@@ -715,6 +783,7 @@ func _calcular() -> void:
 		opcoes["excluir"] = not url_excluir().is_empty()
 	elif fluxo.passo == ContaFluxo.Passo.GOOGLE:
 		opcoes["erro"] = fluxo.estado == ContaFluxo.Estado.ERRO
+		opcoes["entrando"] = entrando()
 		opcoes["link"] = not link_manual().is_empty()
 		opcoes["aguardando"] = esperando_login_no_navegador()
 	var d := definicao(fluxo.passo, opcoes)
@@ -869,7 +938,9 @@ func _aplicar() -> void:
 		var base := _textos_botao[item]
 		if cta and fluxo.estado == ContaFluxo.Estado.ENVIANDO:
 			base = TEXTO_ENVIANDO
-		var prefixo := PREFIXO_FOCO if focado and (com_prefixo or cta) else ""
+		# O texto mais largo ("Entrar pelo navegador") nao leva o prefixo se passar do rotulo.
+		var cabe_prefixo := largura_texto(PREFIXO_FOCO + base) <= LARGURA_ROTULO_MAX
+		var prefixo := PREFIXO_FOCO if focado and ((com_prefixo and cabe_prefixo) or cta) else ""
 		_botao_rotulos[i].text = prefixo + base if visivel_botao else ""
 		var tamanho := TAMANHO_CTA if cta else TAMANHO_TEXTO
 		if _botao_rotulos[i].label_settings != null:
@@ -893,6 +964,8 @@ func _texto_do_aviso() -> String:
 			if conta_logada():
 				return ContaPassoLogado.texto_email(texto_email_da_conta(), func(texto: String) -> float: return largura_texto(texto))
 		ContaFluxo.Passo.GOOGLE:
+			if entrando():
+				return TEXTO_ENTRANDO
 			return TEXTO_INSTRUCAO_GOOGLE_ESPERA if esperando_login_no_navegador() else TEXTO_INSTRUCAO_GOOGLE
 		ContaFluxo.Passo.VERIFICAR_EMAIL:
 			return _aviso_verificacao if not _aviso_verificacao.is_empty() else TEXTO_INSTRUCAO_VERIFICAR
@@ -902,7 +975,7 @@ func _texto_do_aviso() -> String:
 # Linha de estado do passo Conta logado: o aviso de e-mail nao verificado, ou o resultado do ultimo Reenviar.
 func _texto_do_estado() -> String:
 	if fluxo.passo == ContaFluxo.Passo.GOOGLE:
-		return TEXTO_AGUARDANDO
+		return TEXTO_UM_MOMENTO if entrando() else TEXTO_AGUARDANDO
 	if _aviso_verificacao.is_empty():
 		return ContaPassoLogado.TEXTO_NAO_VERIFICADO
 	return _aviso_verificacao
@@ -1033,6 +1106,7 @@ func _ir_ao_passo(destino: int) -> void:
 	_pedido += 1
 	_url_google = ""
 	_pagina_aberta = false
+	_conferindo = false
 	_aviso_verificacao = ""
 	_limpar_senha()
 	_toques.clear()
@@ -1053,6 +1127,8 @@ func _executar_acao(acao: int) -> void:
 			_ir_ao_passo(ContaFluxo.Passo.CRIAR)
 		Acao.GOOGLE:
 			_iniciar_google()
+		Acao.GOOGLE_NAVEGADOR:
+			_iniciar_google(true)
 		Acao.ESQUECI:
 			_ir_ao_passo(ContaFluxo.Passo.RECUPERAR)
 		Acao.SUBMETER:
@@ -1137,24 +1213,33 @@ func _executar_sair(id: int) -> void:
 
 
 # Vai ao passo Google e dispara o login no servico (sem esperar a rede). O codigo chega por `google_code_ready`.
-func _iniciar_google() -> void:
+func _iniciar_google(pelo_navegador: bool = false) -> void:
 	_pedido += 1
 	_limpar_senha()
 	_toques.clear()
 	_pressionado = -1
 	_url_google = ""
 	_pagina_aberta = false
+	_conferindo = false
 	fluxo.voltar_a_conta()
-	fluxo.iniciar_google("")
+	# f848: no Android com o plugin o login e nativo ("Entrando" desde o toque, sem codigo); a reserva por navegador e escolha explicita.
+	var alvo := _alvo()
+	var nativo := not pelo_navegador and alvo.has_method("google_nativo_disponivel") and bool(alvo.google_nativo_disponivel())
+	if nativo:
+		fluxo.iniciar_google_nativo()
+	else:
+		fluxo.iniciar_google("")
 	_ligar_google()
 	_aplicar_com_foco_inicial()
-	_executar_google.call_deferred(_pedido)
+	_executar_google.call_deferred(_pedido, pelo_navegador)
 
 
-func _executar_google(id: int) -> void:
+func _executar_google(id: int, pelo_navegador: bool = false) -> void:
 	var alvo := _alvo()
 	var resultado: ChumGamesAuth.AccountResult = null
-	if alvo.has_method("entrar_com_google"):
+	if pelo_navegador and alvo.has_method("entrar_com_google_navegador"):
+		resultado = await alvo.entrar_com_google_navegador()
+	elif alvo.has_method("entrar_com_google"):
 		resultado = await alvo.entrar_com_google()
 	await _processar_resultado(id, ContaFluxo.Passo.GOOGLE, resultado, alvo, ContaFluxo.Estado.AGUARDANDO)
 
@@ -1194,6 +1279,12 @@ func _ligar_google() -> void:
 	if alvo.has_signal("google_code_ready"):
 		alvo.connect("google_code_ready", _on_google_code_ready)
 		_google_ligado = true
+	if alvo.has_signal("google_conferencia_iniciada"):
+		alvo.connect("google_conferencia_iniciada", _on_conferencia_iniciada)
+		_google_ligado = true
+	if alvo.has_signal("google_conferencia_concluida"):
+		alvo.connect("google_conferencia_concluida", _on_conferencia_concluida)
+		_google_ligado = true
 
 
 func _desligar_google() -> void:
@@ -1201,12 +1292,38 @@ func _desligar_google() -> void:
 		return
 	_google_ligado = false
 	var alvo := _alvo()
-	if is_instance_valid(alvo) and alvo.is_connected("google_code_ready", _on_google_code_ready):
+	if not is_instance_valid(alvo):
+		return
+	if alvo.has_signal("google_code_ready") and alvo.is_connected("google_code_ready", _on_google_code_ready):
 		alvo.disconnect("google_code_ready", _on_google_code_ready)
+	if alvo.has_signal("google_conferencia_iniciada") and alvo.is_connected("google_conferencia_iniciada", _on_conferencia_iniciada):
+		alvo.disconnect("google_conferencia_iniciada", _on_conferencia_iniciada)
+	if alvo.has_signal("google_conferencia_concluida") and alvo.is_connected("google_conferencia_concluida", _on_conferencia_concluida):
+		alvo.disconnect("google_conferencia_concluida", _on_conferencia_concluida)
+
+
+# O addon comecou a conferir o login por codigo (o jogador voltou do navegador): "Entrando...".
+func _on_conferencia_iniciada() -> void:
+	if not _aberto or fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO or fluxo.via_nativo:
+		return
+	if _conferindo:
+		return
+	_conferindo = true
+	_aplicar_com_foco_inicial()
+
+
+# A conferencia acabou com o login ainda pendente: volta a espera (codigo + Copiar link), nunca fica preso em "Entrando...".
+# Login concluido ou falho chega por `_processar_resultado` (o fluxo deixa de aguardar e esta funcao nao faz nada).
+func _on_conferencia_concluida() -> void:
+	if not _conferindo:
+		return
+	_conferindo = false
+	if _aberto and fluxo.passo == ContaFluxo.Passo.GOOGLE and fluxo.estado == ContaFluxo.Estado.AGUARDANDO:
+		_aplicar_com_foco_inicial()
 
 
 func _on_google_code_ready(display_code: String, url: String) -> void:
-	if not _aberto or fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO:
+	if not _aberto or fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO or fluxo.via_nativo:
 		return
 	# O prazo de 5 min do codigo conta daqui (o addon so o entrega depois de criar o login no servidor).
 	fluxo.iniciar_google(display_code)
@@ -1316,6 +1433,17 @@ func _processar_resultado(
 		return
 	var ok := resultado != null and resultado.ok
 	var codigo := "" if ok else (resultado.error_code if resultado != null else "UNKNOWN")
+	if not ok and passo_enviado == ContaFluxo.Passo.GOOGLE and fluxo.via_nativo:
+		# Folha nativa: cancelar volta ao menu Conta sem aviso; sem credencial/suporte oferece a reserva (a decisao e do servico).
+		if codigo == CODIGO_CANCELADO:
+			_ir_ao_passo(ContaFluxo.Passo.CONTA)
+			return
+		if alvo.has_method("oferece_reserva_google") and bool(alvo.oferece_reserva_google(codigo)):
+			_conferindo = false
+			_url_google = ""
+			fluxo.falha_google_com_reserva(codigo)
+			_aplicar_com_foco_inicial()
+			return
 	if passo_enviado == ContaFluxo.Passo.RECUPERAR and codigo in CODIGOS_RECUPERAR_NEUTROS:
 		ok = true
 		codigo = ""
@@ -1331,6 +1459,7 @@ func _processar_resultado(
 	var verificado := _email_verificado(alvo) if ok else true
 	fluxo.resultado(ok, codigo, verificado, tem_apelido)
 	_url_google = ""
+	_conferindo = false
 	# A senha nunca fica na tela: erro (ou conta que ja existe) esvazia o campo; o e-mail digitado fica.
 	if not ok or fluxo.passo != passo_enviado:
 		_limpar_senha()

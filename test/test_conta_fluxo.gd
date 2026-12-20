@@ -150,6 +150,35 @@ func test_prazo_fora_do_google_nao_faz_nada() -> void:
 	assert_eq(f.estado, ContaFluxo.Estado.OCIOSO, "prazo so vale no passo Google")
 
 
+func test_f848_google_nativo_aguarda_sem_codigo_e_sem_prazo() -> void:
+	var f := _novo()
+	f.iniciar_google_nativo()
+	assert_eq(f.passo, ContaFluxo.Passo.GOOGLE, "nativo usa o passo Google")
+	assert_eq(f.estado, ContaFluxo.Estado.AGUARDANDO, "aguardando o resultado da folha")
+	assert_true(f.via_nativo, "marcado como nativo")
+	assert_eq(f.google_codigo, "", "sem codigo no nativo")
+	_t[0] = ContaFluxo.GOOGLE_PRAZO_MS * 3
+	f.verificar_prazo()
+	assert_eq(f.estado, ContaFluxo.Estado.AGUARDANDO, "o prazo de 5 min do codigo nao vale no nativo")
+	assert_eq(f.segundos_restantes(), 0, "sem contagem de prazo")
+	f.iniciar_google("ABCDEFG-HJKMNPQ")
+	assert_false(f.via_nativo, "a reserva por codigo nao e nativa")
+
+
+func test_f848_falha_nativa_com_reserva_volta_a_conta_com_o_codigo_e_voltar_a_conta_limpa() -> void:
+	var f := _novo()
+	f.iniciar_google_nativo()
+	f.falha_google_com_reserva("GOOGLE_NATIVE_UNAVAILABLE")
+	assert_eq(f.passo, ContaFluxo.Passo.CONTA, "volta ao passo Conta")
+	assert_eq(f.estado, ContaFluxo.Estado.ERRO, "com o aviso")
+	assert_eq(f.error_code, "GOOGLE_NATIVE_UNAVAILABLE", "codigo da falha")
+	assert_true(f.reserva_google, "reserva oferecida")
+	assert_false(f.via_nativo, "o nativo acabou")
+	f.voltar_a_conta()
+	assert_false(f.reserva_google, "voltar_a_conta limpa a reserva")
+	assert_eq(f.error_code, "", "e o erro")
+
+
 func test_google_com_sucesso_e_sem_apelido_leva_a_apelido() -> void:
 	var f := _novo()
 	f.iniciar_google("ABCDEFG-HJKMNPQ")

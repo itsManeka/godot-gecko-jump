@@ -21,6 +21,10 @@ var error_code: String = ""
 var dica_senha: bool = false
 var campos: Dictionary = {}
 var google_codigo: String = ""
+# f848: login Google nativo (folha do Android): passo GOOGLE em "Entrando" desde o toque, sem codigo e sem o prazo de 5 min.
+var via_nativo: bool = false
+# f848: o nativo nao abriu (sem credencial/suporte): o passo Conta mostra o aviso e oferece "Entrar pelo navegador".
+var reserva_google: bool = false
 
 var _relogio: Callable
 var _google_inicio_ms: int = 0
@@ -55,6 +59,8 @@ func voltar_a_conta() -> void:
 	dica_senha = false
 	campos = {}
 	google_codigo = ""
+	via_nativo = false
+	reserva_google = false
 
 
 # Da entrada de conta para Entrar, Criar ou Recuperar; qualquer outro destino é recusado.
@@ -94,12 +100,28 @@ func iniciar_google(codigo: String) -> void:
 	estado = Estado.AGUARDANDO
 	error_code = ""
 	google_codigo = codigo_exibicao(codigo)
+	via_nativo = false
+	reserva_google = false
 	_google_inicio_ms = _agora_ms()
 
 
-# Chamada a cada quadro/poll da tela: vence o prazo do código e vira LOGIN_CODE_EXPIRED.
+# Login Google nativo: o mesmo passo GOOGLE aguardando, mas sem código nem prazo (a folha do sistema cuida do tempo).
+func iniciar_google_nativo() -> void:
+	iniciar_google("")
+	via_nativo = true
+
+
+# O nativo não abriu (indisponível/sem credencial): volta ao passo Conta com o aviso e a reserva por navegador oferecida.
+func falha_google_com_reserva(codigo_erro: String) -> void:
+	voltar_a_conta()
+	estado = Estado.ERRO
+	error_code = codigo_erro
+	reserva_google = true
+
+
+# Chamada a cada quadro/poll da tela: vence o prazo do código e vira LOGIN_CODE_EXPIRED (nunca no nativo).
 func verificar_prazo() -> void:
-	if passo != Passo.GOOGLE or estado != Estado.AGUARDANDO:
+	if passo != Passo.GOOGLE or estado != Estado.AGUARDANDO or via_nativo:
 		return
 	if _agora_ms() - _google_inicio_ms >= GOOGLE_PRAZO_MS:
 		estado = Estado.ERRO
@@ -107,7 +129,7 @@ func verificar_prazo() -> void:
 
 
 func segundos_restantes() -> int:
-	if passo != Passo.GOOGLE or estado != Estado.AGUARDANDO:
+	if passo != Passo.GOOGLE or estado != Estado.AGUARDANDO or via_nativo:
 		return 0
 	var restante := GOOGLE_PRAZO_MS - (_agora_ms() - _google_inicio_ms)
 	return maxi(0, ceili(restante / 1000.0))
@@ -147,6 +169,8 @@ func para_dict() -> Dictionary:
 		"dica_senha": dica_senha,
 		"campos": campos,
 		"google_codigo": google_codigo,
+		"via_nativo": via_nativo,
+		"reserva_google": reserva_google,
 	}
 
 

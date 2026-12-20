@@ -12,7 +12,7 @@ const TODOS: Array[String] = [
 	"ACCOUNT_REQUIRED", "EMAIL_NOT_VERIFIED", "NICKNAME_REQUIRED", "EMAIL_EXISTS", "INVALID_LOGIN_CREDENTIALS",
 	"WEAK_PASSWORD", "INVALID_EMAIL", "TOO_MANY_ATTEMPTS", "USER_DISABLED", "SESSION_EXPIRED", "SESSION_NOT_SAVED",
 	"ACCOUNT_EXISTS", "GOOGLE_ALREADY_LINKED", "GOOGLE_EXCHANGE_FAILED", "LOGIN_CODE_EXPIRED", "LOGIN_CODE_INVALID",
-	"LOGIN_IN_PROGRESS", "RATE_LIMITED", "CANCELLED", "OFFLINE", "TIMEOUT", "NOT_CONFIGURED",
+	"LOGIN_IN_PROGRESS", "RATE_LIMITED", "CANCELLED", "OFFLINE", "TIMEOUT", "NOT_CONFIGURED", "GOOGLE_NATIVE_UNAVAILABLE",
 ]
 
 
@@ -113,6 +113,11 @@ func test_c2106_rate_limited_tem_texto_proprio() -> void:
 
 func test_c2106_cancelled_tem_texto_proprio() -> void:
 	_proprio("CANCELLED")
+
+
+func test_f848_google_nativo_indisponivel_tem_aviso_curto_com_acento() -> void:
+	assert_eq(_proprio("GOOGLE_NATIVE_UNAVAILABLE"), "O Google não abriu aqui.", "texto do mockup google_falha")
+	assert_eq(Erros.destino("GOOGLE_NATIVE_UNAVAILABLE"), Erros.Destino.NENHUM, "sem destino de conta")
 
 
 func test_c2107_rede_e_desligado_tem_texto_proprio_e_nenhum_destino() -> void:

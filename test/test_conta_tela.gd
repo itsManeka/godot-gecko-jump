@@ -83,6 +83,69 @@ class Duplo:
 		return ChumGamesAuth.AccountResult.failure(codigo)
 
 
+# f848 T10: servico com o ramo nativo (a API que a T9 deu ao `RankingService`), roteirizado. O login fica suspenso ate `liberado`.
+class DuploNativo:
+	extends RefCounted
+	signal liberado
+	signal google_code_ready(display_code: String, url: String)
+	signal google_conferencia_iniciada
+	signal google_conferencia_concluida
+	var ligado: bool = true
+	var nativo: bool = true
+	var resposta: ChumGamesAuth.AccountResult = ChumGamesAuth.AccountResult.success()
+	# Codigos para os quais o servico oferece a reserva por navegador.
+	var reserva_para: Array[String] = ["GOOGLE_NATIVE_UNAVAILABLE"]
+	var real: bool = false
+	var chamadas_nativo: int = 0
+	var chamadas_navegador: int = 0
+	var conferencias: int = 0
+	var cancelamentos: int = 0
+
+	func google_nativo_disponivel() -> bool:
+		return nativo
+
+	func oferece_reserva_google(codigo: String) -> bool:
+		return codigo in reserva_para
+
+	func entrar_com_google() -> ChumGamesAuth.AccountResult:
+		chamadas_nativo += 1
+		await liberado
+		real = resposta.ok
+		return resposta
+
+	func entrar_com_google_navegador() -> ChumGamesAuth.AccountResult:
+		chamadas_navegador += 1
+		await liberado
+		real = resposta.ok
+		return resposta
+
+	func conferir_login_google() -> void:
+		conferencias += 1
+		google_conferencia_iniciada.emit()
+
+	func cancelar_google() -> ChumGamesAuth.AccountResult:
+		cancelamentos += 1
+		return ChumGamesAuth.AccountResult.success()
+
+	func conta() -> Dictionary:
+		return {"email_verified": true, "is_real_account": real, "email": "gecko@exemplo.com"}
+
+
+# Plugin Android falso (singleton `GeckoGoogle`): responde na hora pelo sinal, como o plugin real pode fazer.
+class PluginFalso:
+	extends RefCounted
+	signal sign_in_success(id_token: String)
+	signal sign_in_failed(code: String)
+	var sucesso: bool = false
+	var codigo: String = "no_credential"
+
+	func signIn(_client_id: String, _nonce: String) -> void:
+		if sucesso:
+			sign_in_success.emit("id-token-sentinela")
+		else:
+			sign_in_failed.emit(codigo)
+
+
 class Teclado:
 	extends RefCounted
 	var aberto: bool = false
@@ -107,6 +170,10 @@ class EspiaoAddon:
 	func cancel_google_login() -> void:
 		chamadas.append("cancel_google_login")
 		liberado.emit()
+
+	func sign_in_with_google_token(_id_token: String, _nonce: String) -> ChumGamesAuth.AccountResult:
+		chamadas.append("sign_in_with_google_token")
+		return ChumGamesAuth.AccountResult.success()
 
 	func send_verification_email() -> ChumGamesAuth.AccountResult:
 		chamadas.append("send_verification_email")
@@ -1363,3 +1430,319 @@ func test_f847_corr5_voltar_da_placa_de_erro_do_google_volta_a_conta_sem_piscar_
 		for texto: String in _textos_dos_labels(tela):
 			assert_false(texto.begins_with(ContaTela.PREFIXO_ERRO), "nenhum rotulo mostra erro depois de Voltar: '%s'" % texto)
 		await wait_process_frames(1)
+
+
+# ---- f848 T10: login Google nativo (Entrando, cancelar, reserva por navegador) ----
+
+const PAINEL_ENTRANDO := Rect2(16, 200, 328, 240)
+const PAINEL_RESERVA := Rect2(16, 128, 328, 384)
+
+
+func _entrar_no_google(tela: ContaTela) -> void:
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	await wait_process_frames(2)
+
+
+func test_c2214_nativo_passa_por_entrando_com_o_texto_do_mockup_e_termina_logado() -> void:
+	var servico := DuploNativo.new()
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	assert_eq(servico.chamadas_nativo, 1, "C2214: o toque abre a folha nativa uma vez")
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "C2214: passo Google")
+	assert_true(tela.entrando(), "C2214: a tela esta em Entrando")
+	assert_eq(tela.texto_aviso(), "Entrando...", "C2214: texto exato do mockup")
+	assert_eq(tela.texto_estado(), "Um momento.", "C2214: linha secundaria do mockup")
+	assert_lte(ContaTela.largura_texto(tela.texto_aviso()), ContaTela.LARGURA_ROTULO_MAX, "C2214: o texto cabe no rotulo")
+	assert_eq(tela.rect_painel(), PAINEL_ENTRANDO, "C2214: placa 328x240 centrada")
+	assert_eq(tela.rect_aviso(), Rect2(36, 272, 288, 56), "C2214: texto Entrando nas medidas do yaml")
+	assert_eq(tela.rect_acao(ContaTela.Acao.VOLTAR), Rect2(36, 376, 288, 52), "C2214: unico botao Cancelar")
+	assert_eq(tela.texto_base_botao(ContaTela.Acao.VOLTAR), "Cancelar", "C2214: Cancelar")
+	assert_eq(tela.texto_codigo(), "", "C2214: sem codigo no nativo")
+	assert_false(tela.codigo_visivel(), "C2214: o bloco do codigo nao aparece")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2214: sem Copiar link")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2214: sem Abrir pagina")
+	servico.liberado.emit()
+	await _esperar_fechar(tela)
+	assert_eq(_fechamentos, [true], "C2214: o login nativo conclui e fecha a tela com a conta pronta")
+	assert_true(servico.real, "C2214: termina logado")
+
+
+func test_c2214_nativo_nao_vence_o_prazo_de_5_min_do_codigo() -> void:
+	var servico := DuploNativo.new()
+	var tela := _nova(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela.abrir()
+	await _entrar_no_google(tela)
+	agora[0] += ContaFluxo.GOOGLE_PRAZO_MS * 2
+	await wait_process_frames(2)
+	assert_eq(tela.estado(), ContaFluxo.Estado.AGUARDANDO, "o nativo segue esperando alem dos 5 min do codigo")
+	assert_true(tela.entrando(), "segue em Entrando")
+
+
+func test_c2215_cancelar_a_folha_volta_ao_menu_conta_sem_erro_e_com_os_botoes_de_entrada() -> void:
+	var servico := DuploNativo.new()
+	servico.resposta = ChumGamesAuth.AccountResult.failure("CANCELLED")
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	assert_true(tela.entrando(), "C2215: antes do resultado esta em Entrando")
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2215: volta ao menu Conta")
+	assert_eq(tela.texto_erro(), "", "C2215: sem mensagem de erro")
+	assert_false(tela.erro_visivel(), "C2215: a linha de erro nao aparece")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.IR_ENTRAR), -1, "C2215: Entrar com e-mail visivel")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.IR_CRIAR), -1, "C2215: Criar conta visivel")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.GOOGLE), -1, "C2215: Entrar com Google visivel")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.GOOGLE_NAVEGADOR), -1, "C2215: cancelar nao oferece a reserva")
+	assert_eq(tela.rect_painel(), PAINEL_CONTA, "C2215: o menu Conta de sempre")
+	assert_true(tela.esta_aberta(), "C2215: a tela segue aberta")
+
+
+func test_c2215_cancelar_pelo_botao_da_tela_entrando_avisa_o_servico_e_volta_a_conta() -> void:
+	var servico := DuploNativo.new()
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(servico.cancelamentos, 1, "o servico cancela o login nativo uma vez")
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "volta ao menu Conta")
+	assert_eq(tela.texto_erro(), "", "sem erro")
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "a resposta tardia nao muda a tela")
+	assert_eq(tela.texto_erro(), "", "a resposta tardia nao mostra erro")
+
+
+func test_c2216_sem_credencial_mostra_aviso_curto_e_o_botao_entrar_pelo_navegador() -> void:
+	var servico := DuploNativo.new()
+	servico.resposta = ChumGamesAuth.AccountResult.failure("GOOGLE_NATIVE_UNAVAILABLE")
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2216: fica no passo Conta")
+	assert_eq(tela.texto_erro(), "! O Google não abriu aqui.", "C2216: aviso curto do mockup")
+	assert_true(tela.erro_visivel(), "C2216: o aviso aparece")
+	assert_false(tela.erro_em_duas_linhas(), "C2216: o aviso cabe em 1 linha")
+	assert_eq(tela.rect_painel(), PAINEL_RESERVA, "C2216: placa 328x384 do mockup")
+	assert_eq(tela.rect_erro(), Rect2(36, 208, 288, 28), "C2216: aviso sob o titulo")
+	assert_eq(tela.texto_base_botao(ContaTela.Acao.GOOGLE_NAVEGADOR), "Entrar pelo navegador", "C2216: botao da reserva visivel")
+	assert_eq(tela.rect_acao(ContaTela.Acao.GOOGLE_NAVEGADOR), Rect2(36, 368, 288, 52), "C2216: lugar do botao Google")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.GOOGLE), -1, "C2216: o botao Entrar com Google sai")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.IR_ENTRAR), -1, "C2216: e-mail segue visivel")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.IR_CRIAR), -1, "C2216: criar conta segue visivel")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.VOLTAR), -1, "C2216: Voltar segue visivel")
+	assert_true(
+		tela.rect_painel().encloses(tela.rect_acao(ContaTela.Acao.VOLTAR)), "C2216: Voltar dentro da placa"
+	)
+	assert_lte(
+		ContaTela.largura_texto(tela.texto_base_botao(ContaTela.Acao.GOOGLE_NAVEGADOR)),
+		ContaTela.LARGURA_ROTULO_MAX,
+		"C2216: o texto do botao cabe em LARGURA_ROTULO_MAX"
+	)
+
+
+func test_c2216_a_reserva_so_aparece_quando_o_servico_a_oferece_para_o_codigo() -> void:
+	var servico := DuploNativo.new()
+	servico.resposta = ChumGamesAuth.AccountResult.failure("OFFLINE")
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "C2216: erro que o servico nao trata como reserva fica no passo Google")
+	assert_eq(tela.estado(), ContaFluxo.Estado.ERRO, "C2216: com a mensagem de erro")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.GOOGLE_NAVEGADOR), -1, "C2216: sem a condicao do servico o botao nao existe")
+	var servico2 := DuploNativo.new()
+	servico2.resposta = ChumGamesAuth.AccountResult.failure("OFFLINE")
+	servico2.reserva_para = ["OFFLINE"]
+	var tela2 := _nova(servico2)
+	await _entrar_no_google(tela2)
+	servico2.liberado.emit()
+	await wait_process_frames(3)
+	assert_ne(tela2.slot_da_acao(ContaTela.Acao.GOOGLE_NAVEGADOR), -1, "C2216: a visibilidade segue o servico, nao um codigo fixo da tela")
+
+
+func test_c2216_entrar_pelo_navegador_segue_o_passo_google_com_codigo_e_copiar_link() -> void:
+	var servico := DuploNativo.new()
+	servico.resposta = ChumGamesAuth.AccountResult.failure("GOOGLE_NATIVE_UNAVAILABLE")
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE_NAVEGADOR))
+	await wait_process_frames(2)
+	assert_eq(servico.chamadas_navegador, 1, "a reserva chama entrar_com_google_navegador uma vez")
+	assert_eq(servico.chamadas_nativo, 1, "a reserva nao reabre a folha nativa")
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "segue o passo Google de hoje")
+	assert_false(tela.entrando(), "a reserva nao comeca em Entrando")
+	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "o codigo aparece")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "Copiar link presente")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "Abrir pagina presente")
+
+
+func _reserva_com_pagina_aberta(servico: DuploNativo) -> ContaTela:
+	servico.nativo = false
+	var tela := _nova(servico)
+	tela.abrir_url = func(_url: String) -> void: pass
+	await _entrar_no_google(tela)
+	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	return tela
+
+
+func test_c2217_foco_na_reserva_mostra_entrando_e_confere_uma_vez_por_retorno() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 0, "C2217: com a tela parada (antes de Abrir pagina) o foco nao confere")
+	assert_false(tela.entrando(), "C2217: a tela parada nao muda")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.ABRIR_PAGINA))
+	assert_true(tela.esperando_login_no_navegador(), "C2217: a pagina foi aberta")
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 1, "C2217: o retorno do navegador chama check_now uma vez")
+	assert_true(tela.entrando(), "C2217: mostra Entrando")
+	assert_eq(tela.texto_aviso(), "Entrando...", "C2217: com o texto do mockup")
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 1, "C2217: conferencia em curso nao chama de novo")
+	servico.google_conferencia_concluida.emit()
+	assert_false(tela.entrando(), "C2217: login pendente volta para a espera")
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "C2217: a espera mostra o codigo de novo")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2217: e o Copiar link")
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 2, "C2217: novo retorno, nova conferencia")
+
+
+func test_c2217_foco_fora_da_reserva_nao_confere() -> void:
+	var servico := DuploNativo.new()
+	var tela := _nova(servico)
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 0, "C2217: no menu Conta o foco nao confere")
+	await _entrar_no_google(tela)
+	assert_true(tela.entrando(), "C2217: nativo em Entrando")
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 0, "C2217: a folha nativa fechando nao chama conferir_login_google")
+	assert_true(tela.entrando(), "C2217: o nativo segue em Entrando")
+	tela.fechar(false)
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 0, "C2217: tela fechada nao confere")
+
+
+func test_c2218_conta_ja_vinculada_mostra_a_mensagem_e_nao_fica_preso_em_entrando() -> void:
+	var servico := DuploNativo.new()
+	servico.resposta = ChumGamesAuth.AccountResult.failure("GOOGLE_ALREADY_LINKED")
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	assert_true(tela.entrando(), "C2218: antes do resultado esta em Entrando")
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_false(tela.entrando(), "C2218: nao fica preso em Entrando")
+	assert_eq(tela.passo(), ContaFluxo.Passo.GOOGLE, "C2218: a mensagem aparece na placa de erro do Google, nao no menu da reserva")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.GOOGLE_NAVEGADOR), -1, "C2218: conta ja vinculada nao oferece a reserva por navegador")
+	assert_eq(tela.estado(), ContaFluxo.Estado.ERRO, "C2218: o fluxo mostra o erro")
+	assert_eq(tela.texto_erro(), "! " + ContaErros.texto("GOOGLE_ALREADY_LINKED"), "C2218: a mensagem existente")
+	assert_true(tela.erro_visivel(), "C2218: a mensagem aparece")
+	assert_ne(tela.texto_aviso(), "Entrando...", "C2218: o texto Entrando some")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.VOLTAR), -1, "C2218: Voltar para sair do erro")
+
+
+# RankingService real (addon espiao) com o plugin Android falso: o ramo nativo de ponta a ponta, sem o duplo da tela.
+func _servico_nativo(plugin: PluginFalso, espiao: EspiaoAddon) -> Node:
+	var servico := _servico_falso()
+	RankingApelidoStore.new(APELIDO_USER).limpar()
+	servico.addon = espiao
+	# Convidado ate o token chegar ao addon; depois, conta real e verificada.
+	servico.fonte_conta = func() -> Dictionary:
+		if espiao.total("sign_in_with_google_token") > 0:
+			return _conta_real(true)
+		return {"uid": "anonimo", "is_real_account": false, "email_verified": false}
+	servico.ligado_falso = false
+	var nativo := GoogleNativo.new()
+	nativo.fonte_android = func() -> bool: return true
+	nativo.fonte_singleton = func() -> Object: return plugin
+	nativo.fonte_client_id = func() -> String: return "client-id-web-falso.apps.googleusercontent.com"
+	servico.google_nativo = nativo
+	return servico
+
+
+func test_c2214_servico_real_com_plugin_falso_passa_por_entrando_e_termina_logado() -> void:
+	var plugin := PluginFalso.new()
+	plugin.sucesso = true
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_nativo(plugin, espiao), ContaFluxo.Passo.CONTA)
+	assert_true(tela.servico.google_nativo_disponivel(), "o servico oferece o login nativo")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	assert_true(tela.entrando(), "C2214: Entrando desde o toque, antes do resultado")
+	await wait_process_frames(4)
+	assert_eq(espiao.total("sign_in_with_google_token"), 1, "C2214: o token do plugin chega ao addon uma vez")
+	assert_eq(espiao.total("start_google_login"), 0, "C2214: sem fluxo por codigo no nativo")
+	assert_false(tela.entrando(), "C2214: o resultado tira a tela de Entrando")
+	# Conta real e verificada, ainda sem apelido neste servico: o fluxo segue para o passo Apelido (logado, sem outra acao).
+	assert_eq(tela.passo(), ContaFluxo.Passo.APELIDO, "C2214: termina logado (so falta o apelido)")
+
+
+func test_c2215_servico_real_com_plugin_cancelado_volta_ao_menu_conta_sem_erro() -> void:
+	var plugin := PluginFalso.new()
+	plugin.codigo = "cancelled"
+	var espiao := _novo_espiao()
+	var tela := _nova(_servico_nativo(plugin, espiao))
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	await wait_process_frames(3)
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2215: cancelar a folha volta ao menu Conta")
+	assert_eq(tela.texto_erro(), "", "C2215: sem mensagem de erro")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.GOOGLE), -1, "C2215: Entrar com Google visivel")
+
+
+func test_c2216_servico_real_sem_credencial_ou_sem_suporte_oferece_a_reserva() -> void:
+	for codigo_do_plugin: String in ["no_credential", "unsupported"]:
+		var plugin := PluginFalso.new()
+		plugin.codigo = codigo_do_plugin
+		var tela := _nova(_servico_nativo(plugin, _novo_espiao()))
+		_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+		await wait_process_frames(3)
+		assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2216: %s fica no menu Conta" % codigo_do_plugin)
+		assert_eq(tela.texto_erro(), "! O Google não abriu aqui.", "C2216: %s mostra o aviso curto" % codigo_do_plugin)
+		assert_eq(
+			tela.texto_base_botao(ContaTela.Acao.GOOGLE_NAVEGADOR), "Entrar pelo navegador", "C2216: %s oferece a reserva" % codigo_do_plugin
+		)
+		assert_lte(
+			ContaTela.largura_texto(tela.texto_base_botao(ContaTela.Acao.GOOGLE_NAVEGADOR)),
+			ContaTela.LARGURA_ROTULO_MAX,
+			"C2216: o texto do botao cabe no rotulo"
+		)
+
+
+func test_c2217_foco_com_o_addon_real_nunca_deixa_a_tela_presa_em_entrando() -> void:
+	var servico := _servico_falso()
+	var tela := _nova(servico)
+	tela.abrir_url = func(_url: String) -> void: pass
+	ChumGames.client.google_login().poll_interval = 0.01
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	var tentativas := 0
+	while tela.link_manual().is_empty() and tentativas < 120:
+		await wait_process_frames(1)
+		tentativas += 1
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.ABRIR_PAGINA))
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	await wait_process_frames(30)
+	# O transporte falso conclui o login na conferencia: sem apelido, a tela segue para Apelido (sem "Entrando..." preso).
+	assert_false(tela.entrando(), "C2217: depois da conferencia a tela nao fica em Entrando")
+	assert_eq(tela.passo(), ContaFluxo.Passo.APELIDO, "C2217: o login concluido pela conferencia segue o fluxo sem outra acao")
+
+
+func test_c2219_web_e_desktop_mantem_o_passo_google_com_codigo_e_copiar_link() -> void:
+	var servico := DuploNativo.new()
+	servico.nativo = false
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	assert_eq(servico.chamadas_nativo, 1, "C2219: o servico decide o caminho (entrar_com_google)")
+	assert_eq(servico.chamadas_navegador, 0, "C2219: a reserva nao e disparada sozinha")
+	assert_false(tela.entrando(), "C2219: sem Entrando no fluxo por codigo")
+	assert_eq(tela.rect_painel().size, Vector2(328, 432), "C2219: a placa de 432 de hoje antes do codigo")
+	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "C2219: o codigo aparece")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2219: Copiar link")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2219: Abrir pagina presente")
+	var passo_antes := tela.passo()
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 0, "C2219: a tela parada nao confere no foco")
+	assert_eq(tela.passo(), passo_antes, "C2219: a tela parada nao muda")

@@ -28,6 +28,7 @@ const TEXTOS := {
 	"LOGIN_IN_PROGRESS": "Já existe um login em andamento.",
 	"RATE_LIMITED": "Calma! Espere um pouco e tente de novo.",
 	"CANCELLED": "Login cancelado.",
+	"GOOGLE_NATIVE_UNAVAILABLE": "O Google não abriu aqui.",
 	"OFFLINE": "Sem conexão. Confira a internet.",
 	"TIMEOUT": "A conexão demorou demais. Tente de novo.",
 	"NOT_CONFIGURED": "O ranking online está desligado.",
