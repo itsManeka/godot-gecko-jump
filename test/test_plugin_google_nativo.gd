@@ -1,0 +1,150 @@
+extends GutTest
+
+# f848 T1: plugin Android do login Google nativo. O Credential Manager real so roda em aparelho (T4/T12); aqui ficam as
+# garantias de build e de privacidade que o repo consegue provar sem aparelho: (a) a fonte Kotlin nao registra token,
+# nonce, e-mail nem mensagem de excecao; (b) o export injeta o AAR e as bibliotecas e so age no Android; (c) AAR ausente
+# no export Android e erro, nunca silencio. O arquivo real nunca e alterado: a fixture "ruim" e copia.
+
+const Logica := preload("res://addons/gecko_google/export_logica.gd")
+const RAIZ_KOTLIN := "res://android/plugin-google/src/main/kotlin"
+const BUILD_GRADLE := "res://android/plugin-google/build.gradle"
+const MANIFESTO := "res://android/plugin-google/src/main/AndroidManifest.xml"
+# Qualquer chamada de log/saida na fonte do plugin: o token e o nonce passam por ela, entao nenhuma e permitida.
+const PADROES_PROIBIDOS: Array[String] = [
+	"Log.",
+	"println",
+	"printStackTrace",
+	"System.out",
+	"System.err",
+	".message",
+	".localizedMessage",
+	"stackTraceToString",
+]
+
+var _reportados: Array[String] = []
+
+
+func before_each() -> void:
+	_reportados.clear()
+
+
+func _arquivos_kotlin(dir_path: String = RAIZ_KOTLIN) -> Array[String]:
+	var achados: Array[String] = []
+	var dir := DirAccess.open(dir_path)
+	if dir == null:
+		return achados
+	for sub: String in dir.get_directories():
+		achados.append_array(_arquivos_kotlin(dir_path.path_join(sub)))
+	for arquivo: String in dir.get_files():
+		if arquivo.ends_with(".kt"):
+			achados.append(dir_path.path_join(arquivo))
+	return achados
+
+
+# Linhas (sem comentario) que contem algum padrao proibido; formato "<n>: <linha>".
+func _linhas_proibidas(texto: String) -> Array[String]:
+	var achados: Array[String] = []
+	var numero := 0
+	for linha: String in texto.split("\n"):
+		numero += 1
+		var codigo := linha.strip_edges()
+		if codigo.begins_with("//") or codigo.begins_with("*") or codigo.begins_with("/*"):
+			continue
+		for padrao: String in PADROES_PROIBIDOS:
+			if codigo.contains(padrao):
+				achados.append("%d: %s" % [numero, codigo])
+				break
+	return achados
+
+
+func _logica() -> RefCounted:
+	var logica: RefCounted = Logica.new()
+	logica.reportar_erro = func(mensagem: String) -> void: _reportados.append(mensagem)
+	return logica
+
+
+# C2200
+func test_fonte_kotlin_sem_log_de_token_nonce_email_ou_mensagem_de_excecao() -> void:
+	var arquivos := _arquivos_kotlin()
+	assert_gt(arquivos.size(), 0, "a fonte Kotlin do plugin existe (varredura nao pode passar vazia)")
+	for caminho: String in arquivos:
+		var texto := FileAccess.get_file_as_string(caminho)
+		assert_false(texto.is_empty(), "%s lido" % caminho)
+		var achados := _linhas_proibidas(texto)
+		assert_eq(achados.size(), 0, "%s com log/saida proibida: %s" % [caminho, ", ".join(achados)])
+	# Prova de que a varredura nao e vacua: copia do texto real com linhas ruins injetadas.
+	var base := FileAccess.get_file_as_string(arquivos[0])
+	for ruim: String in [
+		"Log.d(TAG, token)",
+		"println(nonce)",
+		"e.printStackTrace()",
+		"emitSignal(SINAL_FALHA, e.message)",
+		'Log.e(TAG, "falha", e)',
+	]:
+		assert_gt(_linhas_proibidas(base + "\n    " + ruim + "\n").size(), 0, "'%s' injetada deve reprovar" % ruim)
+	assert_eq(_linhas_proibidas(base + "\n    // Log.d usaria o token\n").size(), 0, "comentario nao conta")
+
+
+# C2201
+func test_dependencias_aar_e_plataforma_do_export_plugin() -> void:
+	var logica := _logica()
+	var dependencias: PackedStringArray = logica.dependencias_android("Android")
+	for trecho: String in [
+		"androidx.credentials:credentials:",
+		"credentials-play-services-auth",
+		"com.google.android.libraries.identity.googleid:googleid:",
+	]:
+		var achou := false
+		for dependencia: String in dependencias:
+			achou = achou or dependencia.contains(trecho)
+		assert_true(achou, "dependencia com '%s'" % trecho)
+	for dependencia: String in dependencias:
+		assert_false(dependencia.contains("+"), "versao exata, sem '+': %s" % dependencia)
+		assert_eq(dependencia.count(":"), 2, "coordenada grupo:artefato:versao: %s" % dependencia)
+	var libraries: PackedStringArray = logica.bibliotecas_android("Android")
+	assert_eq(libraries.size(), 1, "uma biblioteca local: o AAR do plugin")
+	assert_true(libraries.has("res://addons/gecko_google/bin/gecko-google.aar"), "caminho do AAR do plugin")
+	assert_true(logica.suporta_plataforma("Android"), "Android e suportado")
+	for outro: String in ["Web", "Windows", "Linux", "macOS", "iOS", ""]:
+		assert_false(logica.suporta_plataforma(outro), "'%s' nao e suportado" % outro)
+		assert_eq(logica.dependencias_android(outro).size(), 0, "%s: sem dependencias" % outro)
+		assert_eq(logica.bibliotecas_android(outro).size(), 0, "%s: sem biblioteca" % outro)
+
+
+# C2201 (o EditorExportPlugin so delega; fonte do build e manifesto alinhados as dependencias)
+func test_build_gradle_manifesto_e_ponte_alinhados_ao_export_plugin() -> void:
+	var ponte := FileAccess.get_file_as_string("res://addons/gecko_google/export_plugin.gd")
+	for delegacao: String in [
+		"_logica.suporta_plataforma(platform.get_os_name())",
+		"_logica.bibliotecas_android(platform.get_os_name())",
+		"_logica.dependencias_android(platform.get_os_name())",
+	]:
+		assert_true(ponte.contains(delegacao), "export_plugin.gd delega: %s" % delegacao)
+	var build := FileAccess.get_file_as_string(BUILD_GRADLE)
+	assert_false(build.is_empty(), "build.gradle do plugin lido")
+	for dependencia: String in Logica.DEPENDENCIAS:
+		var partes := dependencia.split(":")
+		if partes[1] == "credentials-play-services-auth":
+			continue
+		var chave := "credentials" if partes[0] == "androidx.credentials" else "googleId"
+		var re := RegEx.create_from_string("%s\\s*:\\s*'%s'" % [chave, partes[2].replace(".", "\\.")])
+		assert_not_null(re.search(build), "build.gradle fixa %s em %s" % [chave, partes[2]])
+	var manifesto := FileAccess.get_file_as_string(MANIFESTO)
+	assert_true(manifesto.contains("org.godotengine.plugin.v2.GeckoGoogle"), "meta-data de plugin v2")
+	assert_true(manifesto.contains("com.chumgames.geckojump.google.GeckoGoogle"), "classe do plugin no manifesto")
+
+
+# C2202
+func test_aar_ausente_no_android_reporta_erro_e_fora_do_android_nao() -> void:
+	var logica := _logica()
+	logica.aar_existe = func(_caminho: String) -> bool: return false
+	logica.bibliotecas_android("Android")
+	assert_eq(_reportados.size(), 1, "AAR ausente no export Android: 1 erro")
+	assert_true(_reportados[0].contains("AAR ausente"), "mensagem diz o que faltou")
+	_reportados.clear()
+	var fora: PackedStringArray = logica.bibliotecas_android("Web")
+	assert_eq(_reportados.size(), 0, "AAR ausente fora do Android: nenhum erro")
+	assert_eq(fora.size(), 0, "fora do Android: nenhuma biblioteca")
+	logica.aar_existe = func(_caminho: String) -> bool: return true
+	logica.bibliotecas_android("Android")
+	assert_eq(_reportados.size(), 0, "AAR presente no Android: nenhum erro")

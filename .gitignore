@@ -12,6 +12,11 @@ keystore-password*
 *.p12
 android/build/
 android/.build_version
+# Plugin Google nativo (f848): so a fonte e versionada; AAR gerado e saida do Gradle ficam fora
+addons/gecko_google/bin/
+android/plugin-google/build/
+android/plugin-google/.gradle/
+android/plugin-google/local.properties
 # Mono/.NET (nao usado, mas o editor pode criar)
 .mono/
 data_*/

@@ -1,0 +1,18 @@
+// Plugin Android "GeckoGoogle" (login Google nativo). Projeto proprio, fora do template Gradle do Godot.
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'gecko-google'

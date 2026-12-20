@@ -1,0 +1,47 @@
+// Biblioteca Android (AAR) do plugin v2 do Godot: so o codigo do plugin. As bibliotecas do Google entram no app pelo
+// EditorExportPlugin (addons/gecko_google/export_plugin.gd), por isso aqui sao `compileOnly`.
+plugins {
+    id 'com.android.library' version '8.6.1'
+    id 'org.jetbrains.kotlin.android' version '2.1.21'
+}
+
+ext.versions = [
+    godot      : '4.7.2.stable', // org.godotengine:godot no Maven Central; igual ao editor
+    credentials: '1.6.0',        // androidx.credentials (estavel no Google Maven; minSdk 23)
+    googleId   : '1.2.1',        // com.google.android.libraries.identity.googleid (estavel)
+]
+
+android {
+    namespace 'com.chumgames.geckojump.google'
+    compileSdk 36
+
+    defaultConfig {
+        minSdk 24 // o mesmo do preset Android (template do Godot)
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+        // googleid 1.2.1 foi compilada com Kotlin 2.4 (metadata 2.4.0) e o compilador 2.1.21 (o do template do Godot)
+        // le ate 2.2.0. So metadata de classe do Google: o bytecode e Java 17 comum.
+        freeCompilerArgs += ['-Xskip-metadata-version-check']
+    }
+}
+
+dependencies {
+    compileOnly "org.godotengine:godot:${versions.godot}"
+    compileOnly "androidx.credentials:credentials:${versions.credentials}"
+    compileOnly "com.google.android.libraries.identity.googleid:googleid:${versions.googleId}"
+}
+
+// `./gradlew --no-daemon copiarAar`: gera o release e copia para addons/gecko_google/bin/ (pasta ignorada pelo git).
+tasks.register('copiarAar', Copy) {
+    dependsOn 'assembleRelease'
+    from layout.buildDirectory.file('outputs/aar/gecko-google-release.aar')
+    into layout.projectDirectory.dir('../../addons/gecko_google/bin')
+    rename 'gecko-google-release.aar', 'gecko-google.aar'
+}
