@@ -22,9 +22,10 @@ extends RefCounted
 signal code_ready(display_code: String, url: String)
 ## Fim do login (sucesso, erro ou `cancel()`).
 signal finished(result: ChumGamesAuth.AccountResult)
-## `check_now()` acordou o polling para consultar a reserva ja (o jogo mostra "conferindo").
+## `check_now()` abriu uma conferencia: acordou o polling ou aproveitou o `redeem` ja em voo (o jogo mostra "conferindo").
 signal check_started
-## A resposta daquela consulta chegou (ou o login acabou antes dela); sempre pareado com `check_started`.
+## A conferencia acabou: `redeem` pendente/falho, ou, com `ready`, depois da troca do token (antes de `finished`/`signed_in`);
+## ou o login acabou antes. Sempre pareado com `check_started`.
 signal check_finished
 ## Interno: a espera entre consultas acabou (fim do `waiter` ou `check_now()`).
 signal _wake
@@ -69,6 +70,8 @@ var _wait_seq: int = 0
 var _sleeping: bool = false
 ## `check_started` emitido e `check_finished` ainda nao.
 var _check_open: bool = false
+## Ha um `redeem` em voo (ligada so em volta do `await` dele).
+var _redeeming: bool = false
 
 
 func _init(p_auth: ChumGamesAuth, p_http: ChumGamesHttp) -> void:
@@ -129,21 +132,28 @@ func cancel() -> void:
 	_run_id += 1
 	_active = false
 	_secret = ""
+	_redeeming = false
 	_close_check()
 	_end_sleep()
 	finished.emit(ChumGamesAuth.AccountResult.failure("CANCELLED"))
 
 
-## Consulta a reserva agora, sem esperar o `poll_interval`. So ACORDA o laco de polling (nao faz
-## requisicao propria): sem login por codigo esperando a proxima consulta (sem login, antes de
-## `code_ready`, `redeem` em voo, troca do token, login por token) e no-op e sem sinal.
+## Consulta a reserva agora, sem esperar o `poll_interval`. Nao faz requisicao propria:
+## - laco esperando a proxima consulta: ACORDA o laco (que consulta ja) e emite `check_started`;
+## - `redeem` ja em voo (o timer venceu antes): so abre a conferencia (`check_started`), a
+##   resposta em voo serve; com a conferencia ja aberta e no-op;
+## - sem login, antes de `code_ready`, durante a troca do token e no login por token: no-op, sem sinal.
 func check_now() -> void:
-	if not _active or not _sleeping:
+	if not _active:
 		return
-	_sleeping = false
-	_check_open = true
-	check_started.emit()
-	_wake.emit()
+	if _sleeping:
+		_sleeping = false
+		_check_open = true
+		check_started.emit()
+		_wake.emit()
+	elif _redeeming and not _check_open:
+		_check_open = true
+		check_started.emit()
 
 
 func _run_token(run_id: int, id_token: String, nonce: String) -> ChumGamesAuth.AccountResult:
@@ -192,6 +202,7 @@ func _poll(run_id: int, api: String, code: String, deadline: float) -> ChumGames
 			_close_check()
 			return _failure("LOGIN_CODE_EXPIRED")
 		attempts += 1
+		_redeeming = true
 		var resp: ChumGamesHttpResponse = await _http.request(
 			"POST",
 			api + "/v1/auth/login-codes/redeem",
@@ -200,23 +211,30 @@ func _poll(run_id: int, api: String, code: String, deadline: float) -> ChumGames
 		)
 		if run_id != _run_id:
 			return _failure("CANCELLED")
-		_close_check()
+		_redeeming = false
 		if not resp.ok:
+			_close_check()
 			var verdict: String = _redeem_failure(resp)
 			if not verdict.is_empty():
 				return _failure(verdict)
 			continue
 		if not (resp.json is Dictionary):
+			_close_check()
 			return _failure("INVALID_RESPONSE")
 		var data: Dictionary = resp.json
 		var status: String = str(data.get("status", ""))
 		if status == "pending":
+			_close_check()
 			continue
 		var google_token: String = str(data.get("idToken", ""))
 		if status != "ready" or google_token.is_empty():
+			_close_check()
 			return _failure("INVALID_RESPONSE")
 		_secret = ""
-		return await _exchange(run_id, code, google_token)
+		# A conferencia ("Entrando...") so fecha depois da troca do token.
+		var exchanged: ChumGamesAuth.AccountResult = await _exchange(run_id, code, google_token)
+		_close_check()
+		return exchanged
 	return _failure("INVALID_RESPONSE")
 
 
