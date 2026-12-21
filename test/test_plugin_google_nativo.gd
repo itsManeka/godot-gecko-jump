@@ -99,12 +99,18 @@ func test_c2223_cancelamento_sem_rede_validada_vira_network_e_o_log_so_leva_o_ti
 	assert_true(texto.contains("NET_CAPABILITY_VALIDATED"), "C2223: exige a capacidade VALIDATED")
 	assert_true(texto.contains("getNetworkCapabilities(ativa)"), "C2223: capacidades da rede ativa")
 	assert_true(
-		texto.contains("is GetCredentialCancellationException -> if (semRedeValidada()) CODIGO_NETWORK else CODIGO_CANCELLED"),
-		"C2223: cancelamento sem rede validada vira network; com rede segue cancelled"
+		_rede_checada_antes_do_mapeamento(texto),
+		"C2223: qualquer GetCredentialException sem rede validada vira network, checado antes do mapeamento por tipo"
 	)
-	# Falha ao consultar mantem cancelled: o catch devolve false.
+	assert_true(
+		texto.contains("is GetCredentialCancellationException -> CODIGO_CANCELLED"),
+		"C2223: com rede, o cancelamento segue cancelled"
+	)
+	assert_true(texto.contains("is NoCredentialException -> CODIGO_NO_CREDENTIAL"), "C2223: com rede, no_credential por tipo")
+	assert_true(texto.contains("else -> CODIGO_UNKNOWN"), "C2223: com rede, o resto segue unknown")
+	# Falha ao consultar nao vira network: o catch devolve false.
 	var consulta := texto.substr(texto.find("private fun semRedeValidada"))
-	assert_true(consulta.contains("} catch (e: Exception) {\n        false"), "C2223: falha ao consultar mantem cancelled")
+	assert_true(consulta.contains("} catch (e: Exception) {\n        false"), "C2223: falha ao consultar nao vira network")
 	# O unico Log do arquivo e o do onError, com o tipo e o codigo; nada de message/errorMessage/token/nonce/e-mail.
 	var logs: Array[String] = []
 	for linha: String in texto.split("\n"):
@@ -122,6 +128,39 @@ func test_c2223_cancelamento_sem_rede_validada_vira_network_e_o_log_so_leva_o_ti
 		manifesto.contains('<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />'),
 		"C2223: o manifesto declara ACCESS_NETWORK_STATE"
 	)
+
+
+# Verdadeiro so se o `codigoDe` checa a rede validada antes do `when` por tipo (cobre todos os tipos de excecao).
+func _rede_checada_antes_do_mapeamento(texto: String) -> bool:
+	var ini := texto.find("private fun codigoDe")
+	var fim := texto.find("private fun semRedeValidada")
+	if ini < 0 or fim < ini:
+		return false
+	var corpo := texto.substr(ini, fim - ini)
+	var checagem := corpo.find("if (semRedeValidada()) return CODIGO_NETWORK")
+	var mapeamento := corpo.find("when (e)")
+	if checagem < 0 or mapeamento < 0 or checagem > mapeamento:
+		return false
+	# A checagem so dentro do ramo do cancelamento nao cobre os demais tipos.
+	return not corpo.contains("GetCredentialCancellationException -> if (semRedeValidada())")
+
+
+# C2223 (borda: a varredura reprova a checagem de rede so no ramo do cancelamento, formato anterior a correcao 2)
+func test_c2223_varredura_reprova_checagem_de_rede_so_no_ramo_do_cancelamento() -> void:
+	var texto := FileAccess.get_file_as_string(GECKO_GOOGLE_KT)
+	assert_true(_rede_checada_antes_do_mapeamento(texto), "C2223: o .kt real passa na varredura")
+	var antigo := (
+		"private fun codigoDe(e: GetCredentialException): String = when (e) {\n"
+		+ "    is GetCredentialCancellationException -> if (semRedeValidada()) CODIGO_NETWORK else CODIGO_CANCELLED\n"
+		+ "    else -> CODIGO_UNKNOWN\n}\n\nprivate fun semRedeValidada(): Boolean = false\n"
+	)
+	assert_false(_rede_checada_antes_do_mapeamento(antigo), "C2223: checagem so no ramo do cancelamento reprova")
+	var depois := (
+		"private fun codigoDe(e: X): String {\n    return when (e) {\n        else -> CODIGO_UNKNOWN\n    }\n"
+		+ "    if (semRedeValidada()) return CODIGO_NETWORK\n}\nprivate fun semRedeValidada() = false\n"
+	)
+	assert_false(_rede_checada_antes_do_mapeamento(depois), "C2223: checagem depois do when reprova")
+	assert_false(_rede_checada_antes_do_mapeamento(""), "C2223: texto vazio reprova")
 
 
 # C2201

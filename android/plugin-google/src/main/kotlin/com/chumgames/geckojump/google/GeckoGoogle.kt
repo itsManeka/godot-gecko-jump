@@ -35,6 +35,7 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - `signIn(webClientId, nonce)`; o resultado chega por sinal, nunca por retorno.
  * - sinal `sign_in_success(id_token)`.
  * - sinal `sign_in_failed(code)`, com code em {cancelled, no_credential, unsupported, network, unknown}.
+ *   Sem rede validada qualquer `GetCredentialException` vira `network`; com rede, o mapeamento e por tipo.
  *
  * Regra de seguranca: o unico log e o `Log.w` do `onError`, so com o tipo da excecao e o codigo mapeado. O ID token,
  * o nonce e o e-mail nunca saem daqui a nao ser pelo sinal de sucesso; a falha carrega so o codigo tipado, nunca a
@@ -114,18 +115,21 @@ class GeckoGoogle(godot: Godot) : GodotPlugin(godot) {
         emitSignal(SINAL_FALHA, codigo)
     }
 
-    private fun codigoDe(e: GetCredentialException): String = when (e) {
-        // Sem rede o Google Play Services falha o reauth e o Credential Manager devolve o mesmo tipo do cancelamento
-        // do jogador: so a rede validada separa os dois.
-        is GetCredentialCancellationException -> if (semRedeValidada()) CODIGO_NETWORK else CODIGO_CANCELLED
-        is NoCredentialException -> CODIGO_NO_CREDENTIAL
-        is GetCredentialUnsupportedException,
-        is GetCredentialProviderConfigurationException -> CODIGO_UNSUPPORTED
-        is GetCredentialInterruptedException -> CODIGO_NETWORK
-        else -> CODIGO_UNKNOWN
+    private fun codigoDe(e: GetCredentialException): String {
+        // Sem rede o Google Play Services falha o reauth e o Credential Manager devolve tipos variados (cancelamento,
+        // `GetCredentialCustomException`...): a rede validada e checada antes do tipo e vale para qualquer excecao.
+        if (semRedeValidada()) return CODIGO_NETWORK
+        return when (e) {
+            is GetCredentialCancellationException -> CODIGO_CANCELLED
+            is NoCredentialException -> CODIGO_NO_CREDENTIAL
+            is GetCredentialUnsupportedException,
+            is GetCredentialProviderConfigurationException -> CODIGO_UNSUPPORTED
+            is GetCredentialInterruptedException -> CODIGO_NETWORK
+            else -> CODIGO_UNKNOWN
+        }
     }
 
-    // Sem rede ativa ou sem NET_CAPABILITY_VALIDATED. Falha ao consultar mantem o cancelamento (devolve false).
+    // Sem rede ativa ou sem NET_CAPABILITY_VALIDATED. Falha ao consultar nao vira `network` (devolve false).
     private fun semRedeValidada(): Boolean = try {
         val gerente = activity?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
         if (gerente == null) {
