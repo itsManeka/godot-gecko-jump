@@ -1,7 +1,7 @@
 # ChumGames para Godot 4.7.2
 
-Addon oficial do ChumGames para Godot 4.7.2 (GDScript). Oferece sessao anonima, conta por e-mail e login Google por
-codigo, com a sessao guardada cifrada no dispositivo e renovada sozinha quando expira; envio de pontuacoes com fila
+Addon oficial do ChumGames para Godot 4.7.2 (GDScript). Oferece sessao anonima, conta por e-mail e login Google (por
+codigo, no navegador, ou com um ID token que o jogo ja obteve), com a sessao guardada cifrada no dispositivo e renovada sozinha quando expira; envio de pontuacoes com fila
 offline; rankings, posicao propria, apelido e exclusao de dados (LGPD).
 
 ## Instalacao
@@ -170,12 +170,33 @@ var resultado: ChumGamesAuth.AccountResult = await client.start_google_login()
 - **Prazo:** o codigo vale 5 minutos para a pagina e, depois de concluido o login, mais 2 minutos para o resgate. O
   addon consulta o resgate a cada 3 segundos e desiste ao fim do prazo, ou depois de 150 consultas (protege contra
   relogio do aparelho atrasado), com `LOGIN_CODE_EXPIRED`.
-- **Um login por vez:** um `start_google_login()` com outro em andamento devolve `LOGIN_IN_PROGRESS`.
+- **Volta do navegador:** chame `check_google_login_now()` quando o jogo recuperar o foco. Ele consulta o resgate na hora,
+  sem esperar os 3 segundos, e nao duplica consulta: se uma ja esta em voo, aproveita a resposta dela. Entre
+  `google_check_started` e `google_check_finished` (sempre em par) mostre um aviso de "entrando"; quando o login foi
+  concluido na pagina, o segundo sinal so chega depois da troca do token. Uma consulta que volta pendente tambem emite
+  `google_check_finished`, e a espera normal continua. Sem login por codigo esperando, a chamada nao faz nada.
+- **Um login por vez:** um login Google (por codigo ou por token) com outro em andamento devolve `LOGIN_IN_PROGRESS`.
 - **Conflitos de conta:** se o e-mail do Google ja tem conta por senha, o addon devolve `ACCOUNT_EXISTS`; o jogador
   entra por senha, o addon nao resolve sozinho. Se o Google ja esta vinculado a outra conta, o addon entra nela (o
   `uid` muda); se nao conseguir, devolve `GOOGLE_ALREADY_LINKED`.
 - **Falha:** em toda falha a sessao anterior fica como estava. O ID token do Google e de uso unico: uma falha
   transitoria na troca devolve `GOOGLE_EXCHANGE_FAILED`, e o jogo deve iniciar um novo login, sem reaproveitar o codigo.
+  Sem rede para abrir a sessao anonima, o login devolve `OFFLINE`; outra falha ao abri-la devolve `NO_SESSION`.
+
+### Login Google com ID token pronto
+
+Quando o jogo tem um seletor de contas proprio (ex.: Credential Manager no Android), entregue o ID token ao addon. Nao ha
+codigo, pagina nem navegador, e `web_base_url` nao e exigida.
+
+```gdscript
+var resultado: ChumGamesAuth.AccountResult = await client.sign_in_with_google_token(id_token, nonce)
+```
+
+- **`id_token`:** emitido para o client ID **web** do provedor Google do projeto Firebase (no Android, o `serverClientId`).
+- **`nonce`:** o mesmo valor usado para pedir o token, em claro (sem hash). Gere um novo, aleatorio, a cada tentativa.
+- Token ou nonce vazio devolve `VALIDATION_ERROR` sem requisicao. Os conflitos de conta, a trava de um login por vez e
+  `cancel_google_login()` valem como no login por codigo; `google_code_ready` e os sinais de consulta nao sao emitidos.
+- O addon nunca registra o token nem o nonce em log ou em `message`. Faca o mesmo no jogo.
 
 Os codigos de erro estao na secao "Codigos de erro" abaixo.
 

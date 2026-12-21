@@ -101,6 +101,14 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
 - `scenes/ContaTela.gd` tem os passos (menu Conta, Entrar, Criar conta, Recuperar senha, Google e Verificar e-mail) sobre a
   maquina pura `scripts/ContaFluxo.gd`. Erros passam por `scripts/ContaErros.gd`, que devolve texto do jogo e nunca o
   `message` do addon. Os predicados de visibilidade das acoes ficam em `scripts/ContaAcoes.gd`.
+- Login Google no Android: com o plugin e o `google_web_client_id`, `entrar_com_google` abre o seletor de contas do sistema
+  e o addon troca o ID token (`sign_in_with_google_token`). Web, desktop e build sem plugin ou client ID usam o codigo.
+  - Desfechos do seletor (`RankingService._falha_google_nativa`): `cancelled` volta ao menu Conta sem aviso; `network`
+    vira `OFFLINE` ("Sem conexão"), sem oferecer o navegador, que tambem precisa de rede; `no_credential`, `unsupported` e
+    `unknown` mostram o aviso e o botao "Entrar pelo navegador". O navegador nunca abre sozinho depois de uma falha.
+  - "Entrando..." cobre do toque ate a troca do token. O nativo nao tem codigo nem prazo de 5 minutos.
+- Volta do navegador no login por codigo: ao recuperar o foco com o codigo ja entregue, a tela pede a consulta imediata
+  (`conferir_login_google`) e segura o "Entrando..." ate concluir ou por 10 s; depois volta ao codigo e a espera continua.
 - Login Google por codigo: o jogo mostra o codigo de 15 caracteres exatamente como o addon entrega, para o jogador conferir
   com a pagina. O segredo do login nunca chega ao jogo. O codigo vale 5 minutos e o cancelamento volta ao menu Conta.
 - Ao entrar em conta existente (`uid` diferente do anonimo), o `RankingService` reenvia o melhor recorde local de cada modo
@@ -108,7 +116,8 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
   e nao reenviam. O Diario e o Zen ficam de fora.
 - `?conta=anonima|real|sem-apelido|nao-verificada` (`scripts/ModoContaFalso.gd`) escolhe o estado do backend falso. So vale
   em build de debug e junto de `?ranking=falso`.
-- Decisoes e motivos: [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md).
+- Decisoes e motivos: [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md) e, para o login Google no Android,
+  [ADR 0024](../docs/adr/0024-login-google-nativo-no-android.md).
 
 ### O que o servidor valida (backend dev e prod)
 

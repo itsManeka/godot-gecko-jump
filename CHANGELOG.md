@@ -30,6 +30,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Efeitos de pouso (poeira e brilho), de pulo (salto), de quebra de plataforma e de recorde na placa de derrota.
 - Build publicado com o ranking online ligado ao servidor de produção do ChumGames; em Privacidade, **Ver política** abre a política de produção. Builds de desenvolvimento e de pull request seguem com o ranking desligado.
 - Conta no ranking online: tela **Conta** com entrar por e-mail e senha, criar conta, recuperar senha, confirmar o e-mail e entrar com o Google por código (o jogo mostra o código e você confere se a página mostra o mesmo). Convites não bloqueantes para entrar no Fim de jogo, no rodapé do ranking e na linha **Conta** da Privacidade; **Voltar** sempre segue sem conta. Ao entrar numa conta que já existe, o melhor recorde local de cada modo vai para ela. Com conta aberta, link **Excluir conta (site)**.
+- No Android, **Entrar com Google** abre a lista de contas do Google por cima do jogo, sem sair para o navegador. Se ela não abrir, **Entrar pelo navegador** continua disponível; sem internet, a tela avisa.
+- Ao voltar do navegador no login com Google, o jogo mostra "Entrando..." e conclui logo, sem esperar parado na tela do código.
 - O diálogo de apelido avisa quando o apelido já está em uso e mantém o texto digitado.
 
 ### Fixed

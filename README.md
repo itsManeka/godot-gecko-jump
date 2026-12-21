@@ -84,7 +84,9 @@ preciso entrar com e-mail e senha ou com o Google, com o e-mail confirmado e um 
 que a pontuação não foi ao ranking e oferece **Entrar ou criar conta**, o rodapé do ranking mostra **Entrar para aparecer**
 e **Opções > Privacidade** tem a linha **Conta**. Nenhum desses convites bloqueia o jogo, e **Voltar** sempre segue sem
 conta. A tela **Conta** oferece **Entrar com e-mail**, **Criar conta** (com recuperação de senha e confirmação do e-mail) e
-**Entrar com Google**: o jogo mostra um código e abre a página do login, e você confere se ela mostra o mesmo código. Ao
+**Entrar com Google**: no Android, a lista de contas do Google abre por cima do jogo; se ela não abrir, **Entrar pelo
+navegador** segue pelo código. No navegador e no computador, o jogo mostra um código e abre a página do login, e você confere
+se ela mostra o mesmo código. Ao
 entrar numa conta que já existe, o seu melhor recorde de cada modo (menos Desafio diário e Zen) é enviado a ela. Com a
 conta aberta, a tela mostra **Excluir conta (site)**.
 
@@ -240,6 +242,12 @@ Pré-requisitos, na máquina de build (fora do repo):
 - JDK 21 (Liberica testado com o Gradle do Godot 4.7.2).
 - Android SDK com build-tools 36.1.0, NDK 29.0.14206865, CMake 3.22.1 e platform android-36. Caminhos em `editor_settings-4.7.tres` (`export/android/java_sdk_path` e `export/android/android_sdk_path`).
 - Export templates do Godot 4.7.2 instalados.
+- Plugin do login Google compilado (o AAR é ignorado pelo git; sem ele o export Android falha com erro): `cd android/plugin-google` e `JAVA_HOME=<jdk> ANDROID_HOME=<sdk> ./gradlew --no-daemon copiarAar`. Recompile quando a fonte do plugin mudar. Detalhes em [`android/plugin-google/README.md`](android/plugin-google/README.md).
+
+Login Google nativo (opcional no build; sem isto o jogo usa o login pelo navegador):
+
+- `google_web_client_id` no `ranking_local.cfg`: o client ID **web** do provedor Google do projeto Firebase do ambiente. O de produção entra pela variável `GECKO_GOOGLE_WEB_CLIENT_ID` do `gerar-ranking-cfg.mjs`.
+- O projeto Firebase precisa do app Android `com.chumgames.geckojump` com o SHA-1 da keystore que assina: o de debug está registrado no `chumgames-dev` e o de release no `chumgames-prod`. Uma build assinada por outra chave (ex.: a do Play App Signing) exige registrar o SHA-1 dela.
 
 Keystores (nunca no git, nunca no `export_presets.cfg`):
 
@@ -272,7 +280,7 @@ aapt dump permissions export/android/gecko-jump.apk
 
 - `apksigner`: o SHA-256 do certificado tem de ser o de **release** da tabela. O Godot assina com o esquema v2; `apksigner verify` mostra qual esquema verificou.
 - `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, orientação retrato.
-- `aapt dump permissions`: só `android.permission.INTERNET`.
+- `aapt dump permissions`: `INTERNET`; `ACCESS_NETWORK_STATE`, do plugin do login Google; `USE_BIOMETRIC` e `USE_FINGERPRINT`, da biblioteca do Google; e `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, própria do app. Qualquer outra é inesperada.
 
 Guarda da keystore de release:
 
@@ -284,7 +292,7 @@ Guarda da keystore de release:
 - `android/build/` é ignorado pelo git. Se sumir, recrie com `--install-android-build-template`.
 - O APK e o AAB gerados localmente embarcam o `ranking_local.cfg` local (dev): não distribua. O build de produção sai com o `ranking_local.cfg` de produção.
 
-Estado: preset e build prontos. Instalação e teste em aparelho ficam para o QA final do E7 (o item de Android do E7 não é concluído por este build).
+Estado: preset e build prontos. O login Google foi conferido em aparelho com o APK de debug contra o ambiente de desenvolvimento; a build de release e o restante do jogo em aparelho ficam para o QA final do E7.
 
 ### Smoke do build web
 
@@ -494,8 +502,9 @@ reach the ranking you must sign in with e-mail and password or with Google, with
 an account, **Fim de jogo** says the score did not reach the ranking and offers **Entrar ou criar conta**, the ranking
 footer shows **Entrar para aparecer** and **Opcoes > Privacidade** has a **Conta** row. None of these invitations blocks
 the game, and **Voltar** always goes on without an account. The **Conta** screen offers **Entrar com e-mail**, **Criar
-conta** (with password recovery and e-mail confirmation) and **Entrar com Google**: the game shows a code and opens the
-sign-in page, and you check that the page shows the same code. When you sign in to an existing account, your best score
+conta** (with password recovery and e-mail confirmation) and **Entrar com Google**: on Android, the Google account list opens
+on top of the game; if it does not open, **Entrar pelo navegador** goes on with the code. In the browser and on the computer,
+the game shows a code and opens the sign-in page, and you check that the page shows the same code. When you sign in to an existing account, your best score
 in each mode (except Desafio diario and Zen) is sent to it. With the account open, the screen shows **Excluir conta
 (site)**.
 
@@ -534,6 +543,12 @@ Prerequisites, on the build machine (outside the repo):
 - JDK 21 (Liberica, tested with the Godot 4.7.2 Gradle build).
 - Android SDK with build-tools 36.1.0, NDK 29.0.14206865, CMake 3.22.1 and platform android-36. Paths in `editor_settings-4.7.tres` (`export/android/java_sdk_path` and `export/android/android_sdk_path`).
 - Godot 4.7.2 export templates installed.
+- Google sign-in plugin built (the AAR is git-ignored; without it the Android export fails with an error): `cd android/plugin-google` and `JAVA_HOME=<jdk> ANDROID_HOME=<sdk> ./gradlew --no-daemon copiarAar`. Rebuild it when the plugin source changes. Details in [`android/plugin-google/README.md`](android/plugin-google/README.md).
+
+Native Google sign-in (optional in the build; without it the game uses the browser sign-in):
+
+- `google_web_client_id` in `ranking_local.cfg`: the **web** client ID of the Google provider in the environment's Firebase project. The production one comes from the `GECKO_GOOGLE_WEB_CLIENT_ID` variable of `gerar-ranking-cfg.mjs`.
+- The Firebase project needs the Android app `com.chumgames.geckojump` with the SHA-1 of the signing keystore: the debug one is registered in `chumgames-dev` and the release one in `chumgames-prod`. A build signed with another key (e.g. Play App Signing) requires registering its SHA-1.
 
 Keystores (never in git, never in `export_presets.cfg`):
 
@@ -566,7 +581,7 @@ aapt dump permissions export/android/gecko-jump.apk
 
 - `apksigner`: the certificate SHA-256 must be the **release** one from the table. Godot signs with scheme v2; `apksigner verify` shows which scheme it verified.
 - `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, portrait orientation.
-- `aapt dump permissions`: only `android.permission.INTERNET`.
+- `aapt dump permissions`: `INTERNET`; `ACCESS_NETWORK_STATE`, from the Google sign-in plugin; `USE_BIOMETRIC` and `USE_FINGERPRINT`, from the Google library; and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, the app's own. Any other is unexpected.
 
 Release keystore safekeeping:
 
@@ -578,7 +593,7 @@ Release keystore safekeeping:
 - `android/build/` is git-ignored. If it disappears, recreate it with `--install-android-build-template`.
 - The APK and AAB built locally embed the local (dev) `ranking_local.cfg`: do not distribute them. The production build ships with the production `ranking_local.cfg`.
 
-Status: preset and build are ready. Installing and testing on a device stays with the final QA of E7 (this build does not close the Android item of E7).
+Status: preset and build are ready. Google sign-in was checked on a device with the debug APK against the development environment; the release build and the rest of the game on a device stay with the final QA of E7.
 
 ### Web build smoke
 

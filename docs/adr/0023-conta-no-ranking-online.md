@@ -1,6 +1,6 @@
 # 0023 — Conta no ranking online: envio exige conta real
 
-- **Status:** aceito; supera em parte [0017](0017-ranking-online-politica-de-envio-e-ambientes.md)
+- **Status:** aceito; supera em parte [0017](0017-ranking-online-politica-de-envio-e-ambientes.md); login Google no Android em [0024](0024-login-google-nativo-no-android.md)
 - **Data:** 2026-12-16
 - **Decisores:** dono do projeto
 

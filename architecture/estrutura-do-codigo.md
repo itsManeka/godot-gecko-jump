@@ -32,8 +32,9 @@ nunca aqui.
 - DerrotaOverlay: fim de jogo com o resumo do envio e Jogar de novo / Ver ranking / Menu; abre so no fim da animacao de
   derrota.
 - ContaTela: telas de conta do ranking numa cena so, montada por codigo na camada 12 (abaixo do dialogo de apelido):
-  menu Conta, Entrar, Criar conta, Recuperar senha, Google por codigo e Verificar e-mail. Abre so por acao do jogador
-  (nunca no boot). Regras em [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md).
+  menu Conta, Entrar, Criar conta, Recuperar senha, Google (nativo ou por codigo) e Verificar e-mail. Abre so por acao do
+  jogador (nunca no boot). Regras em [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md) e
+  [ADR 0024](../docs/adr/0024-login-google-nativo-no-android.md).
 - Fundo: fundo de gameplay (CanvasLayer abaixo do jogo, criado pela Stage): um grupo por bioma com ceu e tres camadas
   de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o estagio com crossfade e, no Zen,
   e sorteado uma vez por partida. As particulas caem em diagonal para a esquerda (como na esteira, com wrap na largura)
@@ -180,6 +181,14 @@ nunca aqui.
   ContaErros.gd (texto proprio e destino de tela de cada `error_code` de conta; nunca o `message` do addon),
   ContaAcoes.gd (predicados de visibilidade das acoes de conta, a partir de ranking ligado e conta real). Regras em
   [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md).
+- GoogleNativo.gd: ponte do plugin Android `GeckoGoogle` (gera o nonce, uma chamada por vez, desfecho tipado). O
+  `RankingService` a usa quando ha Android, plugin e `google_web_client_id`; senao, login por codigo.
+
+### `android/plugin-google/` e `addons/gecko_google/` (login Google nativo)
+
+- `android/plugin-google/`: fonte Kotlin e projeto Gradle proprio do plugin (`.gdignore`); build e API no README da pasta.
+- `addons/gecko_google/`: `EditorExportPlugin` que inclui o AAR e as dependencias Maven so no export Android. O AAR
+  (`bin/`) e ignorado pelo git, a pasta fica fora do `.pck` e `android/build/` nunca e editado.
 
 ### `assets/`
 

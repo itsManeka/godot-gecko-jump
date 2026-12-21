@@ -592,7 +592,6 @@ func _ready():
 	_on_viewport_size_changed()
 	# f528 T6: UI do dia do menu avaliada ao nascer (o _on_viewport_size_changed acima ja deixou o layout pronto)
 	_aplicar_ui_dia()
-	ProvaGoogleNativo.registrar(self)
 	# Medicao de FPS (debug nativo, `--fps=<s>`): inicia a partida e coleta o tempo de quadro; sem o flag nada nasce
 	var duracao_fps: float = FpsMedicao.decide_duracao(FpsMedicao.read_raw(), OS.is_debug_build())
 	if duracao_fps > 0.0:
