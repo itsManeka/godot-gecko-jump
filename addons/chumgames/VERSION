@@ -1,5 +1,5 @@
 Chumpress/chumgames (addon Godot)
-commit: accf907ff9ff85787c3e9eae552d800cbc3ec67f (f848: sessao anonima sem rede devolve OFFLINE no login Google)
+commit: 7f5710dc6b3d848b69c5fa3ea951d136f1dabba5 (f848: docs do login Google por ID token e da conferencia imediata)
 versao do plugin.cfg: 0.2.0
 copiado com: cp -r ecossistemas/chumgames/chumgames/addons/chumgames addons/chumgames
 Nao editar esta pasta: a mudanca nasce no repo do ChumGames e volta por nova copia (como o GUT).
