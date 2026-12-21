@@ -22,6 +22,7 @@ const CHAVES_PUBLICADAS: Array[String] = [
 	"player.x",
 	"player.y",
 	"player.on_floor",
+	"player.pulos",
 	"dificuldade.estagio",
 	"dificuldade.aviso",
 	"dificuldade.alpha",
@@ -56,6 +57,7 @@ const CHAVES_PUBLICADAS: Array[String] = [
 # `musica.estagio` (int, clipe vigente do MusicManager; 0 = e0) e `musica.atenuado` (bool, true com a atenuacao da pausa);
 # e `powerup.efeito` (f774: "pocao" com Camaleao, "relogio" com Desacelera, "" sem efeito visual ativo; ultimo parametro, padrao "")
 # os parametros `musica_*` e `powerup_efeito` tem padroes `0`, `false` e `""` para compatibilidade.
+# `player.pulos` (int, decolagens da partida; ultimo parametro `player_pulos`, padrao 0): prova de pulo que nao expira no pouso.
 static func build(
 	score: int,
 	best: int,
@@ -79,13 +81,14 @@ static func build(
 	player_on_floor: bool = false,
 	musica_estagio: int = 0,
 	musica_atenuado: bool = false,
-	powerup_efeito: String = ""
+	powerup_efeito: String = "",
+	player_pulos: int = 0
 ) -> Dictionary:
 	return {
 		"score": score,
 		"best": best,
 		"state": state,
-		"player": {"alive": alive, "x": roundi(player_x), "y": roundi(player_y), "on_floor": player_on_floor},
+		"player": {"alive": alive, "x": roundi(player_x), "y": roundi(player_y), "on_floor": player_on_floor, "pulos": player_pulos},
 		"volume": {"music": music, "sfx": sfx},
 		"tutorial": STATE_TUTORIAL_ABERTO if tutorial_aberto else STATE_TUTORIAL_FECHADO,
 		"dificuldade": {"estagio": estagio, "aviso": aviso, "alpha": alpha},

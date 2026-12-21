@@ -294,19 +294,36 @@ func test_c451_cantos_nao_vazam_para_fora_nem_passam_do_pico() -> void:
 	assert_lte(canto, LevelUpFrame.ALPHA_PICO, "o canto interno nao passa de ALPHA_PICO")
 
 
-# Lenta (smoke debug): cada pico fica segurado em alpha 1 por PICO_LENTA_S antes da queda, para o print do runner
-# (que relê o expect depois do print) ainda ver o pulso aceso mesmo com o quadro lento.
+# Lenta (smoke debug): o 1o pico fica segurado em alpha 1 ate a tecla de liberacao e os demais por PICO_LENTA_S antes
+# da queda, para o print do runner (que relê o expect depois do print) ver o pulso aceso mesmo com o quadro lento.
 const TETO_LENTA_S := 20.0
 const SUBIDA_LENTA_S := 0.36
+# Instante simulado em que o teste solta o pico segurado (depois de pelo menos PICO_LENTA_S aceso)
+const LIBERA_EM_S := SUBIDA_LENTA_S + LevelUpFrame.PICO_LENTA_S
 
 
-# Avanca o Tween em passos fixos ate terminar (ou TETO_LENTA_S) e devolve o par [tempo, alpha] de cada passo.
+func _liberar(f: LevelUpFrame) -> void:
+	var tecla := InputEventKey.new()
+	tecla.keycode = KEY_L
+	tecla.physical_keycode = KEY_L
+	tecla.pressed = true
+	f._unhandled_input(tecla)
+
+
+# Avanca o Tween em passos fixos, solta o pico em LIBERA_EM_S, segue ate terminar (ou TETO_LENTA_S) e devolve o par
+# [tempo, alpha] de cada passo.
 func _gravar_lenta(f: LevelUpFrame) -> Array:
 	var pares: Array = [[0.0, f.alpha()]]
 	f._tween.pause()
 	var t := 0.0
+	var liberado := false
 	while f.pulsando() and t < TETO_LENTA_S:
-		f._tween.custom_step(PASSO_S)
+		if not liberado and t >= LIBERA_EM_S:
+			liberado = true
+			_liberar(f)
+			f._tween.pause()
+		if f._tween.is_valid():
+			f._tween.custom_step(PASSO_S)
 		t += PASSO_S
 		pares.append([t, f.alpha()])
 	return pares
@@ -337,14 +354,15 @@ func test_lenta_pulsar_2_segura_os_2_picos_e_termina_invisivel() -> void:
 	f.pulsar(2)
 	var pares := _gravar_lenta(f)
 	var amostras: Array[float] = []
-	var no_pico := 0
+	var no_2o_pico := 0
 	for par in pares:
+		var t: float = par[0]
 		var a: float = par[1]
 		amostras.append(a)
-		if a >= 0.99:
-			no_pico += 1
+		if a >= 0.99 and t > LIBERA_EM_S + PASSO_S:
+			no_2o_pico += 1
 	assert_eq(_picos(amostras), 2, "2 picos")
-	assert_gte(no_pico * PASSO_S, 2.0 * (LevelUpFrame.PICO_LENTA_S - 0.1), "cada um dos 2 picos segurado")
+	assert_gte(no_2o_pico * PASSO_S, LevelUpFrame.PICO_LENTA_S - 0.1, "o 2o pico e segurado por PICO_LENTA_S")
 	assert_false(f.pulsando(), "termina de pulsar")
 	assert_eq(f.alpha(), 0.0, "termina com alpha 0")
 

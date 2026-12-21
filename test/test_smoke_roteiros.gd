@@ -1171,6 +1171,93 @@ func test_C844_toque_usa_tap_e_hold_sem_click_e_confere_player_y() -> void:
 	assert_gte(holds_de_jogo, 1, "C844: ao menos 1 hold de jogo")
 
 
+# `expect` do passo `i` ({} quando o indice sai do roteiro ou o passo e outra acao).
+func _expect_em(passos: Array, i: int) -> Dictionary:
+	if i < 0 or i >= passos.size():
+		return {}
+	return passos[i].get("expect", {})
+
+
+# Valor do operador de uma chave do expect (`{"player.pulos": {"eq": 1}}` -> 1.0); null quando a chave ou o operador faltam.
+func _operando(exigencia: Dictionary, chave: String, operador: String) -> Variant:
+	var comparacao: Variant = exigencia.get(chave, null)
+	return (comparacao as Dictionary).get(operador, null) if typeof(comparacao) == TYPE_DICTIONARY else null
+
+
+func _indices_de(passos: Array, acao: String) -> Array[int]:
+	var indices: Array[int] = []
+	for i in passos.size():
+		if passos[i].has(acao):
+			indices.append(i)
+	return indices
+
+
+func test_C2229_toque_prova_o_pulo_pelo_contador_no_tap_e_no_hold() -> void:
+	var passos := _passos("toque")
+	var taps := _indices_de(passos, "tap")
+	var holds := _indices_de(passos, "hold")
+	assert_eq(taps.size(), 2, "C2229: tap do Play e tap de pulo")
+	assert_eq(holds.size(), 1, "C2229: um hold")
+	if taps.size() != 2 or holds.size() != 1:
+		return
+	var apos_tap := _expect_em(passos, taps[1] + 1)
+	assert_eq(_operando(apos_tap, "player.y", "lt"), LIMITE_Y_PULO_TOQUE, "C2229: player.y apos o tap")
+	assert_eq(_operando(apos_tap, "player.pulos", "eq"), 1.0, "C2229: pulos eq 1 no mesmo objeto, apos o tap")
+	var antes_do_hold := _expect_em(passos, holds[0] - 1)
+	assert_eq(antes_do_hold.get("player.on_floor", null), true, "C2229: on_floor true antes do hold")
+	assert_eq(_operando(antes_do_hold, "player.pulos", "eq"), 1.0, "C2229: pulos eq 1 antes do hold")
+	var apos_hold := _expect_em(passos, holds[0] + 1)
+	assert_eq(_operando(apos_hold, "player.y", "lt"), LIMITE_Y_PULO_TOQUE, "C2229: player.y apos o hold")
+	assert_eq(_operando(apos_hold, "player.pulos", "gte"), 2.0, "C2229: pulos gte 2 no mesmo objeto, apos o hold")
+	assert_eq(_operando(apos_hold, "player.pulos", "eq"), null, "C2229: o hold pode pular 2x, nunca eq 2")
+
+
+func test_C2230_toque_modo_b_prova_o_pulo_pelo_contador_sem_on_floor_false() -> void:
+	var passos := _passos("toque-modo-b")
+	var gestos := _indices_de(passos, "touches")
+	assert_eq(gestos.size(), 3, "C2230: gesto reto, arrasto e diagonal")
+	if gestos.size() != 3:
+		return
+	assert_eq(_operando(_expect_em(passos, gestos[0] + 1), "player.pulos", "eq"), 1.0, "C2230: pulos eq 1 apos o gesto reto")
+	var arrasto := _expect_em(passos, gestos[1] + 1)
+	assert_eq(_operando(arrasto, "player.x", "lt"), 180.0, "C2230: o arrasto anda para a esquerda")
+	assert_eq(_operando(arrasto, "player.pulos", "eq"), 1.0, "C2230: o arrasto nao pulou")
+	var diagonal := _expect_em(passos, gestos[2] + 1)
+	assert_eq(_operando(diagonal, "player.pulos", "eq"), 2.0, "C2230: pulos eq 2 apos a diagonal")
+	assert_eq(_operando(_expect_em(passos, gestos[2] + 2), "player.x", "lt"), 140.0, "C2230: player.x lt 140 mantido")
+	for passo in _expects("toque-modo-b"):
+		assert_ne(passo["expect"].get("player.on_floor", null), false, "C2230: sem expect player.on_floor false")
+
+
+# f726 T2: o roteiro do aviso lento le o pico segurado, imprime com `holds`, solta com `L` e so entao espera o apagado
+func _checar_sequencia_do_aviso_lento(nome: String, cenario: String) -> void:
+	var passos := _passos(nome)
+	var i_pico: int = _indice_expect(nome, "dificuldade.alpha", "gte")
+	assert_gte(i_pico, 0, "%s: ha expect dificuldade.alpha gte" % cenario)
+	assert_gt(passos.size(), i_pico + 3, "%s: ha print, liberacao e expect depois do pico" % cenario)
+	if i_pico < 0 or passos.size() <= i_pico + 3:
+		return
+	assert_eq(_operando(_expect_em(passos, i_pico), "dificuldade.alpha", "gte"), 0.99, "%s: o pico e alpha gte 0.99" % cenario)
+	assert_true(passos[i_pico + 1].has("shots"), "%s: o print vem logo depois do pico" % cenario)
+	assert_eq(passos[i_pico + 1].get("holds", null), true, "%s: o print e holds true" % cenario)
+	assert_eq(passos[i_pico + 2].get("press", null), "KeyL", "%s: a liberacao vem depois do print" % cenario)
+	var apagado := _expect_em(passos, i_pico + 3)
+	assert_eq(apagado.get("dificuldade.aviso", null), false, "%s: depois da liberacao o aviso apaga" % cenario)
+	assert_eq(_operando(apagado, "dificuldade.alpha", "eq"), 0.0, "%s: depois da liberacao alpha 0" % cenario)
+
+
+func test_c2240_aviso_lento_segura_imprime_libera_e_apaga() -> void:
+	_checar_sequencia_do_aviso_lento("estagio-aviso-lenta", "C2240")
+
+
+func test_c2241_aviso_lento_1280x720_segura_imprime_libera_e_apaga() -> void:
+	_checar_sequencia_do_aviso_lento("estagio-aviso-lenta-1280x720", "C2241")
+
+
+func test_c2242_aviso_lento_1920x1080_segura_imprime_libera_e_apaga() -> void:
+	_checar_sequencia_do_aviso_lento("estagio-aviso-lenta-1920x1080", "C2242")
+
+
 func test_C845_inicia_partida_reconhece_tap_e_reinicia_o_orcamento_da_rajada() -> void:
 	var curta: Dictionary = {"shots": 4, "every": 400, "name": "apos-tap", "moving": true}
 	var spec_tap: Dictionary = {"steps": [{"wait": 2000}, {"tap": [360, 640]}, {"expect": {"state": "playing"}}, curta]}

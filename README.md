@@ -330,7 +330,7 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   `tutorial-reabertura.smoke.json`), que jogam a aula de verdade.
 - `?modos=teste` inclui o modo de teste no seletor de modo (so no build de debug; no nativo, `-- --modos=teste`), usado pelo roteiro `modos.smoke.json`.
 - O jogo publica `window.__GAME_STATE__` com `score`, `best`, `state` (`menu`, `playing` ou `lost`), `modo` (id do modo: `classico`, ou `teste` so com o parametro acima; publicado em `menu` e em `playing`), `player.alive`,
-  `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida) e
+  `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida), `player.pulos` (inteiro, pulos dados na partida) e
   `dificuldade.estagio` (inteiro, 0 no inicio da partida; republicado quando o estagio muda).
   O passo `expect` do roteiro le esses campos, por exemplo `{"expect": {"state": "playing"}, "timeout_ms": 3000}`.
   O roteiro `estagio.smoke.json` prova que o estagio sobe de 0 para 1 ou mais durante a partida.
@@ -627,7 +627,7 @@ build (the published one) ignores the parameters below and publishes nothing. On
   and `tutorial-reabertura.smoke.json`), which play the lesson for real.
 - `?modos=teste` adds the test mode to the mode selector (debug build only; on native, `-- --modos=teste`), used by the `modos.smoke.json` script.
 - The game publishes `window.__GAME_STATE__` with `score`, `best`, `state` (`menu`, `playing` or `lost`), `modo` (the mode id: `classico`, or `teste` only with the parameter above; published in `menu` and `playing`),
-  `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match) and
+  `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match), `player.pulos` (an integer, jumps made in the match) and
   `dificuldade.estagio` (an integer, 0 at the start of the match; republished when the stage changes).
   The script `expect` step reads those fields, for example `{"expect": {"state": "playing"}, "timeout_ms": 3000}`.
   The `estagio.smoke.json` script checks that the stage rises from 0 to 1 or more during the match.

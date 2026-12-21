@@ -227,6 +227,22 @@ func test_stage_fora_de_partida_nao_publica_posicao() -> void:
 	assert_same(stage.ultimo_estado, menu, "menu: posicao nova nao republica")
 
 
+func test_C2224_build_publica_player_pulos_int_zero_por_padrao_sem_mudar_o_resto() -> void:
+	# (a) default: sem o ultimo argumento, 0 (int)
+	var padrao: Dictionary = GameState.build(0, 0, "menu", true)["player"] as Dictionary
+	assert_eq(padrao.get("pulos"), 0, "C2224: player.pulos 0 por padrao")
+	assert_eq(typeof(padrao.get("pulos")), TYPE_INT, "C2224: player.pulos e int")
+	assert_true(GameState.chave_publicada("player.pulos"), "C2224: player.pulos e chave publicada")
+	# (b) comum: 3 publica 3, e as demais chaves de player ficam iguais
+	var sem: Dictionary = GameState.build(1, 2, "playing", true, 100, 100, false, 0, false, 30.0, 70.0, 0.0, "", 0.0, 0, "classico", 0, false, 0, true, 0, false, "")["player"] as Dictionary
+	var com: Dictionary = GameState.build(1, 2, "playing", true, 100, 100, false, 0, false, 30.0, 70.0, 0.0, "", 0.0, 0, "classico", 0, false, 0, true, 0, false, "", 3)["player"] as Dictionary
+	assert_eq(com.get("pulos"), 3, "C2224: player.pulos 3 publicado")
+	var com_sem_pulos: Dictionary = com.duplicate()
+	com_sem_pulos.erase("pulos")
+	assert_eq(com_sem_pulos, {"alive": true, "x": 30, "y": 70, "on_floor": true}, "C2224: demais chaves de player")
+	assert_eq(sem.get("pulos"), 0, "C2224: sem o ultimo argumento segue 0")
+
+
 func test_json_stringify_parseia_de_volta_igual() -> void:
 	var estado: Dictionary = GameState.build(5, 9, "lost", false)
 	var texto: String = JSON.stringify(estado)

@@ -8,8 +8,9 @@
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.estagio": { "eq": 0 } }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.aviso": true }, "timeout_ms": 8000 },
-    { "expect": { "dificuldade.alpha": { "gt": 0.1 } }, "timeout_ms": 8000 },
+    { "expect": { "dificuldade.alpha": { "gte": 0.99 } }, "timeout_ms": 8000 },
     { "shots": 1, "name": "pulso-real", "moving": false, "holds": true },
+    { "press": "KeyL" },
     {
       "expect": { "dificuldade.aviso": false, "dificuldade.alpha": { "eq": 0 }, "state": "playing" },
       "timeout_ms": 30000

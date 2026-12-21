@@ -2,8 +2,8 @@ class_name LevelUpFrame
 extends CanvasLayer
 
 # Aviso visual de subida de estagio: vinheta branca colada nas bordas da safe area (alpha de pico na borda, decaindo
-# para o miolo, que fica transparente) que pulsa N vezes (N = estagio novo). So desenho: nenhum no recebe entrada
-# (mouse_filter IGNORE, sem foco) e nao ha texto. Montada por codigo; a Stage a instancia e injeta o layout
+# para o miolo, que fica transparente) que pulsa N vezes (N = estagio novo). So desenho: nenhum Control recebe entrada
+# (mouse_filter IGNORE, sem foco; a unica excecao e a tecla que solta o pico no modo debug `lenta`) e nao ha texto. Montada por codigo; a Stage a instancia e injeta o layout
 # (`aplicar_layout`). O pulso e um Tween do proprio no: pausar a arvore congela o pulso. `pulsar` exige o no dentro da
 # arvore (o Tween nasce dele).
 
@@ -18,9 +18,11 @@ const INTERVALO_S: float = 0.05
 # Multiplicador das duracoes do pulso com `lenta` (so smoke debug; a lenta tambem segura o pico); com `lenta` o teto
 # de ~1 s nao se aplica
 const LENTA_VEZES: float = 6.0
-# Com `lenta` cada pico fica segurado em alpha 1 por este tempo antes da queda (o print do runner relê o expect
-# depois da captura; com o quadro lento o pulso so multiplicado ja teria apagado)
+# Com `lenta` o 1o pico da instancia fica segurado em alpha 1 sem prazo, ate a tecla TECLA_LIBERA (o roteiro solta
+# depois do print, sem depender do relogio do runner); os demais picos seguram por este tempo antes da queda
 const PICO_LENTA_S: float = 1.0
+# Liberacao do pico segurado: fora do InputMap, nenhuma acao do jogo a usa
+const TECLA_LIBERA: Key = KEY_L
 # Acima do jogo, abaixo do HUD (CanvasLayer da Stage, layer 1)
 const CAMADA: int = 0
 
@@ -31,9 +33,14 @@ var _tween: Tween = null
 var _pulsando: bool = false
 # Smoke debug (`?moldura=fixa`): o pulso acende direto e fica aceso ate `interromper` (o print do runner chega tarde)
 var fixa: bool = false
-# Smoke debug (`?moldura=lenta`): pulso em camera lenta (duracoes multiplicadas por LENTA_VEZES e pico segurado por
-# PICO_LENTA_S) para o print do runner pegar o Tween real no meio do pulso. Nunca liga em release (decisor `ModoMolduraLenta`).
+# Smoke debug (`?moldura=lenta`): pulso em camera lenta (duracoes multiplicadas por LENTA_VEZES, 1o pico segurado ate
+# a liberacao e os demais por PICO_LENTA_S) para o print do runner pegar o Tween real no meio do pulso. Nunca liga em
+# release (decisor `ModoMolduraLenta`).
 var lenta: bool = false
+# Pico segurado agora (o Tween acabou nele), se o 1o pico da instancia ja foi segurado e quantos pulsos faltam depois
+var _segurado: bool = false
+var _ja_segurou: bool = false
+var _restantes: int = 0
 
 
 func _ready() -> void:
@@ -97,28 +104,63 @@ func pulsar(n: int) -> void:
 	if fixa:
 		_raiz.modulate.a = 1.0
 		return
-	var subida := SUBIDA_S
-	var queda := QUEDA_S
-	var intervalo := INTERVALO_S
-	if lenta:
-		subida *= LENTA_VEZES
-		queda *= LENTA_VEZES
-		intervalo *= LENTA_VEZES
 	_tween = create_tween()
+	if lenta and not _ja_segurou:
+		# O Tween acaba no pico (sem pause: `custom_step` a ignora); o resto nasce na liberacao
+		_restantes = n - 1
+		_tween.tween_property(_raiz, "modulate:a", 1.0, _duracao(SUBIDA_S)).from(0.0)
+		_tween.tween_callback(_segurar)
+		return
+	_encadear_pulsos(n)
+	_tween.tween_callback(_terminar)
+
+
+# Duracao de um trecho do pulso no modo corrente.
+func _duracao(segundos: float) -> float:
+	return segundos * LENTA_VEZES if lenta else segundos
+
+
+# Acrescenta ao Tween `n` pulsos completos, com a pausa entre eles.
+func _encadear_pulsos(n: int) -> void:
 	for i in n:
-		_tween.tween_property(_raiz, "modulate:a", 1.0, subida).from(0.0)
+		if i > 0:
+			_tween.tween_interval(_duracao(INTERVALO_S))
+		_tween.tween_property(_raiz, "modulate:a", 1.0, _duracao(SUBIDA_S)).from(0.0)
 		if lenta:
 			_tween.tween_interval(PICO_LENTA_S)
-		_tween.tween_property(_raiz, "modulate:a", 0.0, queda)
-		if i < n - 1:
-			_tween.tween_interval(intervalo)
+		_tween.tween_property(_raiz, "modulate:a", 0.0, _duracao(QUEDA_S))
+
+
+func _segurar() -> void:
+	_segurado = true
+	_ja_segurou = true
+
+
+# Solta o pico segurado: a queda dele e os pulsos que faltavam, num Tween novo.
+func _liberar() -> void:
+	_segurado = false
+	_tween = create_tween()
+	_tween.tween_property(_raiz, "modulate:a", 0.0, _duracao(QUEDA_S))
+	if _restantes > 0:
+		_tween.tween_interval(_duracao(INTERVALO_S))
+		_encadear_pulsos(_restantes)
 	_tween.tween_callback(_terminar)
+
+
+# So age com o pico segurado, estado que so o modo `lenta` (debug) alcanca.
+func _unhandled_input(event: InputEvent) -> void:
+	if not _segurado:
+		return
+	var tecla := event as InputEventKey
+	if tecla != null and tecla.pressed and tecla.physical_keycode == TECLA_LIBERA:
+		_liberar()
 
 
 # Apaga na hora, cancelando o que faltava do pulso.
 func interromper() -> void:
 	if _tween != null:
 		_tween.kill()
+	_segurado = false
 	_pulsando = false
 	_raiz.modulate.a = 0.0
 	visible = false

@@ -45,6 +45,8 @@ var pouso_inicial_aberto: Callable = Callable()  # Injetado pela Stage (`points 
 var efeitos: Node = null  # f748 T5: container `Efeitos` do mundo da Stage (injetado por ela); null = cena isolada, sem efeitos
 # Fator forcado pela regra do modo (f527: Zen = 0.0), o mesmo que a Stage entrega ao ScrollLevel; 1.0 = neutro
 var fator_scroll_forcado: float = 1.0
+# f726 T1: decolagens desta partida (a Stage e recriada a cada partida); so a ponte de smoke le (`player.pulos`)
+var pulos: int = 0
 # f753 T4: barramento dos eventos do tutorial (injetado pela Stage, ADR 0019); null = cena isolada, nao emite
 var tutorial_eventos: TutorialEventos = null
 # f754 T20 corr1: plataforma em que o pouso NAO emite `pousou_na_cor` (a de partida do passo `cor`/`troca` da aula, de cor
@@ -182,6 +184,7 @@ func _physics_process(delta):
 				jumpaudio.play()
 				velocity.y = JUMP_POWER
 				on_ground = false
+				pulos += 1
 				_disparar_efeito_do_salto()
 				_emitir_tutorial(&"pulou")
 	

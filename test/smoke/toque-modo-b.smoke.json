@@ -2,19 +2,19 @@
   "path": "index.html?seed=472&semderrota=1&tutorial=visto&toque=b",
   "viewport": [720, 1280],
   "boot_ms": 6000,
-  "notes": "Modo B (dois polegares), viewport 720x1280 = 2x o logico 360x640 (metade esquerda x < 360 fisico = 180 logico, direita x >= 360 fisico). player.x/y em px logicos pela ponte; o sinal de cada limite vem da regra do modo: dedo direito sozinho = pulo reto (y menor, x na margem); dedo esquerdo sozinho (deslocado) = anda sem pular; os dois = diagonal para o lado do esquerdo. Limites de 180x320 dobrados para 360x640 (x inicial 190; verificado no T10: expect verde no smoke web 40/40 (verify-wave final da f565). Detalhe deterministico segue no GUT. f568 T3: removidos os `wait` de 300 e 500 ms entre gesto e `expect` (player.x lt 180 e on_floor); os `expect` ja pollam ate timeout_ms 3000, entao a leitura espera a pose sem tempo fixo. Mantidos os `wait` de 400 (inicio da partida) e 900 (assentar antes do proximo gesto) e os `touches` (2 dedos e rajada final).",
+  "notes": "Modo B (dois polegares), viewport 720x1280 = 2x o logico 360x640 (metade esquerda x < 360 fisico = 180 logico, direita x >= 360 fisico). player.x/y em px logicos pela ponte; o sinal de cada limite vem da regra do modo: dedo direito sozinho = pulo reto (y menor, x na margem); dedo esquerdo sozinho (deslocado) = anda sem pular; os dois = diagonal para o lado do esquerdo. Limites de 180x320 dobrados para 360x640 (x inicial 190; verificado no T10: expect verde no smoke web 40/40 (verify-wave final da f565). Detalhe deterministico segue no GUT. f568 T3: removidos os `wait` de 300 e 500 ms entre gesto e `expect` (player.x lt 180 e on_floor); os `expect` ja pollam ate timeout_ms 3000, entao a leitura espera a pose sem tempo fixo. Mantidos os `wait` de 400 (inicio da partida) e 900 (assentar antes do proximo gesto) e os `touches` (2 dedos e rajada final). O pulo e provado por `player.pulos` (decolagens da partida): 1 apos o gesto reto, ainda 1 apos o arrasto (andou sem pular) e 2 apos a diagonal. Ele troca o antigo `expect player.on_floor false` da diagonal: e a mesma afirmacao (o gesto pulou), sem a janela de menos de 1 s em que o gecko fica no ar e que a leitura atrasada sob carga perdia; andar ou cair nao mexe no contador.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "tap": [360, 592] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "wait": 400 },
     { "touches": [{ "from": [540, 1000], "ms": 150 }] },
-    { "expect": { "player.y": { "lt": 340 } }, "timeout_ms": 3000 },
+    { "expect": { "player.y": { "lt": 340 }, "player.pulos": { "eq": 1 } }, "timeout_ms": 3000 },
     { "expect": { "player.x": { "gt": 180 } }, "timeout_ms": 3000 },
     { "expect": { "player.x": { "lt": 200 } }, "timeout_ms": 3000 },
     { "wait": 900 },
     { "touches": [{ "from": [200, 1000], "to": [160, 1000], "ms": 80 }] },
-    { "expect": { "player.x": { "lt": 180 } }, "timeout_ms": 3000 },
+    { "expect": { "player.x": { "lt": 180 }, "player.pulos": { "eq": 1 } }, "timeout_ms": 3000 },
     { "expect": { "player.y": { "gt": 380 } }, "timeout_ms": 3000 },
     { "expect": { "player.on_floor": true }, "timeout_ms": 3000 },
     {
@@ -23,7 +23,7 @@
         { "from": [540, 1000], "at": 100, "ms": 200 }
       ]
     },
-    { "expect": { "player.on_floor": false }, "timeout_ms": 3000 },
+    { "expect": { "player.pulos": { "eq": 2 } }, "timeout_ms": 3000 },
     { "expect": { "player.x": { "lt": 140 } }, "timeout_ms": 3000 },
     { "expect": { "state": "playing", "player.alive": true }, "timeout_ms": 3000 },
     { "shots": 3, "every": 100, "name": "modo-b-fim", "moving": true }

@@ -153,6 +153,8 @@ var _aviso_publicado: bool = false
 var _alpha_publicado: float = 0.0
 # Par arredondado de player.x/y na ultima publicacao da ponte
 var _posicao_publicada: Vector2i = Vector2i.ZERO
+# f726 T1: `player.pulos` da ultima publicacao; a decolagem republica 1x mesmo sem outra mudanca
+var _pulos_publicado: int = 0
 # Campo `powerup` (ativo, restante em segundos inteiros, carga) da ultima publicacao: a mudanca de segundo republica 1x
 var _powerup_publicado: Dictionary = {}
 # Relogio restante (inteiro, segundos para cima) da ultima publicacao (f524 T5): a mudanca de segundo republica 1x
@@ -866,6 +868,7 @@ func _physics_process(delta: float) -> void:
 		or _powerup_atual() != _powerup_publicado
 		or _relogio_atual() != _relogio_publicado
 		or _musica_atual() != _musica_publicada
+		or player.pulos != _pulos_publicado
 	):
 		_republicar_estado()
 		return
@@ -2538,6 +2541,7 @@ func _publicar_estado(state: String, alive: bool) -> void:
 	_relogio_publicado = _relogio_atual()
 	_alvo_publicado = _alvo_atual(state)
 	_musica_publicada = _musica_atual()
+	_pulos_publicado = player.pulos
 	ultimo_estado = GameState.build(
 		maxi(points, 0),
 		Global.get_best_score(),
@@ -2562,5 +2566,6 @@ func _publicar_estado(state: String, alive: bool) -> void:
 		int(_musica_publicada["estagio"]),
 		bool(_musica_publicada["atenuado"]),
 		str(_powerup_publicado["efeito"]),
+		_pulos_publicado,
 	)
 	GameState.publish(ultimo_estado)
