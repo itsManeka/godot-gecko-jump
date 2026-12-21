@@ -1443,6 +1443,55 @@ func _entrar_no_google(tela: ContaTela) -> void:
 	await wait_process_frames(2)
 
 
+# f848 T10.corr3: o erro (1 ou 2 linhas) nunca encosta no titulo nem invade o 1o botao, em toda placa com a chave `erro`.
+func _topo_do_primeiro_botao(tela: ContaTela) -> float:
+	var topo := INF
+	for i in ContaTela.N_BOTOES:
+		var r := tela.rect_item(ContaTela.Item.BOTAO_0 + i)
+		if r.size != Vector2.ZERO:
+			topo = minf(topo, r.position.y)
+	return topo
+
+
+func _conferir_folgas_do_erro(tela: ContaTela, rotulo: String, duas_linhas: bool) -> void:
+	assert_eq(tela.erro_em_duas_linhas(), duas_linhas, "%s: numero de linhas do erro" % rotulo)
+	var erro := tela.rect_erro()
+	var titulo := tela.rect_titulo()
+	assert_gte(
+		erro.position.y,
+		titulo.end.y + ContaTela.ERRO_FOLGA_TITULO,
+		"%s: o erro fica a ERRO_FOLGA_TITULO do titulo (erro %s, titulo %s)" % [rotulo, erro, titulo]
+	)
+	assert_lte(
+		erro.end.y, _topo_do_primeiro_botao(tela), "%s: o erro nao invade o 1o botao (erro %s)" % [rotulo, erro]
+	)
+	assert_true(tela.rect_painel().encloses(erro), "%s: o erro cabe na placa (erro %s)" % [rotulo, erro])
+
+
+func test_f848_corr3_erro_de_1_e_2_linhas_nao_encosta_no_titulo_nem_invade_o_1o_botao_em_toda_placa_com_erro() -> void:
+	var casos := [["USER_DISABLED", false], ["OFFLINE", true], ["GOOGLE_EXCHANGE_FAILED", true]]
+	for caso: Array in casos:
+		var codigo: String = caso[0]
+		var duas: bool = caso[1]
+		var google := await _google_com_erro(codigo)
+		await _conferir_folgas_do_erro_google(google, "Google %s" % codigo, duas)
+		google.queue_free()
+		var servico := DuploNativo.new()
+		servico.resposta = ChumGamesAuth.AccountResult.failure(codigo)
+		servico.reserva_para = [codigo]
+		var reserva := _nova(servico)
+		await _entrar_no_google(reserva)
+		servico.liberado.emit()
+		await wait_process_frames(3)
+		assert_eq(reserva.passo(), ContaFluxo.Passo.CONTA, "reserva %s: placa Conta com a reserva" % codigo)
+		_conferir_folgas_do_erro(reserva, "reserva %s" % codigo, duas)
+
+
+func _conferir_folgas_do_erro_google(tela: ContaTela, rotulo: String, duas_linhas: bool) -> void:
+	await wait_process_frames(2)
+	_conferir_folgas_do_erro(tela, rotulo, duas_linhas)
+
+
 func test_c2214_nativo_passa_por_entrando_com_o_texto_do_mockup_e_termina_logado() -> void:
 	var servico := DuploNativo.new()
 	var tela := _nova(servico)

@@ -63,6 +63,8 @@ const LINHA_ALTURA: float = 28.0
 # Erro de 2 linhas (mensagem mais larga que a placa): sobe 12 px e usa 54 de altura (2 x 27), entre o campo e a acao principal.
 const ERRO_SOBE: float = 12.0
 const ERRO_ALTURA_2_LINHAS: float = 54.0
+# Folga minima entre o fim do titulo e o inicio do erro (a do Google com 1 linha: titulo ate 64, erro em 70).
+const ERRO_FOLGA_TITULO: float = 6.0
 const MARGEM_CAMPO_H: int = 16
 const MARGEM_CAMPO_V: int = 6
 const TAMANHO_TEXTO: int = UiHelpers.TAMANHO_TEXTO
@@ -778,6 +780,15 @@ static func url_segura(url: String) -> bool:
 	return url.substr(0, ESQUEMA_SEGURO.length()).to_lower() == ESQUEMA_SEGURO
 
 
+# Topo (y relativo a placa) da faixa de erro das placas com a chave `erro`: o da spec (2 linhas sobem `ERRO_SOBE`), nunca a menos de
+# `ERRO_FOLGA_TITULO` do fim do titulo (a folga do caso de 1 linha do Google); o que sobra de espaco sai para baixo.
+static func _erro_topo(d: Dictionary, dy: float, compacto: bool, duas_linhas: bool) -> float:
+	var topo: float = float(d["erro"]) - dy - (ERRO_SOBE if duas_linhas else 0.0)
+	if not compacto:
+		topo = maxf(topo, TITULO_Y + float(d["titulo_h"]) + ERRO_FOLGA_TITULO)
+	return topo
+
+
 func _calcular() -> void:
 	var opcoes: Dictionary = {}
 	if reserva_oferecida():
@@ -804,18 +815,26 @@ func _calcular() -> void:
 		extra = ERRO_ALTURA_2_LINHAS - LINHA_ALTURA
 		altura += extra
 	var dy := 0.0
+	if compacto:
+		# Sem titulo, placa no topo e o conteudo sobe ate o lugar dele: o teclado cobre a parte de baixo.
+		dy = float(d.get("rot_email", d.get("dica", TITULO_Y + 48.0))) - TITULO_Y
+	# Erro de 2 linhas que, mantida a folga do titulo, invade o 1o botao: a placa e os botoes descem `extra_erro`.
+	var erro_2_linhas := d.has("erro") and not texto_erro().is_empty() and _largura_erro(texto_erro()) > CONTEUDO_LARGURA
+	var extra_erro := 0.0
+	if erro_2_linhas:
+		var primeiro_botao_y: float = float((d["botoes"] as Array)[0]["y"]) - dy
+		extra_erro = maxf(0.0, _erro_topo(d, dy, compacto, true) + ERRO_ALTURA_2_LINHAS - primeiro_botao_y)
+		altura += extra_erro
 	var s_top := _safe.position.y
 	var s_bottom := _tamanho.y - _safe.end.y
 	var util := _tamanho.y - s_top - s_bottom
 	var y0: float
 	if compacto:
-		# Sem titulo, placa no topo e o conteudo sobe ate o lugar dele: o teclado cobre a parte de baixo.
-		dy = float(d.get("rot_email", d.get("dica", TITULO_Y + 48.0))) - TITULO_Y
 		altura -= dy
 		y0 = s_top + COMPACTO_TOPO
 	else:
 		# O topo da placa sai da altura SEM o erro de 2 linhas: titulo e campo ficam parados e a placa cresce para baixo.
-		y0 = s_top + floorf((util - (altura - extra)) / 2.0)
+		y0 = s_top + floorf((util - (altura - extra - extra_erro)) / 2.0)
 	_rect_painel = Rect2(PLACA_X, y0, PLACA_LARGURA, altura)
 	_texto_titulo = String(d["titulo"])
 	_rect_titulo = Rect2() if compacto else Rect2(PLACA_X, y0 + TITULO_Y, PLACA_LARGURA, float(d["titulo_h"]))
@@ -838,11 +857,10 @@ func _calcular() -> void:
 	if _com_erro_na_dica:
 		_rect_erro = Rect2(_rect_dica.position, Vector2(CONTEUDO_LARGURA, ERRO_ALTURA_2_LINHAS)) if extra > 0.0 else _rect_dica
 	elif d.has("erro"):
-		var erro_y: float = float(d["erro"]) - dy
-		if tem_erro and _largura_erro(texto_erro()) > CONTEUDO_LARGURA:
-			_rect_erro = Rect2(X, y0 + erro_y - ERRO_SOBE, CONTEUDO_LARGURA, ERRO_ALTURA_2_LINHAS)
+		if tem_erro and erro_2_linhas:
+			_rect_erro = Rect2(X, y0 + _erro_topo(d, dy, compacto, true), CONTEUDO_LARGURA, ERRO_ALTURA_2_LINHAS)
 		else:
-			_rect_erro = Rect2(X, y0 + erro_y, CONTEUDO_LARGURA, LINHA_ALTURA)
+			_rect_erro = Rect2(X, y0 + _erro_topo(d, dy, compacto, false), CONTEUDO_LARGURA, LINHA_ALTURA)
 	else:
 		_rect_erro = Rect2()
 	var botoes: Array = d["botoes"]
@@ -855,7 +873,7 @@ func _calcular() -> void:
 			_acoes[item] = int(b["acao"])
 			_ctas[item] = cta
 			_textos_botao[item] = String(b["texto"])
-			_rects[item] = Rect2(X, y0 + float(b["y"]) - baixo, CONTEUDO_LARGURA, CTA_ALTURA if cta else BOTAO_ALTURA)
+			_rects[item] = Rect2(X, y0 + float(b["y"]) - baixo + extra_erro, CONTEUDO_LARGURA, CTA_ALTURA if cta else BOTAO_ALTURA)
 		else:
 			_visivel[item] = false
 			_acoes[item] = -1
