@@ -1593,12 +1593,15 @@ func _reserva_com_pagina_aberta(servico: DuploNativo) -> ContaTela:
 func test_c2217_foco_na_reserva_mostra_entrando_e_confere_uma_vez_por_retorno() -> void:
 	var servico := DuploNativo.new()
 	var tela := await _reserva_com_pagina_aberta(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(servico.conferencias, 1, "C2217: com o codigo entregue e sem tocar Abrir pagina o retorno confere uma vez")
 	assert_true(tela.entrando(), "C2217: mostra Entrando")
 	assert_eq(tela.texto_aviso(), "Entrando...", "C2217: com o texto do mockup")
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(servico.conferencias, 1, "C2217: conferencia em curso nao chama de novo")
+	agora[0] += 10000
 	servico.google_conferencia_concluida.emit()
 	assert_false(tela.entrando(), "C2217: login pendente volta para a espera")
 	assert_false(tela.esperando_login_no_navegador(), "C2217: sem tocar Abrir pagina a placa e a de antes")
@@ -1608,6 +1611,87 @@ func test_c2217_foco_na_reserva_mostra_entrando_e_confere_uma_vez_por_retorno() 
 	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2217: e o Copiar link")
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(servico.conferencias, 2, "C2217: novo retorno, nova conferencia")
+
+
+func test_c2217_conferencia_pendente_segura_o_entrando_ate_10_s_e_depois_volta_para_a_espera() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	agora[0] += 2000
+	servico.google_conferencia_concluida.emit()
+	await wait_process_frames(2)
+	assert_true(tela.entrando(), "C2217: pendente aos 2 s segue em Entrando")
+	assert_eq(tela.texto_aviso(), "Entrando...", "C2217: com o texto do mockup aos 2 s")
+	agora[0] += ContaTela.ENTRANDO_MIN_MS - 2000 - 1
+	await wait_process_frames(2)
+	assert_true(tela.entrando(), "C2217: aos 9,999 s ainda segura")
+	agora[0] += 1
+	await wait_process_frames(2)
+	assert_false(tela.entrando(), "C2217: aos 10 s volta para a espera")
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "C2217: a espera mostra o codigo")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2217: e o Copiar link")
+
+
+func test_c2217_login_concluido_aos_5_s_durante_o_entrando_segurado_sai_logado_sem_passar_pela_espera() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	servico.google_conferencia_concluida.emit()
+	agora[0] += 5000
+	await wait_process_frames(2)
+	assert_true(tela.entrando(), "C2217: segue em Entrando ate o login chegar")
+	servico.liberado.emit()
+	await _esperar_fechar(tela)
+	assert_eq(_fechamentos, [true], "C2217: o login concluido aos 5 s fecha a tela com a conta pronta")
+	assert_false(tela.entrando(), "C2217: sem Entrando depois de logado")
+
+
+func test_c2217_erro_durante_o_entrando_segurado_mostra_o_erro_sem_entrando_preso() -> void:
+	var servico := DuploNativo.new()
+	servico.resposta = ChumGamesAuth.AccountResult.failure("LOGIN_CODE_EXPIRED")
+	var tela := await _reserva_com_pagina_aberta(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	servico.google_conferencia_concluida.emit()
+	agora[0] += 3000
+	servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_false(tela.entrando(), "C2217: o erro tira a tela de Entrando")
+	assert_eq(tela.estado(), ContaFluxo.Estado.ERRO, "C2217: o fluxo mostra o erro")
+	assert_eq(tela.texto_erro(), "! " + ContaErros.texto("LOGIN_CODE_EXPIRED"), "C2217: a mensagem do erro")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.VOLTAR), -1, "C2217: Voltar para sair do erro")
+
+
+func test_c2217_foco_de_novo_durante_o_entrando_segurado_nao_chama_check_now_outra_vez() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	servico.google_conferencia_concluida.emit()
+	agora[0] += 1000
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(servico.conferencias, 1, "C2217: o Entrando segurado nao confere de novo")
+	assert_true(tela.entrando(), "C2217: segue em Entrando")
+
+
+func test_c2217_cancelar_durante_o_entrando_segurado_volta_ao_menu_conta() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	servico.google_conferencia_concluida.emit()
+	assert_true(tela.entrando(), "C2217: segurado")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(servico.cancelamentos, 1, "C2217: Cancelar avisa o servico")
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2217: volta ao menu Conta")
+	assert_false(tela.entrando(), "C2217: nada preso em Entrando")
 
 
 func test_c2217_foco_antes_do_codigo_entregue_nao_confere() -> void:

@@ -87,6 +87,8 @@ const TEXTO_INSTRUCAO_GOOGLE_ESPERA: String = "Termine o login\nno navegador."
 const TEXTO_AGUARDANDO: String = "Aguardando..."
 # f848: "Entrando" (`telas/google_entrando`): folha nativa aberta, ou o jogador voltou do navegador e o login esta sendo conferido.
 const TEXTO_ENTRANDO: String = "Entrando..."
+# Depois da volta do navegador, o "Entrando..." fica ate o login concluir ou por ao menos este tempo (ms) desde o inicio da conferencia.
+const ENTRANDO_MIN_MS: int = 10000
 const TEXTO_UM_MOMENTO: String = "Um momento."
 const TEXTO_ENTRAR_PELO_NAVEGADOR: String = "Entrar pelo navegador"
 const TEXTO_GERANDO_CODIGO: String = "Gerando código..."
@@ -127,6 +129,9 @@ var _aviso_verificacao: String = ""
 var _google_ligado: bool = false
 # O jogador voltou do navegador e o addon esta conferindo o login por codigo: a tela mostra "Entrando...".
 var _conferindo: bool = false
+# Instante (relogio) em que a conferencia comecou e se o addon ja a deu por concluida (login pendente): o "Entrando..." segura ate `ENTRANDO_MIN_MS`.
+var _conferencia_inicio_ms: int = 0
+var _conferencia_terminou: bool = false
 # O jogador tocou "Abrir pagina": a tela espera o login no navegador (estado local, o fluxo segue AGUARDANDO).
 var _pagina_aberta: bool = false
 
@@ -242,6 +247,7 @@ func _process(_delta: float) -> void:
 		return
 	atualizar_teclado()
 	_verificar_prazo_google()
+	_voltar_da_conferencia_se_vencida()
 
 
 func _input(event: InputEvent) -> void:
@@ -1310,17 +1316,37 @@ func _on_conferencia_iniciada() -> void:
 	if _conferindo:
 		return
 	_conferindo = true
+	_conferencia_terminou = false
+	_conferencia_inicio_ms = _agora_ms()
 	_aplicar_com_foco_inicial()
 
 
-# A conferencia acabou com o login ainda pendente: volta a espera (codigo + Copiar link), nunca fica preso em "Entrando...".
-# Login concluido ou falho chega por `_processar_resultado` (o fluxo deixa de aguardar e esta funcao nao faz nada).
+func _agora_ms() -> int:
+	return int(relogio.call()) if relogio.is_valid() else Time.get_ticks_msec()
+
+
+# A conferencia acabou com o login ainda pendente: o "Entrando..." fica ate `ENTRANDO_MIN_MS` desde o inicio da conferencia (uma
+# consulta que volta pendente por falha de rede no retorno nao pode devolver a tela a espera na hora); vencido o prazo, volta a
+# espera (codigo + Copiar link), nunca fica preso. Login concluido ou falho chega por `_processar_resultado`
+# (o fluxo deixa de aguardar e esta funcao nao faz nada).
 func _on_conferencia_concluida() -> void:
 	if not _conferindo:
 		return
-	_conferindo = false
+	_conferencia_terminou = true
+	_voltar_da_conferencia_se_vencida()
+
+
+# Chamada tambem pelo `_process`: o prazo vence sem Timer nem Thread.
+func _voltar_da_conferencia_se_vencida() -> void:
+	if not _conferindo or not _conferencia_terminou:
+		return
 	if _aberto and fluxo.passo == ContaFluxo.Passo.GOOGLE and fluxo.estado == ContaFluxo.Estado.AGUARDANDO:
+		if _agora_ms() - _conferencia_inicio_ms < ENTRANDO_MIN_MS:
+			return
+		_conferindo = false
 		_aplicar_com_foco_inicial()
+	else:
+		_conferindo = false
 
 
 func _on_google_code_ready(display_code: String, url: String) -> void:
