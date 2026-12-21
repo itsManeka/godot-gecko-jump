@@ -1591,7 +1591,7 @@ func test_c2208_cancelamento_nativo_e_cancelled_sem_erro_e_sem_reserva() -> void
 
 
 func test_c2209_sem_credencial_e_nao_suportado_habilitam_a_reserva_sem_aciona_la() -> void:
-	for codigo: String in ["no_credential", "unsupported", "network", "unknown"]:
+	for codigo: String in ["no_credential", "unsupported", "unknown"]:
 		var espiao := _espiao()
 		var plugin := PluginGoogleFalso.new()
 		plugin.resposta = [false, codigo]
@@ -1607,6 +1607,27 @@ func test_c2209_sem_credencial_e_nao_suportado_habilitam_a_reserva_sem_aciona_la
 	for codigo: String in ["CANCELLED", "GOOGLE_ALREADY_LINKED", "ACCOUNT_EXISTS", "OFFLINE", "LOGIN_IN_PROGRESS", ""]:
 		assert_false(servico_unico.oferece_reserva_google(codigo), "C2209: '%s' nao oferece a reserva" % codigo)
 	assert_true(servico_unico.oferece_reserva_google("GOOGLE_NATIVE_UNAVAILABLE"), "C2209: so este codigo oferece")
+
+
+func test_c2222_network_do_plugin_vira_offline_sem_oferecer_a_reserva_e_sem_abrir_o_navegador() -> void:
+	var espiao := _espiao()
+	var plugin := PluginGoogleFalso.new()
+	plugin.resposta = [false, "network"]
+	var servico := _servico_google(espiao, plugin)
+	var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_false(resultado.ok, "C2222: nao e sucesso")
+	assert_eq(resultado.error_code, "OFFLINE", "C2222: network do plugin vira OFFLINE")
+	assert_false(servico.oferece_reserva_google(resultado.error_code), "C2222: sem rede nao oferece a reserva")
+	assert_false(espiao.chamadas.has("start_google_login"), "C2222: start_google_login nao chamado")
+	assert_false(espiao.chamadas.has("sign_in_with_google_token"), "C2222: addon nao chamado")
+	# Bordas vizinhas: cancelled segue mudo e unknown segue com a reserva.
+	var espiao_unk := _espiao()
+	var plugin_unk := PluginGoogleFalso.new()
+	plugin_unk.resposta = [false, "unknown"]
+	var servico_unk := _servico_google(espiao_unk, plugin_unk)
+	var resultado_unk: ChumGamesAuth.AccountResult = await servico_unk.entrar_com_google()
+	assert_eq(resultado_unk.error_code, "GOOGLE_NATIVE_UNAVAILABLE", "C2222: unknown segue com a reserva")
+	assert_true(servico_unk.oferece_reserva_google(resultado_unk.error_code), "C2222: unknown oferece a reserva")
 
 
 func test_c2210_erros_do_addon_depois_do_token_propagam_intactos() -> void:

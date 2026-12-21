@@ -1,8 +1,12 @@
 package com.chumgames.geckojump.google
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.CancellationSignal
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.credentials.CredentialManager
 import androidx.credentials.CredentialManagerCallback
 import androidx.credentials.CustomCredential
@@ -32,8 +36,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - sinal `sign_in_success(id_token)`.
  * - sinal `sign_in_failed(code)`, com code em {cancelled, no_credential, unsupported, network, unknown}.
  *
- * Regra de seguranca: este arquivo nao escreve log nenhum. O ID token, o nonce e o e-mail nunca saem daqui
- * a nao ser pelo sinal de sucesso; a falha carrega so o codigo tipado, nunca a mensagem da excecao.
+ * Regra de seguranca: o unico log e o `Log.w` do `onError`, so com o tipo da excecao e o codigo mapeado. O ID token,
+ * o nonce e o e-mail nunca saem daqui a nao ser pelo sinal de sucesso; a falha carrega so o codigo tipado, nunca a
+ * mensagem da excecao.
  */
 class GeckoGoogle(godot: Godot) : GodotPlugin(godot) {
 
@@ -75,7 +80,9 @@ class GeckoGoogle(godot: Godot) : GodotPlugin(godot) {
                         }
 
                         override fun onError(e: GetCredentialException) {
-                            terminarComFalha(codigoDe(e))
+                            val codigo = codigoDe(e)
+                            Log.w(TAG, "falha do Credential Manager: tipo=${e::class.java.simpleName} codigo=$codigo")
+                            terminarComFalha(codigo)
                         }
                     },
                 )
@@ -108,7 +115,9 @@ class GeckoGoogle(godot: Godot) : GodotPlugin(godot) {
     }
 
     private fun codigoDe(e: GetCredentialException): String = when (e) {
-        is GetCredentialCancellationException -> CODIGO_CANCELLED
+        // Sem rede o Google Play Services falha o reauth e o Credential Manager devolve o mesmo tipo do cancelamento
+        // do jogador: so a rede validada separa os dois.
+        is GetCredentialCancellationException -> if (semRedeValidada()) CODIGO_NETWORK else CODIGO_CANCELLED
         is NoCredentialException -> CODIGO_NO_CREDENTIAL
         is GetCredentialUnsupportedException,
         is GetCredentialProviderConfigurationException -> CODIGO_UNSUPPORTED
@@ -116,7 +125,22 @@ class GeckoGoogle(godot: Godot) : GodotPlugin(godot) {
         else -> CODIGO_UNKNOWN
     }
 
+    // Sem rede ativa ou sem NET_CAPABILITY_VALIDATED. Falha ao consultar mantem o cancelamento (devolve false).
+    private fun semRedeValidada(): Boolean = try {
+        val gerente = activity?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        if (gerente == null) {
+            false
+        } else {
+            val ativa = gerente.activeNetwork
+            val capacidades = if (ativa == null) null else gerente.getNetworkCapabilities(ativa)
+            capacidades == null || !capacidades.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        }
+    } catch (e: Exception) {
+        false
+    }
+
     private companion object {
+        const val TAG = "GeckoGoogle"
         const val NOME = "GeckoGoogle"
         const val SINAL_SUCESSO = "sign_in_success"
         const val SINAL_FALHA = "sign_in_failed"

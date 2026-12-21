@@ -21,6 +21,10 @@ const PADROES_PROIBIDOS: Array[String] = [
 	"stackTraceToString",
 ]
 
+# Unico log permitido (f848 T9 corr1): so o tipo da excecao e o codigo mapeado, nunca mensagem, token, nonce ou e-mail.
+const LOG_PERMITIDO := 'Log.w(TAG, "falha do Credential Manager: tipo=${e::class.java.simpleName} codigo=$codigo")'
+const GECKO_GOOGLE_KT := "res://android/plugin-google/src/main/kotlin/com/chumgames/geckojump/google/GeckoGoogle.kt"
+
 var _reportados: Array[String] = []
 
 
@@ -49,6 +53,8 @@ func _linhas_proibidas(texto: String) -> Array[String]:
 		numero += 1
 		var codigo := linha.strip_edges()
 		if codigo.begins_with("//") or codigo.begins_with("*") or codigo.begins_with("/*"):
+			continue
+		if codigo == LOG_PERMITIDO:
 			continue
 		for padrao: String in PADROES_PROIBIDOS:
 			if codigo.contains(padrao):
@@ -83,6 +89,39 @@ func test_fonte_kotlin_sem_log_de_token_nonce_email_ou_mensagem_de_excecao() -> 
 	]:
 		assert_gt(_linhas_proibidas(base + "\n    " + ruim + "\n").size(), 0, "'%s' injetada deve reprovar" % ruim)
 	assert_eq(_linhas_proibidas(base + "\n    // Log.d usaria o token\n").size(), 0, "comentario nao conta")
+
+
+# C2223
+func test_c2223_cancelamento_sem_rede_validada_vira_network_e_o_log_so_leva_o_tipo() -> void:
+	var texto := FileAccess.get_file_as_string(GECKO_GOOGLE_KT)
+	assert_false(texto.is_empty(), "C2223: GeckoGoogle.kt lido")
+	assert_true(texto.contains("ConnectivityManager"), "C2223: consulta o ConnectivityManager")
+	assert_true(texto.contains("NET_CAPABILITY_VALIDATED"), "C2223: exige a capacidade VALIDATED")
+	assert_true(texto.contains("getNetworkCapabilities(ativa)"), "C2223: capacidades da rede ativa")
+	assert_true(
+		texto.contains("is GetCredentialCancellationException -> if (semRedeValidada()) CODIGO_NETWORK else CODIGO_CANCELLED"),
+		"C2223: cancelamento sem rede validada vira network; com rede segue cancelled"
+	)
+	# Falha ao consultar mantem cancelled: o catch devolve false.
+	var consulta := texto.substr(texto.find("private fun semRedeValidada"))
+	assert_true(consulta.contains("} catch (e: Exception) {\n        false"), "C2223: falha ao consultar mantem cancelled")
+	# O unico Log do arquivo e o do onError, com o tipo e o codigo; nada de message/errorMessage/token/nonce/e-mail.
+	var logs: Array[String] = []
+	for linha: String in texto.split("\n"):
+		var codigo := linha.strip_edges()
+		if codigo.begins_with("//") or codigo.begins_with("*") or codigo.begins_with("/*"):
+			continue
+		if codigo.contains("Log.") and not codigo.begins_with("import"):
+			logs.append(codigo)
+	assert_eq(logs.size(), 1, "C2223: um unico Log (o do onError)")
+	assert_eq(logs[0], LOG_PERMITIDO, "C2223: o Log.w leva so o tipo da excecao e o codigo")
+	for proibido: String in ["message", "errorMessage", "localizedMessage", "idToken", "nonce", "email"]:
+		assert_false(LOG_PERMITIDO.contains(proibido), "C2223: o Log.w nao cita %s" % proibido)
+	var manifesto := FileAccess.get_file_as_string(MANIFESTO)
+	assert_true(
+		manifesto.contains('<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />'),
+		"C2223: o manifesto declara ACCESS_NETWORK_STATE"
+	)
 
 
 # C2201

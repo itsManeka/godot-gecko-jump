@@ -1807,6 +1807,21 @@ func test_c2216_servico_real_sem_credencial_ou_sem_suporte_oferece_a_reserva() -
 		)
 
 
+func test_c2222_servico_real_com_plugin_sem_rede_mostra_sem_conexao_com_saida_e_sem_reserva() -> void:
+	var plugin := PluginFalso.new()
+	plugin.codigo = "network"
+	var tela := _nova(_servico_nativo(plugin, _novo_espiao()))
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.GOOGLE))
+	await wait_process_frames(3)
+	assert_false(tela.entrando(), "C2222: nao fica preso em Entrando")
+	assert_eq(tela.estado(), ContaFluxo.Estado.ERRO, "C2222: o fluxo mostra o erro")
+	assert_eq(tela.texto_erro(), "! Sem conexão. Confira a internet.", "C2222: texto de ContaErros para OFFLINE")
+	assert_true(tela.erro_visivel(), "C2222: a mensagem aparece")
+	assert_ne(tela.texto_aviso(), "Entrando...", "C2222: o texto Entrando some")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.GOOGLE_NAVEGADOR), -1, "C2222: sem botao Entrar pelo navegador")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.VOLTAR), -1, "C2222: Voltar para sair do erro")
+
+
 func test_c2217_foco_com_o_addon_real_nunca_deixa_a_tela_presa_em_entrando() -> void:
 	var servico := _servico_falso()
 	var tela := _nova(servico)

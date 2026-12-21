@@ -13,7 +13,7 @@ um ID token. Codigo so deste repo, sem plugin ou binario de terceiro. A pasta te
 
 Uso no GDScript: `Engine.has_singleton("GeckoGoogle")`, `Engine.get_singleton("GeckoGoogle")`, conectar os dois sinais e chamar `signIn`.
 
-O plugin nao escreve log nenhum: token, nonce e e-mail nunca saem dele (teste `test/test_plugin_google_nativo.gd` varre a fonte).
+O unico log do plugin e um `Log.w` no erro do Credential Manager, so com o tipo da excecao e o codigo mapeado: token, nonce, e-mail e mensagem nunca saem dele (teste `test/test_plugin_google_nativo.gd` varre a fonte). `GetCredentialCancellationException` sem rede validada (`ConnectivityManager`, `NET_CAPABILITY_VALIDATED`; permissao `ACCESS_NETWORK_STATE`) vira `network`: o Google Play Services falha o reauth offline e o Credential Manager o entrega com o tipo do cancelamento.
 
 ## Build (reprodutivel a partir da fonte)
 

@@ -52,6 +52,9 @@ const CODIGOS_SEM_CONEXAO: Array[String] = ["OFFLINE", "TIMEOUT", "CANCELLED"]
 const CODIGO_CANCELADO := "CANCELLED"
 # f848 T9: o login nativo nao deu certo por motivo que a reserva por navegador pode resolver.
 const CODIGO_GOOGLE_NATIVO_INDISPONIVEL := "GOOGLE_NATIVE_UNAVAILABLE"
+# f848 T9 corr1: `network` do plugin = sem rede (o texto "Sem conexão" ja existe em `ContaErros`).
+const CODIGO_PLUGIN_REDE := "network"
+const CODIGO_SEM_REDE := "OFFLINE"
 const SEGUNDOS_POR_DIA := 86400
 const CAMINHO_EXCLUIR_CONTA := "/excluir-conta"
 
@@ -448,12 +451,15 @@ func _nativo() -> GoogleNativo:
 	return google_nativo
 
 
-# `cancelled` e cancelamento; `LOGIN_IN_PROGRESS` e a trava da ponte; o resto (sem credencial, nao suportado, rede,
-# desconhecido) habilita a reserva por navegador. Erro do addon depois do token nunca passa por aqui.
+# `cancelled` e cancelamento; `network` e falta de rede (`OFFLINE`, sem reserva: o navegador tambem precisa de rede);
+# `LOGIN_IN_PROGRESS` e a trava da ponte; o resto (sem credencial, nao suportado, desconhecido) habilita a reserva por
+# navegador. Erro do addon depois do token nunca passa por aqui.
 func _falha_google_nativa(codigo: String) -> ChumGamesAuth.AccountResult:
 	var codigo_do_jogo: String = CODIGO_GOOGLE_NATIVO_INDISPONIVEL
 	if codigo == GoogleNativo.CODIGO_CANCELADO:
 		codigo_do_jogo = CODIGO_CANCELADO
+	elif codigo == CODIGO_PLUGIN_REDE:
+		codigo_do_jogo = CODIGO_SEM_REDE
 	elif codigo == GoogleNativo.CODIGO_EM_ANDAMENTO:
 		codigo_do_jogo = GoogleNativo.CODIGO_EM_ANDAMENTO
 	var resultado := ChumGamesAuth.AccountResult.failure(codigo_do_jogo)
