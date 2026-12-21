@@ -413,12 +413,13 @@ func reserva_oferecida() -> bool:
 	return fluxo.passo == ContaFluxo.Passo.CONTA and fluxo.reserva_google and not conta_logada()
 
 
-# O jogo voltou ao primeiro plano. So a reserva por codigo, com a pagina aberta, confere o login (uma vez por retorno): o
-# nativo fecha a folha e devolve o foco sem precisar conferir nada, e a tela parada antes de "Abrir pagina" nao muda.
+# O jogo voltou ao primeiro plano. So a reserva por codigo, com o codigo ja entregue (`_url_google`, depois de `code_ready`),
+# confere o login (uma vez por retorno): o nativo fecha a folha e devolve o foco sem precisar conferir nada, e antes do codigo
+# o foco nao faz nada. Nao exige "Abrir pagina": o addon abre o navegador sozinho em `start()`, entao o retorno vale com ou sem o toque.
 func ao_voltar_foco() -> void:
 	if not _aberto or fluxo.passo != ContaFluxo.Passo.GOOGLE or fluxo.estado != ContaFluxo.Estado.AGUARDANDO:
 		return
-	if fluxo.via_nativo or not _pagina_aberta or _conferindo:
+	if fluxo.via_nativo or _url_google.is_empty() or _conferindo:
 		return
 	var alvo := _alvo()
 	if not alvo.has_method("conferir_login_google"):
