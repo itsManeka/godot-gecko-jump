@@ -107,6 +107,8 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
     vira `OFFLINE` ("Sem conexão"), sem oferecer o navegador, que tambem precisa de rede; `no_credential`, `unsupported` e
     `unknown` mostram o aviso e o botao "Entrar pelo navegador". O navegador nunca abre sozinho depois de uma falha.
   - "Entrando..." cobre do toque ate a troca do token. O nativo nao tem codigo nem prazo de 5 minutos.
+- No Android o addon abre o navegador sozinho no login por codigo: a tela vai direto a placa de espera, com o codigo e
+  "Copiar link", sem "Abrir página". Web e desktop mantem o botao, porque o navegador pode bloquear a abertura.
 - Volta do navegador no login por codigo: ao recuperar o foco com o codigo ja entregue, a tela pede a consulta imediata
   (`conferir_login_google`) e segura o "Entrando..." ate concluir ou por 10 s; depois volta ao codigo e a espera continua.
 - Login Google por codigo: o jogo mostra o codigo de 15 caracteres exatamente como o addon entrega, para o jogador conferir

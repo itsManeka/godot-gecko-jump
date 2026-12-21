@@ -34,4 +34,9 @@ exatas em `addons/gecko_google/export_logica.gd` e neste `build.gradle`; mantenh
 (template regenerado) nunca e editado. As presets excluem `addons/gecko_google/*` do `.pck`.
 
 Versoes: `org.godotengine:godot:4.7.2.stable` (`compileOnly`, igual ao editor), `androidx.credentials` 1.6.0, `googleid` 1.2.1
-(estaveis no Google Maven). `googleid` 1.2.1 foi compilada com Kotlin 2.4, por isso o `-Xskip-metadata-version-check`.
+(estaveis no Google Maven). `googleid` 1.2.1 foi compilada com Kotlin 2.4 e o compilador e o 2.1.21 (o do template do Godot, que le
+metadata ate 2.2), por isso o `-Xskip-metadata-version-check`. A flag esconde incompatibilidade: retire-a quando o Kotlin do template
+ler a metadata da `googleid`, e ao subir `googleid` ou `credentials` recompile o AAR e teste o login num aparelho.
+
+O `distributionSha256Sum` do wrapper e o publicado em `services.gradle.org/distributions/gradle-<versao>-bin.zip.sha256`: ao trocar a
+versao do Gradle, troque os dois.

@@ -1906,3 +1906,101 @@ func test_c2219_web_e_desktop_mantem_o_passo_google_com_codigo_e_copiar_link() -
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(servico.conferencias, 1, "C2219: com o codigo entregue o retorno confere uma vez (o navegador abre sozinho)")
 	assert_eq(tela.passo(), passo_antes, "C2219: o passo Google segue o mesmo")
+
+
+# f848 T10.corr4: no Android o addon abre o navegador sozinho antes do `code_ready`; a tela vai direto a espera.
+func _reserva_android(servico: DuploNativo, android: bool, abertos: Array[String]) -> ContaTela:
+	servico.nativo = false
+	var tela := _nova(servico)
+	tela.abrir_url = func(url: String) -> void: abertos.append(url)
+	tela.fonte_android = func() -> bool: return android
+	await _entrar_no_google(tela)
+	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	return tela
+
+
+func test_c2217_android_code_ready_leva_direto_a_placa_de_espera_sem_abrir_o_navegador_de_novo() -> void:
+	var abertos: Array[String] = []
+	var tela := await _reserva_android(DuploNativo.new(), true, abertos)
+	assert_eq(tela.texto_aviso().replace("\n", " "), "Termine o login no navegador.", "C2217: Android vai direto a espera")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2217: Android sem Abrir pagina")
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), -1, "C2217: Android com Copiar link")
+	assert_eq(tela.foco_atual(), _item(tela, ContaTela.Acao.COPIAR_LINK), "C2217: Android com o foco em Copiar link")
+	assert_eq(tela.texto_codigo(), CODIGO_GOOGLE, "C2217: Android com o codigo visivel")
+	assert_eq(tela.rect_painel().size, Vector2(328, 384), "C2217: Android com a placa 328x384")
+	assert_eq(abertos, [], "C2217: a tela nao abre o navegador (o addon ja abriu)")
+
+
+func test_c2217_fora_do_android_code_ready_segue_a_placa_432_com_abrir_pagina() -> void:
+	var abertos: Array[String] = []
+	var tela := await _reserva_android(DuploNativo.new(), false, abertos)
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2217: fora do Android o botao Abrir pagina existe")
+	assert_eq(tela.rect_painel().size, Vector2(328, 432), "C2217: fora do Android a placa e a de 432")
+	assert_eq(tela.texto_aviso().replace("\n", " "), "Entre com sua conta Google no navegador.", "C2217: fora do Android a instrucao e a de antes")
+	assert_eq(abertos, [], "C2217: nada abre sozinho fora do Android")
+
+
+func test_c2217_android_foco_de_volta_mostra_entrando_e_pendente_volta_a_placa_de_espera() -> void:
+	var servico := DuploNativo.new()
+	var abertos: Array[String] = []
+	var tela := await _reserva_android(servico, true, abertos)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_true(tela.entrando(), "C2217: Android, o foco de volta mostra Entrando")
+	assert_eq(tela.texto_aviso(), "Entrando...", "C2217: Android, com o texto do mockup")
+	servico.google_conferencia_concluida.emit()
+	agora[0] += ContaTela.ENTRANDO_MIN_MS
+	await wait_process_frames(2)
+	assert_false(tela.entrando(), "C2217: Android, pendente depois do tempo minimo sai de Entrando")
+	assert_eq(tela.rect_painel().size, Vector2(328, 384), "C2217: Android, volta a placa de espera 384")
+	assert_eq(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2217: Android, sem Abrir pagina na volta")
+	assert_eq(tela.texto_aviso().replace("\n", " "), "Termine o login no navegador.", "C2217: Android, a volta mostra o texto da espera")
+
+
+func test_c2217_android_prazo_vencido_na_espera_mostra_o_erro_com_voltar() -> void:
+	var abertos: Array[String] = []
+	var agora: Array[int] = [1000]
+	var servico := DuploNativo.new()
+	servico.nativo = false
+	var tela := _nova(servico)
+	tela.fonte_android = func() -> bool: return true
+	tela.relogio = func() -> int: return agora[0]
+	tela.abrir()
+	tela.abrir_url = func(url: String) -> void: abertos.append(url)
+	await _entrar_no_google(tela)
+	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_true(tela.esperando_login_no_navegador(), "C2217: na espera antes do prazo")
+	agora[0] += ContaFluxo.GOOGLE_PRAZO_MS
+	await wait_process_frames(2)
+	assert_eq(tela.texto_erro(), "! " + ContaErros.texto("LOGIN_CODE_EXPIRED"), "C2217: aos 5 min mostra o codigo vencido")
+	assert_false(tela.esperando_login_no_navegador(), "C2217: a espera acaba com o prazo")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2217: Voltar leva ao menu Conta")
+	assert_eq(abertos, [], "C2217: a tela nao abriu o navegador")
+
+
+func test_c2217_android_com_url_insegura_nao_entra_na_espera() -> void:
+	var servico := DuploNativo.new()
+	servico.nativo = false
+	var tela := _nova(servico)
+	tela.fonte_android = func() -> bool: return true
+	await _entrar_no_google(tela)
+	servico.google_code_ready.emit(CODIGO_GOOGLE, "http://exemplo.invalid")
+	assert_false(tela.esperando_login_no_navegador(), "C2217: URL sem https nao liga a espera")
+	assert_ne(tela.texto_aviso().replace("\n", " "), "Termine o login no navegador.", "C2217: o texto de espera nao aparece")
+
+
+func test_c2217_android_cancelar_na_espera_volta_ao_menu_e_login_novo_nao_herda_a_pagina_aberta() -> void:
+	var servico := DuploNativo.new()
+	var abertos: Array[String] = []
+	var tela := await _reserva_android(servico, true, abertos)
+	assert_true(tela.esperando_login_no_navegador(), "C2217: na espera")
+	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
+	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2217: Cancelar volta ao menu Conta")
+	assert_false(tela._pagina_aberta, "C2217: a pagina aberta nao sobra depois de cancelar")
+	tela.fonte_android = func() -> bool: return false
+	await _entrar_no_google(tela)
+	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	assert_ne(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2217: o login novo comeca com Abrir pagina")
+	assert_eq(tela.rect_painel().size, Vector2(328, 432), "C2217: o login novo comeca na placa de 432")

@@ -16,6 +16,7 @@ extends CanvasLayer
 # nao abrir:" (estilo `placa_sec`, uma linha) com Copiar link; o link manual (`url`) existe so enquanto se espera o login. Antes de
 # "Abrir pagina" a instrucao pede entrar no navegador (placa 432); depois, a tela troca (local) para "Termine o login no
 # navegador." + "Aguardando..." sem o botao Abrir pagina (placa 384; `telas/google_aguardando.yaml`) e o foco vai a Copiar link.
+# No Android a tela ja nasce nessa espera (o addon abre o navegador sozinho antes do `code_ready`); so web/desktop mostram o botao.
 # Cancelar chama `cancelar_google` e volta ao menu Conta. Verificar e-mail: Reenviar e "Ja
 # verifiquei" (relê a conta); com o e-mail ainda nao verificado o passo fica e mostra o aviso. O link "Excluir conta (site)"
 # abre `url_excluir_conta()` do servico no navegador (so com conta real e URL nao vazia).
@@ -112,6 +113,8 @@ var teclado_aberto: Callable = Callable()
 # String)`; invalido = `DisplayServer.clipboard_set`).
 var abrir_url: Callable = Callable()
 var copiar_texto: Callable = Callable()
+# Seam da plataforma (`func() -> bool`: e Android); invalido = `OS.get_name() == "Android"` (Web num celular Android responde "Web").
+var fonte_android: Callable = Callable()
 # Seam do relogio do prazo do codigo Google (`func() -> int` em ms); invalido = `Time.get_ticks_msec()`.
 var relogio: Callable = Callable()
 var fluxo: ContaFluxo = ContaFluxo.new()
@@ -134,7 +137,7 @@ var _conferindo: bool = false
 # Instante (relogio) em que a conferencia comecou e se o addon ja a deu por concluida (login pendente): o "Entrando..." segura ate `ENTRANDO_MIN_MS`.
 var _conferencia_inicio_ms: int = 0
 var _conferencia_terminou: bool = false
-# O jogador tocou "Abrir pagina": a tela espera o login no navegador (estado local, o fluxo segue AGUARDANDO).
+# O jogador tocou "Abrir pagina" (ou, no Android, o navegador ja abriu sozinho): a tela espera o login no navegador (estado local, o fluxo segue AGUARDANDO).
 var _pagina_aberta: bool = false
 
 var _fundo: ColorRect
@@ -1373,7 +1376,19 @@ func _on_google_code_ready(display_code: String, url: String) -> void:
 	# O prazo de 5 min do codigo conta daqui (o addon so o entrega depois de criar o login no servidor).
 	fluxo.iniciar_google(display_code)
 	_url_google = url
+	# Android: o addon ja abriu o navegador antes de emitir `code_ready`; "Abrir pagina" o abriria pela 2a vez, entao a tela
+	# vai direto a espera (nao chama `_abrir_no_navegador`). Web e desktop mantem o botao (o navegador pode barrar a abertura).
+	if _android():
+		_esperar_login_no_navegador()
+		if _pagina_aberta:
+			return
 	_aplicar_com_foco_inicial()
+
+
+func _android() -> bool:
+	if fonte_android.is_valid():
+		return bool(fonte_android.call())
+	return OS.get_name() == "Android"
 
 
 # ---- verificar e-mail ----
