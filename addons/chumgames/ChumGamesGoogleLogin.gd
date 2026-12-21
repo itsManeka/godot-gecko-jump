@@ -161,7 +161,7 @@ func _run_token(run_id: int, id_token: String, nonce: String) -> ChumGamesAuth.A
 	if run_id != _run_id:
 		return _failure("CANCELLED")
 	if token.is_empty():
-		return _failure("NO_SESSION")
+		return _no_session_failure()
 	return await _exchange(run_id, nonce, id_token)
 
 
@@ -170,7 +170,7 @@ func _run(run_id: int) -> ChumGamesAuth.AccountResult:
 	if run_id != _run_id:
 		return _failure("CANCELLED")
 	if token.is_empty():
-		return _failure("NO_SESSION")
+		return _no_session_failure()
 	var api: String = auth.config.api_base_url.strip_edges().trim_suffix("/")
 	var created: ChumGamesHttpResponse = await _http.request(
 		"POST", api + "/v1/auth/login-codes", PackedStringArray([JSON_HEADER]), "{}"
@@ -364,6 +364,14 @@ func _report(result: ChumGamesAuth.AccountResult) -> void:
 
 func _failure(code: String) -> ChumGamesAuth.AccountResult:
 	return ChumGamesAuth.AccountResult.failure(code)
+
+
+## Sessao anonima indisponivel: `OFFLINE` se o motivo registrado pelo Auth foi falta de rede,
+## senao `NO_SESSION`.
+func _no_session_failure() -> ChumGamesAuth.AccountResult:
+	if auth.last_code == "OFFLINE":
+		return _failure("OFFLINE")
+	return _failure("NO_SESSION")
 
 
 ## `code` valido da resposta do create (e guarda o `secret`); `""` se a resposta nao serve.

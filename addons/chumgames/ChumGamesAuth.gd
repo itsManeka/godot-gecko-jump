@@ -51,6 +51,11 @@ var config: ChumGamesConfig = null
 var refresh_margin_seconds: float = DEFAULT_REFRESH_MARGIN_SECONDS
 ## Motivo da ultima falha (vazio depois de um sucesso).
 var last_error: String = ""
+## Codigo estavel da ultima falha de sessao (`OFFLINE`, `TIMEOUT`, `UNKNOWN`...); so vale logo
+## depois de `ensure_session()` devolver `""`.
+var last_code: String:
+	get:
+		return _last_code
 
 var uid: String:
 	get:

@@ -1,5 +1,5 @@
 Chumpress/chumgames (addon Godot)
-commit: 7c43fb89d627081521047903ef131ead3a03c207 (f848: check_now com redeem em voo; conferencia fecha apos a troca)
+commit: accf907ff9ff85787c3e9eae552d800cbc3ec67f (f848: sessao anonima sem rede devolve OFFLINE no login Google)
 versao do plugin.cfg: 0.2.0
 copiado com: cp -r ecossistemas/chumgames/chumgames/addons/chumgames addons/chumgames
 Nao editar esta pasta: a mudanca nasce no repo do ChumGames e volta por nova copia (como o GUT).
