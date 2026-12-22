@@ -239,8 +239,21 @@ func test_C2224_build_publica_player_pulos_int_zero_por_padrao_sem_mudar_o_resto
 	assert_eq(com.get("pulos"), 3, "C2224: player.pulos 3 publicado")
 	var com_sem_pulos: Dictionary = com.duplicate()
 	com_sem_pulos.erase("pulos")
-	assert_eq(com_sem_pulos, {"alive": true, "x": 30, "y": 70, "on_floor": true}, "C2224: demais chaves de player")
+	assert_eq(com_sem_pulos, {"alive": true, "x": 30, "y": 70, "on_floor": true, "dx": 0}, "C2224: demais chaves de player")
 	assert_eq(sem.get("pulos"), 0, "C2224: sem o ultimo argumento segue 0")
+
+
+func test_C5136_build_publica_player_dx_int_zero_por_padrao_sem_mudar_o_resto() -> void:
+	var sem: Dictionary = GameState.build(1, 2, "playing", true, 100, 100, false, 0, false, 30.0, 70.0, 0.0, "", 0.0, 0, "classico", 0, false, 0, true, 0, false, "", 3)["player"] as Dictionary
+	assert_eq(sem.get("dx"), 0, "C5136: player.dx 0 por padrao")
+	assert_eq(typeof(sem.get("dx")), TYPE_INT, "C5136: player.dx e int")
+	assert_true(GameState.chave_publicada("player.dx"), "C5136: player.dx e chave publicada")
+	var com: Dictionary = GameState.build(1, 2, "playing", true, 100, 100, false, 0, false, 30.0, 70.0, 0.0, "", 0.0, 0, "classico", 0, false, 0, true, 0, false, "", 3, -51.4)["player"] as Dictionary
+	assert_eq(com.get("dx"), -51, "C5136: -51.4 publica -51")
+	assert_eq(typeof(com.get("dx")), TYPE_INT, "C5136: player.dx publicado e int")
+	var com_sem_dx: Dictionary = com.duplicate()
+	com_sem_dx.erase("dx")
+	assert_eq(com_sem_dx, {"alive": true, "x": 30, "y": 70, "on_floor": true, "pulos": 3}, "C5136: demais chaves de player")
 
 
 func test_json_stringify_parseia_de_volta_igual() -> void:

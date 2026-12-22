@@ -1229,13 +1229,30 @@ func test_C2230_toque_modo_b_prova_o_pulo_pelo_contador_sem_on_floor_false() -> 
 		return
 	assert_eq(_operando(_expect_em(passos, gestos[0] + 1), "player.pulos", "eq"), 1.0, "C2230: pulos eq 1 apos o gesto reto")
 	var arrasto := _expect_em(passos, gestos[1] + 1)
-	assert_eq(_operando(arrasto, "player.x", "lt"), 180.0, "C2230: o arrasto anda para a esquerda")
+	assert_eq(_operando(arrasto, "player.dx", "lt"), -11.0, "C2230: o arrasto anda para a esquerda")
 	assert_eq(_operando(arrasto, "player.pulos", "eq"), 1.0, "C2230: o arrasto nao pulou")
 	var diagonal := _expect_em(passos, gestos[2] + 1)
 	assert_eq(_operando(diagonal, "player.pulos", "eq"), 2.0, "C2230: pulos eq 2 apos a diagonal")
-	assert_eq(_operando(_expect_em(passos, gestos[2] + 2), "player.x", "lt"), 140.0, "C2230: player.x lt 140 mantido")
+	assert_eq(_operando(_expect_em(passos, gestos[2] + 2), "player.dx", "lt"), -51.0, "C2230: player.dx lt -51 apos a diagonal")
 	for passo in _expects("toque-modo-b"):
 		assert_ne(passo["expect"].get("player.on_floor", null), false, "C2230: sem expect player.on_floor false")
+
+
+func test_C5141_toque_modo_b_prova_o_lado_pelo_dx_e_mantem_a_faixa_do_pulo_reto() -> void:
+	var passos := _passos("toque-modo-b")
+	var gestos := _indices_de(passos, "touches")
+	assert_eq(gestos.size(), 3, "C5141: gesto reto, arrasto e diagonal")
+	if gestos.size() != 3:
+		return
+	var arrasto := _expect_em(passos, gestos[1] + 1)
+	assert_eq(_operando(arrasto, "player.dx", "lt"), -11.0, "C5141: dx lt -11 apos o arrasto")
+	assert_eq(_operando(arrasto, "player.pulos", "eq"), 1.0, "C5141: o mesmo expect mantem pulos eq 1")
+	assert_eq(_operando(_expect_em(passos, gestos[2] + 2), "player.dx", "lt"), -51.0, "C5141: dx lt -51 apos a diagonal")
+	assert_eq(_operando(_expect_em(passos, gestos[0] + 2), "player.x", "gt"), 180.0, "C5141: pulo reto, x gt 180")
+	assert_eq(_operando(_expect_em(passos, gestos[0] + 3), "player.x", "lt"), 200.0, "C5141: pulo reto, x lt 200")
+	for passo in _expects("toque-modo-b"):
+		var limite: Variant = _operando(passo["expect"], "player.x", "lt")
+		assert_false(limite == 180.0 or limite == 140.0, "C5141: sem expect player.x lt 180 nem lt 140")
 
 
 # f726 T2: o roteiro do aviso lento le o pico segurado, imprime com `holds`, solta com `L` e so entao espera o apagado

@@ -23,6 +23,7 @@ const CHAVES_PUBLICADAS: Array[String] = [
 	"player.y",
 	"player.on_floor",
 	"player.pulos",
+	"player.dx",
 	"dificuldade.estagio",
 	"dificuldade.aviso",
 	"dificuldade.alpha",
@@ -58,6 +59,8 @@ const CHAVES_PUBLICADAS: Array[String] = [
 # e `powerup.efeito` (f774: "pocao" com Camaleao, "relogio" com Desacelera, "" sem efeito visual ativo; ultimo parametro, padrao "")
 # os parametros `musica_*` e `powerup_efeito` tem padroes `0`, `false` e `""` para compatibilidade.
 # `player.pulos` (int, decolagens da partida; ultimo parametro `player_pulos`, padrao 0): prova de pulo que nao expira no pouso.
+# `player.dx` (int, deslocamento horizontal acumulado da partida, com sinal, sem o salto do wrap; ultimo parametro
+# `player_dx`, padrao 0): prova de movimento lateral que nao se perde quando o gecko cruza a borda.
 static func build(
 	score: int,
 	best: int,
@@ -82,13 +85,14 @@ static func build(
 	musica_estagio: int = 0,
 	musica_atenuado: bool = false,
 	powerup_efeito: String = "",
-	player_pulos: int = 0
+	player_pulos: int = 0,
+	player_dx: float = 0.0
 ) -> Dictionary:
 	return {
 		"score": score,
 		"best": best,
 		"state": state,
-		"player": {"alive": alive, "x": roundi(player_x), "y": roundi(player_y), "on_floor": player_on_floor, "pulos": player_pulos},
+		"player": {"alive": alive, "x": roundi(player_x), "y": roundi(player_y), "on_floor": player_on_floor, "pulos": player_pulos, "dx": roundi(player_dx)},
 		"volume": {"music": music, "sfx": sfx},
 		"tutorial": STATE_TUTORIAL_ABERTO if tutorial_aberto else STATE_TUTORIAL_FECHADO,
 		"dificuldade": {"estagio": estagio, "aviso": aviso, "alpha": alpha},

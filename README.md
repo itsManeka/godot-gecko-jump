@@ -329,13 +329,13 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   touchscreen, usado pelo roteiro `tutorial.smoke.json`.
 - `?toque=a|b` força o modo de toque da sessão (sem gravar a escolha; ignorado em release), usado pelos roteiros
   `toque-modo-{a,b}.smoke.json`, que jogam toque de verdade com os passos `tap`, `hold`, `drag` (arraste) e
-  `touches` (vários dedos) e conferem a direção pelo `player.x`/`player.y`.
+  `touches` (vários dedos) e conferem a direção pelo `player.x`/`player.y` (no modo B, o lado vem do `player.dx`).
 - `?tutorial=visto` marca o tutorial da primeira partida como já visto (sem gravar nada), para a aula não cobrir a tela.
   Todo roteiro leva o parâmetro, menos os de tutorial (`tutorial.smoke.json`, `tutorial-teclado.smoke.json` e
   `tutorial-reabertura.smoke.json`), que jogam a aula de verdade.
 - `?modos=teste` inclui o modo de teste no seletor de modo (so no build de debug; no nativo, `-- --modos=teste`), usado pelo roteiro `modos.smoke.json`.
 - O jogo publica `window.__GAME_STATE__` com `score`, `best`, `state` (`menu`, `playing` ou `lost`), `modo` (id do modo: `classico`, ou `teste` so com o parametro acima; publicado em `menu` e em `playing`), `player.alive`,
-  `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida), `player.pulos` (inteiro, pulos dados na partida) e
+  `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida), `player.pulos` (inteiro, pulos dados na partida), `player.dx` (inteiro com sinal, deslocamento horizontal acumulado na partida, sem o salto da volta pela borda nem o do reaparecimento) e
   `dificuldade.estagio` (inteiro, 0 no inicio da partida; republicado quando o estagio muda).
   O passo `expect` do roteiro le esses campos, por exemplo `{"expect": {"state": "playing"}, "timeout_ms": 3000}`.
   O roteiro `estagio.smoke.json` prova que o estagio sobe de 0 para 1 ou mais durante a partida.
@@ -631,13 +631,13 @@ build (the published one) ignores the parameters below and publishes nothing. On
   without a touchscreen, used by the `tutorial.smoke.json` script.
 - `?toque=a|b` forces the session's touch mode (without saving the choice; ignored in release), used by the
   `toque-modo-{a,b}.smoke.json` scripts, which play real touch with the `tap`, `hold`, `drag` and `touches`
-  (several fingers) steps and check the direction through `player.x`/`player.y`.
+  (several fingers) steps and check the direction through `player.x`/`player.y` (in mode B, the side comes from `player.dx`).
 - `?tutorial=visto` marks the first-match tutorial as already seen (without saving anything), so the lesson does not
   cover the screen. Every script carries it, except the tutorial scripts (`tutorial.smoke.json`, `tutorial-teclado.smoke.json`
   and `tutorial-reabertura.smoke.json`), which play the lesson for real.
 - `?modos=teste` adds the test mode to the mode selector (debug build only; on native, `-- --modos=teste`), used by the `modos.smoke.json` script.
 - The game publishes `window.__GAME_STATE__` with `score`, `best`, `state` (`menu`, `playing` or `lost`), `modo` (the mode id: `classico`, or `teste` only with the parameter above; published in `menu` and `playing`),
-  `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match), `player.pulos` (an integer, jumps made in the match) and
+  `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match), `player.pulos` (an integer, jumps made in the match), `player.dx` (a signed integer, the horizontal distance accumulated in the match, without the jump from wrapping at the edge or from respawning) and
   `dificuldade.estagio` (an integer, 0 at the start of the match; republished when the stage changes).
   The script `expect` step reads those fields, for example `{"expect": {"state": "playing"}, "timeout_ms": 3000}`.
   The `estagio.smoke.json` script checks that the stage rises from 0 to 1 or more during the match.

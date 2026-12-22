@@ -47,6 +47,9 @@ var efeitos: Node = null  # f748 T5: container `Efeitos` do mundo da Stage (inje
 var fator_scroll_forcado: float = 1.0
 # f726 T1: decolagens desta partida (a Stage e recriada a cada partida); so a ponte de smoke le (`player.pulos`)
 var pulos: int = 0
+# Deslocamento horizontal acumulado da partida (px, com sinal), sem o salto do wrap nem o do reaparecimento; so a ponte
+# de smoke le (`player.dx`)
+var deslocamento_x: float = 0.0
 # f753 T4: barramento dos eventos do tutorial (injetado pela Stage, ADR 0019); null = cena isolada, nao emite
 var tutorial_eventos: TutorialEventos = null
 # f754 T20 corr1: plataforma em que o pouso NAO emite `pousou_na_cor` (a de partida do passo `cor`/`troca` da aula, de cor
@@ -211,7 +214,10 @@ func _physics_process(delta):
 	_observar_saida_da_rachada()
 
 	# Aplica o movimento
+	var x_antes_do_movimento: float = position.x
 	move_and_slide()
+	# Somado antes do wrap, para a volta pela borda nao entrar na conta
+	deslocamento_x += position.x - x_antes_do_movimento
 	_plataforma_chao_anterior = _plataforma_chao
 	_plataforma_chao = _plataforma_do_chao()
 
