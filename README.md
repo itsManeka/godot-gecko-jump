@@ -309,6 +309,9 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   `estagio.smoke.json` (conferir que a dificuldade sobe), pelos roteiros longos (`gecko` e os `retrato-*` de cada
   tamanho) e pelos de gesto (`toque`, `toque-modo-{a,b}`, `pausa-foco`), para o gecko nao morrer por cor errada entre
   os pulos (#39) nem por scroll quando a CPU esta disputada.
+- `?semrolagem=1` para a rolagem da curva de dificuldade (o mundo ainda sobe quando o gecko passa do limite da camera, e
+  cair pela base ainda encerra a partida), usado pelos roteiros `toque`, `toque-modo-b`, `retrato-1080x2772` e
+  `estagio-aviso-lenta*`, para o gecko parado nao descer ate a derrota enquanto o runner tira os prints.
 - `?idleparado=1` congela so o clipe `idle` das plataformas no quadro 0 (pouso, rachadura, quebra e troca de cor seguem
   animando), para os roteiros com `"still": true` nao verem as pontas dos pingentes animando atras do menu ou do overlay.
 - `toque.smoke.json` joga a partida so por toque (`tap` no Play, `tap` e `hold` na metade direita, cada um conferido
@@ -320,6 +323,8 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   nao impede quando a plataforma troca para outra cor).
 - `?moldura=fixa` deixa acesa a moldura de aviso de subida de estagio (sem o pulso, que acaba antes do print), usado
   pelo roteiro `estagio-aviso-fixa.smoke.json`; `estagio-aviso.smoke.json` joga sem ele e confere que o aviso acende e apaga.
+- `?moldura=lenta` toca o aviso em camera lenta e segura o 1o pico aceso ate a tecla `L`, para o print pegar o pulso real;
+  usado pelos roteiros `estagio-aviso-lenta*`.
 - `?dica=1` trata a sessão como aparelho de toque, então a 1ª partida abre a aula de toque (e não a de teclado) sem
   touchscreen, usado pelo roteiro `tutorial.smoke.json`.
 - `?toque=a|b` força o modo de toque da sessão (sem gravar a escolha; ignorado em release), usado pelos roteiros
@@ -609,6 +614,9 @@ build (the published one) ignores the parameters below and publishes nothing. On
   edge still ends the match), used by the `retrato-pontua-1080x2772.smoke.json` script (to check that the gecko
   scores), the `estagio.smoke.json` script (to check that the difficulty rises) and the long scripts (`gecko` and the
   `retrato-*` of each size), so the gecko does not die by a wrong color between jumps (#39).
+- `?semrolagem=1` stops the difficulty curve scroll (the world still moves up when the gecko passes the camera limit, and
+  falling off the bottom still ends the match), used by the `toque`, `toque-modo-b`, `retrato-1080x2772` and
+  `estagio-aviso-lenta*` scripts, so a standing gecko does not drift into defeat while the runner takes shots.
 - `?idleparado=1` freezes only the platforms' `idle` clip on frame 0 (landing, cracking, breaking and color change keep
   animating), so the scripts with `"still": true` do not see the icicle tips animating behind the menu or the overlay.
 - `?progresso=<0 to 1>` starts the match at that point of the difficulty curve (an invalid value means 0), used by the
@@ -617,6 +625,8 @@ build (the published one) ignores the parameters below and publishes nothing. On
   not prevent when a platform switches to another color).
 - `?moldura=fixa` keeps the stage-up warning frame lit (no pulse, which ends before the shot), used by the
   `estagio-aviso-fixa.smoke.json` script; `estagio-aviso.smoke.json` plays without it and checks that the warning turns on and off.
+- `?moldura=lenta` plays the warning in slow motion and holds the first peak until the `L` key, so the shot catches the
+  real pulse; used by the `estagio-aviso-lenta*` scripts.
 - `?dica=1` treats the session as a touch device, so the first match opens the touch lesson (not the keyboard one)
   without a touchscreen, used by the `tutorial.smoke.json` script.
 - `?toque=a|b` forces the session's touch mode (without saving the choice; ignored in release), used by the

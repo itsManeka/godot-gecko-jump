@@ -1466,8 +1466,9 @@ func _fechar_modos(modo: GameMode) -> void:
 
 # Entrega o fator de scroll da regra do modo (f527) ao ScrollLevel e ao Player (a previsao de cor do pouso usa o
 # scroll que de fato move o mundo). Reaplicado na troca de modo do menu, sem reload.
+# `?semrolagem=1` (so debug) zera o fator em qualquer modo.
 func _aplicar_fator_scroll_forcado() -> void:
-	var fator: float = regra.fator_scroll_forcado()
+	var fator: float = 0.0 if Global.sem_rolagem else regra.fator_scroll_forcado()
 	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
 	if scroll_level != null:
 		scroll_level.fator_forcado = fator

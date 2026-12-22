@@ -67,6 +67,15 @@ const ROTEIROS_SEMDERROTA: Array[String] = [
 	"retrato-720x1280",
 	"janela-larga-1280x720",
 ]
+# f726 T3: roteiros que param a rolagem da curva (`semrolagem=1`); todos tambem usam `semderrota=1`.
+const ROTEIROS_SEMROLAGEM: Array[String] = [
+	"toque",
+	"toque-modo-b",
+	"retrato-1080x2772",
+	"estagio-aviso-lenta",
+	"estagio-aviso-lenta-1280x720",
+	"estagio-aviso-lenta-1920x1080",
+]
 # Roteiros de test/smoke fora de ROTEIROS (sem as regras de orcamento/timeout/derrota dessa lista): o `expect` de cada um
 # e conferido contra as chaves e operadores do contrato (`test_expect_usa_so_chaves_e_operadores_do_contrato`) e a lista
 # serve ao C1863, que exige todo arquivo da pasta listado; roteiro novo entra numa lista, nao fica solto.
@@ -1256,6 +1265,51 @@ func test_c2241_aviso_lento_1280x720_segura_imprime_libera_e_apaga() -> void:
 
 func test_c2242_aviso_lento_1920x1080_segura_imprime_libera_e_apaga() -> void:
 	_checar_sequencia_do_aviso_lento("estagio-aviso-lenta-1920x1080", "C2242")
+
+
+func test_c2250_semrolagem_so_na_lista_explicita_e_sempre_com_semderrota() -> void:
+	var com_parametro: Array[String] = []
+	for arquivo in _arquivos_com_sufixo(PASTA, ".smoke.json"):
+		var nome: String = arquivo.get_file().trim_suffix(".smoke.json")
+		var caminho: String = str(_carregar(nome).get("path", ""))
+		if "semrolagem=1" in caminho:
+			com_parametro.append(nome)
+			assert_true("semderrota=1" in caminho, "C2250: %s com semrolagem=1 tambem tem semderrota=1" % nome)
+	com_parametro.sort()
+	var esperado: Array[String] = ROTEIROS_SEMROLAGEM.duplicate()
+	esperado.sort()
+	assert_eq(com_parametro, esperado, "C2250: semrolagem=1 so nos roteiros da lista explicita, sem falta nem sobra")
+
+
+func test_c2251_toque_modo_b_nao_exige_player_y_gt_380() -> void:
+	var tem_limite_do_pulo: bool = false
+	for passo in _expects("toque-modo-b"):
+		var exigencia: Dictionary = passo["expect"]
+		assert_ne(_operando(exigencia, "player.y", "gt"), 380.0, "C2251: sem expect player.y gt 380")
+		if _operando(exigencia, "player.y", "lt") == LIMITE_Y_PULO_TOQUE:
+			tem_limite_do_pulo = true
+	assert_true(tem_limite_do_pulo, "C2251: o expect player.y lt 340 permanece")
+
+
+func test_c2252_retrato_1080x2772_espera_a_derrota_20s_e_mantem_as_rajadas_moving() -> void:
+	var nome: String = "retrato-1080x2772"
+	var timeouts: Array = []
+	for passo in _expects(nome):
+		var estado: Variant = passo["expect"].get("state", null)
+		if typeof(estado) == TYPE_DICTIONARY and estado.get("ne", "") == "playing":
+			timeouts.append(passo.get("timeout_ms", null))
+	assert_eq(timeouts, [20000.0], "C2252: o expect state ne playing tem timeout_ms 20000")
+	var rajadas: Array = []
+	for passo in _passos(nome):
+		if passo.get("moving", false) == true:
+			rajadas.append([str(passo["name"]), int(passo["shots"]), int(passo["every"])])
+	var esperadas: Array = [
+		["partida1-inicio", 3, 100],
+		["partida1-pulo1", 4, 150],
+		["partida2-inicio", 3, 100],
+		["partida2-pulo1", 4, 150],
+	]
+	assert_eq(rajadas, esperadas, "C2252: as rajadas moving sao as mesmas")
 
 
 func test_C845_inicia_partida_reconhece_tap_e_reinicia_o_orcamento_da_rajada() -> void:

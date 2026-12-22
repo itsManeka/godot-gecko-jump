@@ -14,9 +14,11 @@ var _modos_teste_antes: bool
 var _moldura_fixa_antes: bool
 var _moldura_lenta_antes: bool
 var _seed_forcada_antes: bool
+var _sem_rolagem_antes: bool
 
 
 func before_each() -> void:
+	_sem_rolagem_antes = Global.sem_rolagem
 	_sem_derrota_antes = Global.sem_derrota
 	_progresso_antes = Global.progresso_inicial
 	_power_up_antes = Global.power_up_inicial
@@ -39,9 +41,11 @@ func after_each() -> void:
 	Global.moldura_fixa = _moldura_fixa_antes
 	Global.moldura_lenta = _moldura_lenta_antes
 	Global.seed_forcada = _seed_forcada_antes
+	Global.sem_rolagem = _sem_rolagem_antes
 
 
 func _zerar_flags() -> void:
+	Global.sem_rolagem = false
 	Global.sem_derrota = false
 	Global.progresso_inicial = 0.0
 	Global.power_up_inicial = ""
@@ -142,6 +146,11 @@ func test_c1201_diario_segunda_partida_do_dia_nao_envia() -> void:
 func test_c1202_sem_derrota_e_partida_de_debug() -> void:
 	Global.sem_derrota = true
 	assert_true(Global.partida_de_debug(), "C1202: sem_derrota ligado e partida de debug")
+
+
+func test_c2245_so_sem_rolagem_e_partida_de_debug() -> void:
+	Global.sem_rolagem = true
+	assert_true(Global.partida_de_debug(), "C2245: so sem_rolagem ligado ja e partida de debug")
 
 
 func test_c1203_progresso_inicial_e_partida_de_debug() -> void:
