@@ -94,6 +94,13 @@ jobs:
             exit 1
           fi
 
+      # Corrige o index.js do export (remendo do RingBuffer.send; ver .export-web-post.mjs). Sem if: vale em PR, main e tag.
+      - name: Pos-export do Web (corrigir index.js)
+        shell: bash
+        run: |
+          set -euo pipefail
+          node .export-web-post.mjs export/web
+
       - name: Conferir artefatos do export
         shell: bash
         run: |
