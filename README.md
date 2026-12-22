@@ -144,6 +144,10 @@ Para gerar a versão web (sem threads):
    ```
    <godot> --headless --path . --export-release "Web" export/web/index.html
    ```
+   Depois do export, rode o script que corrige o áudio do `index.js` gerado (detalhes em [`architecture/export-web.md`](architecture/export-web.md)); sem ele, o navegador pode registrar um erro de áudio quando a memória cresce:
+   ```
+   node .export-web-post.mjs export/web
+   ```
 3. Sirva a pasta `export/web/` por um servidor estático local, por exemplo `npx serve export/web`. Não abra o `index.html` direto pelo navegador (`file://`): o carregamento do `.wasm`/`.pck` falha.
 
 ## 🛠️ Tecnologias Utilizadas
@@ -538,6 +542,10 @@ To build the web version (no threads):
 2. From the project root, run the export replacing `<godot>` with the Godot 4.7.2 executable:
    ```
    <godot> --headless --path . --export-release "Web" export/web/index.html
+   ```
+   Then run the script that fixes the audio in the generated `index.js` (details in [`architecture/export-web.md`](architecture/export-web.md)); without it, the browser can log an audio error when the memory grows:
+   ```
+   node .export-web-post.mjs export/web
    ```
 3. Serve the `export/web/` folder with a local static server, for example `npx serve export/web`. Do not open `index.html` directly in the browser (`file://`): loading the `.wasm`/`.pck` fails.
 

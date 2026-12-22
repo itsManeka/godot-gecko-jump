@@ -25,7 +25,7 @@ Usa `cloudflared` em modo *quick tunnel* (sem conta). Quem automatiza o passo a 
    node .claude/scripts/playtest-remoto.mjs up ecossistemas/game-gecko/godot-gecko-jump --autorizado
    ```
 
-   O script exporta o preset `Web` para uma pasta temporária (nunca para o repo), serve só em `127.0.0.1`
+   O script exporta o preset `Web` para uma pasta temporária (nunca para o repo), roda o `.export-web-post.mjs` do projeto (se existir; falhou = nada sobe), serve só em `127.0.0.1`
    (porta 8488, ou a próxima livre) e abre o túnel.
 
 2. Espere a linha com a URL `https://<nome-aleatório>.trycloudflare.com`. Ela só aparece depois de responder 200.
@@ -41,7 +41,7 @@ Usa `cloudflared` em modo *quick tunnel* (sem conta). Quem automatiza o passo a 
    responder e apaga o export temporário.
 
 Opções do `up`: `--preset=<nome>` (outro preset), `--port=<n>`, `--dir=<pasta já exportada com index.html>` (pula o
-export), `--threads` (só se o preset for exportado com threads; manda os cabeçalhos COOP/COEP). O preset atual tem
+export e não roda o `.export-web-post.mjs`: a pasta é servida como está; use só com pasta já corrigida), `--threads` (só se o preset for exportado com threads; manda os cabeçalhos COOP/COEP). O preset atual tem
 `thread_support=false`, então não use `--threads`.
 
 ## Verificação
@@ -55,7 +55,7 @@ export), `--threads` (só se o preset for exportado com threads; manda os cabeç
 - **`a URL do tunel e PUBLICA ... Nada subiu` (exit 2):** faltou `--autorizado`.
 - **`ja no ar: <url> — rode down antes de subir de novo`:** sobrou um túnel de antes. Rode o `down` e suba de novo.
 - **`export "Web" nao gerou index.html`:** faltam os export templates ou o preset falhou. Confira a saída citada no
-  erro e rode o export manualmente pela Godot.
+  erro e rode o export manualmente pela Godot: `<godot> --headless --path . --export-release "Web" export/web/index.html`, seguido de `node .export-web-post.mjs export/web` (o `up` e o `update` já rodam o script sozinhos; o comando manual serve para achar o erro).
 - **`nenhuma porta livre perto de 8488`:** libere a porta ou passe outra com `--port=`.
 - **Túnel não sobe em 60 s:** o `cloudflared` não alcançou a Cloudflare (rede/firewall). Tente de novo; o script
   derruba o que subiu e não deixa processo órfão.

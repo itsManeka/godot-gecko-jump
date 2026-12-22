@@ -48,3 +48,4 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Aula da primeira partida com os passos de power-up, plataforma que racha e subir mais legíveis (poção fora da nuvem, rachadura visível, folga nas bordas).
 - Pulo com a tecla segurada nao da mais 2 impulsos (o som do pulo tocava duplicado); o impulso subiu para manter a mesma altura do pulo.
 - Ranking online no export web: envio, apelido e leitura do placar nao falham mais com erro de descompressao (`result 8`) no navegador, no PC e no celular (addon ChumGames atualizado).
+- Export web: o áudio não deixa mais uma view da memória destacada quando ela cresce durante a mixagem (erro `Cannot perform Construct on a detached ArrayBuffer`, visto na issue #57; o vínculo dessa ocorrência com este caso não foi provado). Um script pós-export corrige o `index.js` no CI e nos exports locais.
