@@ -5,7 +5,7 @@ name: Delete Merged Branch
 # deixam ahead > 0 e o branch e preservado (o motivo vai ao step summary).
 #
 # Nunca apaga main, dev nem master, nem head de fork, nem head que e base de outro PR aberto.
-# Head ja apagado (compare 404) = skip sem falhar.
+# Head ja apagado (ref 404) = skip sem falhar. Head que recebeu commit depois da checagem = preservado.
 #
 # Nomes de branch entram so via env (nunca interpolados em run:).
 # Decisao em .github/scripts/branch-lifecycle.mjs (modo delete).
@@ -56,6 +56,7 @@ jobs:
           ahead_by=""
           open_prs=""
           open_prs_same_head=""
+          head_sha=""
           compare_status="skipped"
 
           # Fork: o token nao apaga ref de fork; a decisao fica com o script (keep)
@@ -66,19 +67,28 @@ jobs:
             # Segmentos codificados: '%' e '#' no nome do ref nao podem mudar o ref avaliado
             base_path="$(jq -rn --arg r "$BASE_REF" '$r | split("/") | map(@uri) | join("/")')"
             head_path="$(jq -rn --arg r "$HEAD_REF" '$r | split("/") | map(@uri) | join("/")')"
-            if ahead_by="$(gh api "repos/$REPO/compare/${base_path}...${head_path}" --jq '.ahead_by' 2>compare.err)"; then
-              compare_status="ok"
-            elif grep -q 'HTTP 404' compare.err; then
-              ahead_by=""
+            # O SHA avaliado aqui e o que o passo Delete exige: push no meio do caminho nao e apagado.
+            # heads/ explicito: tag com o mesmo nome do branch nao pode ser avaliada no lugar dele.
+            if head_sha="$(gh api "repos/$REPO/git/ref/heads/${head_path}" --jq '.object.sha' 2>ref.err)"; then
+              if ahead_by="$(gh api "repos/$REPO/compare/heads/${base_path}...${head_sha}" --jq '.ahead_by' 2>compare.err)"; then
+                compare_status="ok"
+              else
+                ahead_by=""
+                compare_status="error"
+                cat compare.err >&2
+                echo "::warning::compare failed: branch kept"
+              fi
+            elif grep -q 'HTTP 404' ref.err; then
+              head_sha=""
               compare_status="not_found"
             else
-              ahead_by=""
-              compare_status="error"
-              cat compare.err >&2
+              cat ref.err >&2
+              exit 1
             fi
           fi
 
           {
+            echo "head_sha=$head_sha"
             echo "ahead_by=$ahead_by"
             echo "open_prs=$open_prs"
             echo "open_prs_same_head=$open_prs_same_head"
@@ -105,17 +115,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_SHA: ${{ steps.inspect.outputs.head_sha }}
+          REPO_ID: ${{ github.event.repository.node_id }}
         run: |
           set -euo pipefail
-          ref_path="$(jq -rn --arg r "$HEAD_REF" '$r | split("/") | map(@uri) | join("/")')"
-          if gh api -X DELETE "repos/$REPO/git/refs/heads/$ref_path" 2>delete.err; then
+          # updateRefs com beforeOid: o GitHub so apaga se o branch ainda esta no SHA avaliado
+          # (o DELETE da REST e incondicional). afterOid zerado = apagar.
+          query='mutation($repo: ID!, $name: GitRefname!, $before: GitObjectID!, $after: GitObjectID!) {
+            updateRefs(input: {repositoryId: $repo, refUpdates: [{name: $name, beforeOid: $before, afterOid: $after}]}) {
+              clientMutationId
+            }
+          }'
+          if gh api graphql -f query="$query" -f repo="$REPO_ID" -f name="refs/heads/$HEAD_REF" \
+            -f before="$HEAD_SHA" -f after=0000000000000000000000000000000000000000 >/dev/null 2>delete.err; then
             echo "deleted=true" >> "$GITHUB_OUTPUT"
-          elif grep -qE 'HTTP (404|422)' delete.err && grep -qi 'Reference does not exist' delete.err; then
-            echo "deleted=already" >> "$GITHUB_OUTPUT"
-          else
-            cat delete.err >&2
-            exit 1
+            exit 0
           fi
+          # Falhou: o estado atual do ref diz se ja foi apagado, se andou, ou se e erro de verdade
+          cat delete.err >&2
+          ref_path="$(jq -rn --arg r "$HEAD_REF" '$r | split("/") | map(@uri) | join("/")')"
+          if now_sha="$(gh api "repos/$REPO/git/ref/heads/$ref_path" --jq '.object.sha' 2>ref.err)"; then
+            if [ "$now_sha" != "$HEAD_SHA" ]; then
+              echo "deleted=moved" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif grep -q 'HTTP 404' ref.err; then
+            echo "deleted=already" >> "$GITHUB_OUTPUT"
+            exit 0
+          else
+            cat ref.err >&2
+          fi
+          exit 1
 
       - name: Summary
         if: always()
@@ -128,17 +158,22 @@ jobs:
           REASON: ${{ steps.decide.outputs.reason }}
           HEAD_REF: ${{ github.event.pull_request.head.ref }}
         run: |
+          # Nome de branch aceita crase, colchete e <>: fora do resumo, para nao virar link, imagem ou HTML
+          REASON="$(printf '%s' "$REASON" | tr -d '`<>[]')"
+          HEAD_REF="$(printf '%s' "$HEAD_REF" | tr -d '`<>[]')"
           {
             echo "### Delete merged branch"
             echo
             if [ "$COMPARE_STATUS" = "not_found" ]; then
-              echo "Skipped: compare returned 404 (head branch already deleted)."
+              echo "Skipped: head branch already deleted."
             elif [ "$DECIDE_OUTCOME" != "success" ]; then
               echo "Decision step did not complete (outcome: $DECIDE_OUTCOME). Branch kept."
             elif [ "$DELETE_DECISION" = "true" ] && [ "$DELETE_RESULT" = "true" ]; then
               echo "Deleted: $REASON"
             elif [ "$DELETE_DECISION" = "true" ] && [ "$DELETE_RESULT" = "already" ]; then
               echo "Deleted: already deleted (reference does not exist). $REASON"
+            elif [ "$DELETE_DECISION" = "true" ] && [ "$DELETE_RESULT" = "moved" ]; then
+              echo "Kept: branch changed after it was checked."
             elif [ "$DELETE_DECISION" = "true" ]; then
               echo "Delete failed (outcome: $DELETE_OUTCOME). $REASON"
             else

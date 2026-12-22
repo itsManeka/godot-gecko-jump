@@ -98,6 +98,14 @@ describe('shouldDeleteBranch', () => {
     assert.match(r.reason, /open PR/);
   });
 
+  test('openPrsWithBaseHead ausente ou invalido falha fechado com contagem desconhecida', () => {
+    for (const openPrsWithBaseHead of [undefined, null, '', 'abc', -1]) {
+      const r = shouldDeleteBranch(base({ openPrsWithBaseHead }));
+      assert.strictEqual(r.delete, false, String(openPrsWithBaseHead));
+      assert.match(r.reason, /^Open PR count unknown/);
+    }
+  });
+
   test('aheadBy ausente ou invalido falha fechado sem lancar', () => {
     for (const aheadBy of [undefined, null, '', Number.NaN, 'abc', -1, 1.5]) {
       let r;
@@ -221,6 +229,16 @@ describe('CLI', () => {
     assert.strictEqual(r.status, 0);
     assert.match(r.output, /^delete=false$/m);
     assert.match(r.output, /reason=.*fork/i);
+  });
+
+  test('CLI delete liga OPEN_PRS_WITH_BASE_HEAD do env', () => {
+    const r = run(['delete'], delEnv({ OPEN_PRS_WITH_BASE_HEAD: '1' }));
+    assert.strictEqual(r.status, 0);
+    assert.match(r.output, /^delete=false$/m);
+    assert.match(r.output, /reason=.*base of 1 open PR/);
+    const unset = run(['delete'], delEnv({ OPEN_PRS_WITH_BASE_HEAD: '' }));
+    assert.match(unset.output, /^delete=false$/m);
+    assert.match(unset.output, /reason=Open PR count unknown/);
   });
 
   test('CLI delete liga OPEN_PRS_WITH_SAME_HEAD do env', () => {

@@ -189,6 +189,12 @@ Pull requests para `main` e pushes em `main` que mudem arquivos fora de Markdown
 - **export-web**: exporta o preset `Web` (sem threads) para `export/web/` e confere que `index.html`, um `.wasm` e um `.pck` existem e nao estao vazios.
 - **CI**: agregador; falha se qualquer um dos dois jobs anteriores falhar.
 
+### Limpeza de branch apos o merge
+
+O workflow [`Delete Merged Branch`](.github/workflows/delete-merged-branch.yml) apaga o branch de um PR mergeado quando todos
+os commits dele ja estao na base (merge commit). Com squash ou rebase o branch fica, e o resumo do run diz o motivo.
+Branch de fork, `main` e branch usado por outro PR aberto nunca sao apagados.
+
 ### Baixar o build web de um PR
 
 Na pagina do PR, abra o run do `CI` e baixe o artefato `export-web` na secao _Artifacts_ (guardado por 7 dias).
