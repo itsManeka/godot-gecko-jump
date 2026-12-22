@@ -35,6 +35,7 @@ O script `.export-web-post.mjs` na raiz do projeto corrige o `index.js` gerado: 
 - **Quando o alvo não casa** (ex.: troca de versão do Godot que mudou o runtime): o script falha e o export
   não é publicado. Não contorne com edição manual parcial. Confira o `library_godot_audio.js` da nova versão, e
   só então ajuste os alvos no script e no teste `.github/scripts/export-web-post.test.mjs`.
+- **Relato no Godot:** [godotengine/godot#126799](https://github.com/godotengine/godot/issues/126799).
 - **Quando remover:** quando a versão do Godot em uso trouxer a correção. Remova o script, o passo do CI e os
   comandos dos docs juntos (este arquivo, README, `.claude/CLAUDE.md` e a wiki de playtest).
 - **Onde o remendo não entra:** export pelo editor do Godot (GUI ou "rodar no navegador") e a opção `--dir` do
