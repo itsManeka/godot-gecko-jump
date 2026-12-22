@@ -1,0 +1,150 @@
+name: Delete Merged Branch
+
+# Apos o merge de um PR, apaga o branch head quando ele ficou 0 commits a frente da base
+# (compare base...head com ahead_by == 0). Merge commit deixa o head em 0 ahead; squash e rebase
+# deixam ahead > 0 e o branch e preservado (o motivo vai ao step summary).
+#
+# Nunca apaga main, dev nem master, nem head de fork, nem head que e base de outro PR aberto.
+# Head ja apagado (compare 404) = skip sem falhar.
+#
+# Nomes de branch entram so via env (nunca interpolados em run:).
+# Decisao em .github/scripts/branch-lifecycle.mjs (modo delete).
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: delete-merged-branch-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  delete-merged-branch:
+    name: delete-merged-branch
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      # ref explicito: o merge ref do PR pode nao existir mais apos o merge
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+
+      - name: Inspect head branch
+        id: inspect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          ahead_by=""
+          open_prs=""
+          open_prs_same_head=""
+          compare_status="skipped"
+
+          # Fork: o token nao apaga ref de fork; a decisao fica com o script (keep)
+          if [ "$HEAD_REPO" = "$REPO" ]; then
+            open_prs="$(gh api -X GET "repos/$REPO/pulls" -f state=open -f base="$HEAD_REF" -f per_page=100 --jq 'length')"
+            # Apagar o head fecharia qualquer outro PR aberto que o use como head
+            open_prs_same_head="$(gh api -X GET "repos/$REPO/pulls" -f state=open -f head="${REPO%%/*}:$HEAD_REF" -f per_page=100 --jq 'length')"
+            # Segmentos codificados: '%' e '#' no nome do ref nao podem mudar o ref avaliado
+            base_path="$(jq -rn --arg r "$BASE_REF" '$r | split("/") | map(@uri) | join("/")')"
+            head_path="$(jq -rn --arg r "$HEAD_REF" '$r | split("/") | map(@uri) | join("/")')"
+            if ahead_by="$(gh api "repos/$REPO/compare/${base_path}...${head_path}" --jq '.ahead_by' 2>compare.err)"; then
+              compare_status="ok"
+            elif grep -q 'HTTP 404' compare.err; then
+              ahead_by=""
+              compare_status="not_found"
+            else
+              ahead_by=""
+              compare_status="error"
+              cat compare.err >&2
+            fi
+          fi
+
+          {
+            echo "ahead_by=$ahead_by"
+            echo "open_prs=$open_prs"
+            echo "open_prs_same_head=$open_prs_same_head"
+            echo "compare_status=$compare_status"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Decide
+        id: decide
+        if: steps.inspect.outputs.compare_status != 'not_found'
+        env:
+          MERGED: ${{ github.event.pull_request.merged }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
+          AHEAD_BY: ${{ steps.inspect.outputs.ahead_by }}
+          OPEN_PRS_WITH_BASE_HEAD: ${{ steps.inspect.outputs.open_prs }}
+          OPEN_PRS_WITH_SAME_HEAD: ${{ steps.inspect.outputs.open_prs_same_head }}
+        run: node .github/scripts/branch-lifecycle.mjs delete
+
+      - name: Delete branch
+        id: delete
+        if: steps.decide.outputs.delete == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          ref_path="$(jq -rn --arg r "$HEAD_REF" '$r | split("/") | map(@uri) | join("/")')"
+          if gh api -X DELETE "repos/$REPO/git/refs/heads/$ref_path" 2>delete.err; then
+            echo "deleted=true" >> "$GITHUB_OUTPUT"
+          elif grep -qE 'HTTP (404|422)' delete.err && grep -qi 'Reference does not exist' delete.err; then
+            echo "deleted=already" >> "$GITHUB_OUTPUT"
+          else
+            cat delete.err >&2
+            exit 1
+          fi
+
+      - name: Summary
+        if: always()
+        env:
+          COMPARE_STATUS: ${{ steps.inspect.outputs.compare_status }}
+          DECIDE_OUTCOME: ${{ steps.decide.outcome }}
+          DELETE_DECISION: ${{ steps.decide.outputs.delete }}
+          DELETE_OUTCOME: ${{ steps.delete.outcome }}
+          DELETE_RESULT: ${{ steps.delete.outputs.deleted }}
+          REASON: ${{ steps.decide.outputs.reason }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          {
+            echo "### Delete merged branch"
+            echo
+            if [ "$COMPARE_STATUS" = "not_found" ]; then
+              echo "Skipped: compare returned 404 (head branch already deleted)."
+            elif [ "$DECIDE_OUTCOME" != "success" ]; then
+              echo "Decision step did not complete (outcome: $DECIDE_OUTCOME). Branch kept."
+            elif [ "$DELETE_DECISION" = "true" ] && [ "$DELETE_RESULT" = "true" ]; then
+              echo "Deleted: $REASON"
+            elif [ "$DELETE_DECISION" = "true" ] && [ "$DELETE_RESULT" = "already" ]; then
+              echo "Deleted: already deleted (reference does not exist). $REASON"
+            elif [ "$DELETE_DECISION" = "true" ]; then
+              echo "Delete failed (outcome: $DELETE_OUTCOME). $REASON"
+            else
+              echo "Kept: $REASON"
+            fi
+            echo
+            echo "- head: \`$HEAD_REF\`"
+            echo "- compare: $COMPARE_STATUS"
+          } >> "$GITHUB_STEP_SUMMARY"
