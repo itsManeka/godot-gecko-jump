@@ -2,8 +2,9 @@
   "path": "index.html?seed=469&semderrota=1&semrolagem=1&progresso=0.69&tutorial=visto&moldura=lenta",
   "viewport": [1080, 2772],
   "boot_ms": 6000,
+  "notes": "Boot: timeout_ms 20000 no steps[0] (com 6 roteiros simultaneos a ponte ainda nao existia apos boot_ms 6000 + 3000 ms). Causa do aviso: em ?moldura=lenta o pico durava 1 s e o alpha ja era 0 na releitura depois do print. Correcao: o pico fica segurado ate o passo press KeyL; o expect de alpha gte 0.99 vem antes do print, que usa holds, e so depois da liberacao o aviso apagado e lido. Rolagem: semrolagem=1 para a rolagem; sem ele o gecko parado desce com ela durante os prints ate lost.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "expect": { "dificuldade.aviso": false }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },

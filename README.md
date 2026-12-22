@@ -308,7 +308,7 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   vale; a queda pela borda ainda encerra a partida), usado pelos roteiros `retrato-pontua-1080x2772.smoke.json` (conferir que o gecko pontua),
   `estagio.smoke.json` (conferir que a dificuldade sobe), pelos roteiros longos (`gecko` e os `retrato-*` de cada
   tamanho) e pelos de gesto (`toque`, `toque-modo-{a,b}`, `pausa-foco`), para o gecko nao morrer por cor errada entre
-  os pulos (#39) nem por scroll quando a CPU esta disputada.
+  os pulos (#39). `semderrota` nao para a rolagem nem impede a derrota por sair pela base.
 - `?semrolagem=1` para a rolagem da curva de dificuldade (o mundo ainda sobe quando o gecko passa do limite da camera, e
   cair pela base ainda encerra a partida), usado pelos roteiros `toque`, `toque-modo-b`, `retrato-1080x2772` e
   `estagio-aviso-lenta*`, para o gecko parado nao descer ate a derrota enquanto o runner tira os prints.

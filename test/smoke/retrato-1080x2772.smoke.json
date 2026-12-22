@@ -2,8 +2,9 @@
   "path": "index.html?seed=458&semderrota=1&semrolagem=1&tutorial=visto&idleparado=1",
   "viewport": [1080, 2772],
   "boot_ms": 6000,
+  "notes": "Sem semrolagem=1 o gecko parado desce com a rolagem ate lost: retrato y 372 -> 626 -> 863 entre leituras, com on_floor true (causa do flake). Com semrolagem=1, medido em 1 rodada sem carga, chega a lost em 3,9 s. semderrota nao para a rolagem nem impede a derrota por sair pela base. Boot: timeout_ms 20000 no steps[0] (com 6 roteiros simultaneos a ponte ainda nao existia apos boot_ms 6000 + 3000 ms).",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
