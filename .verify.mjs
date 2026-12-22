@@ -5,6 +5,7 @@
 // Caminho do Godot: env GODOT_PATH, senao `ecosystems.game-gecko.tools.godot` do workspace-config.
 import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -31,9 +32,9 @@ const SAIDA_GUT_MS = 20_000;
 const FIM_DO_GUT = /^---- (All tests passed!|\d+ pending\/risky tests\.|\d+ failing tests|\d+ assert\(s\) in .* failed) ----$/m;
 const GUT_VERDE = /^---- (All tests passed!|\d+ pending\/risky tests\.) ----$/m;
 
-function runGut(bin, args, timeoutMs) {
+function runGut(bin, args, timeoutMs, env = process.env) {
   return new Promise((resolve) => {
-    const child = spawn(bin, args, { cwd: root, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(bin, args, { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
     let error;
     let preso = false;
@@ -121,27 +122,69 @@ const step = (name, res) => {
   else console.log(`ok  ${name}`);
 };
 
+const GRUPOS_DURACAO = ['_g1', '_g2', '_g3'];
+
+function testesEscritos(pasta) {
+  return fs
+    .readdirSync(pasta, { recursive: true })
+    .filter((f) => f.endsWith('.gd'))
+    .reduce((n, f) => n + (fs.readFileSync(path.join(pasta, f), 'utf8').match(/^func test_/gm) ?? []).length, 0);
+}
+
+// Resumo do GUT 9.x: bloco "Totals" impresso por addons/gut/summary.gd (linhas "Tests   <N>" e, so se > 0,
+// "Risky/Pending   <M>"), com codigos ANSI no meio. Pending/risky nao reprovam (o teste de cena e pending de
+// proposito ate a F4): so entram na mensagem. Reprovam exit != 0, erro de script ou N = 0.
+// A guarda N = 0 / "total nao encontrado" protege so contra mudanca de formato do resumo: `test/` vazia ja sai
+// com exit 1 pelo proprio GUT. Devolve quantos testes rodaram.
+function vereditoGut(nome, gut) {
+  const gutPlain = gut.out.replace(/\x1b\[[0-9;]*m/g, '');
+  const gutTotal = /^Tests\s+(\d+)\s*$/m.exec(gutPlain);
+  const gutCount = gutTotal ? Number(gutTotal[1]) : null;
+  const gutPendingMatch = /^Risky\/Pending\s+(\d+)\s*$/m.exec(gutPlain);
+  const gutPending = gutPendingMatch ? Number(gutPendingMatch[1]) : 0;
+  if (gut.error) failures.push(`${nome}: ${gut.error.message}`);
+  else if (gut.status !== 0) failures.push(`${nome}: exit ${gut.status}\n${gutFailureReport(gutPlain, 2000)}`);
+  else if (errorsIn(gutPlain).length) step(nome, { ...gut, out: gutPlain });
+  else if (!gutCount) failures.push(`${nome}: nenhum teste executado (total ${gutCount ?? 'nao encontrado na saida'})\n${gutFailureReport(gutPlain, 1000)}`);
+  else step(`${nome} (${gutCount} tests${gutPending ? `, ${gutPending} risky/pending` : ''})`, { ...gut, out: gutPlain });
+  return gutCount ?? 0;
+}
+
 step('import', run(bin, ['--headless', '--path', '.', '--import']));
 step('compile all .gd', run(bin, ['--headless', '--path', '.', '-s', 'res://.verify-compile.gd']));
 if (fs.existsSync(path.join(root, 'addons', 'gut'))) {
   // --fixed-fps 600: wait_frames/wait_seconds deixam de esperar em tempo real a 60 Hz (so no GUT; import, compile e run ficam sem).
   // Teto de 20 min: ~2900 testes levam ~8 min com a maquina livre e passaram de 15 min com outra suite rodando ao lado.
   const gut = await runGut(bin, ['--headless', '--fixed-fps', '600', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', '-gdir=res://test', '-gexit'], 1_200_000);
-  // Resumo do GUT 9.x: bloco "Totals" impresso por addons/gut/summary.gd (linhas "Tests   <N>" e, so se > 0,
-  // "Risky/Pending   <M>"), com codigos ANSI no meio. Pending/risky nao reprovam (o teste de cena e pending de
-  // proposito ate a F4): so entram na mensagem. Reprovam exit != 0, erro de script ou N = 0.
-  // A guarda N = 0 / "total nao encontrado" protege so contra mudanca de formato do resumo: `test/` vazia ja sai
-  // com exit 1 pelo proprio GUT.
-  const gutPlain = gut.out.replace(/\x1b\[[0-9;]*m/g, '');
-  const gutTotal = /^Tests\s+(\d+)\s*$/m.exec(gutPlain);
-  const gutCount = gutTotal ? Number(gutTotal[1]) : null;
-  const gutPendingMatch = /^Risky\/Pending\s+(\d+)\s*$/m.exec(gutPlain);
-  const gutPending = gutPendingMatch ? Number(gutPendingMatch[1]) : 0;
-  if (gut.error) failures.push(`gut: ${gut.error.message}`);
-  else if (gut.status !== 0) failures.push(`gut: exit ${gut.status}\n${gutFailureReport(gutPlain, 2000)}`);
-  else if (errorsIn(gutPlain).length) step('gut', { ...gut, out: gutPlain });
-  else if (!gutCount) failures.push(`gut: nenhum teste executado (total ${gutCount ?? 'nao encontrado na saida'})\n${gutFailureReport(gutPlain, 1000)}`);
-  else step(`gut (${gutCount} tests${gutPending ? `, ${gutPending} risky/pending` : ''})`, { ...gut, out: gutPlain });
+  vereditoGut('gut', gut);
+
+  // test/duracao (piso de `duration_ms` do ranking): 384 partidas na Stage real, em 3 processos paralelos, um por sufixo de
+  // grupo no nome do teste. 60 fps = 1 quadro por tick de fisica, a proporcao do jogo. Pasta de dados propria por processo
+  // (APPDATA no Windows, XDG_DATA_HOME no Linux): o gut_pre_run.gd apaga e regrava os mesmos `user://*_test_suite.cfg`.
+  const dados = fs.mkdtempSync(path.join(os.tmpdir(), 'gecko-duracao-'));
+  try {
+    const partes = await Promise.all(
+      GRUPOS_DURACAO.map((grupo) => {
+        const pasta = path.join(dados, grupo);
+        fs.mkdirSync(pasta);
+        const args = ['--headless', '--fixed-fps', '60', '--path', '.', '-s', 'addons/gut/gut_cmdln.gd', '-gdir=res://test/duracao', `-gunit_test_name=${grupo}`, '-gexit'];
+        return runGut(bin, args, 600_000, { ...process.env, APPDATA: pasta, XDG_DATA_HOME: pasta });
+      }),
+    );
+    const rodados = partes.reduce((soma, parte, i) => soma + vereditoGut(`gut duracao ${GRUPOS_DURACAO[i]}`, parte), 0);
+    // Teste em subpasta, sem sufixo de grupo ou com sufixo novo nao entra em nenhum processo: a contagem acusa.
+    const escritos = testesEscritos(path.join(root, 'test', 'duracao'));
+    // Com um grupo que nem terminou, a conta falha por ele, nao por nome de teste.
+    const dica = partes.every((parte) => !parte.error && FIM_DO_GUT.test(parte.out.replace(/\x1b\[[0-9;]*m/g, '').replace(/\r/g, ''))) ? ` (nome sem ${GRUPOS_DURACAO.join('/')} ou em subpasta?)` : '';
+    if (rodados !== escritos) failures.push(`gut duracao: ${rodados} testes rodados, ${escritos} escritos em test/duracao${dica}`);
+  } finally {
+    // Arquivo ainda preso no Windows (EBUSY/EPERM) nao pode derrubar o veredito dos testes: sobra so lixo no temporario.
+    try {
+      fs.rmSync(dados, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (e) {
+      console.log(`warn gut duracao: pasta temporaria nao apagada (${e.message})`);
+    }
+  }
 }
 step(`run ${RUN_SECONDS}s`, run(bin, ['--headless', '--path', '.', '--quit-after', String(RUN_SECONDS * 60)]));
 
