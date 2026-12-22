@@ -234,7 +234,7 @@ nunca aqui.
   override visual do Player (`definir_cor_visual`/`limpar_cor_visual`, so os frames exibidos), avanca o `PocaoBrilhos` e
   passa o relogio ao `Fundo` (`definir_relogio`). Regras em [`modos-e-power-ups.md`](modos-e-power-ups.md).
 - Os roteiros de `test/smoke/` dependem do `window.__GAME_STATE__` (`GameState.gd`) e dos seams `Modo*.gd`. O roteiro
-  `gecko-troca-de-cor.smoke.json` cobre a troca de cor a cada pouso sem `semderrota`; so estado e pontos, porque nao ha
+  `gecko-troca-de-cor.smoke.json` cobre a troca de cor a cada pouso no modo Zen, sem `semderrota`; so estado e pontos, porque nao ha
   ponte para a cor do gecko.
 
 ## Gotchas

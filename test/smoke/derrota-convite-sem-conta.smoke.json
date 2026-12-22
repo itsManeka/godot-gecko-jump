@@ -1,14 +1,14 @@
 {
-  "path": "index.html?seed=673&tutorial=visto&idleparado=1&ranking=falso",
+  "path": "index.html?seed=1&tutorial=visto&idleparado=1&ranking=falso",
   "viewport": [360, 640],
   "boot_ms": 6000,
-  "notes": "Derrota sem conta -> convite do ranking -> continuar sem conta -> Menu, com o ranking ligado pelo seam debug ?ranking=falso (transporte falso, sem rede; sessao anonima). Derrota com a regra real (sem semderrota; queda proposital com ArrowLeft), KeyP = Menu do overlay. A seed forca partida de debug: o servidor falso nao recebe o envio, entao o estado 'precisa de conta' do overlay fica por conta do GUT; aqui o convite e o 'Entrar para aparecer' do rodape do Ranking (sem conta real). Sem conta real o Ranking abre so com a lista e o convite (o apelido so e pedido depois do login: o servidor recusa o de conta anonima), sem dialogo por cima. O convite abre a tela Conta; Voltar ('continuar sem conta') fecha sem erro, a lista segue e Voltar do Ranking volta ao Menu e o Play inicia outra partida (prova que nada travou). Cada tela tem tween de entrada (~180 ms): esperar antes de cada rajada.",
+  "notes": "Derrota sem conta -> convite do ranking -> continuar sem conta -> Menu, com o ranking ligado pelo seam debug ?ranking=falso (transporte falso, sem rede; sessao anonima). Derrota com a regra real (sem semderrota; queda proposital com ArrowLeft), KeyP = Menu do overlay. ArrowLeft ja vai segurada antes do clique no Play, entao a queda nao depende de quanto o runner demora depois do inicio; com a seed 1 o gecko cai sem pousar (score 0), e a camera nao sobe nem traz item animado para o quadro que tem de ficar parado. A seed forca partida de debug: o servidor falso nao recebe o envio, entao o estado 'precisa de conta' do overlay fica por conta do GUT; aqui o convite e o 'Entrar para aparecer' do rodape do Ranking (sem conta real). Sem conta real o Ranking abre so com a lista e o convite (o apelido so e pedido depois do login: o servidor recusa o de conta anonima), sem dialogo por cima. O convite abre a tela Conta; Voltar ('continuar sem conta') fecha sem erro, a lista segue e Voltar do Ranking volta ao Menu e o Play inicia outra partida (prova que nada travou). Cada tela tem tween de entrada (~180 ms): esperar antes de cada rajada.",
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "down": "ArrowLeft" },
     { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
-    { "down": "ArrowLeft" },
-    { "expect": { "state": "lost" }, "timeout_ms": 6000 },
+    { "expect": { "state": "lost", "score": 0 }, "timeout_ms": 6000 },
     { "up": "ArrowLeft" },
     { "wait": 2500 },
     { "shots": 2, "every": 300, "name": "derrota-sem-conta", "still": true },

@@ -23,6 +23,7 @@ const VIEWPORTS_DOS_SMOKES: Array[Vector2i] = [
 const ALVOS_POR_ROTEIRO: Dictionary = {
 	"modos": ["modo", "play"],
 	"modo-zen": ["modo", "play"],
+	"gecko-troca-de-cor": ["modo"],
 	"modo-diario": ["modo", "play"],
 	"modo-puro": ["modo", "play"],
 	"modo-tempo": ["modo", "play"],

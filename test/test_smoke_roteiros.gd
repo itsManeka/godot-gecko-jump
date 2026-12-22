@@ -657,15 +657,15 @@ func _click_no_centro(clique: Variant, centro: Vector2) -> bool:
 
 
 const ROTEIROS_COM_SELETOR: Array[String] = [
-	"modos", "modo-diario", "modo-puro", "modo-tempo", "modo-zen", "pausa-diario", "fundo-nevoa"
+	"modos", "modo-diario", "modo-puro", "modo-tempo", "modo-zen", "pausa-diario", "fundo-nevoa", "gecko-troca-de-cor"
 ]
 
 
-# C1171: os cliques de seta e OK dos 7 roteiros que abrem o seletor batem com os rects atuais da ModosScreen (lidos do
+# C1171: os cliques de seta e OK dos 8 roteiros que abrem o seletor batem com os rects atuais da ModosScreen (lidos do
 # no, nunca copiados); a coordenada da tela antiga ([328,240] e [180,518]) nao sobra em nenhum deles.
-func test_c1171_cliques_do_seletor_dos_7_roteiros_batem_com_os_rects_da_modos_screen() -> void:
+func test_c1171_cliques_do_seletor_dos_8_roteiros_batem_com_os_rects_da_modos_screen() -> void:
 	var centros: Dictionary = _centros_do_seletor()
-	assert_eq(ROTEIROS_COM_SELETOR.size(), 7, "C1171: 7 roteiros abrem o seletor")
+	assert_eq(ROTEIROS_COM_SELETOR.size(), 8, "C1171: 8 roteiros abrem o seletor")
 	for nome in ROTEIROS_COM_SELETOR:
 		assert_eq(_carregar(nome).get("viewport", []), [360.0, 640.0], "C1171: %s joga em 360x640 (escala 1)" % nome)
 		var setas: int = 0
