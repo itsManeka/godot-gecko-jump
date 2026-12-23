@@ -78,8 +78,15 @@ var icone_power_up: Node2D = null
 # Icone ja coletado, tocando o `collect` (f748 T3): referencia separada, para `icone_power_up` ser null no pouso. Vira
 # null no fim do clipe (o icone se libera); plataforma liberada antes leva o icone junto (e filho dela).
 var icone_em_coleta: PowerUpIcone = null
-# Distancia (px) entre a base do icone e o topo da plataforma
-const ICONE_FOLGA := 4.0
+# Margem transparente (px) abaixo do desenho de cada item no quadro 32 x 32 do `idle` (a menor entre os quadros; o
+# teste a remede no PNG). Tipo sem item (glifo) = 0.
+const MARGEM_PE_ITEM := {
+	&"camaleao": 4.0,
+	&"segunda_chance": 5.0,
+	&"desacelera": 7.0,
+}
+# Quanto (px) o desenho do item afunda na linha da superficie
+const AFUNDA_ICONE_PX := 1.0
 # Desvio horizontal (px/s, negativo = esquerda) somado a `speed` pelo modificador de movimento; 0 = sem efeito
 var desvio_vx: float = 0.0
 
@@ -159,11 +166,13 @@ func e_que_racha() -> bool:
 			return true
 	return false
 
-# Icone centrado no x da plataforma, com a base ICONE_FOLGA px acima do topo do visual
+# Icone centrado no x da plataforma e apoiado na linha da superficie, com o desenho AFUNDA_ICONE_PX abaixo dela. A
+# linha nao depende da familia, entao a troca de cor nao reposiciona.
 func _posicionar_icone() -> void:
 	if icone_power_up == null:
 		return
-	icone_power_up.position = Vector2(0.0, topo_visual() - ICONE_FOLGA - PowerUpIcone.LADO_PX / 2.0)
+	var margem: float = MARGEM_PE_ITEM.get(tipo_power_up, 0.0)
+	icone_power_up.position = Vector2(0.0, linha_superficie_pes() + AFUNDA_ICONE_PX + margem - PowerUpIcone.LADO_PX / 2.0)
 
 
 # f522 T3 (C603): so com o efeito de cor livre ativo a regra vigente e aplicada no nascimento (piscar oculto

@@ -364,9 +364,62 @@ func test_notifier_cobre_o_quadro_128_na_largura_120() -> void:
 		assert_true(ret.encloses(desenhado), "notifier %s contem o desenho com as pontas %s, cor %d" % [ret, desenhado, cor])
 
 
-# C1554 / C1969 [mutacao]: base do icone ICONE_FOLGA acima do topo_visual() (bbox: y da fatia + TOPO_DESENHO da familia,
-# nao um -16 fixo) nas larguras 88 e 120, nas 4 familias, em x = 0
-func test_icone_de_power_up_fica_acima_do_topo_visual_nas_larguras_88_e_120() -> void:
+# Margem transparente (px) abaixo do desenho em cada quadro do `idle` do item, medida no PNG carregado; quadro vazio = -1
+func _margens_do_idle(tipo: StringName) -> Array[int]:
+	var margens: Array[int] = []
+	var frames := PowerUpDesenho.frames_do_tipo(tipo)
+	for i in frames.get_frame_count(&"idle"):
+		var quadro := frames.get_frame_texture(&"idle", i) as AtlasTexture
+		var usado := quadro.atlas.get_image().get_region(Rect2i(quadro.region)).get_used_rect()
+		margens.append(-1 if usado.size.y == 0 else int(quadro.region.size.y) - usado.end.y)
+	return margens
+
+
+# Borda inferior (espaco da Platform) do desenho do item no quadro de margem `margem`
+func _base_do_desenho(p: Platform, margem: int) -> float:
+	return p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0 - float(margem)
+
+
+# Item apoiado nas 4 familias x larguras 88 e 120: y exato = linha - `acima_da_linha`, e o desenho de cada quadro do idle
+# (PNG real) entre a linha da superficie e 1 px abaixo dela, encostando nesse 1 px no quadro de menor margem
+func _afirmar_item_apoiado(tipo: StringName, acima_da_linha: float) -> void:
+	var margens := _margens_do_idle(tipo)
+	assert_eq(margens.size(), 8, "controle: 8 quadros no idle de %s" % tipo)
+	assert_false(margens.has(-1), "controle: nenhum quadro vazio em %s" % tipo)
+	for cor in Enums.COLOR.values():
+		for largura in [88.0, 120.0]:
+			var p: Platform = load(PLATAFORMA_CENA).instantiate()
+			p.set_color(cor)
+			p.definir_power_up(tipo)
+			add_child_autofree(p)
+			p.set_largura(largura)
+			var linha: float = p.linha_superficie_pes()
+			assert_eq(p.icone_power_up.position, Vector2(0.0, linha - acima_da_linha), "ancora de %s com %s, cor %d" % [tipo, largura, cor])
+			for i in margens.size():
+				var base := _base_do_desenho(p, margens[i])
+				assert_between(base, linha, linha + 1.0, "base do desenho de %s no quadro %d com %s, cor %d" % [tipo, i, largura, cor])
+			assert_eq(_base_do_desenho(p, margens.min()), linha + 1.0, "quadro de menor margem de %s afunda 1 px com %s, cor %d" % [tipo, largura, cor])
+
+
+# C5157 [mutacao]
+func test_c5157_pocao_apoiada_na_superficie_nas_4_familias_e_larguras_88_e_120() -> void:
+	_afirmar_item_apoiado(&"camaleao", 11.0)
+
+
+# C5158 [mutacao]
+func test_c5158_coracao_apoiado_na_superficie_nas_4_familias_e_larguras_88_e_120() -> void:
+	_afirmar_item_apoiado(&"segunda_chance", 10.0)
+
+
+# C5159 [mutacao]
+func test_c5159_relogio_apoiado_na_superficie_nas_4_familias_e_larguras_88_e_120() -> void:
+	_afirmar_item_apoiado(&"desacelera", 8.0)
+
+
+# C1554 / C1969 [mutacao]: item apoiado na superficie (desenho 1 px abaixo da linha) nas larguras 88 e 120, nas 4
+# familias, em x = 0; topo_visual() segue sendo o bbox (y da fatia + TOPO_DESENHO da familia, nao um -16 fixo)
+func test_icone_de_power_up_apoiado_na_superficie_nas_larguras_88_e_120() -> void:
+	var margem: int = _margens_do_idle(&"camaleao").min()
 	for cor in Enums.COLOR.values():
 		for largura in [88.0, 120.0]:
 			var p: Platform = load(PLATAFORMA_CENA).instantiate()
@@ -374,10 +427,9 @@ func test_icone_de_power_up_fica_acima_do_topo_visual_nas_larguras_88_e_120() ->
 			p.definir_power_up(&"camaleao")
 			add_child_autofree(p)
 			p.set_largura(largura)
-			var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
 			var topo_bbox: float = _y_fatia(p) + float(PlatformVisuais.topo_desenho(cor))
 			assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x com %s, cor %d" % [largura, cor])
-			assert_almost_eq(base_icone, topo_bbox - Platform.ICONE_FOLGA, 0.001, "base do icone ICONE_FOLGA acima do topo do bbox com %s, cor %d" % [largura, cor])
+			assert_almost_eq(_base_do_desenho(p, margem), p.linha_superficie_pes() + 1.0, 0.001, "desenho do icone apoiado na superficie com %s, cor %d" % [largura, cor])
 			assert_eq(p.topo_visual(), topo_bbox, "topo_visual = bbox com %s, cor %d" % [largura, cor])
 
 
@@ -394,17 +446,17 @@ func test_colisao_inalterada_nas_larguras_88_104_120() -> void:
 		assert_almost_eq(p.shape.position.y, CENTRO_COLISAO.y, 0.0001, "centro y da colisao do HEAD com %s" % largura)
 
 
-# C881 [mutacao]: topo_visual() deriva do PNG; o icone fica ICONE_FOLGA acima dele, em x == 0
-func test_icone_de_power_up_fica_acima_do_topo_visual_da_plataforma() -> void:
+# C881 [mutacao]: topo_visual() deriva do PNG; o icone fica apoiado na superficie (afunda 1 px), em x == 0
+func test_icone_de_power_up_apoiado_na_superficie_e_topo_visual_do_png() -> void:
 	var p: Platform = load(PLATAFORMA_CENA).instantiate()
 	p.definir_power_up(&"camaleao")
 	add_child_autofree(p)
 	var topo_png: int = _imagem_quadro_idle(p.color).get_used_rect().position.y
 	assert_eq(p.topo_visual(), _y_fatia(p) + float(topo_png), "topo do visual = 1o pixel do desenho no PNG")
-	var base_icone: float = p.icone_power_up.position.y + PowerUpIcone.LADO_PX / 2.0
+	var base_desenho := _base_do_desenho(p, _margens_do_idle(&"camaleao").min())
 	assert_eq(p.icone_power_up.position.x, 0.0, "icone centrado em x")
-	assert_almost_eq(base_icone, p.topo_visual() - Platform.ICONE_FOLGA, 0.001, "base do icone ICONE_FOLGA acima do topo do visual")
-	assert_lt(base_icone, p.topo_visual(), "icone nao afunda no desenho da plataforma")
+	assert_almost_eq(base_desenho, p.linha_superficie_pes() + 1.0, 0.001, "desenho do icone apoiado na superficie")
+	assert_eq(base_desenho - p.linha_superficie_pes(), 1.0, "o desenho afunda exatamente 1 px na plataforma")
 	var fatia := _fatias(p)[0]
 	fatia.position.y = -30.0
 	assert_eq(p.topo_visual(), -30.0 + float(PlatformVisuais.topo_desenho(p.color)), "topo acompanha a posicao da fatia (y -30 + topo do desenho)")

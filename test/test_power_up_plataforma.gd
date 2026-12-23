@@ -232,7 +232,7 @@ func test_c549_sem_derrota_com_raridade_1_nenhum_icone_nasce() -> void:
 	assert_eq(com_icone, 0, "sem_derrota: nenhum icone nasce (D5)")
 
 
-func test_c550_icone_node2d_sem_colisao_16x16_centrado_base_2px_acima_e_global_platforms_igual() -> void:
+func test_c550_icone_node2d_sem_colisao_16x16_centrado_apoiado_na_superficie_e_global_platforms_igual() -> void:
 	var sem: ScrollLevel = await _nivel(0.0)
 	var contagem_sem: int = Global.platforms.size()
 	sem.queue_free()
@@ -252,7 +252,8 @@ func test_c550_icone_node2d_sem_colisao_16x16_centrado_base_2px_acima_e_global_p
 			var topo: float = p.topo_visual()
 			var topo_bbox: float = p.get_node("Visual").position.y + (p.get_node("Visual/PontaEsq") as Control).position.y + float(PlatformVisuais.topo_desenho(p.color))
 			assert_eq(topo, topo_bbox, "topo do visual = topo do desenho (y da fatia + TOPO_DESENHO da familia)")
-			assert_eq(icone.position.y + 16.0, topo - 4.0, "base do icone 4 px (2 px em 1x) acima do topo da plataforma")
+			# Tipos fake desenham o glifo, sem margem transparente: a base do quadro afunda 1 px na superficie
+			assert_eq(icone.position.y + 16.0, p.linha_superficie_pes() + 1.0, "base do icone 1 px abaixo da linha da superficie")
 			assert_eq(icone.get("tamanho"), Vector2(32, 32), "icone 32x32 (16x16 em 1x)")
 			verificadas += 1
 	assert_gt(verificadas, 0, "ao menos um icone verificado")
@@ -371,6 +372,66 @@ func test_c1654_spawn_toca_uma_vez_e_entra_em_idle_e_coleta_no_spawn_devolve_o_t
 	assert_eq(outra.icone_power_up.clipe, PowerUpIcone.CLIPE_SPAWN, "fixture: 2a plataforma ainda no spawn")
 	assert_eq(outra.notificar_pouso(), TIPO_REAL, "coleta durante o spawn devolve o tipo")
 	assert_eq(outra.icone_em_coleta.clipe, PowerUpIcone.CLIPE_COLLECT, "o icone passa do spawn ao collect")
+
+
+# f841 T1: item apoiado na superficie (pocao: y = linha - 11)
+
+# Avanca os clipes da troca de cor ate o idle, coletando os clipes vistos e os passos em que linha ou icone saem do lugar
+func _trocar_conferindo(plataforma: Platform, cor: int, linha: float) -> Dictionary:
+	var vistos: Dictionary = {}
+	var fora: Array[String] = []
+	plataforma.trocar_cor(cor)
+	for passo in 200:
+		vistos[plataforma.clipe_corrente()] = true
+		if plataforma.linha_superficie_pes() != linha or plataforma.icone_power_up.position.y != linha - 11.0:
+			fora.append("passo %d (%s)" % [passo, plataforma.clipe_corrente()])
+		if plataforma.clipe_corrente() == Platform.CLIPE_IDLE:
+			break
+		plataforma._avancar_clipe(0.01)
+	return {"vistos": vistos, "fora": fora}
+
+
+# C5160 [mutacao]
+func test_c5160_cicladora_entre_superficie_39_e_40_nao_move_a_linha_nem_o_icone() -> void:
+	Global.platforms = []
+	var plataforma: Platform = load(PLATAFORMA_SCENE).instantiate()
+	plataforma.set_color(Enums.COLOR.VERDE)
+	plataforma.definir_power_up(TIPO_REAL)
+	add_child_autofree(plataforma)
+	var linha: float = plataforma.linha_superficie_pes()
+	assert_eq(plataforma.icone_power_up.position.y, linha - 11.0, "icone apoiado no nascimento")
+	assert_ne(PlatformVisuais.superficie_miolo(Enums.COLOR.VERDE), PlatformVisuais.superficie_miolo(Enums.COLOR.VERMELHO), "controle: as familias tem superficies diferentes")
+	for cor: int in [Enums.COLOR.VERMELHO, Enums.COLOR.VERDE]:
+		var antes: int = plataforma.color
+		var r := _trocar_conferindo(plataforma, cor, linha)
+		assert_ne(int(plataforma.color), antes, "controle: a cor mudou")
+		assert_true(r["vistos"].has(Platform.CLIPE_CHANGE_OUT) and r["vistos"].has(Platform.CLIPE_CHANGE_IN), "controle: a troca visual passou por change_out e change_in")
+		assert_eq(plataforma.clipe_corrente(), Platform.CLIPE_IDLE, "controle: a troca terminou")
+		assert_eq(plataforma._superficie_miolo, PlatformVisuais.superficie_miolo(cor), "controle: a familia nova esta no desenho")
+		assert_eq(r["fora"].size(), 0, "linha e icone parados na troca para a cor %d: %s" % [cor, r["fora"]])
+
+
+# C5161 [mutacao]
+func test_c5161_tipo_sem_item_usa_margem_zero_sem_erro() -> void:
+	var plataforma := _plataforma_com(TIPO_A)
+	assert_eq(PowerUpDesenho.frames_do_tipo(TIPO_A), null, "controle: tipo sem item")
+	assert_eq(plataforma.icone_power_up.position.y, plataforma.linha_superficie_pes() - 15.0, "glifo com margem 0")
+	assert_push_error_count(0)
+
+
+# C5162 [mutacao]
+func test_c5162_spawn_idle_e_collect_usam_a_mesma_ancora() -> void:
+	var plataforma := _plataforma_com(TIPO_REAL)
+	var icone: PowerUpIcone = plataforma.icone_power_up
+	var y: float = plataforma.linha_superficie_pes() - 11.0
+	assert_eq(icone.clipe, PowerUpIcone.CLIPE_SPAWN, "controle: nasce no spawn")
+	assert_eq(icone.position.y, y, "ancora durante o spawn")
+	icone.avancar(_total_s(PowerUpIcone.CLIPE_SPAWN) + 0.001)
+	assert_eq(icone.clipe, PowerUpIcone.CLIPE_IDLE, "controle: spawn terminou")
+	assert_eq(icone.position.y, y, "ancora no idle")
+	plataforma.notificar_pouso()
+	assert_eq(plataforma.icone_em_coleta.clipe, PowerUpIcone.CLIPE_COLLECT, "controle: em collect")
+	assert_eq(plataforma.icone_em_coleta.position.y, y, "ancora no collect")
 
 
 func test_c551_sem_rng_na_linha_sorteia_pelo_ramo_aleatorio_proprio() -> void:

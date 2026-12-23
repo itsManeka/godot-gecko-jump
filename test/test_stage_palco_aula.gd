@@ -578,7 +578,7 @@ func test_C1885_palco_com_item_poe_camaleao_na_plataforma_e_pousar_emite_pegou_p
 	assert_eq(certa.tipo_power_up, &"camaleao", "C1885: a plataforma do palco nasce com o camaleao")
 	assert_not_null(certa.icone_power_up, "C1885: o icone e filho da plataforma")
 	if certa.icone_power_up != null:
-		assert_eq(certa.icone_power_up.position.y, certa.topo_visual() - Platform.ICONE_FOLGA - PowerUpIcone.LADO_PX / 2.0, "C1885: icone posicionado acima do topo_visual")
+		assert_eq(certa.icone_power_up.position.y, certa.linha_superficie_pes() - 11.0, "C1885: pocao apoiada na superficie")
 		assert_lt(certa.icone_power_up.position.y, certa.topo_visual(), "C1885: icone acima do topo")
 	assert_eq(_no_palco(180.0, 520.0).tipo_power_up, &"", "C1885: o chao nao leva item")
 	await _ticks(10)
@@ -594,6 +594,67 @@ func test_C1885_palco_com_item_poe_camaleao_na_plataforma_e_pousar_emite_pegou_p
 	assert_null(certa.icone_power_up, "C1885: o icone saiu da plataforma")
 	await _ticks(20)
 	assert_eq(_eventos.count(&"pegou_power_up"), 1, "C1885: o item consumido nao emite de novo")
+
+
+# O corpo do gecko (shape do Player) sobre o retangulo 32 x 32 do icone
+func _gecko_sobre(icone: Node2D) -> bool:
+	var colisao := _p.get_node("CollisionShape2D") as CollisionShape2D
+	var tamanho: Vector2 = (colisao.shape as RectangleShape2D).size
+	var corpo := Rect2(colisao.global_position - tamanho / 2.0, tamanho)
+	var lado := Vector2.ONE * float(PowerUpIcone.LADO_PX)
+	return corpo.intersects(Rect2(icone.global_position - lado / 2.0, lado))
+
+
+# Gecko da cor pedida solto 60 px acima da plataforma do item
+func _soltar_sobre_o_item(certa: Platform, cor: int) -> void:
+	await _ticks(10)
+	_p.set("_guarda_reaparecimento", false)
+	_p.can_change_color = false
+	_p.set_color(cor)
+	_p.global_position = Vector2(certa.global_position.x, certa.topo_global() - 60.0)
+	_p.velocity = Vector2.ZERO
+
+
+# C5163
+func test_c5163_atravessar_o_item_no_ar_com_outra_cor_nao_coleta() -> void:
+	await _spawn_aula()
+	_montar_passo("power_up", "pocao", _palco_do_item())
+	var certa := _no_palco(150.0, 420.0)
+	var icone: Node2D = certa.icone_power_up
+	await _soltar_sobre_o_item(certa, Enums.COLOR.VERDE)
+	assert_ne(int(certa.color), int(_p.color), "controle: a plataforma e de outra cor")
+	assert_true(certa.shape.disabled, "controle: o gecko atravessa a plataforma do item")
+	var sobre := 0
+	for i in 60:
+		if _gecko_sobre(icone):
+			sobre += 1
+		await _ticks(1)
+	assert_gt(sobre, 0, "controle: o corpo passou sobre o icone")
+	assert_gt(_p.global_position.y, certa.topo_global(), "controle: o gecko atravessou")
+	assert_eq(_eventos.count(&"pegou_power_up"), 0, "passar pelo item no ar nao coleta")
+	assert_eq(certa.tipo_power_up, &"camaleao", "o tipo segue na plataforma")
+	assert_same(certa.icone_power_up, icone, "o icone segue presente")
+
+
+# C5164
+func test_c5164_queda_sobre_o_item_so_coleta_depois_do_pouso() -> void:
+	await _spawn_aula()
+	_montar_passo("power_up", "pocao", _palco_do_item())
+	var certa := _no_palco(150.0, 420.0)
+	var icone: Node2D = certa.icone_power_up
+	await _soltar_sobre_o_item(certa, int(certa.color))
+	var sobre_no_ar := 0
+	var coletas_no_ar := 0
+	for i in 300:
+		if _eventos.has(&"pegou_power_up"):
+			break
+		await _ticks(1)
+		if not _p.is_on_floor() and is_instance_valid(icone) and _gecko_sobre(icone):
+			sobre_no_ar += 1
+			coletas_no_ar += _eventos.count(&"pegou_power_up")
+	assert_gt(sobre_no_ar, 0, "controle: houve frame no ar com o corpo sobre o icone")
+	assert_eq(coletas_no_ar, 0, "nada coletado enquanto o gecko esta no ar")
+	assert_eq(_eventos.count(&"pegou_power_up"), 1, "depois do pouso coleta 1x")
 
 
 # C1886 [mutacao]

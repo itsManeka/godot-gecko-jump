@@ -1054,7 +1054,35 @@ func _verifica_seta_acima_do_item(stage: Node, rotulo: String) -> void:
 	assert_almost_eq(seta.get_center().x, item.get_center().x, 1.0, "%s: a seta esta centrada no item" % rotulo)
 
 
-# Bloco A (#67, linha 11): a seta `aponta` do passo power_up fica acima do item (que flutua acima da plataforma), sem cobri-lo
+# Item apoiado (pocao): o topo do quadro 32 x 32 fica 27 px acima da linha da superficie
+func _verifica_topo_do_item_apoiado(rotulo: String) -> void:
+	var com_item := _plataformas_com_item()
+	assert_eq(com_item.size(), 1, "%s: fixture: o palco tem 1 plataforma com item" % rotulo)
+	if com_item.size() != 1:
+		return
+	var plataforma: Platform = com_item[0]
+	var linha_global: float = plataforma.to_global(Vector2(0.0, plataforma.linha_superficie_pes())).y
+	assert_almost_eq(_rect_do_item(plataforma).position.y, linha_global - 27.0, 0.001, "%s: topo do item apoiado" % rotulo)
+
+
+# C5165 [mutacao]
+func test_c5165_seta_acima_do_item_apoiado_na_aula_de_toque() -> void:
+	var stage := await _abrir_no_passo("power_up")
+	_verifica_topo_do_item_apoiado("toque")
+	_verifica_seta_acima_do_item(stage, "toque")
+
+
+# C5166 [mutacao]
+func test_c5166_seta_acima_do_item_apoiado_na_aula_de_teclado() -> void:
+	var stage := await _stage_do_dispositivo(false)
+	stage._on_Play_button_down()
+	assert_eq(stage.aula_nome, ROTEIRO_TECLADO, "fixture: aula de teclado")
+	_ir_ao_passo(stage, "power_up")
+	_verifica_topo_do_item_apoiado("teclado")
+	_verifica_seta_acima_do_item(stage, "teclado")
+
+
+# Bloco A (#67, linha 11): a seta `aponta` do passo power_up fica acima do item (apoiado na plataforma), sem cobri-lo
 func test_f756_a_seta_do_power_up_fica_acima_do_item_sem_cobri_lo_na_aula_de_toque() -> void:
 	var stage := await _abrir_no_passo("power_up")
 	_verifica_seta_acima_do_item(stage, "toque")
