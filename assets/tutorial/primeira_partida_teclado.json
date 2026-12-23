@@ -485,7 +485,7 @@
    "ensina": "power_up",
    "quando": "passo_anterior",
    "conclui": "pegou_power_up",
-   "texto": "Pouse no item",
+   "texto": "Pouse na\nplataforma",
    "alvo": "pocao",
    "alvos": [
     "pocao"
@@ -505,7 +505,7 @@
     {
      "estilo": "nome",
      "tipo": "texto",
-     "texto": "Pouse no item",
+     "texto": "Pouse na\nplataforma",
      "x": 16,
      "y": 84,
      "w": 328,

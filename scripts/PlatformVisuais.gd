@@ -55,8 +55,8 @@ static func limpar_cache() -> void:
 
 
 # Linha do 1o pixel do desenho no quadro 128 do idle, com os enfeites (gotas de mel, cristais, chapeu do cogumelo):
-# o bbox, medido no PNG de cada familia (o teste confere). Serve ao topo_visual() e ao icone de power-up. Cor fora
-# do enum = a do amarelo (mel).
+# o bbox, medido no PNG de cada familia (o teste confere). Serve ao topo_visual(). Cor fora do enum = a do amarelo
+# (mel).
 const TOPO_DESENHO := {
 	Enums.COLOR.VERDE: 33,
 	Enums.COLOR.AMARELO: 32,

@@ -333,7 +333,7 @@ func test_c1842_aula_abre_monta_o_palco_do_passo_e_avanca_trocando_o_palco_apos_
 		{"evento": &"pulou", "frase": "Saia pela borda", "gecko_x": 290.0, "plataformas": 2},
 		{"evento": &"cruzou_a_borda", "frase": "Pise na sua cor", "gecko_x": 204.0, "plataformas": 3},
 		{"evento": &"pousou_na_cor", "frase": "Siga a cor nova", "gecko_x": 106.0, "plataformas": 3},
-		{"evento": &"pousou_na_cor", "frase": "Pouse no item", "gecko_x": 140.0, "plataformas": 2},
+		{"evento": &"pousou_na_cor", "frase": "Pouse na\nplataforma", "gecko_x": 140.0, "plataformas": 2},
 		{"evento": &"pegou_power_up", "frase": "Pule, vai cair", "gecko_x": 140.0, "plataformas": 3},
 		{"evento": &"pousou_na_cor", "frase": "Espere a cor", "gecko_x": 140.0, "plataformas": 2},
 		{"evento": &"pousou_na_cor", "frase": "Pule ao voltar", "gecko_x": 140.0, "plataformas": 2},
@@ -640,6 +640,7 @@ func test_c1844_com_visto_gravado_ou_seam_a_aula_nao_abre_e_nao_ha_runner_ativo(
 
 const ROTEIRO_TOQUE := "primeira_partida"
 const ROTEIRO_TECLADO := "primeira_partida_teclado"
+const FRASE_POWER_UP := "Pouse na\nplataforma"
 const IDS_DOS_PASSOS: Array[String] = ["andar", "pular", "borda", "cor", "troca", "power_up", "racha", "muda_cor", "pisca", "subir"]
 
 
@@ -1080,6 +1081,128 @@ func test_c5166_seta_acima_do_item_apoiado_na_aula_de_teclado() -> void:
 	_ir_ao_passo(stage, "power_up")
 	_verifica_topo_do_item_apoiado("teclado")
 	_verifica_seta_acima_do_item(stage, "teclado")
+
+
+# Aula do dispositivo (toque ou teclado) aberta no passo `power_up`
+func _aula_no_power_up(toque: bool) -> Node:
+	var stage := await _stage_do_dispositivo(toque, toque)
+	stage._on_Play_button_down()
+	assert_eq(stage.aula_nome, ROTEIRO_TOQUE if toque else ROTEIRO_TECLADO, "fixture: aula do dispositivo")
+	_ir_ao_passo(stage, "power_up")
+	return stage
+
+
+# C5167 [mutacao]
+func test_c5167_frase_do_power_up_de_toque_no_dado_e_no_balao_da_stage() -> void:
+	var stage := await _aula_no_power_up(true)
+	var passo: Dictionary = TutorialPassoDados.de_passo(stage._runner_aula.passo_ativo())
+	assert_true(passo["ok"], "C5167: o passo vira dado")
+	assert_eq(passo.get("dado", {}).get("frase"), FRASE_POWER_UP, "C5167: frase do dado")
+	assert_eq(_frase(stage), FRASE_POWER_UP, "C5167: frase do balao")
+
+
+# Retangulo do texto desenhado de cada linha da frase (nao a caixa do Label): largura da linha e altura dos glifos pela
+# linha de base, mais 2 px de contorno por lado (e a sombra embaixo)
+func _linhas_desenhadas(frase: Label) -> Array[Rect2]:
+	var ls := frase.label_settings
+	var servidor := TextServerManager.get_primary_interface()
+	var rid: RID = ls.font.get_rids()[0]
+	var topo: float = frase.position.y + (frase.size.y - frase.get_minimum_size().y) / 2.0
+	var passo_y: float = ls.font.get_height(ls.font_size) + ls.line_spacing
+	var saida: Array[Rect2] = []
+	var linhas := frase.text.split("\n")
+	for i in linhas.size():
+		var base: float = topo + i * passo_y + ls.font.get_ascent(ls.font_size)
+		var cima := INF
+		var baixo := -INF
+		for letra: String in linhas[i]:
+			var glifo: int = servidor.font_get_glyph_index(rid, ls.font_size, letra.unicode_at(0), 0)
+			var tamanho: Vector2 = servidor.font_get_glyph_size(rid, Vector2i(ls.font_size, 0), glifo)
+			if tamanho.y <= 0.0:
+				continue
+			var deslocamento: Vector2 = servidor.font_get_glyph_offset(rid, Vector2i(ls.font_size, 0), glifo)
+			cima = minf(cima, base + deslocamento.y)
+			baixo = maxf(baixo, base + deslocamento.y + tamanho.y)
+		assert_lt(cima, baixo, "fixture: a linha %d tem glifos" % i)
+		var largura: float = ls.font.get_string_size(linhas[i], HORIZONTAL_ALIGNMENT_LEFT, -1, ls.font_size).x
+		var x: float = frase.position.x + (frase.size.x - largura) / 2.0
+		saida.append(Rect2(x - 2.0, cima - 2.0, largura + 4.0, baixo - cima + 4.0 + ls.shadow_offset.y))
+	return saida
+
+
+func _verifica_geometria_da_frase(stage: Node, rotulo: String) -> void:
+	for altura: float in [640.0, 924.0]:
+		for com_safe: bool in [false, true]:
+			var caso := "%s h=%d safe=%s" % [rotulo, int(altura), str(com_safe)]
+			var tamanho := Vector2(360.0, altura)
+			var safe := Rect2(0.0, 32.0, 360.0, altura - 32.0) if com_safe else Rect2()
+			stage.apply_layout(tamanho, safe)
+			var area := safe if com_safe else Rect2(Vector2.ZERO, tamanho)
+			var aula: TutorialAula = stage.tutorial_aula
+			var frase: Label = aula.frase
+			assert_eq(frase.text, FRASE_POWER_UP, "%s: fixture: a frase do power_up" % caso)
+			assert_eq(frase.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER, "%s: fixture: frase centrada" % caso)
+			assert_eq(frase.get_line_count(), 2, "%s: 2 linhas" % caso)
+			var pular: Rect2 = aula.rect_pular()
+			var pausa: Rect2 = stage.pause_botao.rect_botao()
+			assert_true(pular.has_area(), "%s: controle: o Pular tem area" % caso)
+			assert_true(pausa.has_area(), "%s: controle: a pausa tem area" % caso)
+			assert_true(aula.aponta.visible, "%s: controle: a seta esta visivel" % caso)
+			var seta := Rect2(aula.aponta.position, aula.aponta.size)
+			var linhas := _linhas_desenhadas(frase)
+			assert_eq(linhas.size(), 2, "%s: 2 linhas medidas" % caso)
+			for linha: Rect2 in linhas:
+				assert_lte(linha.size.x, 328.0, "%s: linha ate 328 px (%s)" % [caso, str(linha)])
+				assert_true(area.encloses(linha), "%s: linha dentro da area (%s em %s)" % [caso, str(linha), str(area)])
+				assert_false(linha.intersects(pular), "%s: linha nao encosta no Pular (%s x %s)" % [caso, str(linha), str(pular)])
+				assert_false(linha.intersects(pausa), "%s: linha nao encosta na pausa (%s x %s)" % [caso, str(linha), str(pausa)])
+				assert_false(linha.intersects(seta), "%s: linha nao encosta na seta (%s x %s)" % [caso, str(linha), str(seta)])
+			var fonte: Font = frase.label_settings.font
+			for letra: String in frase.text.replace("\n", ""):
+				assert_true(fonte.has_char(letra.unicode_at(0)), "%s: a fonte tem '%s'" % [caso, letra])
+			var em_1_linha: float = fonte.get_string_size("Pouse na plataforma", HORIZONTAL_ALIGNMENT_LEFT, -1, frase.label_settings.font_size).x
+			assert_gt(em_1_linha, 328.0, "%s: controle: em 1 linha passa de 328" % caso)
+
+
+# C5169 [mutacao]
+func test_c5169_frase_em_2_linhas_sem_encostar_em_nada_na_aula_de_toque() -> void:
+	var stage := await _aula_no_power_up(true)
+	_verifica_geometria_da_frase(stage, "toque")
+
+
+# C5170 [mutacao]
+func test_c5170_frase_em_2_linhas_sem_encostar_em_nada_na_aula_de_teclado() -> void:
+	var stage := await _aula_no_power_up(false)
+	_verifica_geometria_da_frase(stage, "teclado")
+
+
+# Pouso real no item: o check aparece e a seta some; no passo seguinte (com alvo) ela volta
+func _verifica_seta_some_no_check(stage: Node, rotulo: String) -> void:
+	var com_item := _plataformas_com_item()
+	assert_eq(com_item.size(), 1, "%s: fixture: o palco tem 1 plataforma com item" % rotulo)
+	if com_item.size() != 1:
+		return
+	var aula: TutorialAula = stage.tutorial_aula
+	assert_true(aula.aponta.visible, "%s: controle: a seta visivel antes do pouso" % rotulo)
+	assert_false(aula.check.visible, "%s: controle: sem check antes do pouso" % rotulo)
+	await _armar_pouso(stage)
+	await _pousar_em(stage, com_item[0])
+	assert_true(aula.check.visible, "%s: o check aparece no pouso no item" % rotulo)
+	assert_false(aula.aponta.visible, "%s: a seta some junto do check" % rotulo)
+	stage.avancar_check(stage.DURACAO_CHECK_S)
+	assert_eq(stage._runner_aula.passo_ativo()["id"], "racha", "%s: fixture: o passo seguinte tem alvo" % rotulo)
+	assert_true(aula.aponta.visible, "%s: a seta volta no passo seguinte" % rotulo)
+
+
+# C5302 [mutacao]
+func test_c5302_seta_some_quando_o_check_aparece_na_aula_de_toque() -> void:
+	var stage := await _aula_no_power_up(true)
+	await _verifica_seta_some_no_check(stage, "toque")
+
+
+func test_c5302_seta_some_quando_o_check_aparece_na_aula_de_teclado() -> void:
+	var stage := await _aula_no_power_up(false)
+	await _verifica_seta_some_no_check(stage, "teclado")
 
 
 # Bloco A (#67, linha 11): a seta `aponta` do passo power_up fica acima do item (apoiado na plataforma), sem cobri-lo

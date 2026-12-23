@@ -75,9 +75,16 @@ func test_passo_borda_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -
 # C1893
 func test_passo_power_up_de_primeira_partida_frase_alvo_e_sem_gesto_vem_do_json() -> void:
 	var d := _dado_real("primeira_partida", [&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor"])
-	assert_eq(d["frase"], "Pouse no item", "frase do power_up")
+	assert_eq(d["frase"], "Pouse na\nplataforma", "frase do power_up")
 	assert_eq(d["alvo"], "pocao", "alvo pocao do power_up")
 	assert_eq(d["gesto"], "nenhum", "power_up sem gesto no JSON")
+
+
+# C5168 [mutacao]
+func test_c5168_frase_do_power_up_de_teclado_em_2_linhas() -> void:
+	var d := _dado_real("primeira_partida_teclado", [&"aula_comeca", &"andou", &"pulou", &"cruzou_a_borda", &"pousou_na_cor", &"pousou_na_cor"])
+	assert_eq(d["frase"], "Pouse na\nplataforma", "frase do power_up de teclado")
+	assert_eq(d["alvo"], "pocao", "fixture: o passo e o power_up")
 
 
 # C1894
