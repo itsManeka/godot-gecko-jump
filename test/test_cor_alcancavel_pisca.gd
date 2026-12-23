@@ -21,10 +21,10 @@ const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const EPS_PROGRESSO := 0.001
 # f517: 20261120 e 20261121 sairam daqui quando o rng do gerador passou a decidir tambem o tipo da linha e a cor das
-# estaticas (o fluxo deslocou). Ficam fora de SEEDS para nao encarecer a suite; C328 as usa em SEEDS_ALCANCE.
+# estaticas (o fluxo deslocou). Ficam fora de SEEDS para nao encarecer a suite; SEEDS_ALCANCE as inclui.
 const SEEDS := [20261122, 20261123, 20261124]
-# C328 (#52): sementes que expoem o pouso sem cor visivel na janela de chegada quando a linha estatica pode ter 3
-# cicladoras. Usada so por C328; com o limite de 2 cicladoras por linha estatica, todas passam.
+# #52: a 11 reproduz o pouso sem cor visivel na janela de chegada quando a linha estatica pode ter 3 cicladoras; as demais
+# sao regressao (13, 20261120 e 20261121 vem da issue). Usada por C328 e pelo teste da ancora na linha estatica.
 const SEEDS_ALCANCE := [11, 13, 20261120, 20261121, 20261122, 20261123, 20261124]
 const LINHAS := 120
 const LARGURA := 360.0

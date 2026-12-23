@@ -40,9 +40,8 @@ Restricoes que moldam a decisao:
   consecutivo ter uma de cor fixa cobrindo a janela. Na linha estatica (tres plataformas), no maximo 2 sao cicladoras:
   a terceira fica fixa, e sempre sobra uma plataforma de cor fixa para a janela de chegada (issue #52). O sorteio da
   cicladora continua sendo consumido em toda plataforma, so a ancora suprime. O gecko pode esperar ate
-  `ESPERA_MAXIMA_S = 0.6 s` na linha
-  de cima. Uma cicladora so entra como candidata se a cor for a mesma em toda a janela `[chegada, chegada + espera]`.
-  Quem demorar mais que a espera maxima pode ficar sem a garantia.
+  `ESPERA_MAXIMA_S = 0.6 s` na linha de cima. Uma cicladora so entra como candidata se a cor for a mesma em toda a
+  janela `[chegada, chegada + espera]`. Quem demorar mais que a espera maxima pode ficar sem a garantia.
 - **Trava enquanto o gecko esta na plataforma.** `Global.player_color_changed` informa a plataforma de pouso. Essa
   plataforma congela o relogio do ciclo e nao troca de cor. As demais continuam ciclando, e por isso a espera do gecko
   e coberta pela janela acima. Quando o gecko sai, o ciclo retoma de onde parou.
