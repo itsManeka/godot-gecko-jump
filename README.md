@@ -322,8 +322,9 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
 - `?semrolagem=1` para a rolagem da curva de dificuldade (o mundo ainda sobe quando o gecko passa do limite da camera, e
   cair pela base ainda encerra a partida), usado pelos roteiros `toque`, `toque-modo-b`, `retrato-1080x2772` e
   `estagio-aviso-lenta*`, para o gecko parado nao descer ate a derrota enquanto o runner tira os prints.
-- `?idleparado=1` congela so o clipe `idle` das plataformas no quadro 0 (pouso, rachadura, quebra e troca de cor seguem
-  animando), para os roteiros com `"still": true` nao verem as pontas dos pingentes animando atras do menu ou do overlay.
+- `?idleparado=1` congela so o clipe `idle` das plataformas e dos itens no quadro 0 (pouso, rachadura, quebra, troca de
+  cor, surgimento e coleta do item seguem animando), para os roteiros com `"still": true` nao verem as pontas dos
+  pingentes nem os itens animando atras do menu ou do overlay.
 - `toque.smoke.json` joga a partida so por toque (`tap` no Play, `tap` e `hold` na metade direita, cada um conferido
   por `player.y`); `pausa-foco.smoke.json` esconde a aba (`hidden`) e tira o foco da janela (`blur`), confere com
   rajadas `"still": true` que o jogo pausa e continua pausado com o foco de volta, e so retoma com Continuar.
@@ -631,8 +632,9 @@ build (the published one) ignores the parameters below and publishes nothing. On
 - `?semrolagem=1` stops the difficulty curve scroll (the world still moves up when the gecko passes the camera limit, and
   falling off the bottom still ends the match), used by the `toque`, `toque-modo-b`, `retrato-1080x2772` and
   `estagio-aviso-lenta*` scripts, so a standing gecko does not drift into defeat while the runner takes shots.
-- `?idleparado=1` freezes only the platforms' `idle` clip on frame 0 (landing, cracking, breaking and color change keep
-  animating), so the scripts with `"still": true` do not see the icicle tips animating behind the menu or the overlay.
+- `?idleparado=1` freezes only the `idle` clip of platforms and items on frame 0 (landing, cracking, breaking, color
+  change, item spawn and item pickup keep animating), so the scripts with `"still": true` do not see the icicle tips or
+  the items animating behind the menu or the overlay.
 - `?progresso=<0 to 1>` starts the match at that point of the difficulty curve (an invalid value means 0), used by the
   `estagio.smoke.json` and `estagio-alto.smoke.json` scripts (stage 3, narrow platforms that change color; the script
   takes one shot before and one after a change and accepts the match ending by a fall, which the no-defeat mode does

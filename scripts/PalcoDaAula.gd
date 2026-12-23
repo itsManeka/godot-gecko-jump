@@ -314,7 +314,7 @@ func linhas() -> Array:
 
 
 ## y global do topo do icone do item preso a plataforma `id_plataforma` (o que o jogador ve; o descritor traz o y da esteira,
-## que o jogo desloca ao posicionar o icone acima da plataforma). NAN sem item.
+## que o jogo desloca ao apoiar o icone na superficie da plataforma). NAN sem item.
 func topo_do_item(id_plataforma: String) -> float:
 	for plataforma in plataformas_de_ids([id_plataforma]):
 		var icone := plataforma.icone_power_up

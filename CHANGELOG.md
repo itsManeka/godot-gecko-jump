@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Changed
 
+- Itens apoiados na plataforma, em vez de soltos no ar, e a aula agora diz "Pouse na plataforma": fica claro que o item se pega no pouso. Na aula, a seta some quando o passo é cumprido (#68).
 - Revisao final da arte nova da esteira de sprites nas telas e nas 4 cores, com a verificacao automatica do jogo verde.
 - Menu inicial com o logo novo do Gecko Jump e o layout das telas da esteira: botao **Jogar** (antes "Play") com a pele de destaque e a animacao de apertar, **Opções** e **Ranking** com icones de engrenagem e trofeu, e o placar em **Última pontuação** / **Melhor pontuação** numa placa clara.
 - Pausa, HUD, HUD de power-up e tela de modos com as pecas e o movimento do kit de interface; na pausa os icones ficam junto do texto e o foco por teclado segue a ordem da tela (Continuar, Opções, Reiniciar, Sair).

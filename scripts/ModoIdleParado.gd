@@ -2,8 +2,9 @@ class_name ModoIdleParado
 extends RefCounted
 
 ## Decide se o modo idle parado (smoke debug) esta ligado a partir do valor bruto do parametro `?idleparado=`.
-## Com o modo ligado, o clipe `idle` das plataformas fica no quadro 0 (so o idle; land, crack, break e troca de cor
-## seguem animando), para o roteiro com `"still": true` nao ver as pontas dos pingentes animando.
+## Com o modo ligado, o clipe `idle` das plataformas e dos itens fica no quadro 0 (so o idle; land, crack, break,
+## troca de cor, spawn e collect do item seguem animando), para o roteiro com `"still": true` nao ver as pontas dos
+## pingentes nem os itens animando.
 ## `decide` e puro: nao le o ambiente nem a arvore de cena; o chamador passa o valor bruto e a flag de build.
 ## `read_raw` e a unica leitura do ambiente (fina, isolada do decisor): so no web le a query string.
 ##

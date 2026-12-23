@@ -1,6 +1,6 @@
 extends GutTest
 
-# Modo idle parado (?idleparado=1): so o clipe `idle` das plataformas fica no quadro 0; os demais clipes seguem.
+# Modo idle parado (?idleparado=1): so o clipe `idle` das plataformas (e dos itens, em test_power_up_icone.gd) fica no quadro 0; os demais clipes seguem.
 
 const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 

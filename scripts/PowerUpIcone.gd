@@ -70,6 +70,9 @@ func iniciar_coleta() -> void:
 
 # Avanca o relogio do clipe corrente (idle em loop; spawn e collect uma vez) e so redesenha quando o quadro muda
 func avancar(delta: float) -> void:
+	# Modo idle parado (so smoke debug): o idle fica no quadro 0; spawn e collect avancam normalmente
+	if Global.idle_parado and clipe == CLIPE_IDLE:
+		return
 	var total_s: float = _total_ms(clipe) / 1000.0
 	if total_s <= 0.0:
 		return
@@ -112,7 +115,7 @@ func _fim_do_clipe(resto: float) -> void:
 		return
 	clipe = CLIPE_IDLE
 	var total_idle_s: float = _total_ms(CLIPE_IDLE) / 1000.0
-	tempo = fposmod(resto, total_idle_s) if total_idle_s > 0.0 else 0.0
+	tempo = fposmod(resto, total_idle_s) if total_idle_s > 0.0 and not Global.idle_parado else 0.0
 	queue_redraw()
 
 

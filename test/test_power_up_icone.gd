@@ -20,6 +20,14 @@ class FakeSemForma:
 		duracao = 5.0
 
 
+func before_each() -> void:
+	Global.idle_parado = false
+
+
+func after_each() -> void:
+	Global.idle_parado = false
+
+
 func _icone(tipo: StringName) -> PowerUpIcone:
 	var icone := PowerUpIcone.new()
 	icone.tipo = tipo
@@ -256,3 +264,56 @@ func test_c1647_clipe_warn_carregado_e_sem_referencia_no_jogo() -> void:
 		assert_true(frames.has_animation(&"warn"), "%s: clipe warn carregado" % tipo)
 	assert_eq(_citam('&"warn"'), [], "nada toca o clipe warn (&\"warn\")")
 	assert_eq(_citam('"warn"'), [], "nada toca o clipe warn (\"warn\")")
+
+
+# Duracao total (s) do clipe do item
+func _total_s(tipo: StringName, clipe: StringName) -> float:
+	var total: int = 0
+	for d in PowerUpDesenho.duracoes_ms(tipo, clipe):
+		total += d
+	return total / 1000.0
+
+
+# C5303 [mutacao]: `Global.idle_parado` congela so o idle do item; spawn e collect seguem avancando e terminando
+func test_c5303_idle_parado_congela_o_idle_do_item_e_nao_o_spawn_nem_o_collect() -> void:
+	var passo: float = _total_s(&"camaleao", PowerUpIcone.CLIPE_IDLE) + DURACAO_IDLE_S
+	var controle := _icone(&"camaleao")
+	controle.avancar(passo)
+	assert_eq(controle.quadro_atual(), 1, "controle: sem o modo o idle muda de quadro")
+
+	Global.idle_parado = true
+	var parado := _icone(&"camaleao")
+	parado.avancar(passo)
+	assert_eq(parado.quadro_atual(), 0, "modo ligado: idle no quadro 0")
+	assert_eq(parado.tempo, 0.0, "modo ligado: o relogio do idle nao anda")
+
+	var nasce := _icone(&"camaleao")
+	nasce.iniciar_spawn()
+	assert_eq(nasce.clipe, PowerUpIcone.CLIPE_SPAWN, "fixture: o item tem spawn")
+	nasce.avancar(PowerUpDesenho.duracoes_ms(&"camaleao", PowerUpIcone.CLIPE_SPAWN)[0] / 1000.0)
+	assert_eq(nasce.quadro_atual(), 1, "spawn avanca com o modo ligado")
+	# Passo longo: a sobra do spawn passa de um quadro do idle
+	nasce.avancar(_total_s(&"camaleao", PowerUpIcone.CLIPE_SPAWN) + DURACAO_IDLE_S)
+	assert_eq(nasce.clipe, PowerUpIcone.CLIPE_IDLE, "spawn termina e cai no idle")
+	assert_eq(nasce.quadro_atual(), 0, "idle depois do spawn fica no quadro 0")
+
+	var coletado := _icone(&"camaleao")
+	watch_signals(coletado)
+	coletado.iniciar_coleta()
+	assert_eq(coletado.clipe, PowerUpIcone.CLIPE_COLLECT, "fixture: o item tem collect")
+	coletado.avancar(PowerUpDesenho.duracoes_ms(&"camaleao", PowerUpIcone.CLIPE_COLLECT)[0] / 1000.0)
+	assert_eq(coletado.quadro_atual(), 1, "collect avanca com o modo ligado")
+	coletado.avancar(_total_s(&"camaleao", PowerUpIcone.CLIPE_COLLECT))
+	assert_signal_emitted(coletado, "coleta_concluida", "collect termina com o modo ligado")
+
+
+# Borda: a sobra do spawn maior que um quadro do idle nao leva o idle parado para alem do quadro 0
+func test_idle_parado_sobra_do_spawn_nao_tira_o_idle_do_quadro_0() -> void:
+	Global.idle_parado = true
+	var icone := _icone(&"camaleao")
+	icone.iniciar_spawn()
+	assert_eq(icone.clipe, PowerUpIcone.CLIPE_SPAWN, "fixture: o item tem spawn")
+	icone.avancar(_total_s(&"camaleao", PowerUpIcone.CLIPE_SPAWN) + DURACAO_IDLE_S)
+	assert_eq(icone.clipe, PowerUpIcone.CLIPE_IDLE, "spawn termina e cai no idle")
+	assert_eq(icone.quadro_atual(), 0, "sobra do spawn: idle no quadro 0")
+	assert_eq(icone.tempo, 0.0, "sobra do spawn: relogio do idle zerado")

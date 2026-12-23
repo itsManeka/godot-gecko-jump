@@ -139,7 +139,7 @@ var sem_rolagem: bool = false
 func aplicar_modo_sem_rolagem(raw: Variant, is_debug: bool) -> void:
 	sem_rolagem = ModoSemRolagem.decide(raw, is_debug)
 
-# Modo idle parado (so smoke debug via `?idleparado=1`): o clipe `idle` das plataformas fica no quadro 0. Nunca liga em release.
+# Modo idle parado (so smoke debug via `?idleparado=1`): o clipe `idle` das plataformas e dos itens fica no quadro 0. Nunca liga em release.
 var idle_parado: bool = false
 
 # Aplica o modo idle parado a partir do valor bruto do parametro e da flag de build.

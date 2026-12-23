@@ -75,7 +75,7 @@ Restricoes que moldam a decisao:
   `alvos_da_linha_acima`.
 - **Topo visual.** Duas linhas por familia, medidas no quadro `128` do `idle`, cada uma com um papel:
   - `PlatformVisuais.TOPO_DESENHO` e o bbox do desenho, enfeites inclusos (gotas de mel, cristais, chapeu do cogumelo):
-    grama `33`, mel `32`, gelo `34`, cogumelo `29`. Serve so ao `topo_visual()` e ao icone de power-up;
+    grama `33`, mel `32`, gelo `34`, cogumelo `29`. Serve so ao `topo_visual()`;
     `icone_power_up` nao usa mais esse topo: fica apoiado na superficie do miolo (`linha_superficie_pes()`, ver ADR 0020). `topo_visual()` nao vale mais `-16`:
     varia por familia.
   - `PlatformVisuais.SUPERFICIE_MIOLO` e a 1a linha opaca nas colunas do miolo (`36` a `91`; a borda `92` ja e da ponta), sem os enfeites que passam do

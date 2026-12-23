@@ -1068,7 +1068,7 @@ func _montar_pecas(dado: Dictionary, palco: Dictionary, passo: Dictionary) -> bo
 	var id_alvo: Variant = _id_da_seta(passo)
 	var ponto: Dictionary = TutorialPalco.ponto_alvo(palco, id_alvo)
 	var alvo: Variant = ponto["ponto"] if bool(ponto["ok"]) else null
-	# f756 #67: o descritor do item traz o y da esteira; no jogo o icone flutua acima da plataforma e a seta fica acima dele
+	# f756 #67: o descritor do item traz o y da esteira; no jogo o icone se apoia na superficie da plataforma e a seta fica acima dele
 	if alvo is Vector2:
 		for ator: Dictionary in palco["atores"]:
 			if str(ator["id"]) == str(id_alvo) and ator["tipo"] == TutorialPalco.TIPO_ITEM:
