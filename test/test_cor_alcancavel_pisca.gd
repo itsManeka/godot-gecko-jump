@@ -21,9 +21,11 @@ const PLATAFORMA_CENA := "res://scenes/Platform.tscn"
 const STAGE_SCENE := "res://scenes/Stage.tscn"
 const EPS_PROGRESSO := 0.001
 # f517: 20261120 e 20261121 sairam daqui quando o rng do gerador passou a decidir tambem o tipo da linha e a cor das
-# estaticas (o fluxo deslocou). Com elas, e com a 13, uma linha movel so de cicladoras visiveis cai no sorteio livre:
-# lacuna da alcancabilidade registrada na issue #52 do repo, que as traz de volta ao corrigir.
+# estaticas (o fluxo deslocou). Ficam fora de SEEDS para nao encarecer a suite; C328 as usa em SEEDS_ALCANCE.
 const SEEDS := [20261122, 20261123, 20261124]
+# C328 (#52): sementes que expoem o pouso sem cor visivel na janela de chegada quando a linha estatica pode ter 3
+# cicladoras. Usada so por C328; com o limite de 2 cicladoras por linha estatica, todas passam.
+const SEEDS_ALCANCE := [11, 13, 20261120, 20261121, 20261122, 20261123, 20261124]
 const LINHAS := 120
 const LARGURA := 360.0
 const ALTURA_TELA := 640.0
@@ -322,7 +324,7 @@ func _contar_modificadores(linhas: Array) -> Dictionary:
 
 
 # Roda a simulacao em todos os casos com a mecanica e confere alcance (sem fallback, janela coberta, chegada com apoio).
-func _conferir_alcance(so_pisca: bool) -> Dictionary:
+func _conferir_alcance(so_pisca: bool, sementes: Array) -> Dictionary:
 	var casos: Array = _casos_com_pisca()
 	assert_gt(casos.size(), 0, "a curva de producao tem estagio com a mecanica que pisca")
 	var totais := {"eventos": 0, "pouso_piscante": 0, "piscantes_visiveis": 0, "pisca": 0, "ciclo": 0, "seno": 0, "vai_e_vem": 0, "cai": 0}
@@ -330,7 +332,7 @@ func _conferir_alcance(so_pisca: bool) -> Dictionary:
 		var sem_candidata: Array = []
 		var janela_descoberta: Array = []
 		var sem_apoio: Array = []
-		for semente in SEEDS:
+		for semente in sementes:
 			var sim: Dictionary = _simular(semente, _estado_forcado(caso[1], so_pisca))
 			assert_eq(sim["eventos"].size(), LINHAS - 1, "%s: um pouso por linha" % caso[0])
 			var contagem: Dictionary = _contar_modificadores(sim["linhas"])
@@ -359,7 +361,7 @@ func _conferir_alcance(so_pisca: bool) -> Dictionary:
 
 
 func test_c325_todo_pouso_tem_candidata_visivel_na_janela_com_todas_as_piscantes_forcadas() -> void:
-	var totais: Dictionary = _conferir_alcance(true)
+	var totais: Dictionary = _conferir_alcance(true, SEEDS)
 	assert_gt(totais["pisca"], 0, "a simulacao gera piscantes (proporcao forcada a 1.0)")
 	assert_gt(totais["piscantes_visiveis"], 0, "ha piscante visivel na linha de chegada (o teste nao e vacuo)")
 	assert_gt(totais["pouso_piscante"], 0, "o gecko pousa em piscante em algum pouso")
@@ -395,9 +397,46 @@ func test_ancora_linha_movel_nunca_tem_cicladora_logo_depois_de_cicladora() -> v
 	assert_eq(pares_seguidos.size(), 0, "nenhum par consecutivo de cicladoras em linha movel")
 
 
+# #52: linha estatica tem no maximo 2 cicladoras (a 3a fica fixa) e sempre ao menos 1 plataforma sem ciclo e sem pisca
+# ativo (apoio garantido na janela de chegada). Proporcao de cicladoras forcada a 1.0 (pior caso).
+func test_ancora_linha_estatica_tem_no_maximo_2_cicladoras_e_uma_plataforma_estavel() -> void:
+	var casos: Array = _casos_com_pisca()
+	assert_gt(casos.size(), 0, "a curva de producao tem estagio com a mecanica que pisca")
+	var estaticas: int = 0
+	var ciclos: int = 0
+	var com_tres: Array = []
+	var sem_apoio: Array = []
+	for caso in casos:
+		for semente in SEEDS_ALCANCE:
+			var estado: DifficultyState = _estado_forcado(caso[1], false, true)
+			var rng := _rng(semente)
+			for i in range(12):
+				var linha: Dictionary = _nova_linha(i, Enums.COR_INICIAL, rng, estado, false)
+				if linha["tipo"] != Enums.PLATFORM_TYPE.STATIC:
+					continue
+				estaticas += 1
+				var n_ciclo: int = 0
+				var estavel: bool = false
+				for p in linha["plataformas"]:
+					if p.obter_ciclo() != null:
+						n_ciclo += 1
+					elif p.obter_pisca() == null or not p.obter_pisca().esta_ativo():
+						estavel = true
+				ciclos += n_ciclo
+				var rotulo: String = "%s semente=%d linha=%d" % [caso[0], semente, i]
+				if n_ciclo > 2:
+					com_tres.append(rotulo + " ciclos=%d" % n_ciclo)
+				if not estavel:
+					sem_apoio.append(rotulo)
+	assert_gt(estaticas, 0, "ha linhas estaticas geradas")
+	assert_gt(ciclos, 0, "ha cicladoras na linha estatica (o teste nao e vacuo)")
+	assert_eq(com_tres, [], "nenhuma linha estatica tem mais de 2 cicladoras")
+	assert_eq(sem_apoio, [], "toda linha estatica tem ao menos 1 plataforma sem ciclo e sem pisca ativo")
+
+
 # C328: E3 de producao com que_caem, mudam_de_cor, seno e vai-e-vem ligados junto com a mecanica
 func test_c328_alcance_segue_valido_com_as_demais_mecanicas_do_estagio_ligadas() -> void:
-	var totais: Dictionary = _conferir_alcance(false)
+	var totais: Dictionary = _conferir_alcance(false, SEEDS_ALCANCE)
 	assert_gt(totais["pisca"], 0, "a simulacao gera piscantes")
 	assert_gt(totais["ciclo"], 0, "as cicladoras de producao estao na simulacao")
 	assert_gt(totais["seno"], 0, "ha oscilantes seno")

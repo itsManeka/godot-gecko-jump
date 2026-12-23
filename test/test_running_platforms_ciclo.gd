@@ -136,7 +136,7 @@ func test_c253_estagios_sem_a_mecanica_e_gerador_inicial_nunca_recebem_ciclo() -
 
 	# Controle: a estatica comum do mesmo estagio recebe (a mecanica vale para estaticas)
 	var comum := _gerador(Enums.PLATFORM_TYPE.STATIC, _estado(1.0, 1.0), false)
-	assert_eq(_com_ciclo(_plataformas(comum)), 3, "estatica comum com proporcao 1.0 tem ciclo")
+	assert_eq(_com_ciclo(_plataformas(comum)), 2, "estatica comum com proporcao 1.0 tem 2 ciclos (#52: a 3a fica fixa)")
 
 
 func test_c254_cicladoras_da_mesma_linha_tem_instancias_e_sequencias_independentes() -> void:
@@ -203,8 +203,10 @@ func test_c255_initial_xs_inalterado_e_sem_derrota_mantem_cor_inicial_com_ciclo(
 	var estatica := _gerador(Enums.PLATFORM_TYPE.STATIC, _estado(1.0, 1.0))
 	var todas: Array = _plataformas(sem_derrota) + _plataformas(estatica)
 	assert_gt(todas.size(), 3, "plataformas criadas")
+	var ordem_estatica: int = 0
 	for p in _plataformas(estatica):
-		assert_not_null(p.obter_ciclo(), "sem_derrota: ciclo ativo (estatica, sem ancora)")
+		assert_eq(p.obter_ciclo() != null, ordem_estatica < 2, "sem_derrota: 2 primeiras estaticas ciclam e a 3a e fixa (#52)")
+		ordem_estatica += 1
 	var ordem_movel: int = 0
 	for p in _plataformas(sem_derrota):
 		assert_eq(p.obter_ciclo() != null, ordem_movel % 2 == 0, "sem_derrota: ciclo ativo nas posicoes pares (ancora)")

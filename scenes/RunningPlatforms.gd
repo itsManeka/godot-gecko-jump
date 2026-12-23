@@ -65,7 +65,9 @@ var _pisca_anterior: bool = false
 var _piscantes_na_linha: int = 0
 # Ancora com cicladora: a cicladora nao e apoio garantido (a cor pode mudar na janela de chegada). Entre duas plataformas
 # moveis consecutivas nunca ha piscante ao lado de cicladora: a anterior era cicladora / a piscante anterior e neutralizada.
+# Cicladora tambem nunca vem logo depois de cicladora na linha movel; na linha estatica so 2 das 3 podem ciclar (#52).
 var _ciclo_anterior: bool = false
+var _cicladoras_na_linha: int = 0
 var _ultima_pisca: PlatformBlink = null
 # Linha elegivel ao sorteio de power-up: so ScrollLevel.create_new_running_platform liga (linhas de fluxo)
 var power_ups_elegivel: bool = false
@@ -132,6 +134,7 @@ func create_static_platforms():
 	var position_x = 10
 	var cores: Array = []
 	_piscantes_na_linha = 0
+	_cicladoras_na_linha = 0
 	# Plataformas criadas (add_child ao fim): se a linha ficar sem nenhuma plana (sem piscar e sem ciclar) a ultima
 	# piscante vira inerte, entao a linha sempre tem apoio garantido na janela de chegada
 	var criadas: Array = []
@@ -270,10 +273,11 @@ func _aplicar_mecanicas(platform: Platform) -> void:
 		_ler_mecanicas(_snapshot())
 	var lista: Array = _modificadores
 	var cicladora: bool = false
-	# O sorteio e sempre consumido; a ancora (f769 T4) so suprime: linha movel nunca tem cicladora logo depois de
-	# cicladora, para todo par consecutivo ter uma plataforma de cor fixa que cobre a janela de chegada do gecko.
+	# O sorteio e sempre consumido; a ancora so suprime: linha movel nunca tem cicladora logo depois de cicladora (f769 T4)
+	# e a linha estatica tem no maximo 2 cicladoras (#52), para sempre haver plataforma de cor fixa cobrindo a janela.
 	if _ciclo_ligado and _sorteia_cicladora() and _ancora_ciclo_livre():
 		cicladora = true
+		_cicladoras_na_linha += 1
 		lista = _modificadores.duplicate()
 		lista.append(_novo_ciclo(platform.color))
 	var oscilante: PlatformModifier = _sorteia_oscilante()
@@ -351,9 +355,11 @@ func _sorteia_piscante(cicladora: bool) -> PlatformBlink:
 	return pisca
 
 # Ancora da cicladora: em linha movel, a plataforma logo depois de uma cicladora nunca e cicladora (_ciclo_anterior
-# vale a criada anterior deste gerador); linha estatica fica livre
+# vale a criada anterior deste gerador); em linha estatica, no maximo 2 cicladoras por linha (#52)
 func _ancora_ciclo_livre() -> bool:
-	return platform_type == Enums.PLATFORM_TYPE.STATIC or not _ciclo_anterior
+	if platform_type == Enums.PLATFORM_TYPE.STATIC:
+		return _cicladoras_na_linha < 2
+	return not _ciclo_anterior
 
 # Ancora do piscar: estatica so pisca se ainda nao piscaram 2 da linha de 3; movel nao pisca logo depois de piscante
 # nem de cicladora
