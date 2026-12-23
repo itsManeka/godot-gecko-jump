@@ -304,6 +304,19 @@ Guarda da keystore de release:
 
 Estado: preset e build prontos. O login Google foi conferido em aparelho com o APK de debug contra o ambiente de desenvolvimento; a build de release e o restante do jogo em aparelho ficam para o QA final do E7.
 
+### Registro local de partidas
+
+Cada partida encerrada (queda, fim do Contra o tempo, Sair ou Reiniciar pela pausa) é guardada no aparelho em `user://registro_partidas.json` (no Android, `files/registro_partidas.json` do app): data e hora (UTC), pontos, duração, modo, semente, estágio alcançado e o que o disparou, mecânicas que apareceram, versão da curva de dificuldade e motivo do encerramento. Ficam os 500 registros mais recentes. Cada registro também sai como uma linha de log com o prefixo `GECKO_PARTIDA ` (logcat no Android). Partidas com tutorial ou com parâmetros de debug ficam de fora. Nada é enviado à rede.
+
+Para ler o registro no aparelho, use o APK de **debug** (ser uma build de debug não deixa as partidas de fora). Gere-o como em "Build Android" e, com o cabo e a depuração USB ligada:
+
+```
+adb install -r export/android/gecko-jump-debug.apk
+adb exec-out run-as com.chumgames.geckojump cat files/registro_partidas.json
+```
+
+Se o aparelho tiver o APK de release, a instalação falha por causa da assinatura: é preciso desinstalar o app antes, o que **apaga os dados locais** (recordes e registro).
+
 ### Smoke do build web
 
 O roteiro `test/smoke/gecko.smoke.json` joga o export web num navegador headless (iniciar, pular, morrer, reiniciar,

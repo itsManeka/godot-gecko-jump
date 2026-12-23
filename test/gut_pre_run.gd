@@ -8,6 +8,8 @@ const DIARIO_TEST_PATH := "user://desafio_diario_test_suite.cfg"
 const RECORDE_PERIODO_TEST_PATH := "user://recorde_periodo_test_suite.cfg"
 const ENVIO_DIARIO_TEST_PATH := "user://ranking_envio_diario_test_suite.cfg"
 const APELIDO_TEST_PATH := "user://ranking_apelido_test_suite.cfg"
+const REGISTRO_PARTIDAS_TEST_PATH := "user://registro_partidas_test_suite.json"
+const RegistroPartidasScript := preload("res://scripts/RegistroPartidas.gd")
 const EnvioDiarioScript := preload("res://scripts/EnvioDiarioStore.gd")
 const ApelidoScript := preload("res://scripts/RankingApelidoStore.gd")
 const DiarioStoreScript := preload("res://scripts/DesafioDiarioStore.gd")
@@ -36,6 +38,10 @@ func run():
 	DirAccess.remove_absolute(APELIDO_TEST_PATH)
 	DirAccess.remove_absolute(APELIDO_TEST_PATH + ".tmp")
 	ApelidoScript.isolar_caminho_padrao(APELIDO_TEST_PATH)
+	# Registro local de partidas: mesmo padrao; nenhum teste grava o user://registro_partidas.json real.
+	DirAccess.remove_absolute(REGISTRO_PARTIDAS_TEST_PATH)
+	DirAccess.remove_absolute(REGISTRO_PARTIDAS_TEST_PATH + ".tmp")
+	RegistroPartidasScript.isolar_caminho_padrao(REGISTRO_PARTIDAS_TEST_PATH)
 	# Ranking online (T5): o RankingService ja nasce DESLIGADO sob GUT (decisor de desligamento, antes de ler o
 	# arquivo local), entao nenhuma suite cria sessao anonima, fila ou conexao. Defesa extra: sem client no addon.
 	ChumGames.configure(null)

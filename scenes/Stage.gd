@@ -178,6 +178,14 @@ var _limite_camera: float = 0.0
 # Relogio da partida em segundos (f524 T3): membro da Stage (nunca da regra, que e instancia reusada); nasce em 0 a cada
 # Stage nova. So corre com a partida iniciada, no delta da fisica (pausa congela a arvore; power-up nao o escala).
 var tempo_partida: float = 0.0
+# Registro local de partidas. Seam de teste: setado ANTES do fim da partida; null = o store do caminho padrao
+var registro_partidas: RegistroPartidas = null
+# Acompanha estagios e mecanicas desta partida (criado em _ready com a curva da Stage)
+var observador: ObservadorPartida = null
+# Partida em que a aula rodou fica fora do registro inteira, mesmo que a aula termine e o jogo siga
+var _partida_com_aula: bool = false
+# 1 gravacao por partida (cada Stage e uma partida)
+var _partida_registrada: bool = false
 # f670 T6: melhores de periodo do ranking (dia/semana por modo). Seam de teste: setado ANTES do fim da partida; null =
 # o store do caminho padrao, criado na 1a consulta da Stage (uma leitura por Stage).
 var recorde_periodo: RecordePeriodoStore = null
@@ -405,6 +413,7 @@ func _ready():
 	if curva_dificuldade == null:
 		curva_dificuldade = CURVA_DIFICULDADE
 	dificuldade = DifficultyState.new(curva_dificuldade)
+	observador = ObservadorPartida.new(curva_dificuldade)
 	# Estado de power-up zerado a cada Stage nova (ativo e carga vazios; nunca em Global)
 	power_up_estado = PowerUpState.new()
 	efeito_visual = PowerUpEfeitoVisual.new(power_up_estado)
@@ -866,9 +875,11 @@ func _physics_process(delta: float) -> void:
 		return
 	# Relogio da partida: antes da regra, para o tick que chega ao limite encerrar no mesmo tick (parado apos `lost`: o return acima)
 	tempo_partida += delta if Global.is_iniciado() and not _mundo_suspenso else 0.0
+	if not _mundo_suspenso:
+		_observar_partida()
 	# Fim de partida pela regra do modo: so com a partida iniciada (no menu nunca dispara)
 	if Global.is_iniciado() and not player.is_end() and regra.fim_por_regra(_ctx_partida()):
-		_encerrar_partida(player)
+		_encerrar_partida(player, RegistroPartidas.MOTIVO_REGRA)
 		return
 	if (
 		dificuldade.estagio() != _estagio_publicado
@@ -1399,14 +1410,17 @@ func _reiniciar_da_pausa() -> void:
 	if not regra.permite_reiniciar_pela_pausa():
 		return
 	Global.iniciar_ao_nascer = true
-	_encerrar_pela_pausa()
+	_encerrar_pela_pausa(true, RegistroPartidas.MOTIVO_REINICIAR)
 
 
 # f665 T3: encerramento comum de Sair e Reiniciar: grava Last/Best com os pontos atuais so se a regra grava recorde
 # (Classico/Puro/Tempo/teste; Zen e Diario nao; nunca negativo, points inicia em -1) — sem som nem animacao de derrota e
 # sem tocar o resultado do dia —, devolve a arvore, fecha overlay/opcoes e a musica e recarrega a Stage.
-func _encerrar_pela_pausa(registrar: bool = true) -> void:
+func _encerrar_pela_pausa(registrar: bool = true, motivo: String = RegistroPartidas.MOTIVO_SAIR) -> void:
 	# `registrar` falso = partida descartada ("Ver tutorial" pela pausa); partida emprestada do Classico nunca grava
+	# O registro local vale em todo modo (inclusive os que nao gravam recorde)
+	if registrar:
+		_registrar_partida_local(motivo)
 	if registrar and not _partida_emprestada and regra.grava_recorde():
 		# f670 T6 (H1): a saida pela pausa tambem manda ao ranking, antes de gravar o recorde (so quando a regra grava)
 		_registrar_no_ranking(maxi(0, points))
@@ -1959,7 +1973,8 @@ func _conceder_camaleao_do_revive() -> void:
 
 
 # Encerra a partida (derrota por queda ou fim por regra): grava o recorde so se a regra do modo permite
-func _encerrar_partida(body) -> void:
+func _encerrar_partida(body, motivo: String = RegistroPartidas.MOTIVO_QUEDA) -> void:
+	_registrar_partida_local(motivo)
 	# f774 T5: o clipe `lose` toca com a cor real do gecko (sem override do ciclo) e os efeitos visuais cessam
 	_limpar_efeito_visual()
 	body.lose_game()
@@ -1990,6 +2005,41 @@ func _encerrar_partida(body) -> void:
 		store_dia.gravar_resultado(_dia_da_stage, points)
 	_publicar_estado(GameState.STATE_LOST, false)
 	animation.play("lose_animation")
+
+# Plataformas vivas para o observador (a lista global pode guardar referencia ja liberada)
+func _observar_partida() -> void:
+	var vivas := Global.platforms.filter(func(p: Variant) -> bool: return is_instance_valid(p) and p is Platform)
+	observador.observar(points, tempo_partida, vivas)
+
+
+# Registro local da partida encerrada: so partida iniciada e normal (fora debug, aula e emprestada), 1 vez
+func _registrar_partida_local(motivo: String) -> void:
+	if not started or _partida_registrada:
+		return
+	if _partida_com_aula or _partida_emprestada or Global.partida_de_debug():
+		return
+	_partida_registrada = true
+	# Ultima observacao: o ponto ou o estagio do mesmo quadro do encerramento entra no registro
+	_observar_partida()
+	if registro_partidas == null:
+		registro_partidas = RegistroPartidas.new()
+	var estagio: int = 0
+	for indice: int in observador.estagios:
+		estagio = maxi(estagio, indice)
+	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
+	registro_partidas.registrar({
+		"data_hora": Time.get_datetime_string_from_system(true) + "Z",
+		"pontos": maxi(0, points),
+		"duracao": tempo_partida,
+		"modo": String(Global.get_modo_jogo()),
+		"semente": scroll_level.semente if scroll_level != null else null,
+		"estagio": estagio,
+		"limiares": observador.estagios,
+		"mecanicas": observador.mecanicas,
+		"curva": curva_dificuldade.identificador,
+		"motivo": motivo,
+	})
+
 
 # Snapshot da partida entregue a regra do modo. f528 T6: no Diario acrescenta o dia vigente, o dia guardado
 # pela Stage e o store do dia (a regra consulta a tentativa; gasto e gravacao sao sempre da Stage, no dia
@@ -2493,6 +2543,7 @@ func _on_Play_button_down():
 	Global.set_iniciado(true)
 	_preparar_tutorial_da_partida()
 	if aula_ativa:
+		_partida_com_aula = true
 		_emitir_tutorial(&"aula_comeca")
 	_publicar_estado(GameState.STATE_PLAYING, true)
 
