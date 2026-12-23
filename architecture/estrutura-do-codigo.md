@@ -67,6 +67,8 @@ nunca aqui.
   plataformas dos descritores do `TutorialPalco` num no proprio da Stage, posiciona o gecko e restaura o mundo ao sair.
   A Stage mantem a API publica do palco e delega para ele; o runner da aula segue na Stage.
 - TutorialPassoDados.gd: modelo de apresentacao de um passo (frase, alvo, gesto do dedo), sem cena.
+- RegistroPartidas.gd: registro local das partidas encerradas em `user://registro_partidas.json` (os 500 mais recentes) e
+  uma linha de log por registro. Sem cena.
 
 ### `scripts/` — efeitos one-shot (poeira, salto, brilho, recorde; `respingo` sem consumidor)
 
@@ -189,6 +191,13 @@ nunca aqui.
 - `android/plugin-google/`: fonte Kotlin e projeto Gradle proprio do plugin (`.gdignore`); build e API no README da pasta.
 - `addons/gecko_google/`: `EditorExportPlugin` que inclui o AAR e as dependencias Maven so no export Android. O AAR
   (`bin/`) e ignorado pelo git, a pasta fica fora do `.pck` e `android/build/` nunca e editado.
+
+### `test/support/` e `test/medicao/` (medicao com o bot, fora do jogo)
+
+- `test/support/BotJogador.gd`: joga a Stage real so com as acoes de entrada, vendo o que esta na tela, com atraso e erro
+  de mira por perfil. Emite o `screen_exited` que o headless nao emite; sem isso as plataformas se acumulam.
+- `test/support/EstatisticasMedicao.gd`: agregacao pura das partidas por curva e perfil (testada na suite principal).
+- `test/medicao/`: lote de medicao (`lote_medicao.gd`, fora da suite) e o lancador `rodar-lote.mjs` (comando no README).
 
 ### `assets/`
 

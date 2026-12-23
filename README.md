@@ -210,6 +210,20 @@ GODOT_PATH=/caminho/para/Godot_v4.7.2-stable_linux.x86_64 node .verify.mjs ci
 
 No Windows, defina `GODOT_PATH` com o caminho do executavel antes de rodar o mesmo comando.
 
+### Lote de medicao do bot
+
+Um bot joga a partida real no modo Classico (perfis `perfeito`, `dono` e `casual`) para medir quais estagios e mecanicas
+os jogadores alcancam com uma curva de dificuldade. Fica fora da suite de testes e roda em fatias de sementes; cada fatia
+e um processo Godot (`GODOT_PATH`), e `juntar` gera o `medicao.json` com o resultado por curva e perfil:
+
+```
+node test/medicao/rodar-lote.mjs fatia --perfil dono --de 1 --ate 40
+node test/medicao/rodar-lote.mjs juntar
+```
+
+A saida fica em `export/medicao/` (`--pasta` muda o destino), `--curva res://<arquivo>.tres` mede outra curva e
+`--atraso`/`--erro` trocam o tempo de reacao (ticks) e o erro de mira (px) do perfil na calibracao.
+
 ### Ranking online
 
 O jogo envia pontuacoes ao ranking online (ChumGames) nos modos Classico, Puro, Contra o tempo e Desafio diario; o Zen
