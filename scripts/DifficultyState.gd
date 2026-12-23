@@ -47,6 +47,16 @@ func estagio() -> int:
 	return _curva.indice_estagio(_curva.progresso(_pontos, _segundos_efetivos()))
 
 
+## Bioma do estagio vigente.
+func bioma() -> int:
+	return bioma_do_estagio(estagio())
+
+
+## Bioma de um estagio da curva desta partida.
+func bioma_do_estagio(indice: int) -> int:
+	return _curva.bioma_do_estagio(indice)
+
+
 ## Compara o estagio vigente com o ultimo observado; a base sempre acompanha (subida fora de partida nao fica pendente).
 func _observar_estagio() -> void:
 	var atual := estagio()

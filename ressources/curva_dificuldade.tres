@@ -74,5 +74,6 @@ pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
 [resource]
 script = ExtResource("1_curva")
 estagios = Array[ExtResource("2_estagio")]([SubResource("Resource_e0"), SubResource("Resource_e1"), SubResource("Resource_e2"), SubResource("Resource_e3")])
+identificador = "atual-1"
 pontos_plato = 120.0
 segundos_plato = 180.0

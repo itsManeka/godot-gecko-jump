@@ -10,7 +10,7 @@ extends CanvasLayer
 #   carregada pelo SheetLoader (clipe `loop`). O quadro e escolhido pelo tempo de deriva (determinista, sem Timer do
 #   AnimatedSprite2D) e so avanca em grupo visivel. A deriva e diagonal como a da esteira (cena.py): desce e vai para a
 #   esquerda (dx = -0,5 dy) com wrap em 360, e desce tambem com o scroll acumulado vezes FATOR_PARALLAX_PARTICULA.
-# - O bioma ativo (`bioma`) segue o estagio da dificuldade (troca com crossfade de DURACAO_CROSSFADE, sem pulo de offset,
+# - O bioma ativo (`bioma`) segue o bioma do estagio da dificuldade (troca com crossfade de DURACAO_CROSSFADE, sem pulo de offset,
 #   porque o offset e acumulado uma vez so, nunca por grupo). Sem ciclo por distancia; apos o ultimo estagio fica nele.
 # - Zen (`sorteia_bioma`): sorteia 1 bioma ao iniciar a partida, sem crossfade, e o mantem (estagio nao troca).
 #   O sorteio usa `rng` injetavel; sem ele, um RandomNumberGenerator proprio (ja nasce com seed aleatoria): nunca RNG global.
@@ -204,11 +204,11 @@ func definir_sorteio(ativo: bool) -> void:
 	_iniciar_bioma()
 
 
-# Subida de estagio em partida: troca o bioma com crossfade. No Zen o bioma e fixo na partida inteira.
-func ao_mudar_estagio(novo: int) -> void:
+# Subida de estagio em partida que troca de bioma: crossfade para o bioma novo. No Zen o bioma e fixo na partida inteira.
+func ao_mudar_estagio(bioma_novo: int) -> void:
 	if sorteia_bioma:
 		return
-	trocar_bioma(novo)
+	trocar_bioma(bioma_novo)
 
 
 # Troca o bioma ativo (alvo) com crossfade a partir das opacidades de agora; trocar durante um crossfade recomeca a
@@ -446,7 +446,7 @@ func _iniciar_bioma() -> void:
 func _estagio_inicial() -> int:
 	if dificuldade == null:
 		return 0
-	return dificuldade.estagio()
+	return dificuldade.bioma()
 
 
 # 1 bioma de 0..N-1 pelo rng injetado (ou o proprio, criado na 1a vez)

@@ -166,6 +166,25 @@ func e_que_racha() -> bool:
 			return true
 	return false
 
+# Mecanicas cujo efeito esta plataforma carrega de fato: menores sem estreitar e piscante inerte nao contam. A speed por
+# linha nao esta aqui (e da linha). So leitura.
+func mecanicas_com_efeito() -> Array[StringName]:
+	var nomes: Array[StringName] = []
+	for modificador in _modificadores:
+		if modificador is PlatformNarrower and _largura >= LARGURA_PREFAB:
+			continue
+		if modificador is PlatformBlink and not modificador.esta_ativo():
+			continue
+		var nome: StringName = PlatformModifiers.nome_de(modificador)
+		if nome != &"":
+			nomes.append(nome)
+	return nomes
+
+# Retangulo da colisao em coordenadas do viewport (ja com o deslocamento da camera)
+func retangulo_na_tela() -> Rect2:
+	var forma: RectangleShape2D = shape.shape as RectangleShape2D
+	return get_global_transform_with_canvas() * Rect2(shape.position - forma.size / 2.0, forma.size)
+
 # Icone centrado no x da plataforma e apoiado na linha da superficie, com o desenho AFUNDA_ICONE_PX abaixo dela. A
 # linha nao depende da familia, entao a troca de cor nao reposiciona.
 func _posicionar_icone() -> void:

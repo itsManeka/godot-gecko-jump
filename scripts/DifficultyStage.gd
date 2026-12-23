@@ -25,6 +25,8 @@ const RARIDADE_POWER_UP_PADRAO: float = 0.0
 
 ## Progresso (0..1) a partir do qual este estagio vale; interpola ate o proximo estagio.
 @export_range(0.0, 1.0) var progresso_inicio: float = 0.0
+## Bioma que o estagio mostra; -1 = nao declarado (vale o indice do estagio).
+@export var bioma: int = -1
 ## Scroll vertical do cenario, em px/s.
 @export var scroll: float = SCROLL_PADRAO
 ## Speed horizontal das plataformas moveis, em px/s.

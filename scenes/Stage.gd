@@ -39,6 +39,10 @@ signal partida_iniciada
 signal resumo_derrota_mudou
 # f673 T3 (D4): prazo so de apresentacao do `Enviando...`; passado, o resumo cai em `Na fila`. Nao cancela o envio.
 const PRAZO_RESUMO_S: float = 10.0
+# Curva desta Stage (seam de teste/medicao, setada ANTES do add_child); null = producao, atribuida em _ready
+var curva_dificuldade: DifficultyCurve = null
+# Bioma do ultimo aviso de subida (nasce no bioma do inicio da partida): o aviso so sai na troca de bioma
+var _bioma_avisado: int = 0
 # Fundo de gameplay (f559 T5, filho da Stage, criado em _ready)
 var fundo: Fundo = null
 # Nevoa reativa na base (f619 T2, filha da Stage, criada em _ready)
@@ -398,7 +402,9 @@ func _ready():
 	# O gancho so desliga: quem setou `power_ups_habilitados = false` antes do add_child continua valendo
 	_power_ups_base = power_ups_habilitados
 	power_ups_habilitados = power_ups_habilitados and regra.power_ups_habilitados()
-	dificuldade = DifficultyState.new(CURVA_DIFICULDADE)
+	if curva_dificuldade == null:
+		curva_dificuldade = CURVA_DIFICULDADE
+	dificuldade = DifficultyState.new(curva_dificuldade)
 	# Estado de power-up zerado a cada Stage nova (ativo e carga vazios; nunca em Global)
 	power_up_estado = PowerUpState.new()
 	efeito_visual = PowerUpEfeitoVisual.new(power_up_estado)
@@ -407,6 +413,7 @@ func _ready():
 	power_up_estado.expirou.connect(_on_power_up_expirou)
 	# Progresso inicial de debug (?progresso=, 0.0 fora do web debug): a partida ja nasce nesse ponto da curva
 	dificuldade.progresso_inicial = Global.progresso_inicial
+	_bioma_avisado = dificuldade.bioma()
 	# Linhas do .tscn e as de ScrollLevel._ready ja nasceram (estagio 0); as novas recebem o estado
 	var scroll_level: ScrollLevel = get_node_or_null("ScrollLevel") as ScrollLevel
 	if scroll_level != null:
@@ -1271,14 +1278,19 @@ func zerar_pousos_seguidos() -> void:
 func _posicao_atual() -> Vector2i:
 	return Vector2i(roundi(player.global_position.x), roundi(player.global_position.y))
 
-# Subida de estagio em partida: a moldura pulsa N vezes (N = estagio novo). Depois da derrota nao pulsa.
+# Subida de estagio em partida: so a troca de bioma avisa (a moldura pulsa N vezes, N = bioma novo); estagio no mesmo
+# bioma nao troca fundo nem musica. Depois da derrota nao pulsa.
 func _on_estagio_mudou(novo: int) -> void:
 	if _partida_perdida():
 		return
-	fundo.ao_mudar_estagio(novo)
+	var bioma: int = dificuldade.bioma_do_estagio(novo)
+	if bioma == _bioma_avisado:
+		return
+	_bioma_avisado = bioma
+	fundo.ao_mudar_estagio(bioma)
 	# O clipe segue o bioma do fundo (clamp pos-e3 e Zen sem troca ja resolvidos por ele)
 	MusicManager.definir_estagio(fundo.bioma)
-	level_up_frame.pulsar(novo)
+	level_up_frame.pulsar(bioma)
 	stageupaudio.play()
 
 func _partida_perdida() -> bool:

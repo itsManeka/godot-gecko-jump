@@ -8,6 +8,8 @@ extends Resource
 const K_MINIMO: int = 3
 
 @export var estagios: Array[DifficultyStage] = []
+## Identificador (versao) da curva; vai para o registro de partidas.
+@export var identificador: String = ""
 ## N_pontos: pontos que levam o progresso a 1 pelo gatilho de pontos.
 @export var pontos_plato: float = 120.0
 ## N_segundos: segundos de partida que levam o progresso a 1 pelo gatilho de tempo.
@@ -33,6 +35,13 @@ func indice_estagio(p: float) -> int:
 			indice = i
 		else:
 			break
+	return indice
+
+
+## Bioma (cenario, musica e aviso de subida) do estagio: o declarado ou, sem declarar, o proprio indice.
+func bioma_do_estagio(indice: int) -> int:
+	if indice >= 0 and indice < estagios.size() and estagios[indice].bioma >= 0:
+		return estagios[indice].bioma
 	return indice
 
 

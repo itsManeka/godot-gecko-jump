@@ -40,6 +40,14 @@ static func limpar() -> void:
 	_registro.clear()
 
 
+# Nome registrado do script deste modificador (&"" = nao registrado); so leitura
+static func nome_de(modificador: PlatformModifier) -> StringName:
+	for nome: StringName in _registro:
+		if _registro[nome] == modificador.get_script():
+			return nome
+	return &""
+
+
 # Devolve um modificador por nome conhecido de snapshot.get_mecanicas(), na mesma ordem.
 # Nome desconhecido e ignorado com aviso (nunca erro nem crash).
 static func resolver(snapshot: DifficultySnapshot) -> Array[PlatformModifier]:

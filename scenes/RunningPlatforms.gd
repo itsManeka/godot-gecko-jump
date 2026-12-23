@@ -44,6 +44,8 @@ var _ciclo_ligado: bool = false
 var _rng_ciclo: RandomNumberGenerator = null
 # A mecanica de speed por linha esta ligada neste gerador (nunca na linha garantir_cor_inicial)
 var _speed_variada: bool = false
+# A speed desta linha movel foi de fato sorteada com variacao maior que zero
+var _speed_sorteada: bool = false
 # Mecanicas de movimento oscilante ligadas (nomes separados); cada oscilante ganha instancia propria
 var _seno_ligado: bool = false
 var _vai_e_vem_ligado: bool = false
@@ -119,6 +121,11 @@ func _variar_speed(snapshot: DifficultySnapshot) -> void:
 		fonte = RandomNumberGenerator.new()
 		fonte.randomize()
 	speed *= RowSpeedVariation.fator(fonte, snapshot.get_variacao_speed_linha())
+	_speed_sorteada = snapshot.get_variacao_speed_linha() > 0.0
+
+# Leitura: a linha anda com speed variada (linha estatica, inicial e sem derrota: falso)
+func tem_speed_variada() -> bool:
+	return _speed_sorteada
 
 # Define o tipo de plataforma que será gerada
 func set_platform_type(type):
