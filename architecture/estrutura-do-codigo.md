@@ -117,7 +117,7 @@ nunca aqui.
 - PowerUpDesenho.gd: fonte unica dos comandos de desenho; os 3 tipos reais viram o quadro 32x32 do clipe `idle` do item
   da esteira (`assets/itens/{pocao,relogio,coracao}/`, lidos pelo `SheetLoader`); glifo 4x4 derivado do nome so para
   tipo sem forma (fakes).
-- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, base 4 px acima do topo do visual; ciclo spawn ->
+- PowerUpIcone.gd: icone 32x32 sobre a plataforma elegivel, centrado, apoiado na superficie da plataforma (ADR 0020); ciclo spawn ->
   idle (loop) -> collect; anima pelas `durations` do JSON (`tempo` injetavel, so avanca em `_process`). Sem flutuacao
   por codigo: o `idle` ja move o item.
 - PowerUpDeTeste.gd: fake dos testes, nunca no registro de producao.

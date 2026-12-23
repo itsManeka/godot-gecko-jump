@@ -76,7 +76,7 @@ Restricoes que moldam a decisao:
 - **Topo visual.** Duas linhas por familia, medidas no quadro `128` do `idle`, cada uma com um papel:
   - `PlatformVisuais.TOPO_DESENHO` e o bbox do desenho, enfeites inclusos (gotas de mel, cristais, chapeu do cogumelo):
     grama `33`, mel `32`, gelo `34`, cogumelo `29`. Serve so ao `topo_visual()` e ao icone de power-up;
-    `icone_power_up` fica `ICONE_FOLGA = 4.0` acima desse topo, centrado em `x = 0`. `topo_visual()` nao vale mais `-16`:
+    `icone_power_up` nao usa mais esse topo: fica apoiado na superficie do miolo (`linha_superficie_pes()`, ver ADR 0020). `topo_visual()` nao vale mais `-16`:
     varia por familia.
   - `PlatformVisuais.SUPERFICIE_MIOLO` e a 1a linha opaca nas colunas do miolo (`36` a `91`; a borda `92` ja e da ponta), sem os enfeites que passam do
     plano onde o gecko pisa: grama `39`, mel `39`, gelo `39`, cogumelo `40`. A `Platform` ancora as fatias por ela:

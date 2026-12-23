@@ -83,7 +83,7 @@ Os demais ADRs seguintes **permanecem aceitos integralmente**:
 - **Acessibilidade sem cor (`#41`) e Gecko bipede chibi em `360x640`:** implementar acessibilidade sem cor (issue #41)
   em quatro frentes sincronizadas e distinguiveis em escala de cinza a `360 px`:
   - plataformas como **ilhotas flutuantes de terra/rocha** (`36-44 px` de altura visual, 9-slice `120/112/100/88 px` —
-    `2x` de `60/56/50/44 px`, endcaps `20 px`, topo pisavel e `ICONE_FOLGA = 4.0 px` proporcionais) com cobertura
+    `2x` de `60/56/50/44 px`, endcaps `20 px`, topo pisavel; sem folga de icone desde 2026-12-23, ver ADR 0020) com cobertura
     colorida derramando na borda, micro-ornamentos no topo (grama/folhas, mel/florzinhas, gelo/cristais,
     vermelho/cogumelos), 3 estagios de rachadura e faixa arco-iris na ciclagem (canais isolados de `PlatformBlink`; nota: a faixa ficou fora da entrega, o aviso da ciclagem e a troca de textura, ver [ADR 0016](0016-visual-da-plataforma-ninepatch.md));
   - gecko **`64x64 px`** (`GHOST_HALF_WIDTH = 32.0`), **bipede (em pe sobre as duas patas traseiras) em todas as
@@ -270,4 +270,4 @@ trecho, ela o substitui, e o resto segue valendo. O mapa asset a asset (linhas `
   consumidor trocado (linha `M-PER-06`).
 - **Ilustracoes, logo e power-ups.** Ilustracoes dos 5 modos, logo (duas linhas, GECKO verde e JUMP ambar) e power-ups vem
   do export da esteira com os tamanhos dele (itens em quadro de `32x32`, mas com o desenho de cerca de `22x18`); o
-  `ICONE_FOLGA` precisa ser remedido contra o quadro novo. O gecko segue em celula de `64x64` (`GHOST_HALF_WIDTH = 32.0`).
+  `ICONE_FOLGA` saiu em 2026-12-23 (ADR 0020): o icone se apoia na superficie, sem folga. O gecko segue em celula de `64x64` (`GHOST_HALF_WIDTH = 32.0`).

@@ -46,3 +46,12 @@ FPS do jogo, que roda em instancia unica da Stage e com plataformas que nascem e
 - **`recorde` ao vivo, quando a pontuacao passa o melhor:** exige placa de recorde em jogo, que nao existe.
 - **`recorde` no `Efeitos` da Stage:** ficava atras do veu e da placa da derrota.
 - **Mexer no `DerrotaOverlay` para receber o efeito:** fora do escopo desta mudanca.
+
+## Adendo (2026-12-23, #68): item apoiado na superficie
+
+- **Decisao:** o icone de power-up nao flutua mais acima da plataforma. Ele se apoia na superficie do miolo
+  (`Platform.linha_superficie_pes()`), com a margem transparente do pe do item descontada no `idle` e afundado 1 px.
+  Margens: pocao 4 px, coracao 5 px, relogio 7 px. `ICONE_FOLGA` sai.
+- **Motivo:** o jogador precisa ver que o item se coleta pousando nele (issue #68). Com o item apoiado, a plataforma
+  sinaliza o ponto de coleta. A regra de coleta nao muda (pouso, ADR 0014).
+- **Consequencia:** `spawn`, `idle` e `collect` usam a mesma ancora. Seta do passo `power_up` segue o icone (ADR 0019).

@@ -131,5 +131,7 @@ O mapa (linhas `M-TUT-01` a `M-TUT-07`) esta em
 - **Mecanismo:** o `Player` ganha uma lista de plataformas em que o pouso emite `pousou_na_cor` (vazia = todas), armada
   pela Stage ao montar o passo; sem evento novo, o `ui.yaml` nao muda. Os dois roteiros (toque e teclado) trocam so o
   `conclui`.
-- **Item do passo `power_up`:** a seta fica acima do icone do item, medido no jogo, e nao no `y` do descritor da esteira
-  (o icone flutua acima da plataforma e a seta o cobria).
+- **Item do passo `power_up`:** a seta fica acima do icone do item, medido no jogo, e nao no `y` do descritor da esteira.
+  Desde a issue #68 o icone se apoia na superficie da plataforma (ADR 0020), e a frase do passo tem 2 linhas ("Pouse na" /
+  "plataforma", `tutorial.limites.linhas: 2` no `ui.yaml`). Quando o `check` aparece a seta some (`aponta` escondido em
+  `mostrar_check`) e volta no passo seguinte.

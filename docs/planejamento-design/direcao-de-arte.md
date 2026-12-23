@@ -287,7 +287,7 @@ Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (
     - **Azul:** cobertura de gelo azul + micro-cristais brilhantes.
     - **Amarelo:** cobertura de mel dourado pingando na borda + micro-florzinhas.
 - **Dimensões e técnica 9-slice / 3-fatias (substituindo `region_rect`):**
-  - **Altura visual total de `36–44 px`** (`2×` sobre `18–22 px`; peça mestre de referência `96×40 px`, podendo alcançar `44 px` nos picos dos micro-ornamentos e pontas inferiores da terra pendurada), mantendo o plano de pouso/topo útil alinhado à referência física para preservar integralmente **`CollisionShape2D`**, **`AreaCheck`** e a folga proporcional **`ICONE_FOLGA = 4.0 px`** (`2×` de `2.0 px`) entre o topo da cobertura da plataforma e a base de `PowerUpIcone` (`32×32`).
+  - **Altura visual total de `36–44 px`** (`2×` sobre `18–22 px`; peça mestre de referência `96×40 px`, podendo alcançar `44 px` nos picos dos micro-ornamentos e pontas inferiores da terra pendurada), mantendo o plano de pouso/topo útil alinhado à referência física para preservar integralmente **`CollisionShape2D`**, **`AreaCheck`** e o icone de power-up (`PowerUpIcone`, `32×32`) apoiado na superficie da cobertura, sem folga desde 2026-12-23 (ADR 0020).
   - As 4 larguras da curva (`ressources/curva_dificuldade.tres`) escaladas `2×` — **`120 px` (`e0`), `112 px` (`e1`), `100 px` (`e2`), `88 px` (`e3`)** (`2×` de `60/56/50/44 px`) — **não usam recorte `region_rect`** (que decepava as pontas nas larguras estreitas).
   - Cada uma das 4 variantes de cor é composta como **textura 9-slice horizontal (`NinePatchRect` ou grupo de 3 `Sprite2D`: `PontaEsq` + `Miolo` + `PontaDir`)** a partir da peça mestre (`96×40 px`) com:
     - **Ponta esquerda (endcap):** **`20 px`** de largura fixa (`patch_margin_left = 20`) — preserva a curva arredondada da ilhota e a cobertura colorida derramando pela lateral.
@@ -311,7 +311,7 @@ Toda a produção segue o pipeline de rascunho em 2 etapas + acabamento manual (
 
 ### 3.3 Power-ups (`PowerUpIcone`, `PowerUpHud`), Modos (`ModosScreen`) e Ícone (`icon.png`)
 
-- **Ícones `32×32` de power-up (`ADR 0014`, `assets/src/refs/_inspiracao-ia/ilhotas-powerups-ref.jpg`):** usados de forma idêntica sobre a plataforma (`base 4 px acima do topo`) e no `PowerUpHud` (`y = s_top + 60..92`). Sobre a plataforma só o desenho do ícone flutua (±2 px, ~1,2 s, inteiro em px); o ícone do HUD fica parado. Todos possuem **contorno `#052018`** e silhueta imediatamente distinguível em qualquer fundo ou escala de cinza:
+- **Ícones `32×32` de power-up (`ADR 0014`, `assets/src/refs/_inspiracao-ia/ilhotas-powerups-ref.jpg`):** usados sobre a plataforma (apoiados na superficie, ADR 0020) e no `PowerUpHud` (`y = s_top + 60..92`). Sobre a plataforma o ícone não flutua: o `idle` do item já o move; o ícone do HUD fica parado. Todos possuem **contorno `#052018`** e silhueta imediatamente distinguível em qualquer fundo ou escala de cinza:
   - **`camaleao` (`32×32`):** **poção arco-íris** com contorno `#052018`.
   - **`segunda_chance` (`32×32`):** **coração vermelho** (`vermelho_base` com brilho `vermelho_luz` e sombra `vermelho_sombra`), **sem rosto**, e contorno `#052018`.
   - **`desacelera` (`32×32`):** **cronômetro com asas lisas** (corpo redondo em `azul_luz`/`branco_texto`, ponteiros e botão superior em `ink_contorno`, duas asas lisas laterais em `branco_texto`/`nevoa_brilho`) e contorno `#052018`.
