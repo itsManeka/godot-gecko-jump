@@ -363,8 +363,13 @@ const K_LIMITE := 6
 const SPEED_LIMITE := 200.0
 
 
+# Curva sob teste (producao); test/medicao/curvas troca por uma candidata.
+func _curva() -> DifficultyCurve:
+	return load(CURVA_PATH) as DifficultyCurve
+
+
 func _casos() -> Array:
-	var curva := load(CURVA_PATH) as DifficultyCurve
+	var curva := _curva()
 	var casos: Array = []
 	for i in range(curva.estagios.size()):
 		var p_ini: float = curva.estagios[i].progresso_inicio
@@ -378,7 +383,7 @@ func _casos() -> Array:
 
 func test_c177_estagios_e_teto_nenhuma_janela_de_k_sem_a_cor_do_gecko() -> void:
 	var casos: Array = _casos()
-	assert_eq(casos.size(), 8, "4 estagios: 3 inicios + 3 fins + inicio do teto + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	for caso in casos:
 		var snap: DifficultySnapshot = caso[1]
 		var k: int = snap.get_k()
@@ -425,7 +430,7 @@ func test_c177_estagios_e_teto_nenhuma_janela_de_k_sem_a_cor_do_gecko() -> void:
 func test_cor_alcancavel_simulacao_desmoronamento_so_do_pouso_em_estagios_e_teto() -> void:
 	PlatformModifiers.restaurar_padrao()
 	var casos: Array = _casos()
-	assert_eq(casos.size(), 8, "4 estagios: 3 inicios + 3 fins + inicio do teto + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	var com_desmoronamento: int = 0
 	for caso in casos:
 		if not caso[1].get_mecanicas().has(PlatformModifiers.PLATAFORMAS_QUE_CAEM):
@@ -505,7 +510,7 @@ func test_c535_mistura_so_a_do_pouso_desmorona_e_a_que_nao_cai_nunca_remove() ->
 
 func test_c178_k_e_speed_dentro_do_limite_aprovado_em_todo_estagio_e_no_teto() -> void:
 	var casos: Array = _casos()
-	assert_eq(casos.size(), 8, "4 estagios: 3 inicios + 3 fins + inicio do teto + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	for caso in casos:
 		var snap: DifficultySnapshot = caso[1]
 		assert_gte(snap.get_k(), DifficultyCurve.K_MINIMO, "%s: K %d >= minimo" % [caso[0], snap.get_k()])

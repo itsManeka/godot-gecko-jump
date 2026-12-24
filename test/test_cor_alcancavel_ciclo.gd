@@ -48,8 +48,13 @@ func _visivel(x: float) -> bool:
 	return x >= 0.0 and x <= LARGURA
 
 
+# Curva sob teste (producao); test/medicao/curvas troca por uma candidata.
+func _curva() -> DifficultyCurve:
+	return load(CURVA_PATH) as DifficultyCurve
+
+
 func _casos_com_ciclo() -> Array:
-	var curva := load(CURVA_PATH) as DifficultyCurve
+	var curva := _curva()
 	var casos: Array = []
 	for i in range(curva.estagios.size()):
 		var p_ini: float = curva.estagios[i].progresso_inicio

@@ -35,9 +35,14 @@ func _player_const(nome: String) -> float:
 	return float((load(PLAYER_SCRIPT) as GDScript).get_script_constant_map()[nome])
 
 
-# Snapshots (rotulo, scroll, speed) de inicio e fim de cada estagio e do teto, avaliados pela curva de producao.
+# Curva sob teste (producao); test/medicao/curvas troca por uma candidata.
+func _curva() -> DifficultyCurve:
+	return load(CURVA_PATH) as DifficultyCurve
+
+
+# Snapshots (rotulo, scroll, speed) de inicio e fim de cada estagio e do teto, avaliados pela curva sob teste.
 func _casos() -> Array:
-	var curva := load(CURVA_PATH) as DifficultyCurve
+	var curva := _curva()
 	var casos: Array = []
 	for i in range(curva.estagios.size()):
 		var p_ini: float = curva.estagios[i].progresso_inicio
@@ -99,7 +104,7 @@ func test_vertical_apice_mais_scroll_cobre_espacamento_por_estagio_e_teto() -> v
 	var apice: float = subida[0]
 	var t_subida: float = float(subida[1]) / _taxa()
 	var casos := _casos()
-	assert_eq(casos.size(), 8, "4 estagios: 3 inicios + 3 fins + inicio do teto + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	for caso in casos:
 		var snap: DifficultySnapshot = caso[1]
 		var ganho := snap.get_scroll() * t_subida
@@ -154,7 +159,7 @@ func before_each() -> void:
 
 func test_horizontal_lacuna_coberta_no_tempo_de_voo_por_estagio_e_teto() -> void:
 	var casos := _casos()
-	assert_eq(casos.size(), 8, "4 estagios: 3 inicios + 3 fins + inicio do teto + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	for caso in casos:
 		var snap: DifficultySnapshot = caso[1]
 		var f := _folgas(snap)

@@ -1,0 +1,215 @@
+[gd_resource type="Resource" script_class="DifficultyCurve" load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://scripts/DifficultyCurve.gd" id="1_curva"]
+[ext_resource type="Script" path="res://scripts/DifficultyStage.gd" id="2_estagio"]
+
+[sub_resource type="Resource" id="Resource_e0"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.0
+bioma = 0
+scroll = 40.0
+speed_moveis = 120.0
+k = 3
+proporcao_estaticas = 0.3333333333333333
+largura_plataforma = 120.0
+mecanicas = Array[StringName]([])
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e1"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.08333333333333333
+bioma = 0
+scroll = 42.857142857142854
+speed_moveis = 125.71428571428571
+k = 3
+proporcao_estaticas = 0.3134920634920635
+largura_plataforma = 118.0952380952381
+mecanicas = Array[StringName]([&"plataformas_menores", &"speed_por_linha"])
+variacao_speed_linha = 0.15
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e2"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.16666666666666666
+bioma = 0
+scroll = 45.714285714285715
+speed_moveis = 131.42857142857142
+k = 3
+proporcao_estaticas = 0.29365079365079366
+largura_plataforma = 116.19047619047619
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.25
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"speed_por_linha"])
+variacao_speed_linha = 0.15
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e3"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.25
+bioma = 0
+scroll = 48.57142857142857
+speed_moveis = 137.14285714285714
+k = 3
+proporcao_estaticas = 0.2738095238095238
+largura_plataforma = 114.28571428571429
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.2890625
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"speed_por_linha", &"movimento_seno"])
+amplitude_movimento = 12.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.2
+variacao_speed_linha = 0.15
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e4"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.3333333333333333
+bioma = 0
+scroll = 51.42857142857143
+speed_moveis = 142.85714285714286
+k = 3
+proporcao_estaticas = 0.25396825396825395
+largura_plataforma = 112.38095238095238
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.328125
+proporcao_cicladoras = 0.15
+periodo_ciclo = 3.0
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"plataformas_que_mudam_de_cor", &"speed_por_linha", &"movimento_seno"])
+amplitude_movimento = 12.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.23703703703703705
+variacao_speed_linha = 0.15
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e5"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.35
+bioma = 1
+scroll = 52.0
+speed_moveis = 144.0
+k = 4
+proporcao_estaticas = 0.25
+largura_plataforma = 112.0
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.3359375
+proporcao_cicladoras = 0.15375
+periodo_ciclo = 3.0
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"plataformas_que_mudam_de_cor", &"speed_por_linha", &"movimento_seno"])
+amplitude_movimento = 12.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.24444444444444446
+variacao_speed_linha = 0.15
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e6"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.4166666666666667
+bioma = 1
+scroll = 54.66666666666667
+speed_moveis = 149.33333333333334
+k = 4
+proporcao_estaticas = 0.23095238095238094
+largura_plataforma = 109.71428571428571
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.3671875
+proporcao_cicladoras = 0.16875
+periodo_ciclo = 3.0
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"plataformas_que_mudam_de_cor", &"speed_por_linha", &"movimento_seno", &"movimento_vai_e_vem"])
+amplitude_movimento = 12.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.2740740740740741
+proporcao_vai_e_vem = 0.25
+variacao_speed_linha = 0.15
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e7"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.5
+bioma = 1
+scroll = 58.0
+speed_moveis = 156.0
+k = 4
+proporcao_estaticas = 0.20714285714285713
+largura_plataforma = 106.85714285714286
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.40625
+proporcao_cicladoras = 0.1875
+periodo_ciclo = 3.0
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"plataformas_que_mudam_de_cor", &"speed_por_linha", &"movimento_seno", &"movimento_vai_e_vem", &"plataformas_que_piscam"])
+amplitude_movimento = 12.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.3111111111111111
+proporcao_vai_e_vem = 0.2857142857142857
+variacao_speed_linha = 0.15
+proporcao_piscantes = 0.1
+duracao_visivel = 3.0
+duracao_invisivel = 1.2
+aviso_pisca = 0.6
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e8"]
+script = ExtResource("2_estagio")
+progresso_inicio = 0.7
+bioma = 2
+scroll = 66.0
+speed_moveis = 172.0
+k = 5
+proporcao_estaticas = 0.15
+largura_plataforma = 100.0
+atraso_desmoronar = 1.0
+proporcao_que_caem = 0.5
+proporcao_cicladoras = 0.2325
+periodo_ciclo = 3.0
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"plataformas_que_mudam_de_cor", &"speed_por_linha", &"movimento_seno", &"movimento_vai_e_vem", &"plataformas_que_piscam"])
+amplitude_movimento = 12.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.4
+proporcao_vai_e_vem = 0.37142857142857144
+variacao_speed_linha = 0.15
+proporcao_piscantes = 0.16
+duracao_visivel = 3.0
+duracao_invisivel = 1.2
+aviso_pisca = 0.6
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[sub_resource type="Resource" id="Resource_e9"]
+script = ExtResource("2_estagio")
+progresso_inicio = 1.0
+bioma = 3
+scroll = 80.0
+speed_moveis = 200.0
+k = 6
+proporcao_estaticas = 0.1
+largura_plataforma = 88.0
+atraso_desmoronar = 0.8
+proporcao_que_caem = 0.5
+proporcao_cicladoras = 0.3
+periodo_ciclo = 3.0
+mecanicas = Array[StringName]([&"plataformas_menores", &"plataformas_que_caem", &"plataformas_que_mudam_de_cor", &"speed_por_linha", &"movimento_seno", &"movimento_vai_e_vem", &"plataformas_que_piscam"])
+amplitude_movimento = 16.0
+periodo_movimento = 2.5
+proporcao_oscilantes = 0.5
+proporcao_vai_e_vem = 0.5
+variacao_speed_linha = 0.15
+proporcao_piscantes = 0.25
+duracao_visivel = 3.0
+duracao_invisivel = 1.2
+aviso_pisca = 0.6
+raridade_power_up = 0.04
+pesos_power_ups = {&"camaleao": 2, &"desacelera": 2, &"segunda_chance": 1}
+
+[resource]
+script = ExtResource("1_curva")
+estagios = Array[ExtResource("2_estagio")]([SubResource("Resource_e0"), SubResource("Resource_e1"), SubResource("Resource_e2"), SubResource("Resource_e3"), SubResource("Resource_e4"), SubResource("Resource_e5"), SubResource("Resource_e6"), SubResource("Resource_e7"), SubResource("Resource_e8"), SubResource("Resource_e9")])
+identificador = "a-escada-1"
+pontos_plato = 120.0
+segundos_plato = 180.0

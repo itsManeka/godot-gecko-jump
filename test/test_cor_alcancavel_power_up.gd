@@ -296,9 +296,14 @@ func _config_de_teste(duracao_camaleao: float, duracao_desacelera: float, fator:
 	return cfg
 
 
-# Casos "E%d inicio"/"E%d fim" da curva de producao (4 estagios = 4 inicios + 3 fins), com o teto quando pedido.
+# Curva sob teste (producao); test/medicao/curvas troca por uma candidata.
+func _curva() -> DifficultyCurve:
+	return load(CURVA_PATH) as DifficultyCurve
+
+
+# Casos "E%d inicio"/"E%d fim" da curva sob teste (N estagios = N inicios + N-1 fins), com o teto quando pedido.
 func _casos_do_estagio(incluir_teto: bool) -> Array:
-	var curva := load(CURVA_PATH) as DifficultyCurve
+	var curva := _curva()
 	var casos: Array = []
 	for i in range(curva.estagios.size()):
 		var p_ini: float = curva.estagios[i].progresso_inicio
@@ -443,7 +448,7 @@ func _medir_com_k(sim: Dictionary, k: int) -> Dictionary:
 # do C136 vale nos estagios 0 a 3: nenhuma janela de K sem a cor do gecko e linha de cima de todo pouso com a cor nova.
 func test_c619_camaleao_ativo_mantem_a_garantia_nos_estagios_0_a_3() -> void:
 	var casos: Array = _casos_do_estagio(false)
-	assert_eq(casos.size(), 7, "estagios 0 a 3: 4 inicios + 3 fins")
+	assert_eq(casos.size(), 2 * _curva().estagios.size() - 1, "todos os estagios: N inicios + N-1 fins")
 	var cfg := _config_de_teste(DURACAO_LONGA, DURACAO_LONGA, PowerUpConfig.FATOR_PADRAO)
 	for caso in casos:
 		var snap: DifficultySnapshot = caso[1]
@@ -479,7 +484,7 @@ func test_c619_camaleao_ativo_mantem_a_garantia_nos_estagios_0_a_3() -> void:
 # o assert nao se relaxa.
 func test_c620_desacelera_ativo_usa_o_scroll_efetivo_nos_estagios_e_no_teto() -> void:
 	var casos: Array = _casos_do_estagio(true)
-	assert_eq(casos.size(), 8, "4 estagios: 4 inicios + 3 fins + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	var fator: float = PowerUpConfig.FATOR_PADRAO
 	var cfg_longo := _config_de_teste(DURACAO_LONGA, DURACAO_LONGA, fator)
 	for caso in casos:
@@ -545,7 +550,7 @@ func test_c620_desacelera_ativo_usa_o_scroll_efetivo_nos_estagios_e_no_teto() ->
 # _simular(seed, power_ups) segue intacta e test_c569/test_c568 rodam sem edicao.
 func test_c621_camaleao_e_desacelera_alternando_mantem_a_garantia() -> void:
 	var casos: Array = _casos_do_estagio(true)
-	assert_eq(casos.size(), 8, "4 estagios + teto")
+	assert_eq(casos.size(), 2 * _curva().estagios.size(), "N estagios: N inicios + N-1 fins + teto")
 	var cfg := _config_de_teste(DURACAO_LONGA, DURACAO_LONGA, PowerUpConfig.FATOR_PADRAO)
 	for caso in casos:
 		var snap: DifficultySnapshot = caso[1]
