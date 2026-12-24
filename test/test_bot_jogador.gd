@@ -241,6 +241,39 @@ func test_com_alvo_acima_a_caminho_nao_desce() -> void:
 	assert_eq(_decidir(60.0)["alvo"], 0, "com uma acima a caminho, espera e nao desce")
 
 
+func test_com_cor_livre_a_da_propria_cor_vem_antes_de_outra_mais_alta() -> void:
+	var outra := _plataforma(250.0, 420.0, OUTRA)
+	var minha := _plataforma(100.0, 450.0)
+	var foto := _foto()
+	foto["gecko"]["cor_livre"] = true
+	var decisao: Dictionary = BotJogador.new(BotJogador.PERFIL_PERFEITO, SEMENTE).decidir(foto)
+	assert_eq(decisao["alvo"], minha.get_instance_id(), "o camaleao acaba no voo: prefere a da propria cor")
+	minha.free()
+	foto = _foto()
+	foto["gecko"]["cor_livre"] = true
+	decisao = BotJogador.new(BotJogador.PERFIL_PERFEITO, SEMENTE).decidir(foto)
+	assert_eq(decisao["alvo"], outra.get_instance_id(), "sem opcao melhor, a de outra cor serve")
+
+
+func test_chao_que_deixa_de_segurar_faz_pular() -> void:
+	var chao := _plataforma(180.0, 500.0, OUTRA)
+	chao.shape.disabled = false
+	assert_false(_decidir()["pulo"], "controle: chao firme e nada a vista, espera")
+	chao.shape.disabled = true
+	assert_true(_decidir()["pulo"], "atravessavel sob os pes: pula no tick de chao que resta")
+
+
+func test_chao_levando_o_gecko_a_volta_na_tela_faz_pular() -> void:
+	var chao := _plataforma(-20.0, 500.0, OUTRA)
+	chao.shape.disabled = false
+	var bot := BotJogador.new(BotJogador.PERFIL_PERFEITO, SEMENTE)
+	assert_false(bot.decidir(_foto(6.0))["pulo"], "controle: parada, o gecko fica")
+	chao.position.x -= 2.4
+	var decisao: Dictionary = bot.decidir(_foto(6.0))
+	assert_true(decisao["pulo"], "a deriva o leva a dar a volta: pula antes")
+	assert_false(decisao["esquerda"], "nao anda para fora pela borda")
+
+
 func test_forma_da_partida_repete_pela_semente_e_perfeito_nao_varia() -> void:
 	var parametros := {"atraso_ticks": 10, "erro_mira_px": 10.0, "forma_desvio": 0.4}
 	var um := BotJogador.new(BotJogador.PERFIL_DONO, 1)

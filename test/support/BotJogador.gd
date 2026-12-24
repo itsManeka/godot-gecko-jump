@@ -12,7 +12,7 @@ const PERFIL_CASUAL: StringName = &"casual"
 ## calibrado pelo lote (test/medicao/) para as partidas do dono; `casual` e pior que ele.
 const PERFIS := {
 	PERFIL_PERFEITO: {"atraso_ticks": 0, "erro_mira_px": 0.0, "forma_desvio": 0.0},
-	PERFIL_DONO: {"atraso_ticks": 9, "erro_mira_px": 10.0, "forma_desvio": 0.4},
+	PERFIL_DONO: {"atraso_ticks": 10, "erro_mira_px": 10.5, "forma_desvio": 0.3},
 	PERFIL_CASUAL: {"atraso_ticks": 12, "erro_mira_px": 14.0, "forma_desvio": 0.4},
 }
 const ACOES := ["ui_left", "ui_right", "jump"]
@@ -39,6 +39,8 @@ const PASSO_DO_PLANO := 6
 const HORIZONTE_DO_PLANO := 60
 # Ticks antes de a plataforma sob os pes sair pela lateral em que o gecko aceita pular para o lado ou para baixo
 const TICKS_DE_SAIDA := 12
+# Ticks antes de a deriva do chao levar o gecko a dar a volta na tela em que ele pula
+const TICKS_ANTES_DA_VOLTA := 4
 # Sobras (px) exigidas para sair do chao: no alcance horizontal e acima da plataforma
 const FOLGA_DO_PULO_PX := 4.0
 const FOLGA_DA_SUBIDA_PX := 2.0
@@ -139,6 +141,8 @@ static func fotografar_plataformas(plataformas: Array) -> Array[Dictionary]:
 			"vai_sumir": pisca != null and pisca.esta_ativo() and pisca.em_aviso(),
 			"oculta": p.esta_pisca_oculta(),
 			"desmoronada": p.desmoronada,
+			# O gecko atravessa (o jogador ve o chao deixar de segurar)
+			"solida": not p.shape.disabled,
 		})
 	return vistas
 
@@ -202,12 +206,18 @@ func _montar_cena(foto: Dictionary, vistas: Array, anteriores: Dictionary) -> Di
 		if p["oculta"] or p["desmoronada"]:
 			continue
 		var visto := {"id": p["id"], "x": float(p["x"]), "vx": vx, "topo": float(p["topo"]), "meia": float(p["largura"]) / 2.0}
-		if no_chao and _sob_os_pes(gecko, p):
+		# A de topo mais perto dos pes, quando mais de uma cabe na folga
+		if (
+			no_chao and _sob_os_pes(gecko, p)
+			and (atual.is_empty() or absf(float(gecko["base_y"]) - visto["topo"]) < absf(float(gecko["base_y"]) - atual["topo"]))
+		):
 			atual = visto
+			visto["solida"] = p.get("solida", true)
 		if _da_cor_do_gecko(gecko, p):
 			var proxima: int = p["proxima_cor"]
+			# De outra cor (so com o camaleao, que acaba no meio do voo) vale como a que avisa: so sem opcao melhor
 			visto["aviso"] = (
-				p["vai_sumir"] or (proxima >= 0 and proxima != int(gecko["cor"]) and not gecko["cor_livre"])
+				p["vai_sumir"] or (proxima >= 0 and proxima != int(gecko["cor"])) or int(p["cor"]) != int(gecko["cor"])
 			)
 			alvos.append(visto)
 	# Descida da plataforma sob os pes (o proprio gecko a mostra): a engine a soma ao pulo na decolagem
@@ -230,6 +240,9 @@ func _montar_cena(foto: Dictionary, vistas: Array, anteriores: Dictionary) -> Di
 
 func _decidir_no_chao(decisao: Dictionary, cena: Dictionary) -> void:
 	var impulso: float = -float(_impulso_do_pulo()) - maxf(cena["descida"], 0.0)
+	if _chao_acaba(cena):
+		_pular_antes_de_perder_o_chao(decisao, cena, impulso)
+		return
 	var saindo: bool = _chao_saindo(cena)
 	var y: float = cena["y"]
 	var alvo: Dictionary = _melhor_salto(cena, impulso, true)
@@ -257,6 +270,30 @@ func _decidir_no_chao(decisao: Dictionary, cena: Dictionary) -> void:
 		return
 	_mirar(decisao, cena, alvo)
 	decisao["pulo"] = true
+
+
+# O chao some agora (o gecko ja atravessa a plataforma, ou a deriva dela o leva a dar a volta na tela, o que a torna
+# atravessavel): pular mesmo sem salto garantido, porque ficar e cair
+func _pular_antes_de_perder_o_chao(decisao: Dictionary, cena: Dictionary, impulso: float) -> void:
+	var alvo: Dictionary = _melhor_salto(cena, impulso, true)
+	if alvo.is_empty():
+		alvo = _melhor_salto(cena, impulso, false)
+	if alvo.is_empty():
+		_alvo = 0
+		var mira: float = _mira_acima(cena)
+		if not is_nan(mira):
+			_mover_para(decisao, cena["x"], clampf(mira, MARGEM_DA_BORDA_PX, PlayArea.LARGURA - MARGEM_DA_BORDA_PX))
+	else:
+		_mirar(decisao, cena, alvo)
+	decisao["pulo"] = true
+
+
+static func _chao_acaba(cena: Dictionary) -> bool:
+	var atual: Dictionary = cena["atual"]
+	if atual.is_empty():
+		return false
+	var futuro: float = float(cena["x"]) + float(atual["vx"]) * TICKS_ANTES_DA_VOLTA
+	return not atual["solida"] or futuro < 0.0 or futuro >= PlayArea.LARGURA
 
 
 # Em voo mantem o alvo enquanto ele valer; sem nenhum ao alcance, segue para o ultimo ou para a mais proxima abaixo
