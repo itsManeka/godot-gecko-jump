@@ -7,6 +7,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Changed
 
+- A dificuldade do Clássico (e dos modos que usam a mesma curva) agora sobe em 10 degraus curtos, com uma novidade por vez desde os primeiros pontos (plataformas menores, velocidade por linha, plataformas que caem, oscilação, plataformas que mudam de cor, vai-e-vem e as que piscam), em vez de 4 estágios longos em que as três últimas só apareciam aos 120 pontos. O teto passou de 120 para 150 pontos, e o cenário e a música continuam trocando 3 vezes por partida, agora em 52,5, 105 e 150 pontos (#69).
 - Itens apoiados na plataforma, em vez de soltos no ar, e a aula agora diz "Pouse na plataforma": fica claro que o item se pega no pouso. Na aula, a seta some quando o passo é cumprido (#68).
 - Revisao final da arte nova da esteira de sprites nas telas e nas 4 cores, com a verificacao automatica do jogo verde.
 - Menu inicial com o logo novo do Gecko Jump e o layout das telas da esteira: botao **Jogar** (antes "Play") com a pele de destaque e a animacao de apertar, **Opções** e **Ranking** com icones de engrenagem e trofeu, e o placar em **Última pontuação** / **Melhor pontuação** numa placa clara.
