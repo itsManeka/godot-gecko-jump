@@ -6,7 +6,7 @@
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
-    { "expect": { "dificuldade.estagio": { "eq": 1 } }, "timeout_ms": 3000 },
+    { "expect": { "dificuldade.estagio": { "eq": 7 } }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.aviso": true }, "timeout_ms": 8000 },
     { "shots": 1, "name": "moldura-acesa", "moving": false }
   ]

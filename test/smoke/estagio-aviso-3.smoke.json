@@ -3,12 +3,12 @@
   "viewport": [1080, 2772],
   "boot_ms": 6000,
   "steps": [
-    { "expect": { "state": "menu", "dificuldade.estagio": { "eq": 2 } }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu", "dificuldade.estagio": { "eq": 8 } }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
-    { "expect": { "dificuldade.estagio": { "eq": 2 } }, "timeout_ms": 3000 },
+    { "expect": { "dificuldade.estagio": { "eq": 8 } }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.aviso": true }, "timeout_ms": 8000 },
-    { "expect": { "dificuldade.estagio": { "gte": 3 } }, "timeout_ms": 3000 },
+    { "expect": { "dificuldade.estagio": { "gte": 9 } }, "timeout_ms": 3000 },
     { "expect": { "dificuldade.aviso": false }, "timeout_ms": 3000 },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 }
   ]

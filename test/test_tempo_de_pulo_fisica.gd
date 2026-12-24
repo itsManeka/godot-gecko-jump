@@ -40,7 +40,9 @@ func _tempo_simulado(scroll: float) -> float:
 func _scrolls_da_curva() -> Array:
 	var curva := load(CURVA_PATH) as DifficultyCurve
 	var inicio: float = curva.avaliar(0.0, 0.0).get_scroll()
-	var meio: float = curva.avaliar(curva.estagios[1].progresso_inicio * curva.pontos_plato, 0.0).get_scroll()
+	# estagio do meio da lista (a curva tem mais de 4 estagios: o indice 1 ja nao fica no meio)
+	var do_meio: DifficultyStage = curva.estagios[curva.estagios.size() >> 1]
+	var meio: float = curva.avaliar(do_meio.progresso_inicio * curva.pontos_plato, 0.0).get_scroll()
 	var teto: float = curva.avaliar(curva.pontos_plato, curva.segundos_plato).get_scroll()
 	return [["inicio", inicio], ["meio", meio], ["teto", teto]]
 

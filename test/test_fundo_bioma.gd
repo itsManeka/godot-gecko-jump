@@ -44,6 +44,15 @@ func _spawn_stage(regra: GameModeRule, rng: RandomNumberGenerator = null) -> voi
 	await wait_process_frames(1)
 
 
+# Indice do 1o estagio da curva da Stage que mostra o bioma
+func _indice_do_bioma(bioma: int) -> int:
+	var curva: DifficultyCurve = _stage.curva_dificuldade
+	for i in range(curva.estagios.size()):
+		if curva.bioma_do_estagio(i) == bioma:
+			return i
+	return -1
+
+
 func _descartar_stage() -> void:
 	_p.end = true
 	_sv.queue_free()
@@ -90,14 +99,14 @@ func test_bioma_ativo_e_o_estagio_da_dificuldade_de_0_a_3_na_entrada_e_na_subida
 		Global.progresso_inicial = float(entrada[0])
 		await _spawn_stage(ClassicoRule.new())
 		var esperado: int = int(entrada[1])
-		assert_eq(_stage.dificuldade.estagio(), esperado, "C906: pre-condicao, progresso %.2f e o estagio %d" % [entrada[0], esperado])
+		assert_eq(_stage.dificuldade.estagio(), _indice_do_bioma(esperado), "C906: pre-condicao, progresso %.2f e o 1o estagio do bioma %d" % [entrada[0], esperado])
 		assert_eq(_stage.fundo.bioma, esperado, "C906: entrada com progresso_inicial %.2f nasce no bioma %d" % [entrada[0], esperado])
 		assert_eq(_opacidades(), _so_o_bioma(esperado), "C906: entrada nasce com opacidade final 1/0, sem crossfade")
 		assert_false(_stage.fundo.crossfade_ativo(), "C906: entrada nao inicia crossfade")
 		await _descartar_stage()
 	await _spawn_stage(ClassicoRule.new())
 	for novo in [1, 2, 3]:
-		_stage.dificuldade.estagio_mudou.emit(novo)
+		_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(novo))
 		_stage.fundo.avancar_crossfade(2.0)
 		assert_eq(_stage.fundo.bioma, novo, "C906: estagio_mudou(%d) leva ao bioma %d" % [novo, novo])
 		assert_eq(_opacidades(), _so_o_bioma(novo), "C906: apos a troca o bioma %d esta em 1 e os outros em 0" % novo)
@@ -108,7 +117,7 @@ func test_bioma_ativo_e_o_estagio_da_dificuldade_de_0_a_3_na_entrada_e_na_subida
 
 func test_crossfade_dura_1_2_s_com_0_5_no_meio_e_1_0_exatos_no_fim() -> void:
 	await _spawn_stage(ClassicoRule.new())
-	_stage.dificuldade.estagio_mudou.emit(1)
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(1))
 	assert_true(_stage.fundo.crossfade_ativo(), "C907: a troca inicia o crossfade")
 	assert_eq(_opacidades(), _so_o_bioma(0), "C907: no instante da troca ainda 1/0 no bioma antigo")
 	_stage.fundo.avancar_crossfade(0.6)
@@ -133,7 +142,8 @@ func test_offset_igual_antes_e_depois_da_troca_e_compartilhado_pelos_4_grupos_no
 	fundo.atualizar_posicoes()
 	var antes: Array[float] = [fundo.offset_camada(0), fundo.offset_camada(1), fundo.offset_camada(2)]
 	assert_almost_eq(antes[2], 30.0, EPS, "C908: pre-condicao, offset de c2 com scroll 100 = 30")
-	_stage.dificuldade.estagio_mudou.emit(1)
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(1))
+	assert_true(fundo.crossfade_ativo(), "C908: pre-condicao, houve troca de bioma")
 	var logo_depois: Array[float] = [fundo.offset_camada(0), fundo.offset_camada(1), fundo.offset_camada(2)]
 	assert_eq(logo_depois, antes, "C908: o offset das camadas nao pula na troca")
 	fundo.avancar_crossfade(0.6)
@@ -156,7 +166,7 @@ func test_offset_igual_antes_e_depois_da_troca_e_compartilhado_pelos_4_grupos_no
 func test_nao_troca_de_bioma_apos_a_derrota_mesmo_com_estagio_mudou() -> void:
 	await _spawn_stage(ClassicoRule.new())
 	_stage._publicar_estado(GameState.STATE_LOST, false)
-	_stage.dificuldade.estagio_mudou.emit(1)
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(1))
 	assert_eq(_stage.fundo.bioma, 0, "C909: apos STATE_LOST o bioma nao troca")
 	assert_false(_stage.fundo.crossfade_ativo(), "C909: apos STATE_LOST nenhum crossfade comeca")
 	assert_eq(_opacidades(), _so_o_bioma(0), "C909: apos STATE_LOST as opacidades seguem em 1/0 no bioma 0")
@@ -167,9 +177,9 @@ func test_nao_troca_de_bioma_apos_a_derrota_mesmo_com_estagio_mudou() -> void:
 
 func test_troca_durante_o_crossfade_termina_no_ultimo_bioma_sem_grupo_preso() -> void:
 	await _spawn_stage(ClassicoRule.new())
-	_stage.dificuldade.estagio_mudou.emit(1)
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(1))
 	_stage.fundo.avancar_crossfade(0.6)
-	_stage.dificuldade.estagio_mudou.emit(2)
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(2))
 	_stage.fundo.avancar_crossfade(0.6)
 	assert_almost_eq(_stage.fundo.opacidade(0), 0.25, EPS, "C910: a meio da 2a troca o bioma 0 desce de 0.5 a 0.25")
 	assert_almost_eq(_stage.fundo.opacidade(1), 0.25, EPS, "C910: a meio da 2a troca o bioma 1 desce de 0.5 a 0.25")
@@ -224,8 +234,8 @@ func test_zen_mantem_o_bioma_na_partida_apesar_de_estagio_e_scroll_e_nao_sorteia
 	await _spawn_stage(ZenRule.new(), rng)
 	var estado_do_rng: int = rng.state
 	assert_eq(_stage.fundo.bioma, 2, "C934: pre-condicao, o Zen sorteou o bioma 2")
-	_stage.dificuldade.estagio_mudou.emit(1)
-	_stage.dificuldade.estagio_mudou.emit(2)
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(1))
+	_stage.dificuldade.estagio_mudou.emit(_indice_do_bioma(2))
 	_stage.fundo.acumulado = 5000.0
 	_stage.fundo.atualizar_posicoes()
 	assert_false(_stage.fundo.crossfade_ativo(), "C934: estagio_mudou nao inicia crossfade no Zen")

@@ -146,9 +146,13 @@ func test_k_e_inteiro_floor_e_no_minimo_3() -> void:
 	curva.pontos_plato = 100.0
 	assert_eq(curva.avaliar(99.0, 0.0).get_k(), 3, "3.99 -> 3")
 	assert_eq(curva.avaliar(100.0, 0.0).get_k(), 4, "teto 4")
-	# Na curva de producao, perto do fim do 1o trecho o K interpolado fica abaixo do proximo inteiro.
-	var perto := _no_progresso(_curva.estagios[1].progresso_inicio * 0.97)
-	assert_eq(perto.get_k(), _curva.estagios[0].k)
+	# Na curva de producao, perto do fim do 1o trecho em que o K sobe o interpolado fica abaixo do proximo inteiro.
+	var sobe := 1
+	while _curva.estagios[sobe].k == _curva.estagios[sobe - 1].k:
+		sobe += 1
+	var antes: float = _curva.estagios[sobe - 1].progresso_inicio
+	var perto := _no_progresso(lerpf(antes, _curva.estagios[sobe].progresso_inicio, 0.97))
+	assert_eq(perto.get_k(), _curva.estagios[sobe - 1].k)
 
 
 func test_estagio_0_sem_mecanicas_e_nomes_conhecidos_pelo_registro() -> void:
@@ -180,12 +184,12 @@ func test_larguras_nao_crescentes_e_progresso_estritamente_crescente() -> void:
 func test_indice_estagio_da_curva_de_producao_com_fronteira_e_saturacao() -> void:
 	# C215: fronteira 0.35 (curva_dificuldade.tres) separa < de <=; fora de [0,1] satura.
 	assert_eq(_curva.indice_estagio(0.0), 0, "0.0")
-	assert_eq(_curva.indice_estagio(0.34), 0, "0.34")
-	assert_eq(_curva.indice_estagio(0.35), 1, "0.35 (fronteira)")
-	assert_eq(_curva.indice_estagio(0.7), 2, "0.7")
-	assert_eq(_curva.indice_estagio(1.0), 3, "1.0")
+	assert_eq(_curva.indice_estagio(0.34), 6, "0.34")
+	assert_eq(_curva.indice_estagio(0.35), 7, "0.35 (fronteira)")
+	assert_eq(_curva.indice_estagio(0.7), 8, "0.7")
+	assert_eq(_curva.indice_estagio(1.0), 9, "1.0")
 	assert_eq(_curva.indice_estagio(-0.5), 0, "-0.5 satura em 0")
-	assert_eq(_curva.indice_estagio(1.5), 3, "1.5 satura em 3")
+	assert_eq(_curva.indice_estagio(1.5), 9, "1.5 satura em 9")
 
 
 func test_indice_estagio_sem_estagios_e_zero() -> void:
@@ -309,17 +313,19 @@ func test_teto_devolve_proporcao_e_periodo_do_ultimo_estagio() -> void:
 	assert_almost_eq(s.get_periodo_ciclo(), 5.0, EPS, "teto = periodo do ultimo estagio")
 
 
-func test_mecanica_de_cor_so_liga_no_e3_com_proporcao_e_periodo_aprovados() -> void:
-	# C259: E0..E2 sem o ciclo (proporcao 0 e sem o nome); E3 com o nome, proporcao 0.3 (Q1) e periodo 3.0.
+func test_mecanica_de_cor_estreia_no_e4_e_chega_a_proporcao_aprovada_no_teto() -> void:
+	# C259: E0..E3 sem o ciclo (proporcao 0 e sem o nome); estreia no E4 (0.1); teto com proporcao 0.3 (Q1) e periodo 3.0.
 	var nome := PlatformModifiers.PLATAFORMAS_QUE_MUDAM_DE_COR
-	for i in range(3):
+	for i in range(4):
 		var e: DifficultyStage = _curva.estagios[i]
 		assert_almost_eq(e.proporcao_cicladoras, 0.0, EPS, "estagio %d sem ciclo" % i)
 		assert_false(e.mecanicas.has(nome), "estagio %d sem o nome da mecanica" % i)
-	var e3: DifficultyStage = _curva.estagios[3]
-	assert_true(e3.mecanicas.has(nome), "E3 com o nome da mecanica")
-	assert_almost_eq(e3.proporcao_cicladoras, 0.3, EPS, "E3 proporcao aprovada (Q1)")
-	assert_almost_eq(e3.periodo_ciclo, 3.0, EPS, "E3 periodo do ciclo")
+	for i in range(4, _curva.estagios.size()):
+		assert_true(_curva.estagios[i].mecanicas.has(nome), "E%d com o nome da mecanica" % i)
+	assert_almost_eq(_curva.estagios[4].proporcao_cicladoras, 0.1, EPS, "E4 proporcao de estreia")
+	var teto: DifficultyStage = _curva.estagios.back()
+	assert_almost_eq(teto.proporcao_cicladoras, 0.3, EPS, "teto proporcao aprovada (Q1)")
+	assert_almost_eq(teto.periodo_ciclo, 3.0, EPS, "teto periodo do ciclo")
 
 
 func test_nomes_de_mecanica_do_tres_sao_todos_conhecidos_pelo_registro() -> void:
@@ -330,8 +336,8 @@ func test_nomes_de_mecanica_do_tres_sao_todos_conhecidos_pelo_registro() -> void
 		assert_eq(
 			PlatformModifiers.resolver(snap).size(), e.mecanicas.size(), "nome desconhecido no estagio %d" % i
 		)
-	var nomes_no_e3 := _curva.estagios[3].mecanicas
-	assert_true(nomes_no_e3.has(PlatformModifiers.PLATAFORMAS_QUE_MUDAM_DE_COR), "E3 resolve o nome de cor")
+	var nomes_no_teto: Array[StringName] = (_curva.estagios.back() as DifficultyStage).mecanicas
+	assert_true(nomes_no_teto.has(PlatformModifiers.PLATAFORMAS_QUE_MUDAM_DE_COR), "teto resolve o nome de cor")
 
 
 func test_estagio_sem_campos_de_movimento_devolve_padroes() -> void:
@@ -401,15 +407,14 @@ func test_snapshot_sem_argumentos_devolve_padroes_de_movimento() -> void:
 
 
 func test_nomes_de_movimento_entram_nos_estagios_aprovados_e_nenhum_desconhecido() -> void:
-	# C288: speed por linha entra no E1, seno no E2, vai-e-vem no E3 (G1); os nomes novos resolvem no registro.
-	var e1: DifficultyStage = _curva.estagios[1]
-	var e2: DifficultyStage = _curva.estagios[2]
-	var e3: DifficultyStage = _curva.estagios[3]
-	assert_true(e1.mecanicas.has(PlatformModifiers.SPEED_POR_LINHA), "E1 com speed_por_linha")
-	assert_true(e2.mecanicas.has(PlatformModifiers.MOVIMENTO_SENO), "E2 com movimento_seno")
-	assert_true(e3.mecanicas.has(PlatformModifiers.MOVIMENTO_VAI_E_VEM), "E3 com movimento_vai_e_vem")
-	assert_false(e1.mecanicas.has(PlatformModifiers.MOVIMENTO_SENO), "seno ainda nao no E1")
-	assert_false(e2.mecanicas.has(PlatformModifiers.MOVIMENTO_VAI_E_VEM), "vai-e-vem ainda nao no E2")
+	# C288: speed por linha entra no E1, seno no E3, vai-e-vem no E5; os nomes novos resolvem no registro.
+	var todos: Array[DifficultyStage] = _curva.estagios
+	assert_true(todos[1].mecanicas.has(PlatformModifiers.SPEED_POR_LINHA), "E1 com speed_por_linha")
+	assert_true(todos[3].mecanicas.has(PlatformModifiers.MOVIMENTO_SENO), "E3 com movimento_seno")
+	assert_true(todos[5].mecanicas.has(PlatformModifiers.MOVIMENTO_VAI_E_VEM), "E5 com movimento_vai_e_vem")
+	assert_false(todos[0].mecanicas.has(PlatformModifiers.SPEED_POR_LINHA), "speed ainda nao no E0")
+	assert_false(todos[2].mecanicas.has(PlatformModifiers.MOVIMENTO_SENO), "seno ainda nao no E2")
+	assert_false(todos[4].mecanicas.has(PlatformModifiers.MOVIMENTO_VAI_E_VEM), "vai-e-vem ainda nao no E4")
 	for i in range(_curva.estagios.size()):
 		var e: DifficultyStage = _curva.estagios[i]
 		var snap := DifficultySnapshot.new(e.scroll, e.speed_moveis, e.k, e.proporcao_estaticas, e.mecanicas)
@@ -434,35 +439,42 @@ func test_pico_do_seno_fica_abaixo_do_limite_da_speed_em_todo_estagio_com_seno()
 
 func test_estagios_de_movimento_com_valores_aprovados_e_antigos_intactos() -> void:
 	# C289: campos de movimento = padrao onde a mecanica nao entra; entrada com os valores aprovados (G1, Q3-Q5);
-	# valores antigos e ordem de mecanicas do E0..E3 preservados.
+	# intensidade e ordem de mecanicas dos 4 estagios antigos preservadas nos ancoras de bioma (E0, E7, E8, E9).
 	var e0: DifficultyStage = _curva.estagios[0]
-	var e1: DifficultyStage = _curva.estagios[1]
-	var e2: DifficultyStage = _curva.estagios[2]
-	var e3: DifficultyStage = _curva.estagios[3]
+	var e1: DifficultyStage = _curva.estagios[7]
+	var e2: DifficultyStage = _curva.estagios[8]
+	var e3: DifficultyStage = _curva.estagios[9]
+	var estreia_speed: DifficultyStage = _curva.estagios[1]
+	var estreia_seno: DifficultyStage = _curva.estagios[3]
 	# E0 sem nenhum campo de movimento (padrao).
 	assert_almost_eq(e0.amplitude_movimento, 0.0, EPS, "E0 amplitude padrao")
 	assert_almost_eq(e0.periodo_movimento, 2.5, EPS, "E0 periodo padrao")
 	assert_almost_eq(e0.proporcao_oscilantes, 0.0, EPS, "E0 oscilantes padrao")
 	assert_almost_eq(e0.proporcao_vai_e_vem, 0.0, EPS, "E0 vai-e-vem padrao")
 	assert_almost_eq(e0.variacao_speed_linha, 0.0, EPS, "E0 variacao padrao")
-	# E1 liga so speed por linha (0,15); seno e vai-e-vem seguem no padrao.
-	assert_almost_eq(e1.variacao_speed_linha, 0.15, EPS, "E1 variacao 0.15 (G1)")
-	assert_almost_eq(e1.amplitude_movimento, 0.0, EPS, "E1 amplitude padrao")
-	assert_almost_eq(e1.periodo_movimento, 2.5, EPS, "E1 periodo padrao")
-	assert_almost_eq(e1.proporcao_oscilantes, 0.0, EPS, "E1 oscilantes padrao")
-	assert_almost_eq(e1.proporcao_vai_e_vem, 0.0, EPS, "E1 vai-e-vem padrao")
-	# E2 liga seno (6 px, 2,5 s, 0,4); speed por linha repetida do E1.
-	assert_almost_eq(e2.amplitude_movimento, 12.0, EPS, "E2 amplitude 12 (G1, 2x)")
-	assert_almost_eq(e2.periodo_movimento, 2.5, EPS, "E2 periodo 2,5 (G1)")
-	assert_almost_eq(e2.proporcao_oscilantes, 0.4, EPS, "E2 oscilantes 0,4 (G1)")
-	assert_almost_eq(e2.proporcao_vai_e_vem, 0.0, EPS, "E2 sem vai-e-vem")
-	assert_almost_eq(e2.variacao_speed_linha, 0.15, EPS, "E2 repete variacao do E1")
-	# E3 liga vai-e-vem (8 px, 2,5 s, 0,5; vai-e-vem 0,5); seno e speed por linha repetidos.
-	assert_almost_eq(e3.amplitude_movimento, 16.0, EPS, "E3 amplitude 16 (G1, 2x)")
-	assert_almost_eq(e3.periodo_movimento, 2.5, EPS, "E3 periodo 2,5 (G1)")
-	assert_almost_eq(e3.proporcao_oscilantes, 0.5, EPS, "E3 oscilantes 0,5 (G1)")
-	assert_almost_eq(e3.proporcao_vai_e_vem, 0.5, EPS, "E3 vai-e-vem 0,5 (G1)")
-	assert_almost_eq(e3.variacao_speed_linha, 0.15, EPS, "E3 repete variacao do E1")
+	# A estreia do speed por linha (0,15) traz seno e vai-e-vem no padrao.
+	assert_almost_eq(estreia_speed.variacao_speed_linha, 0.15, EPS, "estreia do speed: variacao 0.15 (G1)")
+	assert_almost_eq(estreia_speed.amplitude_movimento, 0.0, EPS, "estreia do speed: amplitude padrao")
+	assert_almost_eq(estreia_speed.periodo_movimento, 2.5, EPS, "estreia do speed: periodo padrao")
+	assert_almost_eq(estreia_speed.proporcao_oscilantes, 0.0, EPS, "estreia do speed: oscilantes padrao")
+	assert_almost_eq(estreia_speed.proporcao_vai_e_vem, 0.0, EPS, "estreia do speed: vai-e-vem padrao")
+	# A estreia do seno vem com a amplitude antiga e dose menor, ainda sem vai-e-vem.
+	assert_almost_eq(estreia_seno.amplitude_movimento, 12.0, EPS, "estreia do seno: amplitude 12")
+	assert_almost_eq(estreia_seno.periodo_movimento, 2.5, EPS, "estreia do seno: periodo 2,5")
+	assert_almost_eq(estreia_seno.proporcao_oscilantes, 0.2, EPS, "estreia do seno: oscilantes 0,2")
+	assert_almost_eq(estreia_seno.proporcao_vai_e_vem, 0.0, EPS, "estreia do seno: sem vai-e-vem")
+	# Bioma 2 (E8): dose antiga do seno (0,4).
+	assert_almost_eq(e2.amplitude_movimento, 12.0, EPS, "E8 amplitude 12 (G1, 2x)")
+	assert_almost_eq(e2.periodo_movimento, 2.5, EPS, "E8 periodo 2,5 (G1)")
+	assert_almost_eq(e2.proporcao_oscilantes, 0.4, EPS, "E8 oscilantes 0,4 (G1)")
+	assert_almost_eq(e2.variacao_speed_linha, 0.15, EPS, "E8 repete a variacao")
+	assert_almost_eq(e2.proporcao_vai_e_vem, 0.3977272727272727, EPS, "E8 vai-e-vem a caminho do teto (0,5)")
+	# Teto (E9): vai-e-vem (8 px, 2,5 s, 0,5; vai-e-vem 0,5); seno e speed por linha repetidos.
+	assert_almost_eq(e3.amplitude_movimento, 16.0, EPS, "E9 amplitude 16 (G1, 2x)")
+	assert_almost_eq(e3.periodo_movimento, 2.5, EPS, "E9 periodo 2,5 (G1)")
+	assert_almost_eq(e3.proporcao_oscilantes, 0.5, EPS, "E9 oscilantes 0,5 (G1)")
+	assert_almost_eq(e3.proporcao_vai_e_vem, 0.5, EPS, "E9 vai-e-vem 0,5 (G1)")
+	assert_almost_eq(e3.variacao_speed_linha, 0.15, EPS, "E9 repete a variacao")
 	# Valores antigos dos 4 estagios intactos.
 	assert_almost_eq(e0.scroll, 40.0, EPS, "E0 scroll 2x")
 	assert_almost_eq(e1.scroll, 52.0, EPS, "E1 scroll 2x")
@@ -557,15 +569,16 @@ func test_teto_devolve_parametros_do_pisca_do_ultimo_estagio() -> void:
 	assert_almost_eq(s.get_aviso_pisca(), 0.8, EPS, "teto = aviso do ultimo estagio")
 
 
-func test_pisca_so_liga_no_e3_com_valores_aprovados_e_ordem_antiga_intacta() -> void:
-	# C297: E0..E2 sem o nome e com proporcao 0; E3 liga com os valores do G1 (D1/D2), nome novo so no fim.
+func test_pisca_estreia_no_e6_com_valores_aprovados_no_teto_e_ordem_antiga_intacta() -> void:
+	# C297: E0..E5 sem o nome e com proporcao 0; estreia no E6; teto com os valores do G1 (D1/D2), nome novo so no fim.
 	var nome := PlatformModifiers.PLATAFORMAS_QUE_PISCAM
-	for i in range(3):
+	for i in range(6):
 		var e: DifficultyStage = _curva.estagios[i]
 		assert_almost_eq(e.proporcao_piscantes, 0.0, EPS, "estagio %d sem piscantes" % i)
 		assert_false(e.mecanicas.has(nome), "estagio %d sem o nome da mecanica" % i)
-	var e3: DifficultyStage = _curva.estagios[3]
-	assert_true(e3.mecanicas.has(nome), "E3 com o nome da mecanica")
+	assert_true(_curva.estagios[6].mecanicas.has(nome), "E6 estreia o pisca")
+	var e3: DifficultyStage = _curva.estagios[9]
+	assert_true(e3.mecanicas.has(nome), "teto com o nome da mecanica")
 	assert_eq(e3.mecanicas[e3.mecanicas.size() - 1], nome, "nome novo no fim")
 	assert_eq(e3.mecanicas[0], &"plataformas_menores", "E3 ordem antiga 1")
 	assert_eq(e3.mecanicas[1], &"plataformas_que_caem", "E3 ordem antiga 2")
@@ -653,18 +666,18 @@ func test_teto_devolve_proporcao_que_caem_do_ultimo_estagio() -> void:
 	assert_almost_eq(s.get_proporcao_que_caem(), 0.8, EPS, "teto = proporcao do ultimo estagio")
 
 
-func test_proporcao_que_caem_de_producao_e_0_5_em_e2_e_e3_e_1_em_e0_e_e1() -> void:
-	# C537: valor decidido no G1 (dono, 2026-11-19) = 0.5 em E2 e E3; E0/E1 sem o campo = padrao 1.0.
-	# O literal 0.5 e o valor decidido, nao o numero lido do .tres.
+func test_proporcao_que_caem_de_producao_estreia_em_0_2_no_e2_e_chega_a_0_5_no_e8_e_no_e9() -> void:
+	# C537: valor decidido no G1 (dono, 2026-11-19) = 0.5 nos biomas 2 e 3 (E8, E9); a queda estreia em 0.2 no E2 e
+	# sobe ate la; E0/E1 sem o campo = padrao 1.0. Os literais sao os valores decididos, nao os lidos do .tres.
 	assert_not_null(_curva, "load() do .tres devolve DifficultyCurve")
-	assert_eq(_curva.estagios.size(), 4, "4 estagios")
-	var e0: DifficultyStage = _curva.estagios[0]
-	var e1: DifficultyStage = _curva.estagios[1]
-	var e2: DifficultyStage = _curva.estagios[2]
-	var e3: DifficultyStage = _curva.estagios[3]
-	assert_almost_eq(e0.proporcao_que_caem, 1.0, EPS, "E0 sem o campo = padrao 1.0")
-	assert_almost_eq(e1.proporcao_que_caem, 1.0, EPS, "E1 sem o campo = padrao 1.0")
-	assert_almost_eq(e2.proporcao_que_caem, 0.5, EPS, "E2 = 0.5 (G1)")
-	assert_almost_eq(e3.proporcao_que_caem, 0.5, EPS, "E3 = 0.5 (G1)")
-	assert_true(e2.mecanicas.has(&"plataformas_que_caem"), "E2 mantem plataformas_que_caem")
-	assert_true(e3.mecanicas.has(&"plataformas_que_caem"), "E3 mantem plataformas_que_caem")
+	assert_eq(_curva.estagios.size(), 10, "10 estagios")
+	var e: Array[DifficultyStage] = _curva.estagios
+	assert_almost_eq(e[0].proporcao_que_caem, 1.0, EPS, "E0 sem o campo = padrao 1.0")
+	assert_almost_eq(e[1].proporcao_que_caem, 1.0, EPS, "E1 sem o campo = padrao 1.0")
+	assert_almost_eq(e[2].proporcao_que_caem, 0.2, EPS, "E2 estreia em 0.2")
+	assert_almost_eq(e[8].proporcao_que_caem, 0.5, EPS, "E8 = 0.5 (G1)")
+	assert_almost_eq(e[9].proporcao_que_caem, 0.5, EPS, "E9 = 0.5 (G1)")
+	for i in range(2, e.size()):
+		assert_true(e[i].mecanicas.has(&"plataformas_que_caem"), "E%d com plataformas_que_caem" % i)
+		if i > 2:
+			assert_gte(e[i].proporcao_que_caem, e[i - 1].proporcao_que_caem, "E%d nao diminui a queda" % i)

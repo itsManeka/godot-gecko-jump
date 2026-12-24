@@ -52,6 +52,15 @@ func _spawn_stage(regra: GameModeRule, rng: RandomNumberGenerator = null) -> voi
 	await wait_process_frames(1)
 
 
+# Indice do 1o estagio da curva da Stage que mostra o bioma
+func _indice_do_bioma(bioma: int) -> int:
+	var curva: DifficultyCurve = _stage.curva_dificuldade
+	for i in range(curva.estagios.size()):
+		if curva.bioma_do_estagio(i) == bioma:
+			return i
+	return -1
+
+
 func _descartar_stage() -> void:
 	_p.end = true
 	_sv.queue_free()
@@ -83,11 +92,12 @@ func test_stage_nova_no_menu_vai_para_e0_e_destrava_a_atenuacao() -> void:
 
 func test_estagio_mudou_leva_a_musica_ao_bioma_do_fundo_com_clamp_e_no_zen_sem_troca() -> void:
 	await _spawn_stage(ClassicoRule.new())
-	_stage._on_estagio_mudou(2)
-	assert_eq(MusicManager.estagio_atual(), 2, "C1045: estagio 2 leva a musica a e2")
+	_stage._on_estagio_mudou(_indice_do_bioma(2))
+	assert_eq(MusicManager.estagio_atual(), 2, "C1045: estagio do bioma 2 leva a musica a e2")
 	assert_eq(MusicManager.estagio_atual(), _stage.fundo.bioma, "C1045: a musica acompanha o bioma do fundo")
-	_stage._on_estagio_mudou(5)
-	assert_eq(MusicManager.estagio_atual(), 3, "C1045: estagio 5 fica em e3 (clamp pos-e3)")
+	# Indice alem da curva nao declara bioma: vale o proprio indice e o fundo o limita a e3
+	_stage._on_estagio_mudou(_stage.curva_dificuldade.estagios.size() + 1)
+	assert_eq(MusicManager.estagio_atual(), 3, "C1045: estagio alem do ultimo fica em e3 (clamp pos-e3)")
 	assert_eq(MusicManager.estagio_atual(), _stage.fundo.bioma, "C1045: o clamp e o do bioma do fundo")
 	await _descartar_stage()
 	_restaurar_musica()
@@ -95,7 +105,7 @@ func test_estagio_mudou_leva_a_musica_ao_bioma_do_fundo_com_clamp_e_no_zen_sem_t
 	assert_not_null(rng, "C1045: pre-condicao, seed que sorteia o bioma 1")
 	await _spawn_stage(ZenRule.new(), rng)
 	assert_eq(_stage.fundo.bioma, 1, "C1045: pre-condicao, o Zen sorteou o bioma 1")
-	_stage._on_estagio_mudou(2)
+	_stage._on_estagio_mudou(_indice_do_bioma(2))
 	assert_eq(MusicManager.estagio_atual(), _stage.fundo.bioma, "C1045: no Zen a musica segue o bioma sorteado, nao o estagio")
 	assert_eq(MusicManager.estagio_atual(), 1, "C1045: no Zen o estagio 2 nao leva a musica a e2")
 
@@ -107,7 +117,7 @@ func test_derrota_nao_troca_a_faixa_no_estagio_mudou() -> void:
 	assert_eq(MusicManager.estagio_atual(), 0, "C1046: pre-condicao, a musica segue em e0 no menu")
 	var trocas_antes: int = MusicManager.trocas()
 	_stage._publicar_estado(GameState.STATE_LOST, false)
-	_stage._on_estagio_mudou(3)
+	_stage._on_estagio_mudou(_indice_do_bioma(3))
 	assert_eq(MusicManager.estagio_atual(), 0, "C1046: depois da derrota a faixa permanece a anterior")
 	assert_eq(MusicManager.trocas(), trocas_antes, "C1046: depois da derrota nenhuma troca de clipe")
 
@@ -129,8 +139,8 @@ func test_play_leva_a_musica_ao_estagio_vigente_e_no_zen_ao_bioma_sorteado_sem_t
 	assert_eq(_stage.fundo.bioma, 3, "C1047: pre-condicao, o Zen sorteou o bioma 3")
 	assert_eq(MusicManager.estagio_atual(), 3, "C1047: ao Play no Zen a faixa vai para o bioma sorteado")
 	var trocas_no_play: int = MusicManager.trocas()
-	_stage._on_estagio_mudou(1)
-	_stage._on_estagio_mudou(2)
+	_stage._on_estagio_mudou(_indice_do_bioma(1))
+	_stage._on_estagio_mudou(_indice_do_bioma(2))
 	assert_eq(MusicManager.estagio_atual(), 3, "C1047: no Zen a faixa nao troca durante a partida")
 	assert_eq(MusicManager.trocas(), trocas_no_play, "C1047: no Zen nenhuma troca de clipe depois do Play")
 

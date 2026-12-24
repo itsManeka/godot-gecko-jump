@@ -4,11 +4,11 @@
   "boot_ms": 6000,
   "steps": [
     { "expect": { "state": "menu" }, "timeout_ms": 3000 },
-    { "expect": { "dificuldade.estagio": { "eq": 0 } }, "timeout_ms": 3000 },
+    { "expect": { "dificuldade.estagio": { "eq": 6 } }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
-    { "expect": { "dificuldade.estagio": { "eq": 0 } }, "timeout_ms": 3000 },
-    { "expect": { "dificuldade.estagio": { "gte": 1 } }, "timeout_ms": 8000 },
+    { "expect": { "dificuldade.estagio": { "eq": 6 } }, "timeout_ms": 3000 },
+    { "expect": { "dificuldade.estagio": { "gte": 7 } }, "timeout_ms": 8000 },
     { "shots": 2, "every": 300, "name": "estagio1", "moving": false },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 }
   ]

@@ -273,7 +273,7 @@ func test_c5328_versao_da_curva_sai_da_curva_da_stage() -> void:
 	_cair(injetada)
 	_cair(_jogando())
 	assert_eq(_campo("curva", 0), "mesa-x", "curva injetada")
-	assert_eq(_campo("curva", 1), "atual-1", "curva de producao")
+	assert_eq(_campo("curva", 1), "c-escada-suave-1", "curva de producao")
 
 
 func test_c5330_arquivo_corrompido_a_stage_abre_e_grava_a_seguinte() -> void:

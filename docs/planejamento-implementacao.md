@@ -65,7 +65,7 @@ intermitente por sorteio da partida).
 Ordem: E3 → E4 → E5 → E6 → E7 → E8 (cada um depende do anterior). Todo epic termina com uma feature de QA em que o
 dono joga o que a maquina nao julga (Godot e export web; Android quando existir).
 
-Dificuldade: uma curva unica em `ressources/curva_dificuldade.tres` (estagios com interpolacao, avaliados por pontos e tempo de partida) controla scroll, velocidade das plataformas moveis, o K da garantia de cor (`DifficultyStage.k`: quao rara fica a garantia da cor do gecko nas moveis; K maior = mais dificil, K = 1 = facil demais) e a proporcao de plataformas estaticas. Valores e decisao em [ADR 0007](adr/0007-curva-de-dificuldade-em-resource.md).
+Dificuldade: uma curva unica em `ressources/curva_dificuldade.tres` (estagios com interpolacao, avaliados por pontos e tempo de partida) controla scroll, velocidade das plataformas moveis, o K da garantia de cor (`DifficultyStage.k`: quao rara fica a garantia da cor do gecko nas moveis; K maior = mais dificil, K = 1 = facil demais) e a proporcao de plataformas estaticas. A curva atual tem 10 estagios, teto aos 150 pontos ou 225 s, mecanicas estreando entre 8 e 48 pontos (speed por linha, desmoronar, seno, troca de cor, vai-e-vem, pisca) e o cenario e a musica mudando aos 52,5, 105 e 150 pontos. Valores e decisao em [ADR 0007](adr/0007-curva-de-dificuldade-em-resource.md).
 
 ## Epic 1 — Migracao e base solida
 

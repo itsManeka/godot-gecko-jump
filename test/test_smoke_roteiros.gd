@@ -500,12 +500,13 @@ func test_roteiro_estagio_prova_a_subida_com_seed_progresso_e_termina_vivo() -> 
 	assert_true("tutorial=visto" in caminho, "o roteiro estagio pula o tutorial")
 	var i_eq0: int = _indice_expect("estagio", "dificuldade.estagio", "eq")
 	var i_gte1: int = _indice_expect("estagio", "dificuldade.estagio", "gte")
-	assert_gte(i_eq0, 0, "deve haver expect dificuldade.estagio eq 0")
-	assert_gt(i_gte1, i_eq0, "expect estagio gte 1 vem depois do eq 0")
+	assert_gte(i_eq0, 0, "deve haver expect dificuldade.estagio eq 6")
+	assert_gt(i_gte1, i_eq0, "expect estagio gte 7 vem depois do eq 6")
 	var passos := _passos("estagio")
-	assert_eq(passos[i_eq0]["expect"]["dificuldade.estagio"]["eq"], 0.0, "o eq e contra o estagio 0")
-	assert_eq(passos[i_gte1]["expect"]["dificuldade.estagio"]["gte"], 1.0, "o gte e contra o estagio 1")
-	assert_gte(int(passos[i_gte1].get("timeout_ms", 0)), 8000, "o gte 1 espera ao menos 8 s")
+	# Indices da curva c-escada-suave-1: 6 = ultimo estagio do bioma 0, 7 = 1o do bioma 1
+	assert_eq(passos[i_eq0]["expect"]["dificuldade.estagio"]["eq"], 6.0, "o eq e contra o ultimo estagio do bioma 0")
+	assert_eq(passos[i_gte1]["expect"]["dificuldade.estagio"]["gte"], 7.0, "o gte e contra o 1o estagio do bioma 1")
+	assert_gte(int(passos[i_gte1].get("timeout_ms", 0)), 8000, "o gte 7 espera ao menos 8 s")
 	var ultimo: Dictionary = passos[passos.size() - 1]
 	assert_eq(ultimo.get("expect", {}), {"state": "playing"}, "o roteiro estagio termina com expect state playing")
 
@@ -538,8 +539,9 @@ func test_estagio_alto_prova_estagio_3_com_progresso_1_e_semderrota() -> void:
 	var i_gte3: int = _indice_expect(nome, "dificuldade.estagio", "gte")
 	assert_gte(i_gte3, 0, "deve haver expect dificuldade.estagio gte")
 	var passos := _passos(nome)
-	assert_eq(passos[i_gte3]["expect"]["dificuldade.estagio"]["gte"], 3.0, "o gte e contra o estagio 3")
-	assert_gte(int(passos[i_gte3].get("timeout_ms", 0)), TIMEOUT_MIN_APOS_QUEDA_MS, "o expect do estagio 3 deve ter timeout_ms >= 3000")
+	# Na curva c-escada-suave-1 o teto (bioma 3) e o indice 9
+	assert_eq(passos[i_gte3]["expect"]["dificuldade.estagio"]["gte"], 9.0, "o gte e contra o estagio do teto (bioma 3)")
+	assert_gte(int(passos[i_gte3].get("timeout_ms", 0)), TIMEOUT_MIN_APOS_QUEDA_MS, "o expect do teto deve ter timeout_ms >= 3000")
 	var i_antes: int = _indice_shots(nome, "antes-troca")
 	var i_depois: int = _indice_shots(nome, "depois-troca")
 	assert_gte(i_antes, 0, "o roteiro estagio-alto tira o print antes-troca")

@@ -283,9 +283,9 @@ func _escolher_azul(entradas: Array, ponto: Vector2, scroll: float) -> Dictionar
 
 func test_C666_predicado_a_nao_interpenetra_e_fica_na_play_area() -> void:
 	_preparar_regua()
-	assert_eq(_mundos.size(), 4, "fixture: os 4 estagios da curva de producao")
+	assert_eq(_mundos.size(), 10, "fixture: os 10 estagios da curva de producao")
 	var r: Dictionary = _todos_os_estagios(false)
-	assert_gt(r["resgates"], 400, "fixture: a simulacao reaparece em centenas de quedas (200 linhas x 4 estagios)")
+	assert_gt(r["resgates"], 400, "fixture: a simulacao reaparece em centenas de quedas (200 linhas x 10 estagios)")
 	assert_eq(r["a"].size(), 0, "C666: (a) violada: %s" % _primeira(r["a"]))
 	# Borda x: candidata fora de [0, largura] mais proxima do gecko nao serve de alvo (wrap) - a visivel e escolhida
 	# (a mais proxima por wrap esta em x=200, fora da PlayArea; a linha de cima dela e a mesma da visivel)

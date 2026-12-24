@@ -22,12 +22,15 @@ _Um jogo de plataforma colorido e dinâmico desenvolvido em Godot Engine!_
 - **Ganhar pontos** a cada plataforma nova que tocar
 - **Mudar de cor automaticamente** após cada pulo bem-sucedido — a cor nova sempre existe numa plataforma da linha de cima
 - **Sobreviver** o máximo de tempo possível descendo pelas plataformas
-- **Aguentar a dificuldade**: com o tempo as plataformas ficam mais estreitas e, mais adiante, desmoronam pouco depois
-  do pouso (tremem e racham antes de cair em pedaços); no estagio mais alto algumas trocam de cor sozinhas, piscando na proxima cor logo
-  antes da troca (enquanto o gecko esta em cima, a cor fica parada); mais adiante, as linhas passam a andar em velocidades diferentes e algumas plataformas oscilam para os lados
-- **Ver o cenário mudar**: cada estágio tem seu fundo em parallax (floresta e cachoeira, céu azul e nuvens, pôr do sol,
-  noite estrelada com aurora), que passa para o seguinte num esmaecimento quando o estágio sobe; no Zen o cenário é
-  sorteado e fica o mesmo a partida inteira
+- **Aguentar a dificuldade**: a dificuldade sobe aos poucos, com os pontos ou o tempo de partida (o que andar mais
+  rápido), até o teto aos 150 pontos ou 225 segundos. As novidades entram uma de cada vez, todas antes dos 50 pontos:
+  linhas em velocidades diferentes (8), plataformas que desmoronam pouco depois do pouso, tremendo e rachando antes de
+  cair em pedaços (16), plataformas que oscilam para os lados (24), plataformas que trocam de cor sozinhas, piscando na
+  próxima cor logo antes da troca, com a cor parada enquanto o gecko está em cima (32), vai-e-vem (40) e plataformas
+  que somem e voltam (48); as plataformas também ficam mais estreitas
+- **Ver o cenário mudar**: o fundo em parallax passa de floresta e cachoeira para céu azul e nuvens (52,5 pontos), pôr
+  do sol (105) e noite estrelada com aurora (150), num esmaecimento; no Zen o cenário é sorteado e fica o mesmo a
+  partida inteira
 - **Bater o recorde**: a maior pontuação fica salva e continua lá quando você abre o jogo de novo
 
 ## 🎮 Controles
@@ -358,7 +361,7 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
   por `player.y`); `pausa-foco.smoke.json` esconde a aba (`hidden`) e tira o foco da janela (`blur`), confere com
   rajadas `"still": true` que o jogo pausa e continua pausado com o foco de volta, e so retoma com Continuar.
 - `?progresso=<0 a 1>` comeca a partida no ponto da curva de dificuldade indicado (valor invalido vale 0), usado pelos
-  roteiros `estagio.smoke.json` e `estagio-alto.smoke.json` (estagio 3, plataformas estreitas e que trocam de cor; o
+  roteiros `estagio.smoke.json` e `estagio-alto.smoke.json` (teto da curva, plataformas estreitas e que trocam de cor; o
   roteiro tira um print antes e outro depois de uma troca e aceita o fim da partida por queda, que o modo sem derrota
   nao impede quando a plataforma troca para outra cor).
 - `?moldura=fixa` deixa acesa a moldura de aviso de subida de estagio (sem o pulso, que acaba antes do print), usado
@@ -376,9 +379,9 @@ release (o publicado) ignora os parametros abaixo e nao publica nada. No Godot n
 - `?modos=teste` inclui o modo de teste no seletor de modo (so no build de debug; no nativo, `-- --modos=teste`), usado pelo roteiro `modos.smoke.json`.
 - O jogo publica `window.__GAME_STATE__` com `score`, `best`, `state` (`menu`, `playing` ou `lost`), `modo` (id do modo: `classico`, ou `teste` so com o parametro acima; publicado em `menu` e em `playing`), `player.alive`,
   `player.x`/`player.y` (posição do gecko em px lógicos, inteiros, só durante a partida), `player.pulos` (inteiro, pulos dados na partida), `player.dx` (inteiro com sinal, deslocamento horizontal acumulado na partida, sem o salto da volta pela borda nem o do reaparecimento) e
-  `dificuldade.estagio` (inteiro, 0 no inicio da partida; republicado quando o estagio muda).
+  `dificuldade.estagio` (inteiro, indice do estagio da curva, de 0 a 9; 0 no inicio da partida e republicado quando muda).
   O passo `expect` do roteiro le esses campos, por exemplo `{"expect": {"state": "playing"}, "timeout_ms": 3000}`.
-  O roteiro `estagio.smoke.json` prova que o estagio sobe de 0 para 1 ou mais durante a partida.
+  O roteiro `estagio.smoke.json` prova que o estagio sobe de 6 para 7 ou mais (2o cenario) durante a partida.
 
 Os roteiros longos nao exigem pontuacao: conferem `playing` depois do Play e que a partida deixou de estar em
 `playing` depois da queda pela borda. Antes de cada rajada de pulo, o roteiro tambem espera `playing`, para que uma
@@ -665,7 +668,7 @@ build (the published one) ignores the parameters below and publishes nothing. On
   change, item spawn and item pickup keep animating), so the scripts with `"still": true` do not see the icicle tips or
   the items animating behind the menu or the overlay.
 - `?progresso=<0 to 1>` starts the match at that point of the difficulty curve (an invalid value means 0), used by the
-  `estagio.smoke.json` and `estagio-alto.smoke.json` scripts (stage 3, narrow platforms that change color; the script
+  `estagio.smoke.json` and `estagio-alto.smoke.json` scripts (top of the curve, narrow platforms that change color; the script
   takes one shot before and one after a change and accepts the match ending by a fall, which the no-defeat mode does
   not prevent when a platform switches to another color).
 - `?moldura=fixa` keeps the stage-up warning frame lit (no pulse, which ends before the shot), used by the
@@ -683,9 +686,9 @@ build (the published one) ignores the parameters below and publishes nothing. On
 - `?modos=teste` adds the test mode to the mode selector (debug build only; on native, `-- --modos=teste`), used by the `modos.smoke.json` script.
 - The game publishes `window.__GAME_STATE__` with `score`, `best`, `state` (`menu`, `playing` or `lost`), `modo` (the mode id: `classico`, or `teste` only with the parameter above; published in `menu` and `playing`),
   `player.alive`, `player.x`/`player.y` (the gecko's position in logical px, integers, only during the match), `player.pulos` (an integer, jumps made in the match), `player.dx` (a signed integer, the horizontal distance accumulated in the match, without the jump from wrapping at the edge or from respawning) and
-  `dificuldade.estagio` (an integer, 0 at the start of the match; republished when the stage changes).
+  `dificuldade.estagio` (an integer, the curve stage index from 0 to 9; 0 at the start of the match and republished when it changes).
   The script `expect` step reads those fields, for example `{"expect": {"state": "playing"}, "timeout_ms": 3000}`.
-  The `estagio.smoke.json` script checks that the stage rises from 0 to 1 or more during the match.
+  The `estagio.smoke.json` script checks that the stage rises from 6 to 7 or more (2nd scenery) during the match.
 
 The long scripts do not require a score: they check `playing` after Play and that the match left `playing` after
 the fall off the edge. Before each jump burst, the long scripts also wait for `playing`, so an earlier defeat shows up

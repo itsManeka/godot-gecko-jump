@@ -337,7 +337,11 @@ func test_c1493_stage_liga_a_nevoa_ao_fundo_e_a_troca_de_estagio_troca_a_nuvem()
 	assert_eq(retangulos, 8, "C1493: 4 grupos x 2 faixas = 8 TextureRect")
 	_stage.fundo.set_process(false)
 	nevoa.set_process(false)
-	_stage._on_estagio_mudou(1)
+	var curva: DifficultyCurve = _stage.curva_dificuldade
+	var primeiro_do_bioma_1: int = 0
+	while curva.bioma_do_estagio(primeiro_do_bioma_1) != 1:
+		primeiro_do_bioma_1 += 1
+	_stage._on_estagio_mudou(primeiro_do_bioma_1)
 	_stage.fundo.avancar_crossfade(Fundo.DURACAO_CROSSFADE)
 	nevoa.atualizar()
 	assert_eq(nevoa.imagens()[0].texture.resource_path, "res://assets/cenarios/ceu/base-0.png", "C1493: a troca de estagio trocou a nuvem para a do bioma 1")

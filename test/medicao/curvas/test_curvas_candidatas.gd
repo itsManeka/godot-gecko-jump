@@ -4,7 +4,8 @@ extends GutTest
 # com -ginner_class=TestCandA, TestCandB ou TestCandC). Cada classe TestCand* herda um teste de alcance e troca so a
 # curva; a linha "CANDIDATA <id> APROVADA|REPROVADA <motivo>" sai no fim de cada classe e no teste do alcance fisico.
 
-const ATUAL := "res://ressources/curva_dificuldade.tres"
+# Linha de base das candidatas: a curva de antes delas, guardada (a producao ja e a C)
+const ATUAL := "res://test/medicao/curvas/atual-1.tres"
 const CURVA_A := "res://test/medicao/curvas/a-escada.tres"
 const CURVA_B := "res://test/medicao/curvas/b-curta.tres"
 const CURVA_C := "res://test/medicao/curvas/c-escada-suave.tres"

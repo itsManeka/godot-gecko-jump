@@ -2,7 +2,7 @@
 
 ## Contexto
 
-A musica de fundo toca em loop, com uma variacao por estagio de dificuldade: `e0` (floresta, tambem no menu), `e1`
+A musica de fundo toca em loop, com uma variacao por bioma: `e0` (floresta, tambem no menu), `e1`
 (ceu e nuvens), `e2` (por do sol) e `e3` (noite e aurora). As faixas sao do pack "4 Chiptunes (Adventure)", de Juhani
 Junkala, em CC0 1.0; a atribuicao e a origem de cada arquivo ficam em `sounds/LICENSES.md`.
 
@@ -13,8 +13,9 @@ cada reinicio. Ela tem um unico `AudioStreamPlayer` no bus `Music` (nunca em cen
 
 ## Regras
 
-- **Estagio para clipe:** `MusicRules.clip_para_estagio` limita o estagio ao intervalo 0..3. Estagio acima de 3 mantem
-  `e3`; abaixo de 0 vale `e0`.
+- **Bioma para clipe:** a Stage passa o bioma, nao o indice do estagio da curva (a curva tem mais estagios que
+  biomas). `MusicRules.clip_para_estagio` limita o valor ao intervalo 0..3: acima de 3 mantem `e3`; abaixo de 0 vale
+  `e0`.
 - **Troca de faixa:** `definir_estagio(estagio)` ignora o pedido quando o clipe ja e o atual, sem reiniciar a faixa.
   Caso contrario, a troca e imediata: a faixa nova comeca do inicio, com crossfade de 0,35 s. A troca nunca espera
   compasso (NEXT_BEAT/NEXT_BAR), porque as faixas tem duracoes diferentes e o BPM nao foi informado nem medido.
@@ -28,7 +29,7 @@ cada reinicio. Ela tem um unico `AudioStreamPlayer` no bus `Music` (nunca em cen
 - **Web:** com `OS.has_feature("web")`, a musica nao toca no `_ready`. O primeiro gesto (toque, clique, tecla ou botao
   de joypad pressionado) inicia a faixa. O gesto e idempotente e nunca e consumido, entao segue para a Stage e a UI.
 - **Ciclo da partida:** a Stage chama `definir_estagio` em tres momentos: ao nascer no menu (estagio 0), ao iniciar a
-  partida (bioma do `Fundo`, que cobre o progresso inicial e o Zen) e a cada mudanca de estagio, depois da guarda de
+  partida (bioma do `Fundo`, que cobre o progresso inicial e o Zen) e a cada troca de bioma, depois da guarda de
   derrota. Derrota nao troca a faixa: ela segue ate a nova Stage nascer no menu. No Zen o bioma sorteado nao troca
   durante a partida.
 - **Backend atual:** `AudioStreamInteractive` com crossfade. No export Web, os roteiros de smoke passaram sem erro de

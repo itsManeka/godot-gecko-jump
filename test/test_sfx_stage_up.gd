@@ -58,11 +58,20 @@ func _spawn_stage() -> void:
 	_stage.stageupaudio = _espiao
 
 
+# O cue so toca na troca de bioma: indice do 1o estagio do bioma 1 na curva da Stage
+func _primeiro_do_bioma_1() -> int:
+	var curva: DifficultyCurve = _stage.curva_dificuldade
+	var indice: int = 0
+	while curva.bioma_do_estagio(indice) != 1:
+		indice += 1
+	return indice
+
+
 # C976
 func test_c976_estagio_mudou_em_partida_aciona_o_cue_uma_vez() -> void:
 	_spawn_stage()
 	_stage.ultimo_estado = {"state": GameState.STATE_PLAYING}
-	_stage._on_estagio_mudou(1)
+	_stage._on_estagio_mudou(_primeiro_do_bioma_1())
 	assert_eq(_espiao.plays, 1, "C976: estagio_mudou em playing aciona o stage_up 1 vez")
 
 
@@ -70,7 +79,7 @@ func test_c976_estagio_mudou_em_partida_aciona_o_cue_uma_vez() -> void:
 func test_c977_estagio_mudou_com_state_lost_nao_aciona_o_cue() -> void:
 	_spawn_stage()
 	_stage.ultimo_estado = {"state": GameState.STATE_LOST}
-	_stage._on_estagio_mudou(1)
+	_stage._on_estagio_mudou(_primeiro_do_bioma_1())
 	assert_eq(_espiao.plays, 0, "C977: com STATE_LOST o stage_up nao toca")
 
 

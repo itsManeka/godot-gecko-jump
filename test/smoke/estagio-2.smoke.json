@@ -3,10 +3,10 @@
   "viewport": [1080, 2772],
   "boot_ms": 6000,
   "steps": [
-    { "expect": { "state": "menu", "dificuldade.estagio": { "eq": 2 } }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu", "dificuldade.estagio": { "eq": 8 } }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
-    { "expect": { "dificuldade.estagio": { "eq": 2 } }, "timeout_ms": 3000 },
+    { "expect": { "dificuldade.estagio": { "eq": 8 } }, "timeout_ms": 3000 },
     { "shots": 2, "every": 300, "name": "estagio2-dentro", "moving": false },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 }
   ]

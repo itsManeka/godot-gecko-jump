@@ -40,9 +40,9 @@ func test_caminho_injetavel_cai_no_padrao_e_tres_de_producao_carrega() -> void:
 	assert_eq(producao.fator_desacelera_vigente(), FATOR_ADR, ".tres: fator do Desacelera = ADR")
 
 
-func test_curva_de_producao_tem_pesos_nos_4_estagios() -> void:
+func test_curva_de_producao_tem_pesos_em_todos_os_estagios() -> void:
 	var curva: DifficultyCurve = load(CAMINHO_CURVA)
-	assert_eq(curva.estagios.size(), 4, "curva tem 4 estagios")
+	assert_eq(curva.estagios.size(), 10, "curva tem 10 estagios")
 	for estagio: DifficultyStage in curva.estagios:
 		var pesos: Dictionary = estagio.pesos_power_ups
 		assert_false(pesos.is_empty(), "estagio tem pesos_power_ups nao vazio")

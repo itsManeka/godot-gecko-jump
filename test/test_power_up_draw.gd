@@ -103,19 +103,19 @@ func test_estagio_sem_campos_novos_e_curva_de_producao_tem_raridade_e_pesos_apro
 	assert_true(vazio.get_pesos_power_ups().is_empty(), "estagio sem campo = pesos vazios")
 	assert_almost_eq(DifficultySnapshot.new().get_raridade_power_up(), 0.0, EPS, "snapshot novo = 0.0")
 	var producao: DifficultyCurve = load(CURVA_PATH)
-	assert_eq(producao.estagios.size(), 4, "4 estagios na curva de producao")
+	assert_eq(producao.estagios.size(), 10, "10 estagios na curva de producao")
 	for estagio: DifficultyStage in producao.estagios:
 		assert_almost_eq(estagio.raridade_power_up, 0.04, EPS, "raridade de producao = 0.04 (D3)")
-		assert_false(estagio.pesos_power_ups.is_empty(), "pesos de producao preenchidos nos 4 estagios (f522 T2)")
+		assert_false(estagio.pesos_power_ups.is_empty(), "pesos de producao preenchidos em todo estagio (f522 T2)")
 	assert_almost_eq(producao.avaliar(0.0, 0.0).get_raridade_power_up(), 0.04, EPS, "snapshot da producao = 0.04")
 
 
-# C632 [T2] [mutacao]: curva de producao com peso 1 de segunda_chance nos 4 estagios (ADR 0014:38:
+# C632 [T2] [mutacao]: curva de producao com peso 1 de segunda_chance em todo estagio (ADR 0014:38:
 # 1,6/1,6/0,8% por plataforma elegivel com raridade 0.04); peso 0 ou removido do estagio impede o tipo de
 # sair (registrada no padrao, sem peso nunca e sorteada, os outros dois tipos seguem saindo).
-func test_c632_peso_1_de_segunda_chance_nos_4_estagios_e_peso_0_ou_removido_impede_sair() -> void:
+func test_c632_peso_1_de_segunda_chance_em_todos_os_estagios_e_peso_0_ou_removido_impede_sair() -> void:
 	var curva: DifficultyCurve = load(CURVA_PATH)
-	assert_eq(curva.estagios.size(), 4, "curva de producao tem 4 estagios")
+	assert_eq(curva.estagios.size(), 10, "curva de producao tem 10 estagios")
 	for estagio: DifficultyStage in curva.estagios:
 		var pesos: Dictionary = estagio.pesos_power_ups
 		assert_almost_eq(float(pesos.get(&"camaleao", 0.0)), 2.0, EPS, "peso do camaleao = 2 no estagio")

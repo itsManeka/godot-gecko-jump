@@ -25,7 +25,7 @@ nunca aqui.
 - TutorialAula: pecas visuais da aula (veu da zona, frase, `dedo`, `aponta` sobre o alvo, `check`, botao Pular e, no roteiro
   de teclado, as teclas `tecla` do passo), montadas por codigo sobre a partida parada; a aula de 10 passos e o unico
   tutorial (ADR 0021). Reabre pelo "Ver tutorial" das opcoes (sem touchscreen, abre a aula de teclado).
-- LevelUpFrame: vinheta branca nas 4 bordas da safe area que pulsa na subida de estagio.
+- LevelUpFrame: vinheta branca nas 4 bordas da safe area que pulsa na troca de bioma (varios estagios da curva podem mostrar o mesmo).
 - ModoBotao / ModosScreen: botao `Modo: <rotulo>` acima do Play e tela de modos em carrossel; so com o jogo nao iniciado.
 - RankingBotao / RankingTela: botao Ranking no slot do menu e tela de ranking; so com o jogo nao iniciado.
   RankingLista (lista rolavel: linhas, rodape, arrasto e barra) e filha da RankingTela, por codigo, sem `.tscn`.
@@ -36,7 +36,7 @@ nunca aqui.
   jogador (nunca no boot). Regras em [ADR 0023](../docs/adr/0023-conta-no-ranking-online.md) e
   [ADR 0024](../docs/adr/0024-login-google-nativo-no-android.md).
 - Fundo: fundo de gameplay (CanvasLayer abaixo do jogo, criado pela Stage): um grupo por bioma com ceu e tres camadas
-  de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o estagio com crossfade e, no Zen,
+  de parallax, offset comum e particulas animadas pela folha da esteira; o bioma segue o campo `bioma` do estagio com crossfade e, no Zen,
   e sorteado uma vez por partida. As particulas caem em diagonal para a esquerda (como na esteira, com wrap na largura)
   e descem tambem com o scroll, num parallax proprio acima da camada mais proxima; paradas no menu e na pausa. Com o
   relogio ativo, multiplica a tinta fria nos sprites (fade proprio) e deriva as particulas pelo fator do scroll.

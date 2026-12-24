@@ -4,9 +4,18 @@ extends GutTest
 # a mao (_physics_process); o progresso inicial entra por Global.progresso_inicial, restaurado em after_each.
 # Sem JavaScriptBridge: le Stage.ultimo_estado. Cada publicacao cria um Dictionary novo, entao is_same conta republicacoes.
 const STAGE_SCENE := "res://scenes/Stage.tscn"
-# Soma 2.0 s (> 1.8 s: 0.34 + 1.8/180 cairia exatamente na fronteira 0.35)
+# Soma 2.5 s (> 2.25 s: 0.34 + 2.25/225 cairia exatamente na fronteira 0.35)
 const TICK := 0.5
-const TICKS_ATE_ESTAGIO_1 := 4
+const TICKS_ATE_ESTAGIO_1 := 5
+const CURVA := preload("res://ressources/curva_dificuldade.tres")
+
+
+# Indice do 1o estagio da curva de producao que mostra o bioma
+func _indice_do_bioma(bioma: int) -> int:
+	for i in range(CURVA.estagios.size()):
+		if CURVA.bioma_do_estagio(i) == bioma:
+			return i
+	return -1
 
 
 
@@ -81,10 +90,10 @@ func test_estagio_republicado_quando_o_tempo_muda_de_estagio() -> void:
 	Global.progresso_inicial = 0.34
 	var stage = _stage()
 	stage._on_Play_button_down()
-	assert_eq(_estagio_publicado(stage), 0, "0.34 ainda e estagio 0 no Play")
+	assert_eq(_estagio_publicado(stage), CURVA.indice_estagio(0.34), "0.34 ainda no bioma 0 no Play")
 	for i in TICKS_ATE_ESTAGIO_1:
 		stage._physics_process(TICK)
-	assert_eq(_estagio_publicado(stage), 1, "estagio 1 publicado so pelo tempo")
+	assert_eq(_estagio_publicado(stage), _indice_do_bioma(1), "estagio do bioma 1 publicado so pelo tempo")
 	assert_eq(stage.ultimo_estado["state"], "playing", "segue playing")
 
 
@@ -94,7 +103,7 @@ func test_republica_uma_vez_por_mudanca_e_nao_por_frame() -> void:
 	stage._on_Play_button_down()
 	for i in TICKS_ATE_ESTAGIO_1:
 		stage._physics_process(TICK)
-	assert_eq(_estagio_publicado(stage), 1, "ja no estagio 1")
+	assert_eq(_estagio_publicado(stage), _indice_do_bioma(1), "ja no bioma 1")
 	var anterior: Dictionary = stage.ultimo_estado
 	var republicacoes := 0
 	for i in 60:
@@ -109,7 +118,7 @@ func test_republica_uma_vez_por_mudanca_e_nao_por_frame() -> void:
 	stage.dificuldade.progresso_inicial = 0.7
 	stage._physics_process(TICK)
 	assert_false(is_same(stage.ultimo_estado, estado_antes), "mudanca republica")
-	assert_eq(_estagio_publicado(stage), 2, "estagio 2")
+	assert_eq(_estagio_publicado(stage), _indice_do_bioma(2), "estagio do bioma 2")
 	var depois: Dictionary = stage.ultimo_estado
 	for i in 60:
 		stage._physics_process(1.0 / 60.0)
@@ -124,7 +133,7 @@ func test_nao_republica_apos_derrota() -> void:
 	for i in TICKS_ATE_ESTAGIO_1:
 		stage._physics_process(TICK)
 	assert_eq(stage.ultimo_estado["state"], "lost", "estado publicado segue lost")
-	assert_eq(_estagio_publicado(stage), 0, "estagio nao regrava apos a derrota")
+	assert_eq(_estagio_publicado(stage), CURVA.indice_estagio(0.34), "estagio nao regrava apos a derrota")
 
 
 func test_stage_nova_volta_ao_estagio_do_progresso_inicial() -> void:
@@ -133,9 +142,9 @@ func test_stage_nova_volta_ao_estagio_do_progresso_inicial() -> void:
 	antiga._on_Play_button_down()
 	for i in TICKS_ATE_ESTAGIO_1:
 		antiga._physics_process(TICK)
-	assert_eq(_estagio_publicado(antiga), 1, "partida antiga subiu")
+	assert_eq(_estagio_publicado(antiga), _indice_do_bioma(1), "partida antiga subiu")
 	var nova = _stage()
-	assert_eq(_estagio_publicado(nova), 0, "reload volta a estagio(progresso_inicial)")
+	assert_eq(_estagio_publicado(nova), CURVA.indice_estagio(0.34), "reload volta a estagio(progresso_inicial)")
 	assert_false(Global.is_iniciado(), "reload nao herda partida iniciada")
 
 
@@ -149,11 +158,11 @@ func test_subida_de_estagio_pulsa_a_moldura_com_o_estagio_novo_nas_tres_subidas(
 	stage._physics_process(TICK)
 	stage.dificuldade.progresso_inicial = 1.0
 	stage._physics_process(TICK)
-	assert_eq(stage.dificuldade.estagio(), 3, "chegou ao estagio 3")
-	assert_eq(stage.level_up_frame.pulsos.size(), 3, "uma chamada de pulsar por subida")
-	assert_eq(stage.level_up_frame.pulsos[0], 1, "1a subida pulsa o estagio 1")
-	assert_eq(stage.level_up_frame.pulsos[1], 2, "2a subida pulsa o estagio 2")
-	assert_eq(stage.level_up_frame.pulsos[2], 3, "3a subida pulsa o estagio 3")
+	assert_eq(stage.dificuldade.estagio(), _indice_do_bioma(3), "chegou ao estagio do bioma 3")
+	assert_eq(stage.level_up_frame.pulsos.size(), 3, "uma chamada de pulsar por subida de bioma")
+	assert_eq(stage.level_up_frame.pulsos[0], 1, "1a subida pulsa o bioma 1")
+	assert_eq(stage.level_up_frame.pulsos[1], 2, "2a subida pulsa o bioma 2")
+	assert_eq(stage.level_up_frame.pulsos[2], 3, "3a subida pulsa o bioma 3")
 	assert_true(stage.level_up_frame.pulsando(), "moldura pulsando")
 
 
@@ -191,7 +200,7 @@ func test_derrota_interrompe_o_pulso_e_subida_depois_da_derrota_nao_pulsa() -> v
 	assert_false(stage.level_up_frame.visible, "moldura invisivel apos a derrota")
 	stage.dificuldade.progresso_inicial = 0.7
 	stage._physics_process(TICK)
-	assert_eq(stage.dificuldade.estagio(), 2, "o estagio subiu depois da derrota")
+	assert_eq(stage.dificuldade.estagio(), _indice_do_bioma(2), "o estagio subiu depois da derrota")
 	assert_eq(stage.level_up_frame.pulsos, [1] as Array[int], "subida depois de STATE_LOST nao pulsa")
 	assert_false(stage.level_up_frame.pulsando(), "segue apagada")
 
@@ -276,7 +285,7 @@ func test_ponte_aviso_true_no_tick_do_pulso_republica_ao_terminar_e_apos_derrota
 	assert_false(_aviso_publicado(stage), "aviso false ao dar Play")
 	for i in TICKS_ATE_ESTAGIO_1:
 		stage._physics_process(TICK)
-	assert_eq(_estagio_publicado(stage), 1, "estagio 1 publicado")
+	assert_eq(_estagio_publicado(stage), _indice_do_bioma(1), "estagio do bioma 1 publicado")
 	assert_true(_aviso_publicado(stage), "aviso true no tick em que o pulso comecou")
 	var com_aviso: Dictionary = stage.ultimo_estado
 	await wait_until(func() -> bool: return not stage.level_up_frame.pulsando(), 3.0)
