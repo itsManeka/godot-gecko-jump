@@ -222,7 +222,9 @@ node test/medicao/rodar-lote.mjs juntar
 ```
 
 A saida fica em `export/medicao/` (`--pasta` muda o destino), `--curva res://<arquivo>.tres` mede outra curva e
-`--atraso`/`--erro` trocam o tempo de reacao (ticks) e o erro de mira (px) do perfil na calibracao.
+`--atraso`/`--erro`/`--forma` trocam, na calibracao, o tempo de reacao (ticks), o erro de mira (px) e a variacao entre
+partidas do perfil (cada partida multiplica atraso e erro por um fator sorteado pela semente; o desvio fica em
+`parametros.forma_desvio` e o fator de cada partida em `forma`).
 
 ### Ranking online
 

@@ -44,7 +44,7 @@ func _pasta() -> String:
 	return PASTA_PADRAO if pasta == "" else pasta.trim_suffix("/") + "/"
 
 
-func _jogar(curva: DifficultyCurve, perfil: StringName, semente: int, atraso: int, erro: float) -> Dictionary:
+func _jogar(curva: DifficultyCurve, perfil: StringName, semente: int, parametros: Dictionary) -> Dictionary:
 	Global.platforms = []
 	Global.iniciado = false
 	Global.pontuacao = ScoreKeeper.new()
@@ -57,9 +57,9 @@ func _jogar(curva: DifficultyCurve, perfil: StringName, semente: int, atraso: in
 	add_child(stage)
 	await wait_process_frames(2)
 	var bot := BotJogador.new(perfil, semente)
-	bot.atraso_ticks = atraso
-	bot.erro_mira_px = erro
+	bot.definir_parametros(parametros, semente)
 	var resultado: Dictionary = await bot.jogar(stage, TETO_TICKS)
+	resultado["forma"] = bot.forma
 	stage.queue_free()
 	await wait_process_frames(2)
 	resultado["curva"] = curva.identificador
@@ -81,11 +81,13 @@ func _fatia() -> void:
 		parametros["atraso_ticks"] = int(OS.get_environment("LOTE_ATRASO"))
 	if OS.get_environment("LOTE_ERRO") != "":
 		parametros["erro_mira_px"] = float(OS.get_environment("LOTE_ERRO"))
+	if OS.get_environment("LOTE_FORMA") != "":
+		parametros["forma_desvio"] = float(OS.get_environment("LOTE_FORMA"))
 	var partidas: Array = []
 	var ticks := 0
 	for semente in range(de, ate + 1):
 		var r: Dictionary = await _jogar(
-			curva, perfil, semente, parametros["atraso_ticks"], parametros["erro_mira_px"]
+			curva, perfil, semente, parametros
 		)
 		ticks += int(r["ticks"])
 		partidas.append(r)

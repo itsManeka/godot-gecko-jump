@@ -1,6 +1,6 @@
 // Lote de medicao do bot (test/medicao/lote_medicao.gd), fora da suite principal. Saida em export/medicao/ (ignorada).
 //   node test/medicao/rodar-lote.mjs fatia --perfil dono --de 1 --ate 40 [--curva res://...tres] [--pasta <dir>]
-//       [--atraso <ticks>] [--erro <px>]      (os dois ultimos so para calibrar)
+//       [--atraso <ticks>] [--erro <px>] [--forma <desvio>]      (os tres ultimos so para calibrar)
 //   node test/medicao/rodar-lote.mjs juntar [--pasta <dir>]      -> <pasta>/medicao.json
 // Cada chamada e um processo Godot com APPDATA proprio. Godot: env GODOT_PATH, senao o workspace-config.
 import { spawn, spawnSync } from 'node:child_process';
@@ -24,13 +24,13 @@ const git = (...args) => spawnSync('git', ['-C', raiz, ...args], { encoding: 'ut
 const [modo, ...resto] = process.argv.slice(2);
 const opcoes = {};
 for (let i = 0; i < resto.length; i += 2) opcoes[resto[i].replace(/^--/, '')] = resto[i + 1];
-const aceitas = ['perfil', 'de', 'ate', 'curva', 'pasta', 'atraso', 'erro'];
+const aceitas = ['perfil', 'de', 'ate', 'curva', 'pasta', 'atraso', 'erro', 'forma'];
 if (
   !['fatia', 'juntar'].includes(modo) ||
   Object.entries(opcoes).some(([nome, valor]) => !aceitas.includes(nome) || valor === undefined) ||
   (modo === 'fatia' && !(opcoes.perfil && opcoes.de && opcoes.ate))
 ) {
-  console.error('uso: rodar-lote.mjs fatia --perfil P --de N --ate M [--curva res://] [--pasta D] [--atraso T] [--erro PX]');
+  console.error('uso: rodar-lote.mjs fatia --perfil P --de N --ate M [--curva res://] [--pasta D] [--atraso T] [--erro PX] [--forma S]');
   console.error('     rodar-lote.mjs juntar [--pasta D]');
   process.exit(2);
 }

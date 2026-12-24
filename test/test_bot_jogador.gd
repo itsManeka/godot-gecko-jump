@@ -223,6 +223,38 @@ func test_alvo_mais_curto_pelo_wrap_faz_sair_pela_borda() -> void:
 	assert_false(decisao["direita"], "nao atravessa a tela pelo caminho longo")
 
 
+func test_parado_anda_para_a_borda_do_lado_curto_com_wrap() -> void:
+	_plataforma(60.0, 500.0, OUTRA)
+	# Acima do apice do pulo (a rolagem ainda a traz); pelo wrap ela esta a esquerda
+	_plataforma(330.0, 385.0)
+	var decisao := _decidir(60.0)
+	assert_eq(decisao["alvo"], 0, "fixture: sem alvo ao alcance")
+	assert_true(decisao["esquerda"], "anda para a borda do lado curto")
+	assert_false(decisao["direita"], "nao anda para o lado longo")
+
+
+func test_com_alvo_acima_a_caminho_nao_desce() -> void:
+	_plataforma(60.0, 500.0, OUTRA)
+	var abaixo := _plataforma(90.0, 580.0)
+	assert_eq(_decidir(60.0)["alvo"], abaixo.get_instance_id(), "fixture: em perigo e sem nada acima, desce")
+	_plataforma(330.0, 385.0)
+	assert_eq(_decidir(60.0)["alvo"], 0, "com uma acima a caminho, espera e nao desce")
+
+
+func test_forma_da_partida_repete_pela_semente_e_perfeito_nao_varia() -> void:
+	var parametros := {"atraso_ticks": 10, "erro_mira_px": 10.0, "forma_desvio": 0.4}
+	var um := BotJogador.new(BotJogador.PERFIL_DONO, 1)
+	var outro := BotJogador.new(BotJogador.PERFIL_DONO, 2)
+	um.definir_parametros(parametros, 7)
+	outro.definir_parametros(parametros, 7)
+	assert_eq(um.forma, outro.forma, "mesma semente da partida, mesma forma")
+	assert_eq(um.atraso_ticks, roundi(10 * um.forma))
+	assert_almost_eq(um.erro_mira_px, 10.0 * um.forma, 0.001)
+	outro.definir_parametros(parametros, 8)
+	assert_ne(um.forma, outro.forma, "outra partida, outra forma")
+	assert_eq(BotJogador.new(BotJogador.PERFIL_PERFEITO, 7).forma, 1.0)
+
+
 func _jogar(semente: int) -> Dictionary:
 	Global.platforms = []
 	Global.iniciado = false
