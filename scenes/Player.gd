@@ -154,6 +154,7 @@ func _physics_process(delta):
 	if is_on_floor() && can_change_color && !_guarda_reaparecimento:
 		can_change_color = false
 		_descartar_plataforma_liberada()
+		_reparar_plataforma_do_pouso()
 		if _pouso_em_plataforma_de_outra_cor():
 			_rejeitar_pouso_de_outra_cor()
 		else:
@@ -228,10 +229,17 @@ func _physics_process(delta):
 		_emitir_tutorial(&"cruzou_a_borda")
 		_reavaliar_colisao_apos_wrap()
 
+# f935 (#75): o detector pode entrar na subida, o pulo zera a referencia e um apice baixo nao gera novo `body_entered`.
+# Referencia nula no pouso = a plataforma realmente pisada, para guarda de cor, aviso, sorteio e trava verem a mesma.
+# `is_inside_tree` cobre a plataforma ja removida do palco da aula e ainda nao liberada. Referencia valida nao muda.
+func _reparar_plataforma_do_pouso() -> void:
+	if actual_platform == null and is_instance_valid(_plataforma_chao) and _plataforma_chao.is_inside_tree():
+		actual_platform = _plataforma_chao
+
 # Pouso valido: avisa a plataforma (com a cor do pouso) antes de sortear a nova cor, coleta, troca de cor e da o ponto
 func _processar_pouso() -> void:
 	# Avisa a plataforma do pouso (com a cor do pouso) antes de sortear a nova cor; liberada = sem aviso
-	if actual_platform != null:
+	if is_instance_valid(actual_platform):
 		# O pouso devolve o power-up da plataforma (coletado 1x, icone some); vazio = nao havia
 		var tipo: StringName = actual_platform.notificar_pouso()
 		# f753 T5: o pouso que dispara a rachadura arma o `saiu_da_que_racha` (so plataforma que racha, nunca a normal)

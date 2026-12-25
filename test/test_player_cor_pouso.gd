@@ -135,13 +135,15 @@ func test_set_color_com_plataforma_atual_liberada_avisa_as_plataformas_vivas() -
 func test_pouso_na_fisica_com_plataforma_liberada_conclui_a_troca_de_cor() -> void:
 	# Fio real: pousa pela fisica, entra em outra plataforma, ela e liberada e o proximo _physics_process troca a cor.
 	Global.iniciado = true
-	_plataforma(Y_BAIXO, 180.0, Enums.COR_INICIAL)
+	var base := _plataforma(Y_BAIXO, 180.0, Enums.COR_INICIAL)
 	_p.position = Vector2(180.0, Y_BAIXO - 60.0)
 	_p.rng = _rng(3)
 	_p.set_physics_process(true)
 	await wait_physics_frames(90)
 	assert_true(_p.is_on_floor(), "o gecko pousou")
 	assert_false(_p.can_change_color, "o pouso inicial ja consumiu a troca")
+	# f935: o pouso sem referencia usa a plataforma pisada (a base), que precisa ser da cor do gecko para valer
+	_p.set_color(base.color)
 	var outra := _plataforma(20.0, 300.0, Enums.COLOR.AMARELO)
 	_p._on_DetectorPlataforma_body_entered(outra)
 	assert_true(_p.can_change_color, "o detector liga a troca")

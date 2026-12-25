@@ -53,7 +53,8 @@ Restricoes que moldam a decisao:
 - **Gatilho do desmoronamento = pouso confirmado.** O `Player` chama `notificar_pouso()` da `actual_platform` no bloco
   `is_on_floor() and can_change_color`, antes de trocar a cor. Nenhum gatilho em `body_entered`, porque esse sinal
   dispara tambem quando o gecko atravessa a plataforma subindo. O hook valida a plataforma com `is_instance_valid`
-  antes de usar.
+  antes de usar. Referencia nula ou liberada no pouso (pulo baixo, sem novo `body_entered`) e reparada pela plataforma
+  realmente pisada (colisor do chao) antes da guarda de cor; referencia valida nao e trocada.
 - **Desmoronamento em tres etapas.** `iniciar_desmoronamento(atraso)` inicia a contagem uma unica vez: pouso repetido
   nao estende o prazo. Nos ultimos 0,3 s a plataforma treme no eixo X, sem som e sem asset novo (aviso que nao depende
   de cor). Ao fim, a colisao e desligada de vez, a flag `desmoronada` fica verdadeira e a plataforma sai da arvore.

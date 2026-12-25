@@ -105,6 +105,8 @@ func test_plataforma_liberada_no_frame_do_pouso_segue_com_ponto_e_cor() -> void:
 	_soltar_sobre(base)
 	await wait_physics_frames(90)
 	assert_true(_p.is_on_floor(), "o gecko pousou")
+	# f935: o pouso sem referencia usa a plataforma pisada (a base), que precisa ser da cor do gecko para valer
+	_p.set_color(base.color)
 	var espiao := _espiao()
 	var outra := _plataforma(20.0, 150.0, Enums.COLOR.AMARELO, [espiao])
 	_p._on_DetectorPlataforma_body_entered(outra)
