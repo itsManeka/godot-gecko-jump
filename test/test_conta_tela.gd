@@ -192,6 +192,9 @@ func before_each() -> void:
 	_dir = OS.get_temp_dir().path_join("gecko_t8_conta_%d" % Time.get_ticks_usec())
 	DirAccess.make_dir_recursive_absolute(_dir)
 	_recorde_arquivo = _dir.path_join("best_score.cfg")
+	RankingPrivacidade.headless_forcado = -1
+	RankingPrivacidade.abridor_real = Callable()
+	RankingPrivacidade.ultima_url_suprimida = ""
 
 
 func after_each() -> void:
@@ -204,6 +207,9 @@ func after_each() -> void:
 		if FileAccess.file_exists(caminho):
 			DirAccess.remove_absolute(caminho)
 	RankingDadosLocais.restaurar_lista()
+	RankingPrivacidade.headless_forcado = -1
+	RankingPrivacidade.abridor_real = Callable()
+	RankingPrivacidade.ultima_url_suprimida = ""
 
 
 # RankingService real ligado ao transporte falso (`?ranking=falso`), com o estado de conta pedido (null = sessao legada).
@@ -2004,3 +2010,95 @@ func test_c2217_android_cancelar_na_espera_volta_ao_menu_e_login_novo_nao_herda_
 	servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
 	assert_ne(tela.slot_da_acao(ContaTela.Acao.ABRIR_PAGINA), -1, "C2217: o login novo comeca com Abrir pagina")
 	assert_eq(tela.rect_painel().size, Vector2(328, 432), "C2217: o login novo comeca na placa de 432")
+
+
+# ---- f872 T1: o login Google do addon abre a pagina por `RankingPrivacidade.abrir_url` ----
+
+const URL_FINAL_GOOGLE_F872 := "/entrar?c=ABCDEFGHJKMNPQ"
+
+
+# Troca o abridor do addon por um espiao ANTES do login: se o servico nao o substituir, nenhuma guia real abre.
+func _espiar_abridor_do_addon(chamadas: Array[String]) -> void:
+	var login: ChumGamesGoogleLogin = ChumGames.client.google_login()
+	login.poll_interval = 0.01
+	login.url_opener = func(url: String) -> void: chamadas.append(url)
+
+
+# `headless_forcado = 0` + abridor real espiao: nada chega ao `OS.shell_open`.
+func _espiar_abridor_real(chamadas: Array[String], retorno: Error = OK) -> void:
+	RankingPrivacidade.headless_forcado = 0
+	RankingPrivacidade.abridor_real = func(url: String) -> Error:
+		chamadas.append(url)
+		return retorno
+
+
+func _conferir_login_google_suprimido(metodo: StringName) -> void:
+	var no_addon: Array[String] = []
+	var reais: Array[String] = []
+	var servico := _servico_falso()
+	_espiar_abridor_do_addon(no_addon)
+	_espiar_abridor_real(reais)
+	var resultado: ChumGamesAuth.AccountResult = await servico.call(metodo)
+	assert_true(resultado.ok, "%s: o login segue ate o fim" % metodo)
+	assert_eq(no_addon.size(), 0, "%s: o abridor do addon foi substituido" % metodo)
+	assert_eq(reais.size(), 0, "%s: host .test nao chega ao abridor real" % metodo)
+	assert_true(
+		RankingPrivacidade.ultima_url_suprimida.ends_with(URL_FINAL_GOOGLE_F872),
+		"%s: URL suprimida = '%s'" % [metodo, RankingPrivacidade.ultima_url_suprimida]
+	)
+	assert_push_warning_count(0, "%s: supressao nao e falha de abrir o navegador" % metodo)
+
+
+func test_f872_entrar_com_google_no_ranking_falso_suprime_a_url_test() -> void:
+	await _conferir_login_google_suprimido(&"entrar_com_google")
+
+
+func test_f872_entrar_com_google_navegador_no_ranking_falso_suprime_a_url_test() -> void:
+	await _conferir_login_google_suprimido(&"entrar_com_google_navegador")
+
+
+# Login Google com `web_base_url` real e fora do headless; devolve o que chegou ao abridor real.
+func _login_google_com_url_real(retorno: Error) -> Array[String]:
+	var no_addon: Array[String] = []
+	var reais: Array[String] = []
+	var servico := _servico_falso()
+	ChumGames.client.auth.config.web_base_url = "https://exemplo.invalid"
+	_espiar_abridor_do_addon(no_addon)
+	_espiar_abridor_real(reais, retorno)
+	var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google_navegador()
+	assert_true(resultado.ok, "o login segue ate o fim")
+	assert_eq(no_addon.size(), 0, "o abridor do addon foi substituido")
+	return reais
+
+
+func test_f872_login_google_com_url_real_chega_ao_abridor_real_com_a_url() -> void:
+	var reais := await _login_google_com_url_real(OK)
+	assert_eq(reais, ["https://exemplo.invalid" + URL_FINAL_GOOGLE_F872] as Array[String], "o abridor real recebe a URL")
+	assert_eq(RankingPrivacidade.ultima_url_suprimida, "", "nada suprimido")
+	assert_push_warning_count(0, "abriu: sem aviso")
+
+
+func test_f872_falha_real_ao_abrir_o_navegador_no_login_google_mantem_o_aviso_do_addon() -> void:
+	var reais := await _login_google_com_url_real(ERR_CANT_OPEN)
+	assert_eq(reais.size(), 1, "o abridor real foi chamado uma vez")
+	assert_push_warning("nao foi possivel abrir o navegador")
+
+
+func test_f872_login_google_depois_de_o_auth_ser_trocado_continua_passando_por_abrir_url() -> void:
+	var no_addon: Array[String] = []
+	var reais: Array[String] = []
+	var servico := _servico_falso()
+	var antiga: ChumGamesGoogleLogin = ChumGames.client.google_login()
+	# Instancia presa a outro `auth`: a proxima `google_login()` recria o login, com o abridor padrao do addon.
+	antiga.auth = null
+	_espiar_abridor_do_addon(no_addon)
+	assert_ne(ChumGames.client.google_login(), antiga, "fixture: o client recriou a instancia")
+	_espiar_abridor_real(reais)
+	var resultado: ChumGamesAuth.AccountResult = await servico.entrar_com_google()
+	assert_true(resultado.ok, "o login segue ate o fim")
+	assert_eq(no_addon.size(), 0, "a instancia nova tambem recebe o abridor do jogo")
+	assert_eq(reais.size(), 0, "host .test nao chega ao abridor real")
+	assert_true(
+		RankingPrivacidade.ultima_url_suprimida.ends_with(URL_FINAL_GOOGLE_F872),
+		"URL suprimida = '%s'" % RankingPrivacidade.ultima_url_suprimida
+	)

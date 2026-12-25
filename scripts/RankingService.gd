@@ -350,6 +350,7 @@ func entrar_com_google() -> ChumGamesAuth.AccountResult:
 	if not ligado:
 		return _conta_nao_configurada()
 	if not google_nativo_disponivel():
+		_usar_abridor_do_jogo()
 		return await _addon().start_google_login()
 	var nativo: GoogleNativo = _nativo()
 	var resultado: GoogleNativo.Resultado = await nativo.entrar()
@@ -362,7 +363,16 @@ func entrar_com_google() -> ChumGamesAuth.AccountResult:
 func entrar_com_google_navegador() -> ChumGamesAuth.AccountResult:
 	if not ligado:
 		return _conta_nao_configurada()
+	_usar_abridor_do_jogo()
 	return await _addon().start_google_login()
+
+
+# f872 T1: o login por codigo do addon abre a pagina pelo ponto unico do jogo. Chamado antes de cada login: o client recria
+# a instancia quando o `auth` muda. Addon sem `client` (espiao de teste) ou `client` nulo: nada a fazer.
+func _usar_abridor_do_jogo() -> void:
+	var cliente: Variant = _addon().get("client")
+	if cliente is ChumGamesClient:
+		(cliente as ChumGamesClient).google_login().url_opener = RankingPrivacidade.abrir_url_com_erro
 
 
 func google_nativo_disponivel() -> bool:
