@@ -69,7 +69,7 @@ const TAMANHO_CTA: int = UiHelpers.TAMANHO_BOTAO
 
 # Dialogo de apelido aberto por cima: a tela nao trata nem consome entrada (a Stage liga e desliga).
 var entrada_suspensa: bool = false
-# Seam de teste: abre a URL (Callable(String)); vazio = OS.shell_open.
+# Seam de teste: abre a URL (Callable(String)); vazio = RankingPrivacidade.abrir_url.
 var abridor: Callable = Callable()
 # Estado do ranking lido por `abrir()` do autoload, salvo quando `configurar_ranking` foi chamado.
 var ranking_ligado: bool = false

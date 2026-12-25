@@ -19,7 +19,7 @@ static func url_politica(ambiente: String) -> String:
 			return ""
 
 
-# `abridor`: Callable(String) que abre a URL; padrao = `OS.shell_open` (retorno `Error` ignorado, sem push_error).
+# `abridor`: Callable(String) que abre a URL; padrao = `abrir_url` (retorno ignorado, sem push_error).
 # Devolve false e nao chama o abridor quando nao ha URL.
 static func abrir_politica(ambiente: String, abridor: Callable = Callable()) -> bool:
 	var url := url_politica(ambiente)
@@ -73,6 +73,7 @@ static func _abrir(url: String) -> int:
 
 
 # Ultimo rotulo do HOST = `test` (sem diferenciar maiusculas; porta, caminho, query e usuario nao contam).
+# So para os testes nao abrirem guias: nao interpreta a URL inteira (ex.: `%2E`), nao usar como guarda de rede.
 static func _host_de_teste(url: String) -> bool:
 	var inicio: int = url.find("://")
 	if inicio < 0:

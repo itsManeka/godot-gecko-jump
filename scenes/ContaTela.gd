@@ -109,8 +109,8 @@ const CODIGOS_RECUPERAR_NEUTROS: Array[String] = ["EMAIL_NOT_FOUND"]
 var servico: Object = null
 # Seam de teste do teclado virtual: `func() -> bool`; invalido = `DisplayServer.virtual_keyboard_get_height() > 0`.
 var teclado_aberto: Callable = Callable()
-# Seams de teste: abrir uma URL no navegador (`func(url: String)`; invalido = `OS.shell_open`) e copiar texto (`func(texto:
-# String)`; invalido = `DisplayServer.clipboard_set`).
+# Seams de teste: abrir uma URL no navegador (`func(url: String)`; invalido = `RankingPrivacidade.abrir_url`) e copiar
+# texto (`func(texto: String)`; invalido = `DisplayServer.clipboard_set`).
 var abrir_url: Callable = Callable()
 var copiar_texto: Callable = Callable()
 # Seam da plataforma (`func() -> bool`: e Android); invalido = `OS.get_name() == "Android"` (Web num celular Android responde "Web").
