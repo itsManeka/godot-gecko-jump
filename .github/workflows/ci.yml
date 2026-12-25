@@ -18,9 +18,10 @@ on:
 permissions:
   contents: read
 
+# Toda tag divide um grupo sem cancelamento (nao mata um push no itch em andamento); PR e main cancelam por ref.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref_type == 'tag' && 'publicacao' || github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   verify:
@@ -49,6 +50,8 @@ jobs:
 
   export-web:
     name: export-web
+    # Em tag este job publica: so com o verify verde.
+    needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # Em tag o job entra no Environment `prod` (secret da chave); fora de tag nao declara Environment.
@@ -65,6 +68,26 @@ jobs:
       - uses: ./.github/actions/setup-godot
         with:
           templates: 'true'
+
+      # So em tag: chave do itch e destino conferidos antes do export. Aqui a chave entra so como booleano.
+      - name: Conferir secret e destino do itch
+        id: publicacao
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          HAS_BUTLER_KEY: ${{ secrets.BUTLER_API_KEY != '' }}
+          ITCH_TAG: ${{ github.ref_name }}
+          ITCH_TARGET_RC: ${{ vars.ITCH_TARGET_RC }}
+          ITCH_TARGET_FINAL: ${{ vars.ITCH_TARGET_FINAL }}
+        run: |
+          set -euo pipefail
+          if [ "${HAS_BUTLER_KEY:-}" != "true" ]; then
+            echo "::error::Secret BUTLER_API_KEY ausente ou vazio no Environment prod; a tag nao publica no itch"
+            exit 1
+          fi
+          # Atribuicao em linha propria: dentro de um echo, o exit do script seria engolido.
+          destino=$(node .github/scripts/destino-itch.mjs)
+          echo "destino=$destino" >> "$GITHUB_OUTPUT"
 
       # So em tag: o .pck leva o ranking_local.cfg (include_filter do preset) com a chave em claro.
       - name: Gerar ranking_local.cfg de prod
@@ -144,6 +167,31 @@ jobs:
               echo "Fora de tag: $pck sem config de ranking"
             fi
           done
+
+      # So em tag, depois de todas as conferencias do export. O zip traz butler, 7z.so e libc7zip.so (ficam juntos).
+      - name: Baixar o butler 15.32.0
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          set -euo pipefail
+          zip="$RUNNER_TEMP/butler.zip"
+          curl -fsSL --retry 3 -o "$zip" https://broth.itch.zone/butler/linux-amd64/15.32.0/archive/default
+          echo "2335971394ef6596f95ded0833e85ee28755e13761716ef4c91d6b11f69162f5  $zip" | sha256sum -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP/butler"
+          chmod +x "$RUNNER_TEMP/butler/butler"
+
+      # Unico passo com o valor da chave do itch.
+      - name: Publicar no itch
+        if: github.ref_type == 'tag'
+        shell: bash
+        env:
+          BUTLER_API_KEY: ${{ secrets.BUTLER_API_KEY }}
+          DESTINO: ${{ steps.publicacao.outputs.destino }}
+          ITCH_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/butler/butler" push export/web "$DESTINO" --userversion "$ITCH_TAG"
+          "$RUNNER_TEMP/butler/butler" status "$DESTINO"
 
       # D3: export de tag leva a chave em claro; nunca como artifact comum (a release consome o export).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
