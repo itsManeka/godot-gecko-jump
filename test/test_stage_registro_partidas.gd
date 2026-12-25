@@ -345,6 +345,31 @@ func test_build_publicado_nao_cria_o_store_nem_le_o_arquivo() -> void:
 	assert_null(stage.registro_partidas, "o store nem e criado, entao nada e lido")
 
 
+# Conta as chamadas de observar() e entrega ao observador real (espiao do acompanhamento da partida)
+class ObservadorEspiao:
+	extends ObservadorPartida
+	var chamadas: int = 0
+
+	func observar(pontos: int, segundos: float, plataformas: Array) -> void:
+		chamadas += 1
+		super(pontos, segundos, plataformas)
+
+
+func test_c5371_build_publicado_nao_chama_o_observador() -> void:
+	var stage := _stage_publicada()
+	stage.observador = ObservadorEspiao.new(_curva_mesa())
+	assert_true(Global.is_iniciado(), "fixture: a partida esta iniciada")
+	assert_true(stage.is_physics_processing(), "fixture: a Stage processa a fisica")
+	await wait_physics_frames(3)
+	assert_false(stage.player.is_end(), "fixture: a partida segue ativa")
+	assert_eq(stage.observador.chamadas, 0, "no publicado o observador nao e chamado")
+
+
+func test_c5372_build_publicado_mantem_o_observador() -> void:
+	var stage := _stage_publicada()
+	assert_not_null(stage.observador, "o observador existe no publicado (so deixa de ser alimentado)")
+
+
 # O lado release do padrao nao e observavel pela suite (sempre debug): quem prova o release sao os `test_build_publicado_*`, que desligam a propriedade
 func test_registro_ligado_por_padrao_na_suite_que_roda_em_build_debug() -> void:
 	var stage := _jogando()

@@ -180,7 +180,8 @@ var _limite_camera: float = 0.0
 var tempo_partida: float = 0.0
 # Registro local de partidas. Seam de teste: setado ANTES do fim da partida; null = o store do caminho padrao
 var registro_partidas: RegistroPartidas = null
-# So build debug grava (o publicado nao toca o arquivo: gravar cheio custa o quadro da derrota). Seam de teste
+# So build debug grava (o publicado nao toca o arquivo: gravar cheio custa o quadro da derrota) e so ele alimenta o
+# observador (`_observar_partida`). Seam de teste
 var registra_partidas: bool = OS.is_debug_build()
 # Acompanha estagios e mecanicas desta partida (criado em _ready com a curva da Stage)
 var observador: ObservadorPartida = null
@@ -2012,6 +2013,9 @@ func _encerrar_partida(body, motivo: String = RegistroPartidas.MOTIVO_QUEDA) -> 
 func _observar_partida() -> void:
 	# Roda em todo quadro: fora de partida nada e montado, e com todas as mecanicas vistas so os estagios interessam
 	if not Global.is_iniciado():
+		return
+	# Build publicado (registra_partidas falso) nao alimenta o observador: sem registro nem bot, nada le o acompanhamento
+	if not registra_partidas:
 		return
 	var vivas: Array = [] if observador.todas_mecanicas_vistas() else Global.platforms.filter(
 		func(p: Variant) -> bool: return is_instance_valid(p) and p is Platform
