@@ -6,7 +6,7 @@ extends RefCounted
 # Arquivo ausente, corrompido ou com tipo errado vale vazio, sem erro.
 
 const CAMINHO_PADRAO := "user://registro_partidas.json"
-const LIMITE := 500
+const LIMITE := 100
 const PREFIXO_LOG := "GECKO_PARTIDA "
 
 const MOTIVO_QUEDA := "queda"
@@ -39,13 +39,16 @@ func ler() -> Array:
 	if not FileAccess.file_exists(caminho):
 		return []
 	var bytes := FileAccess.get_file_as_bytes(caminho)
-	# So o que este store grava (ASCII) e decodificado: byte fora disso e lixo, e a decodificacao UTF-8 logaria erro
-	for byte in bytes:
-		if byte == 0 or byte > 127:
-			return []
+	# So o que este store grava (ASCII) e decodificado: byte fora disso e lixo, e a decodificacao UTF-8 logaria erro.
+	# Sem laco em GDScript (arquivo cheio no quadro da derrota): byte acima de 127 nao sobrevive a ida e volta
+	if bytes.has(0):
+		return []
+	var texto := bytes.get_string_from_ascii()
+	if texto.to_utf8_buffer() != bytes:
+		return []
 	# JSON.new().parse devolve o erro em silencio (JSON.parse_string loga ERROR)
 	var json := JSON.new()
-	if json.parse(bytes.get_string_from_ascii()) != OK:
+	if json.parse(texto) != OK:
 		return []
 	if not json.data is Array:
 		return []

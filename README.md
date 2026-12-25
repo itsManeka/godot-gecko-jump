@@ -23,7 +23,7 @@ _Um jogo de plataforma colorido e dinâmico desenvolvido em Godot Engine!_
 - **Mudar de cor automaticamente** após cada pulo bem-sucedido — a cor nova sempre existe numa plataforma da linha de cima
 - **Sobreviver** o máximo de tempo possível descendo pelas plataformas
 - **Aguentar a dificuldade**: a dificuldade sobe aos poucos, com os pontos ou o tempo de partida (o que andar mais
-  rápido), até o teto aos 150 pontos ou 225 segundos. As novidades entram uma de cada vez, todas antes dos 50 pontos:
+  rápido), até o teto aos 150 pontos ou 225 segundos. As novidades entram aos poucos, todas antes dos 50 pontos:
   linhas em velocidades diferentes (8), plataformas que desmoronam pouco depois do pouso, tremendo e rachando antes de
   cair em pedaços (16), plataformas que oscilam para os lados (24), plataformas que trocam de cor sozinhas, piscando na
   próxima cor logo antes da troca, com a cor parada enquanto o gecko está em cima (32), vai-e-vem (40) e plataformas
@@ -325,7 +325,7 @@ Estado: preset e build prontos. O login Google foi conferido em aparelho com o A
 
 ### Registro local de partidas
 
-Cada partida encerrada (queda, fim do Contra o tempo, Sair ou Reiniciar pela pausa) é guardada no aparelho em `user://registro_partidas.json` (no Android, `files/registro_partidas.json` do app): data e hora (UTC), pontos, duração, modo, semente, estágio alcançado e o que o disparou, mecânicas que apareceram, versão da curva de dificuldade e motivo do encerramento. Ficam os 500 registros mais recentes. Cada registro também sai como uma linha de log com o prefixo `GECKO_PARTIDA ` (logcat no Android). Partidas com tutorial ou com parâmetros de debug ficam de fora. Nada é enviado à rede.
+Cada partida encerrada (queda, fim do Contra o tempo, Sair ou Reiniciar pela pausa) é guardada no aparelho, só em build de **debug** (o jogo publicado não grava), em `user://registro_partidas.json` (no Android, `files/registro_partidas.json` do app): data e hora (UTC), pontos, duração, modo, semente, estágio alcançado e o que o disparou, mecânicas que apareceram, versão da curva de dificuldade e motivo do encerramento. Ficam as 100 partidas mais recentes. Cada registro também sai como uma linha de log com o prefixo `GECKO_PARTIDA ` (logcat no Android). Partidas com tutorial ou com parâmetros de debug ficam de fora. Nada é enviado à rede.
 
 Para ler o registro no aparelho, use o APK de **debug** (ser uma build de debug não deixa as partidas de fora). Gere-o como em "Build Android" e, com o cabo e a depuração USB ligada:
 
@@ -459,11 +459,14 @@ Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - u
 - **Earn points** for each new platform you touch
 - **Change color automatically** after each successful jump — the new color is always on a platform in the row above
 - **Survive** as long as possible while descending through the platforms
-- **Handle the difficulty**: over time platforms get narrower and, later on, crumble shortly after you land (they shake
-  before falling); at the highest stage some of them change color on their own, flashing the next color right before
-  the change (while the gecko stands on one, its color holds); further on, the lines start moving at different speeds and some platforms sway sideways
-- **Watch the scenery change**: each stage has its own parallax background (forest and waterfall, blue sky and clouds,
-  sunset, starry night with aurora) that fades into the next when the stage goes up; in Zen the scenery is drawn at
+- **Handle the difficulty**: it rises little by little with your score or the time played (whichever runs faster), up
+  to the cap at 150 points or 225 seconds. New things come in a few at a time, all before 50 points: lines moving at
+  different speeds (8), platforms that crumble shortly after you land, shaking and cracking before they fall (16),
+  platforms that sway sideways (24), platforms that change color on their own, flashing the next color right before the
+  change, with the color held while the gecko stands on one (32), back-and-forth movement (40) and platforms that vanish
+  and come back (48); platforms also get narrower
+- **Watch the scenery change**: the parallax background goes from forest and waterfall to blue sky and clouds (52.5
+  points), sunset (105) and starry night with aurora (150), fading from one to the next; in Zen the scenery is drawn at
   random and stays for the whole run
 - **Beat your best score**: it is saved and still there the next time you open the game
 
@@ -646,6 +649,34 @@ Release keystore safekeeping:
 - The APK and AAB built locally embed the local (dev) `ranking_local.cfg`: do not distribute them. The production build ships with the production `ranking_local.cfg`.
 
 Status: preset and build are ready. Google sign-in was checked on a device with the debug APK against the development environment; the release build and the rest of the game on a device stay with the final QA of E7.
+
+### Local match log
+
+Every finished match (fall, end of Time Attack, Quit or Restart from the pause menu) is stored on the device, in **debug** builds only (the published game does not write it), in `user://registro_partidas.json` (on Android, the app's `files/registro_partidas.json`): date and time (UTC), score, duration, mode, seed, stage reached and what triggered it, mechanics that showed up, difficulty curve version and how the match ended. The 100 most recent matches are kept. Each record also goes out as a log line with the `GECKO_PARTIDA ` prefix (logcat on Android). Matches with the tutorial or with debug parameters are left out. Nothing is sent over the network.
+
+To read the log on a device, use the **debug** APK (being a debug build does not leave matches out). Build it as in "Android build" and, with the cable plugged in and USB debugging on:
+
+```
+adb install -r export/android/gecko-jump-debug.apk
+adb exec-out run-as com.chumgames.geckojump cat files/registro_partidas.json
+```
+
+If the device has the release APK, the install fails because of the signature: the app has to be uninstalled first, which **erases local data** (best scores and the log).
+
+### Bot measurement batch
+
+A bot plays the real match in Classic mode (profiles `perfeito`, `dono` and `casual`) to measure which stages and mechanics
+players reach with a given difficulty curve. It lives outside the test suite and runs in slices of seeds; each slice is one
+Godot process (`GODOT_PATH`), and `juntar` builds `medicao.json` with the result per curve and profile:
+
+```
+node test/medicao/rodar-lote.mjs fatia --perfil dono --de 1 --ate 40
+node test/medicao/rodar-lote.mjs juntar
+```
+
+Output goes to `export/medicao/` (`--pasta` changes it), `--curva res://<file>.tres` measures another curve, and
+`--atraso`/`--erro`/`--forma` change, for calibration, the reaction time (ticks), the aiming error (px) and the
+match-to-match variation of the profile.
 
 ### Web build smoke
 

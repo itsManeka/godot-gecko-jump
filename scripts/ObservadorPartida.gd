@@ -5,6 +5,16 @@ extends RefCounted
 
 const LIMIAR_PONTOS: StringName = &"pontos"
 const LIMIAR_TEMPO: StringName = &"tempo"
+## Todas as mecanicas que podem ser anotadas (os nomes do registro de PlatformModifiers)
+const MECANICAS_CONHECIDAS: Array[StringName] = [
+	PlatformModifiers.PLATAFORMAS_MENORES,
+	PlatformModifiers.PLATAFORMAS_QUE_CAEM,
+	PlatformModifiers.PLATAFORMAS_QUE_MUDAM_DE_COR,
+	PlatformModifiers.SPEED_POR_LINHA,
+	PlatformModifiers.MOVIMENTO_SENO,
+	PlatformModifiers.MOVIMENTO_VAI_E_VEM,
+	PlatformModifiers.PLATAFORMAS_QUE_PISCAM,
+]
 
 ## Indice do estagio (>= 1; o 0 nao tem limiar) -> {"limiar": StringName, "pontos": int, "segundos": float}
 var estagios: Dictionary = {}
@@ -25,7 +35,13 @@ func observar(pontos: int, segundos: float, plataformas: Array) -> void:
 		return
 	var pontos_validos: int = maxi(pontos, 0)
 	_observar_estagios(pontos_validos, segundos)
-	_observar_mecanicas(pontos_validos, segundos, plataformas)
+	if not todas_mecanicas_vistas():
+		_observar_mecanicas(pontos_validos, segundos, plataformas)
+
+
+## Nada mais a descobrir nas plataformas: so os estagios seguem sendo observados
+func todas_mecanicas_vistas() -> bool:
+	return MECANICAS_CONHECIDAS.all(func(nome: StringName) -> bool: return mecanicas.has(nome))
 
 
 # Salto de varios estagios anota todos com o mesmo instante. O limiar e por estagio: `pontos` se o canal dos pontos ja

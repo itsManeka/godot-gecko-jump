@@ -528,7 +528,7 @@ func test_semderrota_so_na_lista_explicita_e_pontua_termina_vivo() -> void:
 		assert_eq("semderrota" in caminho, ROTEIROS_SEMDERROTA.has(nome), "semderrota so nos roteiros da lista explicita (pontua, estagio e longos)")
 
 
-func test_estagio_alto_prova_estagio_3_com_progresso_1_e_semderrota() -> void:
+func test_estagio_alto_prova_ultimo_estagio_com_progresso_1_e_semderrota() -> void:
 	var nome: String = "estagio-alto"
 	_checar_roteiro_com_seed(nome)
 	var caminho: String = str(_carregar(nome).get("path", ""))

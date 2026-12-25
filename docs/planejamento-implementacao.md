@@ -120,8 +120,8 @@ export web de debug e o game-bot nativo contra a `main`. O PR fecha #10, #11, #1
 
 1. Dificuldade progressiva (#10, [ADR 0007](adr/0007-curva-de-dificuldade-em-resource.md)): a curva em
    `ressources/curva_dificuldade.tres` troca os literais de scroll, velocidade das moveis, K da garantia de cor e
-   proporcao de estaticas por estagios com interpolacao, avaliados por pontos e tempo da partida (plato em cerca de 3
-   min). Sem texto de nivel: so o aviso visual de subida (item 6). Calibracao fina pelo playtest do dono (pendente).
+   proporcao de estaticas por estagios com interpolacao, avaliados por pontos e tempo da partida (plato em 150 pontos ou
+   225 s). Sem texto de nivel: so o aviso visual de subida (item 6). Calibracao fina pelo playtest do dono (pendente).
 2. Pausa (#12, [ADR 0008](adr/0008-pausa-por-tree-paused.md)): acao `pause` (Esc, P, start do controle), botao de
    toque no canto superior esquerdo, pausa automatica ao perder o foco e overlay Continuar/Opcoes, por
    `get_tree().paused`. Pausa por foco no web e no Android: verificacao manual no playtest do dono.

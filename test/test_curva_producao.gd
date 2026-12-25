@@ -2,6 +2,7 @@ extends GutTest
 
 # Curva de producao = candidata escolhida (test/medicao/curvas/c-escada-suave.tres), roteiros de smoke coerentes com ela
 # (C5365) e estreia das mecanicas na Stage real (C5366). Os valores esperados saem da candidata, nunca da producao.
+# Ajuste da curva de producao muda os dois arquivos (producao e candidata), ou a comparacao passa a ser com outra candidata.
 
 const PRODUCAO := "res://ressources/curva_dificuldade.tres"
 const CANDIDATA := "res://test/medicao/curvas/c-escada-suave.tres"

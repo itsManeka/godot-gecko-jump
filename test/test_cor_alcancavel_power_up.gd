@@ -445,8 +445,8 @@ func _medir_com_k(sim: Dictionary, k: int) -> Dictionary:
 
 
 # C619: com o Camaleao REAL ativo (so alarga a colisao, nao altera a cor de plataforma nova), a garantia da janela K
-# do C136 vale nos estagios 0 a 3: nenhuma janela de K sem a cor do gecko e linha de cima de todo pouso com a cor nova.
-func test_c619_camaleao_ativo_mantem_a_garantia_nos_estagios_0_a_3() -> void:
+# do C136 vale em todos os estagios: nenhuma janela de K sem a cor do gecko e linha de cima de todo pouso com a cor nova.
+func test_c619_camaleao_ativo_mantem_a_garantia_em_todos_os_estagios() -> void:
 	var casos: Array = _casos_do_estagio(false)
 	assert_eq(casos.size(), 2 * _curva().estagios.size() - 1, "todos os estagios: N inicios + N-1 fins")
 	var cfg := _config_de_teste(DURACAO_LONGA, DURACAO_LONGA, PowerUpConfig.FATOR_PADRAO)

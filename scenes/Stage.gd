@@ -180,6 +180,8 @@ var _limite_camera: float = 0.0
 var tempo_partida: float = 0.0
 # Registro local de partidas. Seam de teste: setado ANTES do fim da partida; null = o store do caminho padrao
 var registro_partidas: RegistroPartidas = null
+# So build debug grava (o publicado nao toca o arquivo: gravar cheio custa o quadro da derrota). Seam de teste
+var registra_partidas: bool = OS.is_debug_build()
 # Acompanha estagios e mecanicas desta partida (criado em _ready com a curva da Stage)
 var observador: ObservadorPartida = null
 # Partida em que a aula rodou fica fora do registro inteira, mesmo que a aula termine e o jogo siga
@@ -866,7 +868,7 @@ func _physics_process(delta: float) -> void:
 	# Global pula a atual na reavaliacao: o gecko nao cai ao expirar em cima de cor diferente.
 	if cor_livre_agora != _cor_livre_anterior:
 		_cor_livre_anterior = cor_livre_agora
-		Global.player_color_changed(Global.cor_gecko, player.actual_platform)
+		Global.player_color_changed(Global.cor_gecko, player.actual_platform if is_instance_valid(player.actual_platform) else null)
 	# f774 T5: efeito visual no mesmo frame do estado (expirar volta o gecko a cor real neste frame); antes do `return` da derrota
 	_atualizar_efeito_visual(delta)
 	# O estagio sobe por tempo sem evento de ponto/Play: republica 1x por mudanca, nunca apos a derrota
@@ -2008,12 +2010,19 @@ func _encerrar_partida(body, motivo: String = RegistroPartidas.MOTIVO_QUEDA) -> 
 
 # Plataformas vivas para o observador (a lista global pode guardar referencia ja liberada)
 func _observar_partida() -> void:
-	var vivas := Global.platforms.filter(func(p: Variant) -> bool: return is_instance_valid(p) and p is Platform)
+	# Roda em todo quadro: fora de partida nada e montado, e com todas as mecanicas vistas so os estagios interessam
+	if not Global.is_iniciado():
+		return
+	var vivas: Array = [] if observador.todas_mecanicas_vistas() else Global.platforms.filter(
+		func(p: Variant) -> bool: return is_instance_valid(p) and p is Platform
+	)
 	observador.observar(points, tempo_partida, vivas)
 
 
 # Registro local da partida encerrada: so partida iniciada e normal (fora debug, aula e emprestada), 1 vez
 func _registrar_partida_local(motivo: String) -> void:
+	if not registra_partidas:
+		return
 	if not started or _partida_registrada:
 		return
 	if _partida_com_aula or _partida_emprestada or Global.partida_de_debug():

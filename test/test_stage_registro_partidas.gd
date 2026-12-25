@@ -286,6 +286,71 @@ func test_c5330_arquivo_corrompido_a_stage_abre_e_grava_a_seguinte() -> void:
 	assert_engine_error_count(0, "sem erro de engine")
 
 
+# Stage como no build publicado (release): o registro local desligado antes de entrar na arvore
+func _stage_publicada(id: StringName = GameModes.ID_CLASSICO, injetar_store: bool = true) -> Node:
+	Global.iniciado = false
+	Global.platforms = []
+	Global.set_modo_jogo(id, false)
+	DirAccess.remove_absolute(CAMINHO_DIARIO)
+	var stage: Node = load(STAGE_SCENE).instantiate()
+	stage.recarregar_cena = func() -> void: pass
+	stage.registra_partidas = false
+	if injetar_store:
+		var store := RegistroPartidas.new(_caminho())
+		store.emissor = func(linha: String) -> void: _linhas.append(linha)
+		stage.registro_partidas = store
+	add_child(stage)
+	stage.apply_layout(VISIVEL, SAFE)
+	_stages.append(stage)
+	stage._on_Play_button_down()
+	return stage
+
+
+func _assert_nada_registrado() -> void:
+	assert_false(FileAccess.file_exists(_caminho()), "o arquivo nao e criado")
+	assert_eq(_linhas.size(), 0, "sem linha de log")
+
+
+func test_build_publicado_queda_nao_grava_nem_emite_linha() -> void:
+	var stage := _stage_publicada()
+	_cair(stage)
+	assert_true(stage.player.is_end(), "fixture: a queda encerrou a partida")
+	_assert_nada_registrado()
+
+
+func test_build_publicado_fim_por_regra_nao_grava_nem_emite_linha() -> void:
+	var stage := _stage_publicada(GameModes.ID_TEMPO)
+	stage.tempo_partida = 100000.0
+	await wait_physics_frames(3)
+	assert_true(stage.player.is_end(), "fixture: o tempo encerrou a partida")
+	_assert_nada_registrado()
+
+
+func test_build_publicado_sair_pela_pausa_nao_grava_nem_emite_linha() -> void:
+	_sair(_stage_publicada())
+	_assert_nada_registrado()
+
+
+func test_build_publicado_reiniciar_pela_pausa_nao_grava_nem_emite_linha() -> void:
+	var stage := _stage_publicada()
+	assert_true(stage._pausar(), "fixture: a pausa abriu")
+	stage._reiniciar_da_pausa()
+	_assert_nada_registrado()
+
+
+func test_build_publicado_nao_cria_o_store_nem_le_o_arquivo() -> void:
+	var stage := _stage_publicada(GameModes.ID_CLASSICO, false)
+	_cair(stage)
+	assert_true(stage.player.is_end(), "fixture: a queda encerrou a partida")
+	assert_null(stage.registro_partidas, "o store nem e criado, entao nada e lido")
+
+
+# O lado release do padrao nao e observavel pela suite (sempre debug): quem prova o release sao os `test_build_publicado_*`, que desligam a propriedade
+func test_registro_ligado_por_padrao_na_suite_que_roda_em_build_debug() -> void:
+	var stage := _jogando()
+	assert_eq(stage.registra_partidas, OS.is_debug_build(), "o padrao segue o tipo do build")
+
+
 func test_c5331_partida_excluida_nao_emite_linha() -> void:
 	Global.sem_derrota = true
 	_sair(_jogando())

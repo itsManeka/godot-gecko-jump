@@ -127,10 +127,9 @@ func test_c5334_curva_atribuida_antes_do_add_child_vale_na_stage_sem_contaminar_
 	assert_almost_eq(a.dificuldade.snapshot().get_scroll(), 13.0, 0.001, "a: segue na curva mesa-a")
 
 
-func test_c5335_sem_atribuicao_vale_a_curva_de_producao_atual_1() -> void:
+func test_c5335_sem_atribuicao_vale_a_curva_de_producao() -> void:
 	var stage: Node = _spawn(null)
 	assert_same(stage.curva_dificuldade, load(CURVA_PRODUCAO), "a curva e o recurso de producao")
-	# O titulo cita a curva de quando o teste nasceu; a producao hoje e a c-escada-suave-1
 	assert_eq((stage.curva_dificuldade as DifficultyCurve).identificador, "c-escada-suave-1", "identificador da producao")
 	stage.dificuldade.set_pontos(120)
 	assert_eq(stage.dificuldade.estagio(), 8, "estagio pela curva de producao")

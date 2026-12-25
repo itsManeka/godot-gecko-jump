@@ -54,7 +54,7 @@ cor (#10). Faltava uma forma de a dificuldade subir com a partida, ajustavel sem
 muda de cor, vai-e-vem e pisca) estreavam no ultimo estagio, em 120 pontos. A pergunta era quantas partidas chegam la.
 
 **Como foi medido.**
-- Registro local de partidas no aparelho (so em build debug, lido por `adb`): 12 partidas do dono em Classico na curva
+- Registro local de partidas no aparelho (arquivo que o jogo grava so em build debug, a cada partida encerrada; lido por `adb`): 12 partidas do dono em Classico na curva
   `atual-1`: mediana 7 pontos, melhor 103; 2 das 12 chegaram ao estagio 1, 1 ao estagio 2, nenhuma viu cicladora,
   vai-e-vem ou pisca; 7 das 12 acabaram antes dos 10 pontos.
 - Ranking online de desenvolvimento (lido em 2026-12-23; o de producao estava vazio): 29 envios de 5 contas, maximo 96
@@ -138,7 +138,9 @@ muda de cor, vai-e-vem e pisca) estreavam no ultimo estagio, em 120 pontos. A pe
 troca de estagio veio por pontos em quase todas as travessias. Por tempo, so no comeco das curvas em escada: A, 6
 travessias do `casual` e 2 do `dono`, todas no estagio 1; C, 3 do `casual` (estagio 1) e 3 do `dono` (2 no estagio 1, 1
 no estagio 2). Na `atual-1`, na `b-curta-1` e no perfil `perfeito`, nenhuma por tempo. Nas 12 partidas do dono no
-aparelho, todas as trocas foram por pontos. Ou seja: o limiar de tempo quase nao atua; quem decide e a pontuacao.
+aparelho na `atual-1`, todas as trocas foram por pontos; nas 12 na `c-escada-suave-1`, 20 das 22 (as 2 por tempo foram
+no comeco: estagio 1 aos 12 s com 7 pontos e estagio 2 aos 24 s com 15 pontos, na mesma partida). Ou seja: o limiar de
+tempo quase nao atua; quem decide e a pontuacao.
 
 **Analise de design (resumo).**
 - Na curva anterior a maior parte do conteudo ficava atras de uma parede: o perfil `dono` so via cicladora, vai-e-vem e
@@ -158,12 +160,12 @@ campo `bioma` de cada estagio diz qual cenario, musica e aviso de subida valem; 
 curva nova, em 52,5, 105 e 150 pontos), nao a cada novidade.
 
 **Resultado no aparelho (2026-12-24).** O dono jogou 12 partidas em Classico com a `c-escada-suave-1` (registro local
-lido por `adb`): mediana 17,5 pontos, melhor 54. 8 das 12 viram ao menos uma novidade (plataformas menores e velocidade
-por linha), 7 viram plataformas que caem, 3 a oscilacao, 2 a plataforma que muda de cor e 1 o vai-e-vem e a pisca (aos
+lido por `adb`): mediana 17,5 pontos, melhor 54. 7 das 12 viram ao menos uma novidade (plataformas menores e velocidade
+por linha), as mesmas 7 viram plataformas que caem, 3 a oscilacao, 2 a plataforma que muda de cor e 1 o vai-e-vem e a pisca (aos
 43 e 49 pontos). Nas 12 partidas anteriores, na `atual-1`, a mediana foi 7 e nenhuma viu as tres ultimas. Veredito do
 dono: "ficou bem divertido". A `c-escada-suave-1` fica como curva de producao. Ressalvas: foram 12 partidas rapidas, em
-uma sessao so, e as tres mecanicas finais apareceram em poucas delas (o trecho da linha movel so com plataformas que
-mudam de cor foi visto em 2 partidas e nao recebeu opiniao especifica).
+uma sessao so, e as tres mecanicas finais apareceram em poucas delas (a plataforma que muda de cor apareceu
+em 2 partidas; o registro nao diz em que linha, e a linha movel com plataformas que mudam de cor nao foi avaliada).
 
 **Limites da medicao.**
 - Um jogador so: o dado humano e do dono (12 partidas no aparelho) e de um ranking de desenvolvimento com 5 contas.
@@ -173,5 +175,8 @@ mudam de cor foi visto em 2 partidas e nao recebeu opiniao especifica).
 - A cauda do perfil `dono` e aproximada: a mediana dele (9) fica entre as do dono (7 no aparelho, 12 no ranking, que so
   tem recordes), mas o melhor resultado em blocos de 29 partidas so caiu na faixa observada (70 a 96) em 3 de 6 blocos.
 - O bot ja conhece as mecanicas: subestima o custo de uma novidade para uma pessoa. E nao mede diversao.
-- Nenhuma curva muda as partidas que acabam antes dos 10 pontos (7 das 12 do dono).
+- As partidas que acabam antes dos 8 pontos quase nao veem novidade em nenhuma curva (na `atual-1`, 7 das 12 do dono
+  acabaram antes dos 10 pontos).
+- O registro local so guarda partida encerrada (queda, regra ou saida pela pausa): partida interrompida por fechar o app
+  ou recarregar a pagina nao entra.
 - Teto do lote: 240 s por partida e N = 30 no `perfeito`; so o modo Classico foi medido (os outros modos usam a mesma curva).

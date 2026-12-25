@@ -533,6 +533,86 @@ func test_f756_sem_candidata_nao_ha_revive_nem_camaleao() -> void:
 	assert_null(_estado().ativo(), "derrota padrao: nenhuma protecao concedida")
 
 
+# f842 T8 corr1: borda da cor livre com `actual_platform` liberada (a que desmoronou sob o gecko) nao pode ir ao Global
+# Plataforma de outra cor ja atravessavel (nasce solida ate a 1a reavaliacao)
+func _atravessavel_de_outra_cor(y: float) -> Platform:
+	var plat: Platform = _plataforma_solta(_outra_cor(Global.cor_gecko), 260.0, y)
+	plat.player_color_changed(Global.cor_gecko)
+	return plat
+
+
+func test_f842_cor_livre_liga_com_plataforma_atual_liberada_reavalia_as_demais() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	var sob_o_gecko := _plataforma_solta(Global.cor_gecko, 100.0, 300.0)
+	var outra := _atravessavel_de_outra_cor(200.0)
+	_p.actual_platform = sob_o_gecko
+	sob_o_gecko.free()
+	_coletar_power_up_camaleao()
+	await _fisica(2)
+	assert_true(Global.cor_livre, "fixture: a cor livre ligou")
+	assert_false(outra.shape.disabled, "as demais plataformas foram reavaliadas e ficaram solidas")
+
+
+func test_f842_cor_livre_expira_com_plataforma_atual_liberada_reavalia_as_demais() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	var sob_o_gecko := _plataforma_solta(Global.cor_gecko, 100.0, 300.0)
+	var outra := _atravessavel_de_outra_cor(200.0)
+	_coletar_power_up_camaleao()
+	await _fisica(2)
+	assert_false(outra.shape.disabled, "fixture: com a cor livre a outra cor e solida")
+	_p.actual_platform = sob_o_gecko
+	sob_o_gecko.free()
+	_estado().tick(_estado().restante() + 0.1)
+	await _fisica(2)
+	assert_true(outra.shape.disabled, "expirada a cor livre, a outra cor volta a ser atravessavel")
+
+
+func test_f842_cor_livre_no_inicio_sem_plataforma_atual_reavalia_todas() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	var outra := _atravessavel_de_outra_cor(200.0)
+	assert_null(_p.actual_platform, "fixture: inicio de partida sem plataforma atual")
+	_coletar_power_up_camaleao()
+	await _fisica(2)
+	assert_false(outra.shape.disabled, "a borda reavalia todas")
+	assert_null(_p.actual_platform, "nada muda na plataforma atual")
+
+
+func test_f842_cor_livre_expira_sobre_plataforma_de_outra_cor_o_gecko_nao_cai() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	var sob_o_gecko := _atravessavel_de_outra_cor(300.0)
+	var outra := _atravessavel_de_outra_cor(200.0)
+	_coletar_power_up_camaleao()
+	await _fisica(2)
+	_p.actual_platform = sob_o_gecko
+	_estado().tick(_estado().restante() + 0.1)
+	await _fisica(2)
+	assert_false(Global.cor_livre, "fixture: a cor livre expirou")
+	assert_false(sob_o_gecko.shape.disabled, "a plataforma atual e pulada na reavaliacao e segue solida")
+	assert_true(outra.shape.disabled, "as demais voltam a regra de cor")
+
+
+func test_f842_revive_reavalia_as_demais_e_mantem_a_plataforma_de_resgate() -> void:
+	_stage = await _novo_stage()
+	_iniciar_partida()
+	_coletar_carga()
+	var resgate := _plataforma(Global.cor_gecko, 180.0, 300.0)
+	var outra := _atravessavel_de_outra_cor(500.0)
+	_p.global_position = Vector2(X_QUEDA, Y_QUEDA)
+	_stage._on_CheckPlayer_body_exited(_p)
+	await _fisica(2)
+	assert_eq(_p.actual_platform, resgate, "o gecko reapareceu sobre a plataforma de resgate")
+	assert_false(resgate.shape.disabled, "a plataforma de resgate segue solida")
+	assert_false(outra.shape.disabled, "o camaleao do revive reavalia as demais")
+
+
+func _coletar_power_up_camaleao() -> void:
+	_stage.call("_coletar_power_up", &"camaleao")
+
+
 # C665: teardown — liberar a Stage com carga guardada nao salva nem gera erro: com o sinal conectado o
 # handler sai cedo (gecko encerrado no after_each, corpo fora da arvore)
 func test_C665_liberar_stage_com_carga_guardada_nao_salva() -> void:

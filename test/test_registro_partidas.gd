@@ -48,18 +48,20 @@ func _pontos(registros: Array, indice: int) -> int:
 	return int((registros[indice] as Dictionary)["pontos"]) if registros.size() > 0 else -1
 
 
-func test_c5329_teto_de_500_descarta_so_o_mais_antigo_e_persiste() -> void:
-	_semear(499)
+func test_c5329_teto_descarta_so_o_mais_antigo_e_persiste() -> void:
+	var limite: int = RegistroPartidas.LIMITE
+	assert_eq(limite, 100, "teto de 100 partidas")
+	_semear(limite - 1)
 	_store().registrar({"pontos": 1000})
-	var com_500 := RegistroPartidas.new(_caminho()).ler()
-	assert_eq(com_500.size(), 500, "com 499 o novo entra: total 500")
-	assert_eq(_pontos(com_500, 0), 0, "com 499 o mais antigo fica")
+	var cheio := RegistroPartidas.new(_caminho()).ler()
+	assert_eq(cheio.size(), limite, "com 99 o novo entra: total 100")
+	assert_eq(_pontos(cheio, 0), 0, "com 99 o mais antigo fica")
 	_store().registrar({"pontos": 1001})
 	var no_teto := RegistroPartidas.new(_caminho()).ler()
-	assert_eq(no_teto.size(), 500, "com 500 o total segue 500")
+	assert_eq(no_teto.size(), limite, "com 100 o total segue 100")
 	assert_eq(_pontos(no_teto, 0), 1, "sai so o mais antigo")
-	assert_eq(_pontos(no_teto, 498), 1000, "o penultimo e o anterior")
-	assert_eq(_pontos(no_teto, 499), 1001, "o novo entra no fim")
+	assert_eq(_pontos(no_teto, limite - 2), 1000, "o penultimo e o anterior")
+	assert_eq(_pontos(no_teto, limite - 1), 1001, "o novo entra no fim")
 
 
 func test_c5330_arquivo_ausente_ou_corrompido_vale_vazio_sem_erro_e_grava_o_seguinte() -> void:
@@ -79,6 +81,18 @@ func test_c5330_arquivo_ausente_ou_corrompido_vale_vazio_sem_erro_e_grava_o_segu
 		assert_eq(_store().ler().size(), 1, "%s: a partida seguinte e gravada" % nome)
 	assert_push_error_count(0, "leitura de arquivo corrompido nao gera push_error")
 	assert_engine_error_count(0, "nem erro de engine")
+
+
+func test_json_valido_com_byte_zero_ou_acima_de_127_vale_vazio() -> void:
+	_escrever("[{\"pontos\": 3}]".to_utf8_buffer())
+	assert_eq(_store().ler().size(), 1, "controle: ASCII puro e lido")
+	_escrever("[{\"curva\": \"á\"}]".to_utf8_buffer())
+	assert_eq(_store().ler().size(), 0, "byte acima de 127 vale vazio")
+	var com_zero := "[{\"pontos\": 3}]".to_utf8_buffer()
+	com_zero.append(0)
+	_escrever(com_zero)
+	assert_eq(_store().ler().size(), 0, "byte 0 vale vazio")
+	assert_engine_error_count(0, "sem erro de engine")
 
 
 func test_registro_com_acento_nao_apaga_o_historico() -> void:

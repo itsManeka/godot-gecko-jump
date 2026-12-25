@@ -67,8 +67,8 @@ nunca aqui.
   plataformas dos descritores do `TutorialPalco` num no proprio da Stage, posiciona o gecko e restaura o mundo ao sair.
   A Stage mantem a API publica do palco e delega para ele; o runner da aula segue na Stage.
 - TutorialPassoDados.gd: modelo de apresentacao de um passo (frase, alvo, gesto do dedo), sem cena.
-- RegistroPartidas.gd: registro local das partidas encerradas em `user://registro_partidas.json` (os 500 mais recentes) e
-  uma linha de log por registro. Sem cena.
+- RegistroPartidas.gd: registro local das partidas encerradas em `user://registro_partidas.json` (os 100 mais recentes) e
+  uma linha de log por registro, so em build debug. Sem cena.
 
 ### `scripts/` — efeitos one-shot (poeira, salto, brilho, recorde; `respingo` sem consumidor)
 

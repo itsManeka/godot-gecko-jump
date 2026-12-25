@@ -281,3 +281,79 @@ func test_observador_nao_altera_a_partida() -> void:
 	assert_gt(sem["foto"].size(), 0, "a Stage tem plataformas")
 	assert_eq(str(com["foto"]), str(sem["foto"]), "mesmas cores, posicoes e modificadores")
 	assert_eq(com["sorteio"], sem["sorteio"], "mesmo proximo randi()")
+
+
+# Conta quantas plataformas o observador consultou
+class ObservadorContador:
+	extends ObservadorPartida
+	var consultas: int = 0
+
+	func _conta(plataforma: Platform) -> bool:
+		consultas += 1
+		return super(plataforma)
+
+
+# Guarda o que a Stage entregou a cada chamada de observar()
+class ObservadorDaStage:
+	extends ObservadorPartida
+	var entregues: Array = []
+
+	func observar(pontos: int, segundos: float, plataformas: Array) -> void:
+		entregues.append(plataformas.size())
+		super(pontos, segundos, plataformas)
+
+
+func _marcar_todas_vistas(observador: ObservadorPartida) -> void:
+	for mecanica in _todas():
+		observador.mecanicas[mecanica] = {"segundos": 1.0, "pontos": 1}
+
+
+# Stage real parada (sem tick proprio) com o observador espiao e ao menos uma plataforma viva
+func _stage_com_espiao() -> Node:
+	Global.set_iniciado(false)
+	var stage: Node = add_child_autofree(load(STAGE_SCENE).instantiate())
+	await wait_process_frames(2)
+	stage.set_physics_process(false)
+	stage.observador = ObservadorDaStage.new(_curva())
+	return stage
+
+
+func test_mecanicas_conhecidas_sao_as_do_registro_de_modificadores() -> void:
+	assert_eq(ObservadorPartida.MECANICAS_CONHECIDAS.size(), PlatformModifiers._padrao().size(), "mesmo tamanho")
+	for nome in PlatformModifiers._padrao():
+		assert_has(ObservadorPartida.MECANICAS_CONHECIDAS, nome, "conhecida: %s" % nome)
+
+
+func test_com_todas_vistas_nao_consulta_plataforma_e_ainda_anota_estagio() -> void:
+	_gerador(Enums.PLATFORM_TYPE.MOVE_TO_LEFT, _estado_com(_todas()))
+	var observador := ObservadorContador.new(_curva())
+	observador.observar(1, 2.0, Global.platforms)
+	assert_gt(observador.consultas, 0, "controle: antes de ver todas, consulta")
+	_marcar_todas_vistas(observador)
+	observador.consultas = 0
+	observador.observar(25, 10.0, Global.platforms)
+	assert_eq(observador.consultas, 0, "com todas vistas nenhuma plataforma e consultada")
+	assert_eq(observador.estagios.get(1, {}).get("pontos", -1), 25, "o estagio seguinte ainda e anotado")
+
+
+func test_stage_sem_partida_iniciada_nao_chama_o_observador() -> void:
+	var stage: Node = await _stage_com_espiao()
+	Global.set_iniciado(false)
+	stage._observar_partida()
+	assert_eq(stage.observador.entregues, [], "sem partida iniciada nada e montado nem observado")
+	Global.set_iniciado(true)
+	stage._observar_partida()
+	assert_eq(stage.observador.entregues.size(), 1, "controle: com a partida iniciada observa")
+
+
+func test_stage_com_todas_vistas_nao_monta_a_lista_e_segue_observando_estagios() -> void:
+	var stage: Node = await _stage_com_espiao()
+	Global.set_iniciado(true)
+	stage._observar_partida()
+	var antes: int = stage.observador.entregues.back()
+	assert_gt(antes, 0, "controle: a Stage entrega as plataformas vivas")
+	_marcar_todas_vistas(stage.observador)
+	stage.points = 60
+	stage._observar_partida()
+	assert_eq(stage.observador.entregues.back(), 0, "com todas vistas a lista nao e montada")
+	assert_eq(stage.observador.estagios.get(2, {}).get("pontos", -1), 60, "estagio anotado sem a lista")
