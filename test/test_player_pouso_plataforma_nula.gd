@@ -244,3 +244,20 @@ func test_c5370_processar_pouso_com_plataforma_liberada_nao_avisa_nem_quebra() -
 	assert_engine_error_count(0, "sem erro de engine nem push_error")
 	assert_eq(espiao.pousos, 0, "a plataforma liberada nao recebe o pouso")
 	assert_signal_emit_count(player, "add_point", 1, "o ponto sai 1 vez")
+
+
+# Plataforma do palco da aula ja removida da arvore e ainda nao liberada: nao serve de referencia do pouso
+func test_reparo_ignora_plataforma_pisada_fora_da_arvore() -> void:
+	var player: Node = load(PLAYER).instantiate()
+	add_child_autofree(player)
+	player.set_physics_process(false)
+	player.set_process(false)
+	var base := _plataforma_solta(Enums.COR_INICIAL, [], &"")
+	add_child_autofree(base)
+	player._plataforma_chao = base
+	player._reparar_plataforma_do_pouso()
+	assert_eq(player.actual_platform, base, "controle: na arvore, a plataforma pisada vira a referencia")
+	player.actual_platform = null
+	remove_child(base)
+	player._reparar_plataforma_do_pouso()
+	assert_null(player.actual_platform, "fora da arvore, a referencia segue nula")

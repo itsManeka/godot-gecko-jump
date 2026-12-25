@@ -38,6 +38,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ### Fixed
 
+- Pular baixo e pousar numa plataforma da cor certa não derruba mais o gecko depois de dar o ponto; nesse pouso a plataforma também volta a rachar e a entregar o item (#75).
 - Atravessar a borda da tela não faz mais o gecko pousar numa plataforma de outra cor; no começo da partida ele continua ficando de pé na plataforma inicial, seja qual for a cor dela (#65).
 - A Segunda chance devolve o gecko perto do centro da tela, de preferência numa plataforma parada, e não mais numa plataforma baixa (#66).
 - Aula da primeira partida: a seta fica acima da poção sem cobri-la e aponta para a próxima plataforma da cor do gecko nos passos de rachar e de subir (#67).
