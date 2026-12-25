@@ -45,6 +45,11 @@ O script `.export-web-post.mjs` na raiz do projeto corrige o `index.js` gerado: 
 
 - **CI** (`.github/workflows/ci.yml`, job `export-web`): roda o script sobre `export/web` depois do export, em PR,
   `main` e tag `v*`. Falha reprova o job e o agregador `CI`.
+- **Fluxo de tag `v*`** (job `export-web`, depois do `verify` verde): confere o secret `BUTLER_API_KEY` e o destino
+  (`.github/scripts/destino-itch.mjs`, pelo sufixo da tag), gera o `ranking_local.cfg` de prod, exporta, roda o remendo
+  deste arquivo, confere os artefatos e o `.pck`, baixa o butler com a soma SHA-256 fixada no workflow, faz o `butler push`
+  com `--userversion` igual a tag e termina com `butler status`. Em PR e na `main` rodam só o export, o remendo e as
+  conferências: sem Environment, sem chave e sem envio. Passos manuais e erros: [`wiki/publicacao-itch.md`](../wiki/publicacao-itch.md).
 - **Workspace** (`game-smoke` do `verify-wave final` e `playtest-remoto up`/`update`): roda o script do projeto,
   se ele existir, logo depois do export. Falha impede o roteiro ou a publicação.
 - **Export manual** (a pasta de destino precisa existir antes; o Godot não a cria):
