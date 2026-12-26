@@ -366,11 +366,11 @@ func _failure(code: String) -> ChumGamesAuth.AccountResult:
 	return ChumGamesAuth.AccountResult.failure(code)
 
 
-## Sessao anonima indisponivel: `OFFLINE` se o motivo registrado pelo Auth foi falta de rede,
-## senao `NO_SESSION`.
+## Sessao anonima indisponivel: repassa `OFFLINE` ou `TIMEOUT` se foi esse o motivo registrado
+## pelo Auth (falha de rede), senao `NO_SESSION`.
 func _no_session_failure() -> ChumGamesAuth.AccountResult:
-	if auth.last_code == "OFFLINE":
-		return _failure("OFFLINE")
+	if auth.last_code == "OFFLINE" or auth.last_code == "TIMEOUT":
+		return _failure(auth.last_code)
 	return _failure("NO_SESSION")
 
 

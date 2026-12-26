@@ -31,6 +31,12 @@ class PendingCall:
 		done.emit(raw)
 
 
+## Processa com a arvore pausada: o jogo pode pausar enquanto o addon fala com a rede, e um
+## `HTTPRequest` pausado nao termina nem vence o timeout.
+func _init() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+
+
 func _exit_tree() -> void:
 	cancel()
 

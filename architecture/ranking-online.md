@@ -111,6 +111,8 @@ documento nao repete o ADR: cobre como as pecas se encaixam e o que a automacao 
   "Copiar link", sem "Abrir página". Web e desktop mantem o botao, porque o navegador pode bloquear a abertura.
 - Volta do navegador no login por codigo: ao recuperar o foco com o codigo ja entregue, a tela pede a consulta imediata
   (`conferir_login_google`) e segura o "Entrando..." ate concluir ou por 10 s; depois volta ao codigo e a espera continua.
+  O foco chega por `APPLICATION_FOCUS_IN` ou `WM_WINDOW_FOCUS_IN`: o runtime web so notifica pela janela
+  ([`musica.md`](musica.md)).
 - Login Google por codigo: o jogo mostra o codigo de 15 caracteres exatamente como o addon entrega, para o jogador conferir
   com a pagina. O segredo do login nunca chega ao jogo. O codigo vale 5 minutos e o cancelamento volta ao menu Conta.
 - Ao entrar em conta existente (`uid` diferente do anonimo), o `RankingService` reenvia o melhor recorde local de cada modo

@@ -261,7 +261,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_APPLICATION_FOCUS_IN:
+	# O runtime web so notifica foco pela janela. Onde os dois avisos chegam, o `_conferindo` segura a repeticao.
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
 		ao_voltar_foco()
 
 

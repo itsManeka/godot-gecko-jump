@@ -119,9 +119,15 @@ class DuploNativo:
 		real = resposta.ok
 		return resposta
 
+	# false = o addon sem consulta para abrir (nem esperando nem consultando): a chamada nao anuncia nada.
+	var anuncia: bool = true
+	var anuncios: int = 0
+
 	func conferir_login_google() -> void:
 		conferencias += 1
-		google_conferencia_iniciada.emit()
+		if anuncia:
+			anuncios += 1
+			google_conferencia_iniciada.emit()
 
 	func cancelar_google() -> ChumGamesAuth.AccountResult:
 		cancelamentos += 1
@@ -1776,6 +1782,55 @@ func test_c2217_foco_fora_da_reserva_nao_confere() -> void:
 	tela.fechar(false)
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(servico.conferencias, 0, "C2217: tela fechada nao confere")
+
+
+# Na web o foco so chega como notificacao de janela.
+func test_c5432_foco_da_janela_com_o_codigo_entregue_confere_uma_vez_e_mostra_entrando() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	tela._notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	assert_eq(servico.conferencias, 1, "C5432: a volta pela janela confere uma vez")
+	assert_true(tela.entrando(), "C5432: mostra Entrando")
+	assert_eq(tela.texto_aviso(), "Entrando...", "C5432: com o texto do mockup")
+
+
+func test_c5433_foco_do_app_e_da_janela_na_mesma_volta_fazem_uma_conferencia_so() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	tela._notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	assert_eq(servico.conferencias, 1, "C5433: o segundo aviso nao chama de novo")
+	assert_eq(servico.anuncios, 1, "C5433: uma conferencia so")
+
+
+func test_c5433_primeiro_foco_sem_anuncio_do_addon_nao_abre_duas_conferencias() -> void:
+	var servico := DuploNativo.new()
+	var tela := await _reserva_com_pagina_aberta(servico)
+	servico.anuncia = false
+	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_false(tela.entrando(), "C5433: sem anuncio a tela nao muda")
+	servico.anuncia = true
+	tela._notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	assert_eq(servico.conferencias, 2, "C5433: sem anuncio a tela chama de novo; a chamada que nao abre consulta e no-op no addon")
+	assert_eq(servico.anuncios, 1, "C5433: o segundo aviso abre a unica conferencia")
+	assert_true(tela.entrando(), "C5433: e a tela mostra Entrando")
+
+
+func test_c5434_foco_da_janela_antes_do_codigo_ou_no_login_nativo_nao_confere() -> void:
+	var servico := DuploNativo.new()
+	servico.nativo = false
+	var tela := _nova(servico)
+	await _entrar_no_google(tela)
+	assert_true(tela.link_manual().is_empty(), "C5434: o codigo ainda nao foi entregue")
+	tela._notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	assert_eq(servico.conferencias, 0, "C5434: antes do code_ready a janela nao confere")
+	assert_false(tela.entrando(), "C5434: a tela nao muda")
+	var nativo := DuploNativo.new()
+	var tela_nativa := _nova(nativo)
+	await _entrar_no_google(tela_nativa)
+	assert_true(tela_nativa.entrando(), "C5434: nativo em Entrando")
+	tela_nativa._notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	assert_eq(nativo.conferencias, 0, "C5434: a folha nativa fechando nao confere")
 
 
 func test_c2218_conta_ja_vinculada_mostra_a_mensagem_e_nao_fica_preso_em_entrando() -> void:
