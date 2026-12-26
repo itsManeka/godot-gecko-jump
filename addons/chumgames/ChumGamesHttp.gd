@@ -9,6 +9,8 @@ extends Node
 const DEFAULT_TIMEOUT_SECONDS: float = 10.0
 ## Teto do corpo de resposta (1 MiB): resposta maior falha em vez de encher a memoria.
 const MAX_BODY_BYTES: int = 1048576
+## Teto de um quadro no prazo: quadro longo e tempo congelado (aba oculta), em que a resposta nao foi lida.
+const MAX_STEP_SECONDS: float = 0.25
 
 ## Usado so para o timeout; opcional (sem Config vale o padrao).
 var config: ChumGamesConfig = null
@@ -23,6 +25,9 @@ class PendingCall:
 	var http: HTTPRequest = null
 	var finished: bool = false
 	var released: bool = false
+	## Prazo lido no inicio do pedido e tempo ja contado contra ele.
+	var timeout_seconds: float = 0.0
+	var elapsed_seconds: float = 0.0
 
 	func complete(raw: Dictionary) -> void:
 		if finished:
@@ -32,13 +37,29 @@ class PendingCall:
 
 
 ## Processa com a arvore pausada: o jogo pode pausar enquanto o addon fala com a rede, e um
-## `HTTPRequest` pausado nao termina nem vence o timeout.
+## `HTTPRequest` pausado nao termina (nem o prazo, contado em `_process`, avancaria).
 func _init() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
 func _exit_tree() -> void:
 	cancel()
+
+
+## Conta o prazo de cada pedido; o `timeout` do `HTTPRequest` venceria na volta de um
+## congelamento e descartaria a resposta ja recebida.
+func _process(delta: float) -> void:
+	var step: float = minf(delta, MAX_STEP_SECONDS)
+	# Copia: `complete` retoma a corrotina, que apaga o pedido de `_pending`.
+	for pending: PendingCall in _pending.duplicate():
+		if pending.finished:
+			continue
+		pending.elapsed_seconds += step
+		if pending.elapsed_seconds >= pending.timeout_seconds:
+			_release(pending)
+			pending.complete(
+				{"result": HTTPRequest.RESULT_TIMEOUT, "status": 0, "body": PackedByteArray()}
+			)
 
 
 ## Executa a requisicao; nunca lanca nem bloqueia alem do timeout.
@@ -86,6 +107,7 @@ func _transport(
 	add_child(http)
 	var pending: PendingCall = PendingCall.new()
 	pending.http = http
+	pending.timeout_seconds = _timeout_seconds()
 	_pending.append(pending)
 	http.request_completed.connect(_on_request_completed.bind(pending))
 	var err: Error = http.request(url, headers, method_id as HTTPClient.Method, body)
@@ -99,10 +121,10 @@ func _transport(
 	return raw
 
 
-## Cria o `HTTPRequest` com timeout e teto de corpo (ainda fora da arvore).
+## Cria o `HTTPRequest` com teto de corpo e sem timeout proprio (ainda fora da arvore).
 func _new_http_request() -> HTTPRequest:
 	var http: HTTPRequest = HTTPRequest.new()
-	http.timeout = _timeout_seconds()
+	http.timeout = 0.0
 	http.body_size_limit = MAX_BODY_BYTES
 	http.accept_gzip = _accept_gzip_for(OS.has_feature("web"))
 	return http

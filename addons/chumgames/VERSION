@@ -1,5 +1,5 @@
 Chumpress/chumgames (addon Godot)
-commit: 0e09a85c2e9e074e35f9b731ff7b1fc13d9f75c8 (rede do addon com o jogo pausado; TIMEOUT repassado no login Google)
+commit: b44d8cf3b3a503abf0b783c28fda7f8e31136f3a (prazo dos pedidos nao conta tempo congelado)
 versao do plugin.cfg: 0.2.0
 copiado com: cp -r ecossistemas/chumgames/chumgames/addons/chumgames addons/chumgames
 Nao editar esta pasta: a mudanca nasce no repo do ChumGames e volta por nova copia (como o GUT).
