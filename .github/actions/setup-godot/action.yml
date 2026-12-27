@@ -51,8 +51,10 @@ runs:
           echo "tpl_key=godot-templates-${GODOT_VERSION}-${RUNNER_OS}-${RUNNER_ARCH}-web-nothreads-${TEMPLATES_SHA512}"
         } >> "$GITHUB_OUTPUT"
 
+    # Tag publica o jogo: nada vem do cache (nem o binario nem os templates), tudo e baixado e conferido no proprio run.
     - name: Cache do binario (.zip)
       id: cache-bin
+      if: github.ref_type != 'tag'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.vars.outputs.bin_dl_dir }}
@@ -86,7 +88,7 @@ runs:
 
     - name: Cache dos export templates
       id: cache-tpl
-      if: inputs.templates == 'true'
+      if: inputs.templates == 'true' && github.ref_type != 'tag'
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ steps.vars.outputs.tpl_dir }}

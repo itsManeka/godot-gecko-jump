@@ -42,12 +42,12 @@ _Um jogo de plataforma colorido e dinâmico desenvolvido em Godot Engine!_
 | **Mover para Direita**  | `D` ou `→`                       | Depende do modo de toque (abaixo)         |
 | **Pausar / Continuar**  | `Esc` ou `P` (start no controle) | Botão de pausa no canto superior esquerdo |
 
-O toque tem dois modos, escolhidos em **Opções → Toque** (o padrão é Joy invisivel):
+O toque tem dois modos, escolhidos em **Opções → Toque** (o padrão é Joy invisível):
 
 - **Flick — arrastar + flick (um polegar):** arraste para um lado para andar; um movimento rápido para cima pula, reto
   com o dedo parado ou na diagonal com o dedo deslocado. Arrastar o dedo para cima sem parar dá um pulo só; para pular
   de novo, pare o dedo ou desça um pouco antes do próximo flick.
-- **Joy invisivel — dois polegares:** a metade esquerda dirige pelo arraste; a metade direita pula ao tocar.
+- **Joy invisível — dois polegares:** a metade esquerda dirige pelo arraste; a metade direita pula ao tocar.
 
 A partida também pausa sozinha quando a janela ou a aba perde o foco, ou quando o app vai para segundo plano. Para
 voltar, use **Continuar**, `Esc` ou `P`. No desktop, o botão de pausa e o menu de pausa também aceitam clique do mouse.
@@ -60,7 +60,7 @@ já foi gasta no **Jogar**), e **Sair** volta ao menu sem gravar: o resultado do
 Ao perder, aparece o **Fim de jogo**, com a pontuação, duas linhas sobre o envio ao ranking e três botões: **Jogar de novo** (não aparece no Desafio diário), **Ver ranking** (abre o ranking do dia) e **Menu**. A rede nunca segura os botões: se o envio demorar ou não houver conexão, o jogo segue normalmente. No Zen não há essa tela, porque a queda só devolve o gecko a uma plataforma.
 
 **Opções** (botão no menu inicial, entre **Jogar** e **Ranking**, ou no menu de pausa): volume da música e dos efeitos sonoros, de
-0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisivel). Com o modo Flick ativo aparece também a
+0 (mudo) a 100%, por arrasto ou com `←`/`→`, e o modo de toque (Flick ou Joy invisível). Com o modo Flick ativo aparece também a
 **Sensibilidade** do arraste e do flick (de 0,5x a 2x; maior = gesto menor basta). Volumes, modo e sensibilidade
 ficam salvos e continuam valendo quando você abre o jogo de novo.
 No menu, `↓` leva o foco até **Opções** e `Enter` abre a tela.
@@ -404,6 +404,7 @@ soma SHA-512 fixada no proprio arquivo antes do uso, e o binario e os export tem
 muda com a versao e a soma). A soma do binario e conferida em todo run, inclusive quando ele vem do cache; a dos
 templates, so no download, pois o cache deles so e gravado depois dessa conferencia. O cache de um PR so serve ao proprio PR: o
 primeiro run de cada PR baixa o Godot, e depois do CI verde na `main` o cache dela passa a servir os PRs.
+Em tag `v*` o cache nao e usado: o binario e os templates sao baixados e conferidos em toda publicacao.
 As actions externas sao fixadas por SHA de commit e atualizadas mensalmente pelo Dependabot.
 
 Para trocar a versao do Godot, atualize em `.github/actions/setup-godot/action.yml` a variavel `GODOT_VERSION` e
@@ -483,12 +484,12 @@ Jogo desenvolvido para a **[#1JAM Chroma](https://itch.io/jam/1jam-chroma)** - u
 | **Move Right**     | `D` or `→`                        | Depends on the touch mode (below)   |
 | **Pause / Resume** | `Esc` or `P` (start on a gamepad) | Pause button in the top-left corner |
 
-Touch has two modes, chosen in **Opcoes → Toque** (the default is Joy invisivel):
+Touch has two modes, chosen in **Opcoes → Toque** (the default is Joy invisível):
 
 - **Flick — drag + flick (one thumb):** drag to one side to walk; a quick upward swipe jumps, straight with the finger
   still or diagonally with the finger shifted. Dragging the finger up without stopping gives a single jump; to jump
   again, stop the finger or move it down a little before the next flick.
-- **Joy invisivel — two thumbs:** the left half steers by dragging; the right half jumps on touch.
+- **Joy invisível — two thumbs:** the left half steers by dragging; the right half jumps on touch.
 
 The match also pauses on its own when the window or tab loses focus, or when the app goes to the background. To resume,
 use **Continuar**, `Esc` or `P`. On desktop, the pause button and the pause menu also accept mouse clicks.
@@ -501,7 +502,7 @@ records the score of the match, with no defeat sound; in Zen it records nothing.
 When you lose, the **Fim de jogo** screen appears, with the score, two lines about the submission to the ranking and three buttons: **Jogar de novo** (not shown in the Desafio diario), **Ver ranking** (opens the day's ranking) and **Menu**. The network never holds the buttons: if the submission is slow or there is no connection, the game goes on. In Zen there is no such screen, because a fall only brings the gecko back to a platform.
 
 **Options** (button on the start menu, between **Jogar** and **Ranking**, or in the pause menu): music and sound effects volume,
-from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisivel). With mode Flick active, a drag and flick
+from 0 (muted) to 100%, by dragging or with `←`/`→`, and the touch mode (Flick or Joy invisível). With mode Flick active, a drag and flick
 **Sensibilidade** (sensitivity) setting also shows up (0.5x to 2x; higher = a smaller gesture is enough). Volumes,
 mode and sensitivity are saved and still apply the next time you open the game.
 On the menu, `↓` moves the focus to **Opcoes** and `Enter` opens the screen.

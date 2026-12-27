@@ -35,7 +35,7 @@ pela metade da velocidade) e **Segunda chance** (volta de uma queda).
 
 Há dois modos de toque, escolhidos em **Opções > Toque**:
 
-- **Joy invisivel** (padrão, dois polegares): a metade esquerda dirige pelo arraste e a metade direita pula ao tocar.
+- **Joy invisível** (padrão, dois polegares): a metade esquerda dirige pelo arraste e a metade direita pula ao tocar.
 - **Flick** (um polegar): arraste para o lado para andar e faça um movimento rápido para cima para pular.
 
 A primeira partida começa com uma aula curta que ensina o jogo, e você pode pular a aula.
@@ -83,7 +83,7 @@ speed) and **Segunda chance** (come back from a fall).
 
 There are two touch modes, chosen in **Opções > Toque**:
 
-- **Joy invisivel** (default, two thumbs): the left half steers by dragging and the right half jumps on touch.
+- **Joy invisível** (default, two thumbs): the left half steers by dragging and the right half jumps on touch.
 - **Flick** (one thumb): drag to a side to walk and swipe up quickly to jump.
 
 Your first run starts with a short lesson that teaches the game, and you can skip it.

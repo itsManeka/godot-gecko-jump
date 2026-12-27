@@ -3,16 +3,16 @@
 ## Pré-requisitos
 
 - Acesso de administração ao repositório `itsManeka/godot-gecko-jump` e ao Environment `prod`.
-- Conta no itch.io dona das páginas `itsmaneka/gecko-jump` (final) e `itsmaneka/gecko-jump-rc` (teste).
-- A página de teste `itsmaneka/gecko-jump-rc` não existe mais: o projeto com esse nome foi renomeado e virou a página do jogo. Antes de empurrar uma tag `-rc`, crie um projeto novo com o endereço `gecko-jump-rc` (tipo HTML, visibilidade Draft). Sem ele, o envio da tag `-rc` falha e nada é publicado.
+- Conta no itch.io dona da página do jogo, `itsmaneka/gecko-jump`.
+- A página de teste, `itsmaneka/gecko-jump-rc`, hoje não existe: o projeto com esse nome foi renomeado e virou a página do jogo. Antes de empurrar uma tag `-rc`, crie um projeto novo com o endereço `gecko-jump-rc` (tipo HTML, visibilidade Draft). Sem ele, o envio da tag `-rc` falha e nada é publicado.
 - Uma chave de API do butler criada em `https://itch.io/user/settings/api-keys`. Ela serve só para a CI: não reutilize a chave de outro uso.
-- A chave web de produção do Firebase (projeto `chumgames-prod`), que entra no build de tag.
+- A chave **nativa** (Native key) de produção do Firebase (projeto `chumgames-prod`), que entra no build de tag. Não use a chave web (Browser key): ela só aceita as páginas do próprio ChumGames e o login do jogo no itch.io seria recusado. As duas estão descritas em `wiki/firebase-setup.md`, seção 9, no repositório do ChumGames.
 
 ## Passos
 
 1. No GitHub, abra **Settings > Environments > prod**. Em **Deployment branches and tags**, deixe só o padrão de tag `v*`. O Environment não aceita nenhuma outra ref.
 2. Grave os dois secrets no Environment `prod` (nunca em secret do repositório):
-   - `GECKO_FIREBASE_API_KEY`: a chave web de produção do Firebase.
+   - `GECKO_FIREBASE_API_KEY`: a chave nativa de produção do Firebase (ver Pré-requisitos). A CI só confere que há uma chave no build, não qual delas: depois de trocar o secret, teste o login na página.
    - `BUTLER_API_KEY`: a chave do itch.io. Pelo terminal, com o `gh` autenticado:
      ```
      gh secret set BUTLER_API_KEY --env prod -R itsManeka/godot-gecko-jump
@@ -30,8 +30,8 @@
 5. No painel do itch.io, uma vez por canal novo, depois do primeiro envio: marque **This file will be played in the browser**, escolha o tipo **HTML** e defina o embed em **360 x 640**. Os textos da página estão em `docs/publicacao/pagina-itch.md`.
 6. Para publicar, crie a tag no commit que já tem este workflow e empurre **uma tag por vez**:
    ```
-   git tag v1.0.0-rc.1
-   git push origin v1.0.0-rc.1
+   git tag vX.Y.Z-rc.N
+   git push origin vX.Y.Z-rc.N
    ```
    O GitHub guarda só um run na fila de cada grupo de concorrência das tags. Se você empurrar uma terceira tag enquanto a segunda ainda espera, a que espera é cancelada. Espere o run terminar antes de empurrar a próxima.
 7. Acompanhe o run com `gh run list -R itsManeka/godot-gecko-jump --limit 3` e depois `gh run watch <run-id> --exit-status`.
@@ -39,7 +39,7 @@
 ## Verificação
 
 - Os três jobs do run ficam verdes: `verify`, `export-web` e o agregador `CI`.
-- No log do passo **Publicar no itch**, o `butler status <destino>` mostra a versão igual à tag (`--userversion`).
+- Alguns minutos depois do run, `butler status <destino>` no seu terminal mostra a versão igual à tag (`--userversion`). O `butler status` do log do passo **Publicar no itch** roda com o build ainda em processamento: ele mostra a versão anterior, ou "No channel" no primeiro envio. Isso não é falha; não empurre a tag de novo.
 - Na página de teste (ou na do jogo, no caso de tag final), abra o jogo pelo embed e confira que ele carrega até o menu.
 
 ## Troubleshooting
