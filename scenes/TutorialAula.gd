@@ -418,14 +418,15 @@ func _montar_check(cfg: Dictionary) -> bool:
 	return true
 
 
-## `check` centrado sobre `ponto` (topo-centro do jogador), a `folga` do JSON acima dele. O `aponta` some junto (o passo
-## ja foi cumprido e a seta cairia sobre o gecko); o proximo `montar` o traz de volta.
+## `check` centrado sobre `ponto` (topo-centro do jogador), a `folga` do JSON acima dele. O `aponta` e o `dedo` somem junto (o
+## passo ja foi cumprido e a seta ou a mao cairiam sobre o gecko); o proximo `montar` os traz de volta.
 func mostrar_check(ponto: Vector2) -> void:
 	var folga: float = check.get_meta(&"folga", 0.0)
 	var r := _dentro(Rect2(Vector2(ponto.x - check.size.x / 2.0, ponto.y - check.size.y - folga).round(), check.size), Rect2(Vector2.ZERO, size))
 	check.position = r.position
 	check.visible = true
 	aponta.visible = false
+	dedo.visible = false
 
 
 func esconder_check() -> void:

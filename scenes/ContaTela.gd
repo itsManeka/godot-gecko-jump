@@ -26,6 +26,8 @@ extends CanvasLayer
 # URL recusada deixa o botao inativo ou oculto, sem mensagem.
 # Entrada: um `LineEdit` real por campo (so ele abre o teclado do sistema), entao o `_input` da tela NAO consome toque/clique
 # dentro de um campo habilitado; todo o resto e consumido. Botao aciona ao soltar com o dedo dentro do retangulo.
+# Ponteiro (toque e mouse) pressionado ate `JANELA_FOCO_MS` depois de o jogo voltar ao foco e ignorado, e toda troca de placa
+# invalida o gesto em andamento; o teclado nao muda.
 
 # `concluida` = true quando o fluxo terminou com a conta pronta; false = o jogador voltou (continuar sem conta).
 signal fechado(concluida: bool)
@@ -92,6 +94,9 @@ const TEXTO_AGUARDANDO: String = "Aguardando..."
 const TEXTO_ENTRANDO: String = "Entrando..."
 # Depois da volta do navegador, o "Entrando..." fica ate o login concluir ou por ao menos este tempo (ms) desde o inicio da conferencia.
 const ENTRANDO_MIN_MS: int = 10000
+# O gesto que traz o foco de volta chega no mesmo quadro do aviso de foco: o pressionar ate este tempo (ms, inclusive) e ignorado.
+const JANELA_FOCO_MS: int = 100
+const SEM_FOCO: int = -1
 const TEXTO_UM_MOMENTO: String = "Um momento."
 const TEXTO_ENTRAR_PELO_NAVEGADOR: String = "Entrar pelo navegador"
 const TEXTO_GERANDO_CODIGO: String = "Gerando código..."
@@ -137,6 +142,8 @@ var _conferindo: bool = false
 # Instante (relogio) em que a conferencia comecou e se o addon ja a deu por concluida (login pendente): o "Entrando..." segura ate `ENTRANDO_MIN_MS`.
 var _conferencia_inicio_ms: int = 0
 var _conferencia_terminou: bool = false
+# Instante (relogio) do ultimo aviso de foco; `SEM_FOCO` = nenhum ainda.
+var _foco_ms: int = SEM_FOCO
 # O jogador tocou "Abrir pagina" (ou, no Android, o navegador ja abriu sozinho): a tela espera o login no navegador (estado local, o fluxo segue AGUARDANDO).
 var _pagina_aberta: bool = false
 
@@ -263,6 +270,7 @@ func _input(event: InputEvent) -> void:
 func _notification(what: int) -> void:
 	# O runtime web so notifica foco pela janela. Onde os dois avisos chegam, o `_conferindo` segura a repeticao.
 	if what == NOTIFICATION_APPLICATION_FOCUS_IN or what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_foco_ms = _agora_ms()
 		ao_voltar_foco()
 
 
@@ -1106,9 +1114,21 @@ func _alvo() -> Object:
 # Foco do passo recem-desenhado: o layout do passo novo vem ANTES (o foco le `_visivel[]` e `_acoes[]`), senao o foco inicial
 # sai do desenho do passo anterior (Entrar caia no botao e nao no campo de e-mail).
 func _aplicar_com_foco_inicial() -> void:
+	_invalidar_toques()
 	_calcular()
 	_foco = _foco_inicial()
 	_aplicar()
+
+
+# Troca de placa: o gesto comecado na placa antiga nao aciona nada na nova (o soltar segue consumido).
+func _invalidar_toques() -> void:
+	for dedo: int in _toques:
+		_toques[dedo] = -1
+	_pressionado = -1
+
+
+func _foco_recente() -> bool:
+	return _foco_ms != SEM_FOCO and _agora_ms() - _foco_ms <= JANELA_FOCO_MS
 
 
 func _foco_inicial() -> int:
@@ -1587,6 +1607,9 @@ func _tratar_ponteiro(dedo: int, pressionado: bool, pos: Vector2) -> bool:
 	if pressionado:
 		if _item_campo_em(pos) != -1:
 			return false
+		if _foco_recente():
+			_toques[dedo] = -1
+			return true
 		var item := _item_botao_em(pos)
 		_toques[dedo] = item
 		_pressionado = item if item != -1 and item_habilitado(item) else -1

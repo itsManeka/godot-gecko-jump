@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Queda pela borda ate a derrota (expect lost) em retrato 720x1280: a derrota e o assunto, por isso sem semderrota. KeyP volta ao menu e o 2o inicio prova que a partida recomeca.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
     { "click": [360, 592] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },

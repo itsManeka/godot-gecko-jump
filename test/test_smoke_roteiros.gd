@@ -1500,3 +1500,21 @@ func test_c1997_roteiros_power_up_efeito_provam_o_campo_ao_ativar_e_ao_expirar()
 		assert_gt(i_volta, i_ativo, "C1997: %s espera powerup.efeito vazio depois de expirar" % nome)
 		if i_volta >= 0:
 			assert_gte(int(passos[i_volta].get("timeout_ms", 0)), DURACAO_POWERUP_MS, "C1997: %s: a volta a vazio cobre a duracao de 5 s" % nome)
+
+
+# C5563 (f729 T5): o primeiro expect de cada roteiro espera o boot com timeout_ms 20000 (com os roteiros rodando juntos a
+# ponte demora mais que boot_ms + 3 s); o teste conta os roteiros conferidos e exige pelo menos 57.
+const TIMEOUT_BOOT_MS: float = 20000.0
+const ROTEIROS_CONFERIDOS_MINIMO: int = 57
+
+
+func test_C5563_primeiro_expect_de_cada_roteiro_espera_o_boot_20s() -> void:
+	var conferidos: int = 0
+	for arquivo in _arquivos_com_sufixo(PASTA, ".smoke.json"):
+		var nome: String = arquivo.trim_suffix(".smoke.json")
+		var passos := _passos(nome)
+		if passos.is_empty() or not passos[0].has("expect"):
+			continue
+		conferidos += 1
+		assert_eq(float(passos[0].get("timeout_ms", 0)), TIMEOUT_BOOT_MS, "C5563: %s steps[0].expect espera o boot com timeout_ms 20000" % nome)
+	assert_gte(conferidos, ROTEIROS_CONFERIDOS_MINIMO, "C5563: pelo menos 57 roteiros conferidos (conferidos: %d)" % conferidos)

@@ -1749,6 +1749,7 @@ func test_c2217_cancelar_durante_o_entrando_segurado_volta_ao_menu_conta() -> vo
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	servico.google_conferencia_concluida.emit()
 	assert_true(tela.entrando(), "C2217: segurado")
+	agora[0] += 101
 	_tocar(tela, tela.rect_acao(ContaTela.Acao.VOLTAR))
 	assert_eq(servico.cancelamentos, 1, "C2217: Cancelar avisa o servico")
 	assert_eq(tela.passo(), ContaFluxo.Passo.CONTA, "C2217: volta ao menu Conta")
@@ -1772,8 +1773,11 @@ func test_c2217_foco_antes_do_codigo_entregue_nao_confere() -> void:
 func test_c2217_foco_fora_da_reserva_nao_confere() -> void:
 	var servico := DuploNativo.new()
 	var tela := _nova(servico)
+	var agora: Array[int] = [1000]
+	tela.relogio = func() -> int: return agora[0]
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
 	assert_eq(servico.conferencias, 0, "C2217: no menu Conta o foco nao confere")
+	agora[0] += 101
 	await _entrar_no_google(tela)
 	assert_true(tela.entrando(), "C2217: nativo em Entrando")
 	tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
@@ -2157,3 +2161,271 @@ func test_f872_login_google_depois_de_o_auth_ser_trocado_continua_passando_por_a
 		RankingPrivacidade.ultima_url_suprimida.ends_with(URL_FINAL_GOOGLE_F872),
 		"URL suprimida = '%s'" % RankingPrivacidade.ultima_url_suprimida
 	)
+
+
+# ---- f729 T1 (A1): o gesto que trouxe o foco nao cancela o login ----
+
+
+class CenaA1:
+	extends RefCounted
+	var tela: ContaTela
+	var servico: DuploNativo
+	var agora: int = 1000
+	var abertos: Array[String] = []
+	var copiados: Array[String] = []
+
+
+# Reserva por codigo com relogio injetado (antes de `abrir`, que o entrega ao fluxo). `espera` = depois de "Abrir pagina".
+func _cena_a1(espera: bool = false, com_codigo: bool = true, inicio_ms: int = 1000) -> CenaA1:
+	var c := CenaA1.new()
+	c.agora = inicio_ms
+	c.servico = DuploNativo.new()
+	c.servico.nativo = false
+	c.tela = _nova(c.servico)
+	c.tela.relogio = func() -> int: return c.agora
+	c.tela.abrir()
+	c.tela.abrir_url = func(url: String) -> void: c.abertos.append(url)
+	c.tela.copiar_texto = func(texto: String) -> void: c.copiados.append(texto)
+	await _entrar_no_google(c.tela)
+	if com_codigo:
+		c.servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+		if espera:
+			c.tela.acionar_acao(ContaTela.Acao.ABRIR_PAGINA)
+			c.abertos.clear()
+		assert_eq(c.tela.esperando_login_no_navegador(), espera, "fixture: placa inicial ou de espera")
+	return c
+
+
+func _ponteiro(tela: ContaTela, mouse: bool, pos: Vector2, pressed: bool) -> void:
+	if not mouse:
+		tela.tratar_evento(_toque(pos, pressed))
+		return
+	var e := InputEventMouseButton.new()
+	e.device = 0
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = pos
+	e.pressed = pressed
+	tela.tratar_evento(e)
+
+
+func _clicar(tela: ContaTela, mouse: bool, pos: Vector2) -> void:
+	_ponteiro(tela, mouse, pos, true)
+	_ponteiro(tela, mouse, pos, false)
+
+
+func _centro(c: CenaA1, acao: int) -> Vector2:
+	return c.tela.rect_acao(acao).get_center()
+
+
+func _cai_em(c: CenaA1, acao: int, ponto: Vector2) -> void:
+	assert_true(c.tela.rect_acao(acao).has_point(ponto), "pre-condicao: o ponto cai no botao da placa nova")
+
+
+func _conferir_login_de_pe(c: CenaA1, rotulo: String) -> void:
+	assert_eq(c.servico.cancelamentos, 0, "%s: nao cancela o login" % rotulo)
+	assert_eq(c.tela.passo(), ContaFluxo.Passo.GOOGLE, "%s: segue no passo Google" % rotulo)
+	assert_eq(c.tela.estado(), ContaFluxo.Estado.AGUARDANDO, "%s: segue aguardando" % rotulo)
+	assert_true(c.tela.entrando(), "%s: segue em Entrando" % rotulo)
+
+
+func _foco_e_clique_no_mesmo_quadro(mouse: bool, espera: bool) -> void:
+	var c := await _cena_a1(espera)
+	var ponto := _centro(c, ContaTela.Acao.COPIAR_LINK)
+	c.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_cai_em(c, ContaTela.Acao.VOLTAR, ponto)
+	_clicar(c.tela, mouse, ponto)
+	_conferir_login_de_pe(c, "foco e clique no mesmo quadro")
+
+
+func _foco_no_meio_do_gesto(mouse: bool, espera: bool) -> void:
+	var c := await _cena_a1(espera)
+	var ponto := _centro(c, ContaTela.Acao.COPIAR_LINK)
+	_ponteiro(c.tela, mouse, ponto, true)
+	c.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_cai_em(c, ContaTela.Acao.VOLTAR, ponto)
+	_ponteiro(c.tela, mouse, ponto, false)
+	_conferir_login_de_pe(c, "foco entre pressionar e soltar")
+	assert_eq(c.copiados, [] as Array[String], "nada copiado")
+	if espera:
+		return
+	# Na tela inicial o "Copiar link" nao tem botao de mesmo indice na placa nova; "Abrir pagina" tem (o "Cancelar").
+	var d := await _cena_a1(false)
+	var alvo := _centro(d, ContaTela.Acao.COPIAR_LINK)
+	_ponteiro(d.tela, mouse, _centro(d, ContaTela.Acao.ABRIR_PAGINA), true)
+	d.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	_cai_em(d, ContaTela.Acao.VOLTAR, alvo)
+	_ponteiro(d.tela, mouse, alvo, false)
+	_conferir_login_de_pe(d, "gesto comecado no 1o botao da placa antiga")
+
+
+func test_c5531_inicial_toque_foco_e_clique_no_mesmo_quadro_nao_cancela() -> void:
+	await _foco_e_clique_no_mesmo_quadro(false, false)
+
+
+func test_c5532_inicial_mouse_foco_e_clique_no_mesmo_quadro_nao_cancela() -> void:
+	await _foco_e_clique_no_mesmo_quadro(true, false)
+
+
+func test_c5533_espera_toque_foco_e_clique_no_mesmo_quadro_nao_cancela() -> void:
+	await _foco_e_clique_no_mesmo_quadro(false, true)
+
+
+func test_c5534_espera_mouse_foco_e_clique_no_mesmo_quadro_nao_cancela() -> void:
+	await _foco_e_clique_no_mesmo_quadro(true, true)
+
+
+func test_c5535_inicial_toque_foco_no_meio_do_gesto_nenhum_botao_novo_age() -> void:
+	await _foco_no_meio_do_gesto(false, false)
+
+
+func test_c5536_inicial_mouse_foco_no_meio_do_gesto_nenhum_botao_novo_age() -> void:
+	await _foco_no_meio_do_gesto(true, false)
+
+
+func test_c5537_espera_toque_foco_no_meio_do_gesto_nenhum_botao_novo_age() -> void:
+	await _foco_no_meio_do_gesto(false, true)
+
+
+func test_c5538_espera_mouse_foco_no_meio_do_gesto_nenhum_botao_novo_age() -> void:
+	await _foco_no_meio_do_gesto(true, true)
+
+
+func test_c5539_conferencia_iniciada_no_meio_do_gesto_nao_cancela_nem_copia() -> void:
+	var c := await _cena_a1(true)
+	var ponto := _centro(c, ContaTela.Acao.COPIAR_LINK)
+	assert_eq(c.tela.slot_da_acao(ContaTela.Acao.COPIAR_LINK), 0, "pre-condicao: 1o botao antes")
+	_ponteiro(c.tela, false, ponto, true)
+	c.servico.google_conferencia_iniciada.emit()
+	assert_eq(c.tela.slot_da_acao(ContaTela.Acao.VOLTAR), 0, "pre-condicao: 1o botao depois")
+	_cai_em(c, ContaTela.Acao.VOLTAR, ponto)
+	_ponteiro(c.tela, false, ponto, false)
+	_conferir_login_de_pe(c, "conferencia no meio do gesto")
+	assert_eq(c.copiados, [] as Array[String], "nada copiado")
+
+
+func test_c5540_fim_do_entrando_no_meio_do_gesto_nenhum_botao_da_espera_age() -> void:
+	var c := await _cena_a1(true)
+	c.servico.google_conferencia_iniciada.emit()
+	c.servico.google_conferencia_concluida.emit()
+	assert_true(c.tela.entrando(), "pre-condicao: Entrando segurado")
+	var ponto := _centro(c, ContaTela.Acao.VOLTAR)
+	_ponteiro(c.tela, false, ponto, true)
+	c.agora += 10000
+	c.tela._voltar_da_conferencia_se_vencida()
+	assert_false(c.tela.entrando(), "pre-condicao: voltou a espera")
+	_cai_em(c, ContaTela.Acao.COPIAR_LINK, ponto)
+	_ponteiro(c.tela, false, ponto, false)
+	assert_eq(c.copiados.size(), 0, "o Copiar link da placa de espera nao age")
+	assert_eq(c.servico.cancelamentos, 0, "nao cancela")
+
+
+func test_c5541_codigo_no_meio_do_gesto_nenhum_botao_da_placa_nova_age() -> void:
+	var c := await _cena_a1(false, false)
+	var ponto := _centro(c, ContaTela.Acao.ABRIR_PAGINA)
+	_ponteiro(c.tela, false, ponto, true)
+	c.servico.google_code_ready.emit(CODIGO_GOOGLE, URL_GOOGLE)
+	_cai_em(c, ContaTela.Acao.ABRIR_PAGINA, ponto)
+	_ponteiro(c.tela, false, ponto, false)
+	assert_eq(c.abertos, [] as Array[String], "o Abrir pagina da placa nova nao age")
+	assert_false(c.tela.esperando_login_no_navegador(), "segue na placa inicial")
+
+
+func test_c5542_codigo_vencido_no_meio_do_gesto_o_voltar_do_erro_nao_age() -> void:
+	var c := await _cena_a1(true)
+	var ponto := _centro(c, ContaTela.Acao.COPIAR_LINK)
+	_ponteiro(c.tela, false, ponto, true)
+	c.agora += ContaFluxo.GOOGLE_PRAZO_MS
+	c.tela._verificar_prazo_google()
+	assert_eq(c.tela.estado(), ContaFluxo.Estado.ERRO, "pre-condicao: codigo vencido")
+	_cai_em(c, ContaTela.Acao.VOLTAR, ponto)
+	_ponteiro(c.tela, false, ponto, false)
+	assert_eq(c.tela.passo(), ContaFluxo.Passo.GOOGLE, "o Voltar da placa de erro nao age")
+	assert_eq(c.copiados, [] as Array[String], "nada copiado")
+
+
+func test_c5543_falha_do_login_no_meio_do_gesto_o_voltar_do_erro_nao_age() -> void:
+	var c := await _cena_a1(true)
+	var ponto := _centro(c, ContaTela.Acao.COPIAR_LINK)
+	_ponteiro(c.tela, false, ponto, true)
+	c.servico.resposta = ChumGamesAuth.AccountResult.failure("OFFLINE")
+	c.servico.liberado.emit()
+	await wait_process_frames(3)
+	assert_eq(c.tela.estado(), ContaFluxo.Estado.ERRO, "pre-condicao: falha do login")
+	_cai_em(c, ContaTela.Acao.VOLTAR, ponto)
+	_ponteiro(c.tela, false, ponto, false)
+	assert_eq(c.tela.passo(), ContaFluxo.Passo.GOOGLE, "o Voltar da placa de erro nao age")
+	assert_eq(c.copiados, [] as Array[String], "nada copiado")
+
+
+# Volta o foco no instante 1000 e clica em "Cancelar" `depois_ms` depois.
+func _cancelar_depois_do_foco(mouse: bool, depois_ms: int) -> CenaA1:
+	var c := await _cena_a1(true)
+	c.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	c.agora += depois_ms
+	_clicar(c.tela, mouse, _centro(c, ContaTela.Acao.VOLTAR))
+	return c
+
+
+func test_c5544_toque_aos_100_ms_do_foco_e_ignorado() -> void:
+	var c := await _cancelar_depois_do_foco(false, 100)
+	_conferir_login_de_pe(c, "aos 100 ms")
+
+
+func test_c5545_toque_aos_101_ms_do_foco_cancela() -> void:
+	var c := await _cancelar_depois_do_foco(false, 101)
+	assert_eq(c.servico.cancelamentos, 1, "toque aos 101 ms cancela")
+	assert_eq(c.tela.passo(), ContaFluxo.Passo.CONTA, "volta ao menu Conta")
+
+
+func test_c5546_mouse_aos_101_ms_do_foco_cancela() -> void:
+	var c := await _cancelar_depois_do_foco(true, 101)
+	assert_eq(c.servico.cancelamentos, 1, "clique aos 101 ms cancela")
+	assert_eq(c.tela.passo(), ContaFluxo.Passo.CONTA, "volta ao menu Conta")
+
+
+func test_c5547_pressionado_na_janela_e_solto_500_ms_depois_e_ignorado() -> void:
+	var c := await _cena_a1(true)
+	c.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	c.agora += 50
+	var ponto := _centro(c, ContaTela.Acao.VOLTAR)
+	_ponteiro(c.tela, false, ponto, true)
+	c.agora += 500
+	_ponteiro(c.tela, false, ponto, false)
+	_conferir_login_de_pe(c, "vale o instante do pressionar")
+
+
+func test_c5548_foco_so_da_janela_tambem_abre_a_janela_de_tempo() -> void:
+	var c := await _cena_a1(true)
+	c.tela._notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_clicar(c.tela, false, _centro(c, ContaTela.Acao.VOLTAR))
+	_conferir_login_de_pe(c, "foco da janela")
+
+
+func test_c5549_copiar_link_dentro_da_janela_nao_copia_e_depois_copia() -> void:
+	var c := await _cena_a1(true)
+	c.servico.anuncia = false
+	c.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	var ponto := _centro(c, ContaTela.Acao.COPIAR_LINK)
+	_clicar(c.tela, false, ponto)
+	assert_eq(c.copiados.size(), 0, "dentro da janela nada e copiado")
+	c.agora += 101
+	_clicar(c.tela, false, ponto)
+	assert_eq(c.copiados, [URL_GOOGLE] as Array[String], "depois da janela copia")
+
+
+func test_c5550_sem_notificacao_de_foco_o_toque_com_relogio_em_zero_age() -> void:
+	var c := await _cena_a1(true, true, 0)
+	_clicar(c.tela, false, _centro(c, ContaTela.Acao.COPIAR_LINK))
+	assert_eq(c.copiados, [URL_GOOGLE] as Array[String], "o marco inicial nao bloqueia o toque")
+
+
+func test_c5551_ui_accept_por_teclado_dentro_da_janela_age() -> void:
+	var c := await _cena_a1(true)
+	c.tela._notification(NOTIFICATION_APPLICATION_FOCUS_IN)
+	assert_eq(c.tela.foco_atual(), _item(c.tela, ContaTela.Acao.VOLTAR), "pre-condicao: foco em Cancelar")
+	var tecla := InputEventKey.new()
+	tecla.keycode = KEY_ENTER
+	tecla.physical_keycode = KEY_ENTER
+	tecla.pressed = true
+	c.tela.tratar_evento(tecla)
+	assert_eq(c.servico.cancelamentos, 1, "o teclado nao muda")

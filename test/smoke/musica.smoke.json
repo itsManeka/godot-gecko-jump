@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Musica em loop (f563): a ponte publica musica.estagio (clipe vigente) e musica.atenuado (atenuacao da pausa). Play, o estagio sobe por tempo (progresso=0.34) e o clipe acompanha, pausa atenua e retomar solta.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "expect": { "musica.estagio": { "eq": 0 }, "musica.atenuado": false }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },

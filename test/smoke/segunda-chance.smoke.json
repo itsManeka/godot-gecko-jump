@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Power-up segunda chance: a 1a queda consome a carga e a partida segue; a 2a queda e a derrota (expect lost). A derrota e o assunto, por isso sem semderrota.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "click": [360, 592] },
     { "expect": { "state": "playing", "powerup.carga": { "eq": 1 }, "powerup.ativo": "" }, "timeout_ms": 3000 },
     { "shots": 3, "every": 200, "name": "segunda-chance-carga", "moving": true },

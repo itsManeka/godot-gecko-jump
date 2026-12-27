@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Tela Conta -> Google (falso) -> codigo no formato + link manual -> Cancelar volta a Conta, com o ranking ligado pelo seam debug ?ranking=falso (transporte falso, sem rede). Abre pela pausa (partida em curso, KeyP) > Opcoes > Privacidade > linha Conta (placa de 552 com o ranking ligado). O codigo do falso chega na hora (ABCDEFG-HJKMNPQ, em 1 linha, no bloco secundario Se a janela nao abrir, na placa de 432) e o resgate so conclui depois de 2 consultas do addon: a rajada sai logo depois do clique, antes do login concluir. Cancelar volta ao menu Conta sem erro; Voltar fecha a tela. Cada tela tem tween de entrada (~180 ms): esperar antes de cada rajada.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "down": "KeyP" },

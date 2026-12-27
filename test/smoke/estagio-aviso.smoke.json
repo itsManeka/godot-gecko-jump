@@ -3,7 +3,7 @@
   "viewport": [1080, 2772],
   "boot_ms": 6000,
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "expect": { "dificuldade.aviso": false }, "timeout_ms": 3000 },
     { "click": [540, 1386] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },

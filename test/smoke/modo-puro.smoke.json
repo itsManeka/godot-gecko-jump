@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Modo Puro (sem power-ups). Seleciona Puro pelo seletor (Modo [180,222], seta direita [328,212], OK [180,532]; coordenadas da modos.smoke.json) e joga com ?progresso=1.0 (estagio e raridade de power-up mais altos): a ponte publica modo puro e powerup.ativo fica vazio durante a partida.",
   "steps": [
-    { "expect": { "state": "menu", "modo": "classico" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu", "modo": "classico" }, "timeout_ms": 20000 },
     { "click": [180, 222] },
     { "wait": 300 },
     { "click": [328, 212] },

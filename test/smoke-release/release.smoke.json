@@ -1,0 +1,24 @@
+{
+  "path": "index.html",
+  "viewport": [360, 640],
+  "boot_ms": 8000,
+  "notes": "Roteiro do export release (sem ponte de estado, sem expect, sem parametros de URL): menu, ranking, volta e partida, so por clique, toque rapido de tecla e prints. Coordenadas reusadas de test/smoke/ranking.smoke.json (slot Ranking [180,434], fechar [328,32]) e de test/smoke/conta-entrada.smoke.json (Play [180,296]). Fora de test/smoke/ de proposito: nao entra no final debug nem na lista C1863. Sem tutorial=visto na URL, o tutorial pode aparecer na 1a partida: os prints registram o que a tela mostrou.",
+  "steps": [
+    { "wait": 500 },
+    { "shots": 2, "every": 200, "name": "release-menu", "moving": false },
+    { "click": [180, 434] },
+    { "wait": 500 },
+    { "shots": 2, "every": 200, "name": "release-ranking", "moving": false },
+    { "click": [328, 32] },
+    { "wait": 500 },
+    { "click": [180, 296] },
+    { "wait": 3000 },
+    { "press": "Space" },
+    { "wait": 400 },
+    { "press": "ArrowLeft" },
+    { "wait": 300 },
+    { "press": "ArrowRight" },
+    { "wait": 300 },
+    { "shots": 2, "every": 200, "name": "release-jogo", "moving": false }
+  ]
+}

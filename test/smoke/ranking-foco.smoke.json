@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Tela de ranking com a lista carregada e a linha do jogador em estado foco, com o ranking ligado pelo seam debug ?ranking=falso e a conta real verificada sem apelido pelo seam ?conta=sem-apelido (transporte falso, sem rede; a lista traz o jogador sempre na posicao 3). Abre pelo slot Ranking do menu (centro [180,434]) e espera o tween de entrada e a resposta (800 ms). Conta real sem apelido: o Ranking abre sozinho o dialogo 'Seu apelido' por cima da lista (so conta real com e-mail verificado; a anonima ve so a lista e o convite): o roteiro digita 'gecko' (campo ja focado) e clica Salvar ([180,362], mesmo retangulo do apelido.smoke.json); o dialogo fecha direto ao salvar (sem passo 'Apelido salvo!' + OK) e so depois da espera do tween de saida e da resposta do falso (800 ms) tira a rajada do Ranking, com a linha do jogador em foco visivel (portao T15). Com conta real o convite 'Entrar para aparecer' nao existe; nenhum clique do roteiro cai no rodape.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "click": [180, 434] },
     { "wait": 800 },
     { "press": "KeyG" },

@@ -3,7 +3,7 @@
   "viewport": [360, 640],
   "boot_ms": 6000,
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "shots": 2, "every": 300, "name": "menu", "moving": false },
     { "down": "Space" },
     { "wait": 150 },

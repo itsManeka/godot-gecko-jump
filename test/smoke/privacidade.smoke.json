@@ -3,7 +3,7 @@
   "viewport": [360, 640],
   "boot_ms": 6000,
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "click": [180, 370] },
     { "wait": 300 },
     { "shots": 2, "every": 200, "name": "opcoes-menu", "still": true },

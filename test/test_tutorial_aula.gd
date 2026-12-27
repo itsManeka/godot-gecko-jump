@@ -194,6 +194,27 @@ func test_c1877_montar_o_passo_seguinte_esconde_o_check_do_anterior() -> void:
 	assert_false(aula.rects().has("check"), "C1877: o check fora dos retangulos visiveis")
 
 
+# C5552 [mutacao]: o check do passo de toque esconde o `dedo` (e o `aponta`), como ja escondia o `aponta`
+func test_c5552_mostrar_check_esconde_dedo_e_aponta_fora_dos_rects() -> void:
+	var aula := _nova(_dado_passo("pular"), Vector2(96, 420))
+	assert_true(aula.dedo.visible, "pre-condicao: o passo de toque monta com o dedo visivel")
+	aula.mostrar_check(Vector2(180, 500))
+	assert_false(aula.dedo.visible, "C5552: mostrar_check esconde o dedo")
+	assert_false(aula.aponta.visible, "C5552: mostrar_check esconde o aponta")
+	assert_false(aula.rects().has("dedo"), "C5552: o dedo fora dos retangulos visiveis")
+	assert_false(aula.rects().has("aponta"), "C5552: o aponta fora dos retangulos visiveis")
+
+
+# C5553: o `montar` do passo de toque seguinte (depois de um check) traz o `dedo` de volta
+func test_c5553_montar_o_passo_de_toque_seguinte_traz_o_dedo_de_volta() -> void:
+	var aula := _nova(_dado_passo("andar"), Vector2(96, 420))
+	aula.mostrar_check(Vector2(180, 500))
+	assert_false(aula.dedo.visible, "fixture: o check escondeu o dedo do passo andar")
+	assert_true(aula.montar(_dado_passo("pular"), SEM_ALVO), "montar o passo de toque seguinte: %s" % aula.erro)
+	assert_true(aula.dedo.visible, "C5553: o passo de toque seguinte mostra o dedo de novo")
+	assert_true(aula.rects().has("dedo"), "C5553: o dedo volta aos retangulos visiveis")
+
+
 func _caixa_da_frase(dado: Dictionary) -> Dictionary:
 	for no: Variant in (dado["nos"] as Array):
 		if (no as Dictionary).get("tipo") == "texto":

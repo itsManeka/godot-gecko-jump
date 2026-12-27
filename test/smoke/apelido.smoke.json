@@ -4,7 +4,7 @@
   "boot_ms": 6000,
   "notes": "Dialogo de apelido pela Privacidade, com o ranking ligado pelo seam debug ?ranking=falso e a conta real verificada sem apelido pelo seam ?conta=sem-apelido (ModoRankingFalso/ModoContaFalso: transporte falso, sem rede; so conta real com e-mail verificado pode ter apelido, a anonima vai para a tela de conta). Abre pela pausa (partida em curso, KeyP) > Opcoes > Privacidade > Definir apelido: os cliques de overlay ficam fora das entradas de menu. Cada tela tem tween de entrada (~180 ms): esperar 300 ms antes de cada rajada. Digita 'gecko' (3 a 24 caracteres) e salva: o dialogo fecha direto ao salvar (sem passo 'Apelido salvo!' + OK) e a Privacidade mostra o apelido. Prova o campo com foco (portao T12). Com o ranking ligado a Privacidade ganha a linha Conta (placa de 552): Definir apelido fica em y=246.",
   "steps": [
-    { "expect": { "state": "menu" }, "timeout_ms": 3000 },
+    { "expect": { "state": "menu" }, "timeout_ms": 20000 },
     { "click": [180, 296] },
     { "expect": { "state": "playing" }, "timeout_ms": 3000 },
     { "down": "KeyP" },
