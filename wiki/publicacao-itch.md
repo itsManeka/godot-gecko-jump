@@ -10,7 +10,7 @@
 
 ## Passos
 
-1. No GitHub, abra **Settings > Environments > prod**. Em **Deployment branches and tags**, deixe só o padrão de tag `v*`. O Environment não aceita nenhuma outra ref.
+1. No GitHub, abra **Settings > Environments > prod**. Em **Deployment branches and tags**, deixe só o padrão de tag `v*`. O Environment não aceita nenhuma outra ref. Em **Required reviewers**, deixe o dono do repositório e **Prevent self-review** desmarcado: cada tag espera a aprovação dele antes do job `export-web`.
 2. Grave os dois secrets no Environment `prod` (nunca em secret do repositório):
    - `GECKO_FIREBASE_API_KEY`: a chave nativa de produção do Firebase (ver Pré-requisitos). A CI só confere que há uma chave no build, não qual delas: depois de trocar o secret, teste o login na página.
    - `BUTLER_API_KEY`: a chave do itch.io. Pelo terminal, com o `gh` autenticado:
@@ -34,7 +34,8 @@
    git push origin vX.Y.Z-rc.N
    ```
    O GitHub guarda só um run na fila de cada grupo de concorrência das tags. Se você empurrar uma terceira tag enquanto a segunda ainda espera, a que espera é cancelada. Espere o run terminar antes de empurrar a próxima.
-7. Acompanhe o run com `gh run list -R itsManeka/godot-gecko-jump --limit 3` e depois `gh run watch <run-id> --exit-status`.
+7. Aprove a publicação: abra o run no GitHub e use **Review deployments > prod > Approve and deploy**. Até a aprovação, o job `export-web` fica em espera e nada é publicado.
+8. Acompanhe o run com `gh run list -R itsManeka/godot-gecko-jump --limit 3` e depois `gh run watch <run-id> --exit-status`.
 
 ## Verificação
 
