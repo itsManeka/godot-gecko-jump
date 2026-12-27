@@ -4,6 +4,7 @@
 
 - Acesso de administração ao repositório `itsManeka/godot-gecko-jump` e ao Environment `prod`.
 - Conta no itch.io dona das páginas `itsmaneka/gecko-jump` (final) e `itsmaneka/gecko-jump-rc` (teste).
+- A página de teste `itsmaneka/gecko-jump-rc` não existe mais: o projeto com esse nome foi renomeado e virou a página do jogo. Antes de empurrar uma tag `-rc`, crie um projeto novo com o endereço `gecko-jump-rc` (tipo HTML, visibilidade Draft). Sem ele, o envio da tag `-rc` falha e nada é publicado.
 - Uma chave de API do butler criada em `https://itch.io/user/settings/api-keys`. Ela serve só para a CI: não reutilize a chave de outro uso.
 - A chave web de produção do Firebase (projeto `chumgames-prod`), que entra no build de tag.
 

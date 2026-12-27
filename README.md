@@ -132,9 +132,11 @@ No **Puro**, no **Zen** e no **Desafio diário** não há power-ups.
 
 ## 📱 Download
 
-> 🚧 **Em desenvolvimento** - O jogo ainda não possui release oficial.
+> 🎮 **Versão web 1.0.0 publicada no itch.io** - a versão Android segue em desenvolvimento.
 
-Para jogar agora:
+Para jogar no navegador, abra a [página do jogo no itch.io](https://itsmaneka.itch.io/gecko-jump). Uma tag `vX.Y.Z` publica o build nessa página.
+
+Para jogar pelo repositório:
 
 1. Clone este repositório
 2. Abra o projeto no Godot Engine 4.7.2
@@ -572,9 +574,11 @@ in each mode (except Desafio diario and Zen) is sent to it. With the account ope
 
 ### 📱 Download
 
-> 🚧 **In development** - The game doesn't have an official release yet.
+> 🎮 **Web version 1.0.0 published on itch.io** - the Android version is still in development.
 
-To play now:
+To play in the browser, open the [game page on itch.io](https://itsmaneka.itch.io/gecko-jump). A `vX.Y.Z` tag publishes the build on that page.
+
+To play from the repository:
 
 1. Clone this repository
 2. Open the project in Godot Engine 4.7.2

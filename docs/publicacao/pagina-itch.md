@@ -1,6 +1,7 @@
 # Página do Gecko Jump no itch.io
 
 Material para preencher o painel do projeto. Os blocos em português e em inglês vão juntos na descrição da página.
+O editor do itch.io não converte Markdown: abra este arquivo renderizado, copie o texto formatado e cole no editor, nunca o fonte.
 
 ## Descrição (português)
 
@@ -100,12 +101,12 @@ The game is pay what you want: you can play for free, and donations are voluntar
 
 | Campo                | Valor                                        |
 | -------------------- | -------------------------------------------- |
-| Endereço do projeto  | `itsmaneka/gecko-jump` (projeto novo)        |
+| Endereço do projeto  | `itsmaneka/gecko-jump`                       |
 | Kind of project      | HTML                                         |
 | Embed (viewport)     | 360 x 640                                    |
 | Mobile friendly      | marcado, orientação retrato                  |
 | Pricing              | "$0 or donate"                               |
-| Visibilidade inicial | Draft                                        |
+| Visibilidade         | Public, não listado na busca do itch.io      |
 
 ## Capturas
 
