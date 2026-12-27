@@ -15,6 +15,9 @@ const ESPERA_MAXIMA_S = 0.6         # Quanto o gecko pode esperar apos o pouso n
 # EPSILON_ANDOU absorve o erro de ponto flutuante da soma de varios ticks (9 ticks de 1/60 s dao 23,999...).
 const LIMIAR_ANDOU_PX := 24.0
 const EPSILON_ANDOU := 0.001
+# #76: limite SO do aviso do clamp do sprite (o clamp segue em 1,5 px). O maximo medido no jogo sobre plataforma movel e
+# 2,33 px = arredondamento 0,5 + 0,418 da linha do pe + 0,075 do safe_margin + 1,33 de um tick de scroll.
+const LIMITE_AVISO_CLAMP_PX := 2.5
 
 # Cor atual do jogador (definida no editor)
 @export var color: Enums.COLOR = Enums.COR_INICIAL
@@ -106,12 +109,13 @@ func offset_visual_no_chao(plataforma: Platform) -> float:
 	_avisar_se_clamp_atua(roundf(superficie) - base_sprite)
 	return clampf(roundf(superficie) - base_sprite, -1.5, 1.5)
 
-# f756 T5 corr1: so em build debug, avisa 1x por episodio quando o deslocamento bruto passa do limite do clamp (corpo nao
-# esta de fato sobre a plataforma: plataforma movel mal sincronizada). Nao muda o valor devolvido por offset_visual_no_chao.
+# f756 T5 corr1: so em build debug, avisa 1x por episodio quando o deslocamento bruto passa de LIMITE_AVISO_CLAMP_PX
+# (corpo nao esta de fato sobre a plataforma). Entre o clamp e o limite o clamp atua calado: e o atraso normal da
+# plataforma movel sob scroll (#76). Nao muda o valor devolvido por offset_visual_no_chao.
 func _avisar_se_clamp_atua(bruto: float) -> void:
-	var estourou: bool = absf(bruto) > 1.5
+	var estourou: bool = absf(bruto) > LIMITE_AVISO_CLAMP_PX
 	if estourou and not _clamp_avisado and OS.is_debug_build():
-		push_warning("Player: offset visual no chao %.2f px passa do clamp de 1,5 px (plataforma mal sincronizada?)" % bruto)
+		push_warning("Player: offset visual no chao %.2f px passa de %.1f px; clamp em 1,5 px (plataforma mal sincronizada?)" % [bruto, LIMITE_AVISO_CLAMP_PX])
 	_clamp_avisado = estourou
 
 # Plataforma que o corpo pisa neste tick (normal de chao no ultimo move_and_slide); null no ar

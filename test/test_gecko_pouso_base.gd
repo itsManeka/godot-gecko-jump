@@ -18,8 +18,48 @@ const QUADROS_NO_AR := {&"powerup": [2, 3, 4]}
 const LADO_QUADRO := 64
 const FAMILIAS_ESPERADAS := 4
 const PASSOS_FRACAO := 10
+const TICKS_DA_QUEDA := 24
+# Queda alta: o gecko chega a plataforma que desce ja com velocidade de queda
+const QUEDA_PX := 40.0
+# [scroll px/s, speed horizontal da plataforma, `global_position.y - topo da colisao` por tick]. Serie medida no HEAD 81a3199,
+# antes da mudanca do limite do aviso.
+const QUEDAS_MEDIDAS := [
+	[40.0, 0.0, [
+		-67.729, -67.729, -67.396, -66.729, -65.729, -64.396, -62.729, -60.729, -58.396, -55.729, -52.729, -49.396,
+		-45.729, -41.729, -37.396, -32.729, -28.067, -28.067, -28.067, -28.067, -28.067, -28.067, -28.067, -28.067,
+	]],
+	[40.0, 40.0, [
+		-67.729, -67.729, -67.396, -66.729, -65.729, -64.396, -62.729, -60.729, -58.396, -55.729, -52.729, -49.396,
+		-45.729, -41.729, -37.396, -32.729, -28.067, -28.067, -28.067, -28.067, -28.067, -28.067, -28.067, -28.067,
+	]],
+	[80.0, 0.0, [
+		-68.396, -69.063, -69.396, -69.396, -69.063, -68.396, -67.396, -66.063, -64.396, -62.396, -60.063, -57.396,
+		-54.396, -51.063, -47.396, -43.396, -39.063, -34.396, -29.396, -28.750, -28.750, -28.750, -28.750, -28.750,
+	]],
+	[80.0, 40.0, [
+		-68.396, -69.063, -69.396, -69.396, -69.063, -68.396, -67.396, -66.063, -64.396, -62.396, -60.063, -57.396,
+		-54.396, -51.063, -47.396, -43.396, -39.063, -34.396, -29.396, -28.750, -28.750, -28.750, -28.750, -28.750,
+	]],
+]
 
 var _frames_por_cor: Dictionary = {}
+var _iniciado_antes: bool = false
+
+
+# No de scroll minimo (o que o ScrollLevel faz: desce o container das plataformas a cada tick de fisica)
+class Rolagem extends Node2D:
+	var px_por_s: float = 0.0
+
+	func _physics_process(delta: float) -> void:
+		position.y += px_por_s * delta
+
+
+func before_each() -> void:
+	_iniciado_antes = Global.iniciado
+
+
+func after_each() -> void:
+	Global.iniciado = _iniciado_antes
 
 
 func _frames_da_cor(cor: int) -> SpriteFrames:
@@ -218,3 +258,86 @@ func test_varredura_cobre_as_4_familias_e_cada_uma_mediu_quadros() -> void:
 		for clipe in CLIPES_PARADOS:
 			quadros += frames.get_frame_count(clipe)
 		assert_gt(quadros, 0, "cor %d mediu pelo menos 1 quadro parado" % cor)
+
+
+# Platform e Player reais, fisica real, container descendo (scroll): o gecko cai de QUEDA_PX acima, pousa e desce junto. Por
+# tick devolve `global_position.y - topo da colisao` e confere que ancorar o sprite nao mexe na colisao nem na velocity.
+func _queda_sob_scroll(scroll_px_por_s: float, speed: float) -> Dictionary:
+	Global.iniciado = true
+	# Todo caso monta os nos no mesmo ponto do ciclo (a serie nao depende da ordem dos casos)
+	await get_tree().physics_frame
+	var rolagem := Rolagem.new()
+	rolagem.px_por_s = scroll_px_por_s
+	add_child(rolagem)
+	var p: Platform = load(PLATAFORMA_CENA).instantiate()
+	p.set_color(Global.cor_inicial_efetiva())
+	p.speed = speed
+	p.position = Vector2(200.0, 300.3)
+	rolagem.add_child(p)
+	var gecko: CharacterBody2D = load(PLAYER_CENA).instantiate()
+	gecko.color = Global.cor_inicial_efetiva()
+	gecko.position = Vector2(200.0, p.topo_global() - _base_colisao() - QUEDA_PX)
+	add_child(gecko)
+	var colisao := gecko.get_node("CollisionShape2D") as CollisionShape2D
+	var forma := colisao.shape as RectangleShape2D
+	var sprite := gecko.get_node("AnimatedSprite2D") as AnimatedSprite2D
+	var serie: Array[float] = []
+	var ancorou := 0
+	for tick in TICKS_DA_QUEDA:
+		await get_tree().physics_frame
+		serie.append(gecko.global_position.y - p.topo_global())
+		var posicao_colisao := colisao.position
+		var tamanho := forma.size
+		var velocidade := gecko.velocity
+		gecko.call("_ancorar_sprite_ao_chao")
+		assert_eq(colisao.position, posicao_colisao, "tick %d: ancorar nao move a colisao" % tick)
+		assert_eq(forma.size, tamanho, "tick %d: ancorar nao muda o shape" % tick)
+		assert_eq(gecko.velocity, velocidade, "tick %d: ancorar nao muda a velocity" % tick)
+		if sprite.position.y != 0.0:
+			ancorou += 1
+	# Libera ja: os casos usam a mesma posicao, e o gecko de um pousaria na plataforma do outro
+	gecko.free()
+	rolagem.free()
+	return {"serie": serie, "ancorou": ancorou}
+
+
+# C5558 [it] (D4): caracterizacao da colisao sob scroll (os dois extremos medidos, 40 e 80 px/s, com a plataforma parada e
+# movel). Os valores sao os medidos ANTES da mudanca do limite do aviso: a fisica e a colisao nao mudam.
+func test_colisao_sob_scroll_igual_ao_medido_antes_e_ancorar_nao_mexe_na_fisica() -> void:
+	for caso in QUEDAS_MEDIDAS:
+		var medido: Dictionary = await _queda_sob_scroll(caso[0], caso[1])
+		var serie: Array[float] = medido["serie"]
+		var esperada: Array = caso[2]
+		assert_eq(serie.size(), esperada.size(), "um valor por tick (scroll %s speed %s)" % [caso[0], caso[1]])
+		for tick in mini(serie.size(), esperada.size()):
+			assert_almost_eq(serie[tick], esperada[tick] as float, 0.002, "scroll %s speed %s tick %d" % [caso[0], caso[1], tick])
+		assert_gt(medido["ancorou"], 0, "o sprite ancorou em algum tick (scroll %s speed %s)" % [caso[0], caso[1]])
+
+
+# Gecko posto de modo que o deslocamento bruto (linha arredondada da superficie - base do sprite) seja `bruto` px
+func _medir_bruto(bruto: float) -> Dictionary:
+	var p: Platform = load(PLATAFORMA_CENA).instantiate()
+	p.set_color(Enums.COR_INICIAL)
+	p.position = Vector2(100.0, 200.0)
+	add_child_autofree(p)
+	var gecko: Node2D = add_child_autofree(load(PLAYER_CENA).instantiate())
+	var superficie := p.to_global(Vector2(0.0, p.linha_superficie_pes())).y
+	gecko.global_position = Vector2(100.0, roundf(superficie) - _base_colisao() - PlatformVisuais.FOLGA_PES_GECKO - bruto)
+	var deslocamento: float = gecko.call("offset_visual_no_chao", p)
+	return {"deslocamento": deslocamento, "avisado": bool(gecko.get("_clamp_avisado"))}
+
+
+# C5562 [mutacao] (D4)
+func test_bruto_acima_de_2_5_px_avisa_e_o_deslocamento_fica_em_1_5() -> void:
+	for bruto in [2.6, -2.6, 6.0, -6.0]:
+		var medido := _medir_bruto(bruto)
+		assert_true(medido["avisado"], "bruto %s px avisa" % bruto)
+		assert_almost_eq(medido["deslocamento"] as float, 1.5 * signf(bruto), 0.001, "bruto %s px: clamp em 1,5" % bruto)
+
+
+# C5574 [mutacao] (D4): 2,33 px e o maximo medido no jogo (arredondamento, linha do pe, safe_margin e um tick de scroll)
+func test_bruto_entre_1_5_e_2_5_px_nao_avisa_e_o_deslocamento_segue_em_1_5() -> void:
+	for bruto in [1.6, -1.6, 2.33, -2.33, 2.45, -2.45]:
+		var medido := _medir_bruto(bruto)
+		assert_false(medido["avisado"], "bruto %s px nao avisa" % bruto)
+		assert_almost_eq(medido["deslocamento"] as float, 1.5 * signf(bruto), 0.001, "bruto %s px: clamp em 1,5" % bruto)
