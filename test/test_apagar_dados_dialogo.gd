@@ -317,6 +317,56 @@ func test_c1277_desligado_recebido_mesmo_assim_mostra_sem_conexao() -> void:
 	assert_eq(d.texto_linha1(), "Sem conexão", "C1277: linha 1 do DESLIGADO")
 
 
+func _dialogo_com(resultado: int) -> ApagarDadosDialogo:
+	var duplo := Duplo.new()
+	duplo.roteiro = [resultado]
+	var d := _novo(duplo)
+	await _apagar_mesmo(d)
+	return d
+
+
+func _retangulos_dos_nos(d: ApagarDadosDialogo) -> Array[Rect2]:
+	var rects: Array[Rect2] = _retangulos(d)
+	var nos: Array = [d._painel, d._texto, d._texto_sec]
+	nos.append_array(d._molduras)
+	nos.append_array(d._botao_paineis)
+	for no: Control in nos:
+		rects.append(Rect2(no.position, no.size))
+	return rects
+
+
+func test_c9936_conta_caiu_pede_para_entrar_de_novo_com_so_o_ok_e_fecha_sem_apagou() -> void:
+	var d := await _dialogo_com(Resultado.CONTA_CAIU)
+	assert_eq(d.estado_atual(), ApagarDadosDialogo.Estado.CONTA_CAIU, "C9936: estado")
+	assert_eq(d.texto_linha1(), "Entre de novo na conta", "C9936: linha 1")
+	assert_eq(d.texto_linha2(), "Nada foi apagado.", "C9936: linha 2")
+	assert_eq(d.texto_primario(), "OK", "C9936: primario OK")
+	assert_false(d.item_visivel(ApagarDadosDialogo.Item.CANCELAR), "C9936: Cancelar fora")
+	assert_false((d._botao_paineis[ApagarDadosDialogo.Item.CANCELAR] as Panel).visible, "C9936: painel do Cancelar invisivel")
+	assert_eq(d.foco_atual(), ApagarDadosDialogo.Item.PRIMARIO, "C9936: foco no OK")
+	_tocar(d, d.rect_primario())
+	assert_false(d.esta_aberta(), "C9936: OK fecha")
+	assert_eq(_fechamentos, [false] as Array[bool], "C9936: OK emite fechado(false)")
+	_fechamentos.clear()
+	var e := await _dialogo_com(Resultado.CONTA_CAIU)
+	assert_true(e.tratar_evento(_acao("pause")), "C9936: Esc consumido")
+	assert_false(e.esta_aberta(), "C9936: Esc fecha")
+	assert_eq(_fechamentos, [false] as Array[bool], "C9936: Esc emite fechado(false)")
+
+
+func test_c9937_texto_de_conta_caiu_cabe_na_placa_sem_mudar_retangulo() -> void:
+	var d := await _dialogo_com(Resultado.CONTA_CAIU)
+	for rotulo: Label in [d._texto, d._texto_sec]:
+		var config: LabelSettings = rotulo.label_settings
+		var fonte: Font = config.font if config != null and config.font != null else rotulo.get_theme_font("font")
+		var tamanho: int = config.font_size if config != null else rotulo.get_theme_font_size("font_size")
+		var largura: float = fonte.get_string_size(rotulo.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tamanho).x
+		assert_gt(largura, 0.0, "C9937: '%s' medido" % rotulo.text)
+		assert_lte(largura, d.rect_texto().size.x, "C9937: '%s' cabe na largura do texto" % rotulo.text)
+	var erro := await _dialogo_com(Resultado.ERRO_SERVIDOR)
+	assert_eq(_retangulos_dos_nos(d), _retangulos_dos_nos(erro), "C9937: nenhum retangulo muda")
+
+
 func test_servico_sem_apagar_meus_dados_vira_servidor_com_problema_sem_erro_de_engine() -> void:
 	var d := ApagarDadosDialogo.new()
 	add_child_autofree(d)

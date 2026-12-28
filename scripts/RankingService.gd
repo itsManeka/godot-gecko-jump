@@ -42,7 +42,7 @@ signal google_conferencia_iniciada
 signal google_conferencia_concluida
 
 # Resultado de `apagar_meus_dados`.
-enum ResultadoApagar { APAGADO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO }
+enum ResultadoApagar { APAGADO, SEM_CONEXAO, ERRO_SERVIDOR, DESLIGADO, CONTA_CAIU }
 
 # Resultado de `definir_apelido`/`carregar_apelido`: a enum e de `RankingApelido` (mesma que `classificar` devolve).
 const ResultadoApelido = RankingApelido.ResultadoApelido
@@ -131,6 +131,9 @@ var _geracao_apagado: int = 0
 var _ultimo_id_partida: int = 0
 # `uid` da ultima conta vista (ligar ou `account_changed`): o reenvio do recorde so dispara quando ele muda.
 var _uid_conhecido: String = ""
+# `uid` da ultima conta real vista (so em memoria). Sessao vazia ou anonima nao o limpa: e o que mostra que a conta real caiu.
+# Limpam: `sair()` e o apagar que concluiu para essa conta.
+var _uid_conta_real: String = ""
 # Config com que o addon foi ligado (`url_excluir_conta` le o `web_base_url` dela).
 var _config_ativa: ChumGamesConfig = null
 # Envios do reenvio do recorde local ainda sem resposta (`reenvio_pendente`).
@@ -223,18 +226,31 @@ func consultar_posicao_sem_esperar(modo_id: String, escopo: String = "daily") ->
 # (o addon limpa sessao e fila). Sem timer proprio: o prazo e o do transporte do addon (10 s por requisicao). A
 # corrotina nao depende de quem chamou: resposta de sucesso atrasada (chamador desistiu) tambem limpa e emite o sinal.
 # Falha de qualquer tipo nao muda nada local; repetir a chamada e sempre seguro (token ja apagado = 401, o addon
-# renova e o retry apaga a conta nova). Sem `push_error` em nenhum caso.
+# renova e o retry so recria conta anonima). Sem `push_error` em nenhum caso.
+# Conta real que caiu (o addon encerrou a sessao recusada) = CONTA_CAIU, sem pedido se ja tinha caido: senao o addon
+# apagaria uma conta anonima nova e a real seguiria no servidor. Troca de conta durante o pedido com sucesso = APAGADO
+# sem limpar o local nem emitir (o local agora e o da conta aberta).
 func apagar_meus_dados() -> int:
 	if not ligado: return ResultadoApagar.DESLIGADO
+	if _conta_real_caiu():
+		return ResultadoApagar.CONTA_CAIU
+	var uid_antes: String = str(_conta_do_addon().get("uid", ""))
 	var resultado: ChumGamesClient.Result = await ChumGames.delete_my_data()
 	if resultado == null:
-		return ResultadoApagar.ERRO_SERVIDOR
+		return ResultadoApagar.CONTA_CAIU if _conta_real_caiu() else ResultadoApagar.ERRO_SERVIDOR
 	if resultado.ok:
+		var uid_no_fim: String = str(_conta_do_addon().get("uid", ""))
+		if _uid_conta_real == uid_antes:
+			_uid_conta_real = ""
+		if not uid_no_fim.is_empty() and uid_no_fim != uid_antes:
+			return ResultadoApagar.APAGADO
 		_geracao_apagado += 1
 		_limpar_dados_locais()
 		dados_apagados.emit()
 		apelido_alterado.emit("")
 		return ResultadoApagar.APAGADO
+	if _conta_real_caiu():
+		return ResultadoApagar.CONTA_CAIU
 	if resultado.error_code == CODIGO_NAO_CONFIGURADO:
 		return ResultadoApagar.DESLIGADO
 	if CODIGOS_SEM_CONEXAO.has(resultado.error_code):
@@ -341,6 +357,7 @@ func conferir_verificacao() -> ChumGamesAuth.AccountResult:
 func sair() -> ChumGamesAuth.AccountResult:
 	if not ligado:
 		return _conta_nao_configurada()
+	_uid_conta_real = ""
 	return _addon().sign_out()
 
 
@@ -434,8 +451,25 @@ func _conta_nao_configurada() -> ChumGamesAuth.AccountResult:
 func _on_account_changed() -> void:
 	# O reenvio sai ANTES do sinal: quem reage a `conta_alterada` (a lista do ranking) ja ve `reenvio_pendente()` e espera o POST
 	# antes do GET (09 linha 44). Sem `await`: o handler nunca espera a rede.
+	if ligado:
+		_anotar_conta_real()
 	_avaliar_reenvio_do_recorde()
 	conta_alterada.emit()
+
+
+func _anotar_conta_real() -> void:
+	var dados: Dictionary = _conta_do_addon()
+	var uid: String = str(dados.get("uid", ""))
+	if bool(dados.get("is_real_account", false)) and not uid.is_empty():
+		_uid_conta_real = uid
+
+
+# Havia conta real e a sessao aberta ja nao e ela.
+func _conta_real_caiu() -> bool:
+	if _uid_conta_real.is_empty():
+		return false
+	var dados: Dictionary = _conta_do_addon()
+	return not (bool(dados.get("is_real_account", false)) and str(dados.get("uid", "")) == _uid_conta_real)
 
 
 # Ha reenvio do recorde local em voo (entrada em conta existente): a lista do ranking espera `reenvio_recorde_concluido`.
@@ -613,6 +647,7 @@ func _ligar(config: ChumGamesConfig, http: ChumGamesHttp, caminhos: Dictionary) 
 	_config_ativa = config
 	motivo_desligado = ""
 	_uid_conhecido = str(_conta_do_addon().get("uid", ""))
+	_anotar_conta_real()
 	# Reenvia o que ficou na fila de uma sessao anterior; sem `await`: o jogo nao espera a rede.
 	flush_disparos += 1
 	ChumGames.flush_queue()
@@ -663,6 +698,7 @@ func _adotar_sessao_do_seam(backend: RankingBackendFalso) -> void:
 	var expira_em: float = Time.get_unix_time_from_system() + float(sessao["expires_in"])
 	if auth.store_session(str(sessao["uid"]), str(sessao["id_token"]), str(sessao["refresh_token"]), expira_em):
 		_uid_conhecido = str(_conta_do_addon().get("uid", ""))
+		_anotar_conta_real()
 
 
 # Seam `?conta=`: a sessao nasce ja entrada, sem passar pelo login. No jogo de verdade quem entra em conta existente carrega o

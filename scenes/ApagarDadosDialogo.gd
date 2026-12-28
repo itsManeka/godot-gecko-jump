@@ -5,9 +5,9 @@ extends CanvasLayer
 # servico. Placa 336x306; Apagar `botao` 288x52 e Cancelar `cta` 288x64 (o maior); movimento (f752 T6): conteudo em `_raiz` (`entra_tela`/`sai_tela`).
 # Overlay modal (camada 13, `process_mode = ALWAYS`, fundo COR_VEU); todo toque/clique e consumido e o fundo
 # nao fecha nada. Botao aciona ao soltar com o dedo dentro do retangulo; Esc/P (acao `pause`) = Cancelar (ou `OK` no
-# sucesso). Texto sem acento. Nenhum retangulo muda entre passos e estados: so o texto e o rotulo trocam.
-# O foco inicial e sempre o Cancelar (o destrutivo nunca nasce focado) em todo passo e estado; no sucesso, sem Cancelar,
-# fica no `OK`. O passo 2 so abre por `Continuar`; nao ha timer escondido. O prazo do pedido e o do transporte do addon
+# sucesso e na conta que caiu, este com `fechado(false)`: nada foi apagado). Texto sem acento. Nenhum retangulo muda entre passos e estados: so o texto e o rotulo trocam.
+# O foco inicial e sempre o Cancelar (o destrutivo nunca nasce focado) em todo passo e estado; no sucesso e na conta que
+# caiu, sem Cancelar, fica no `OK`. O passo 2 so abre por `Continuar`; nao ha timer escondido. O prazo do pedido e o do transporte do addon
 # (o servico nao tem timer proprio), entao o dialogo so espera a resposta; os pontos de `Apagando...` ciclam em `_process`.
 # Cancelar com o pedido em voo fecha sem desfazer: a resposta que chegar depois nao reabre nem muda o dialogo (o servico
 # ainda limpa o local e emite `dados_apagados`). Fechar so esconde: nao libere o no com pedido em voo.
@@ -15,7 +15,7 @@ extends CanvasLayer
 # Emitido ao fechar: `apagou` e true so quando o jogador fechou o sucesso (`OK`/`pause`).
 signal fechado(apagou: bool)
 
-enum Estado { PERGUNTA, CONFIRMACAO, APAGANDO, SUCESSO, SEM_CONEXAO, ERRO_SERVIDOR }
+enum Estado { PERGUNTA, CONFIRMACAO, APAGANDO, SUCESSO, SEM_CONEXAO, ERRO_SERVIDOR, CONTA_CAIU }
 enum Item { PRIMARIO, CANCELAR }
 
 # Acima da subtela Privacidade (PrivacidadeScreen.CAMADA = 12)
@@ -224,9 +224,9 @@ func texto_cancelar() -> String:
 	return TEXTO_CANCELAR
 
 
-# Cancelar so some no sucesso.
+# Cancelar so some nos estados de um botao so (sucesso e conta que caiu).
 func item_visivel(item: int) -> bool:
-	return item != Item.CANCELAR or _estado != Estado.SUCESSO
+	return item != Item.CANCELAR or (_estado != Estado.SUCESSO and _estado != Estado.CONTA_CAIU)
 
 
 # Item aceita acao: visivel e, no primario, fora de `Apagando`.
@@ -269,6 +269,8 @@ func _textos(estado: int) -> Array[String]:
 			return ["Sem conexão", LINHA_NADA_APAGADO, "Tentar de novo"]
 		Estado.ERRO_SERVIDOR:
 			return ["Servidor com problema", LINHA_NADA_APAGADO, "Tentar de novo"]
+		Estado.CONTA_CAIU:
+			return ["Entre de novo na conta", LINHA_NADA_APAGADO, "OK"]
 	return ["Apagar seus dados\ndo ranking?", LINHA_RECORDE, "Continuar"]
 
 
@@ -355,6 +357,8 @@ func _estado_do_resultado(resultado: int) -> int:
 		return Estado.SUCESSO
 	if resultado == RankingService.ResultadoApagar.ERRO_SERVIDOR:
 		return Estado.ERRO_SERVIDOR
+	if resultado == RankingService.ResultadoApagar.CONTA_CAIU:
+		return Estado.CONTA_CAIU
 	# SEM_CONEXAO e DESLIGADO (o botao de T5 nao deixa chegar aqui): "Sem conexao".
 	return Estado.SEM_CONEXAO
 
@@ -439,6 +443,8 @@ func _acionar(item: int) -> void:
 			_mudar_estado(Estado.CONFIRMACAO)
 		Estado.SUCESSO:
 			_fechar(true)
+		Estado.CONTA_CAIU:
+			_fechar(false)
 		_:
 			# CONFIRMACAO (`Apagar mesmo`), SEM_CONEXAO e ERRO_SERVIDOR (`Tentar de novo`, sem repetir os passos)
 			_pedir()

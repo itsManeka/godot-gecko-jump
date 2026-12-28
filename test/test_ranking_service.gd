@@ -380,13 +380,13 @@ func _falha(tipo: ChumGamesHttpResponse.ErrorKind) -> ChumGamesHttpResponse:
 
 
 # Sessao valida em disco (o addon a carrega sem rede), fila com 1 item, e os arquivos do jogo ligados ao ranking.
-func _montar(duplo: DuploApagar) -> Node:
+func _montar(duplo: DuploApagar, id_token: String = "tk", validade_s: float = 3600.0) -> Node:
 	_sinais_apagado[0] = 0
 	var cfg := ConfigFile.new()
-	cfg.set_value("session", "id_token", "tk")
+	cfg.set_value("session", "id_token", id_token)
 	cfg.set_value("session", "refresh_token", "rt")
 	cfg.set_value("session", "uid", "uid-teste")
-	cfg.set_value("session", "expires_at", Time.get_unix_time_from_system() + 3600.0)
+	cfg.set_value("session", "expires_at", Time.get_unix_time_from_system() + validade_s)
 	cfg.save(_caminhos()["sessao"])
 	var servico := _servico(SINAIS_LIVRES, _caminho("nao_existe.cfg"))
 	assert_true(servico.usar(_config(), duplo, _caminhos()), "servico liga com o duplo")
@@ -1727,3 +1727,149 @@ func test_conferir_login_google_chama_o_addon_e_repassa_os_sinais_da_conferencia
 	ChumGames.google_check_started.emit()
 	ChumGames.google_check_finished.emit()
 	assert_eq(eventos, ["iniciada", "concluida"], "os sinais do addon chegam 1x cada, na ordem")
+
+
+# ---- f729 T27: conta real que caiu (addon de verdade, so o transporte e duplo) ----
+
+
+# `DuploApagar` que tambem aceita o login por e-mail (o refresh segue em 400: sessao rejeitada).
+class DuploContaReal:
+	extends DuploApagar
+	var token_login: String = ""
+	var uid_login: String = ""
+
+	func request(
+		method: String, url: String, headers: PackedStringArray, body: String
+	) -> ChumGamesHttpResponse:
+		if url.contains("accounts:signInWithPassword"):
+			chamadas.append({"method": method, "url": url, "headers": headers, "body": body})
+			var sessao := {"idToken": token_login, "refreshToken": "rt-b", "localId": uid_login, "expiresIn": "3600"}
+			return ChumGamesHttpResponse.from_status(200, JSON.stringify(sessao))
+		return await super.request(method, url, headers, body)
+
+	func signups() -> int:
+		var n := 0
+		for chamada: Dictionary in chamadas:
+			if str(chamada["url"]).contains("accounts:signUp"):
+				n += 1
+		return n
+
+
+func _jwt(uid: String) -> String:
+	var claims := {"user_id": uid, "firebase": {"sign_in_provider": "password"}}
+	var corpo := Marshalls.utf8_to_base64(JSON.stringify(claims)).replace("+", "-").replace("/", "_").replace("=", "")
+	return "cab.%s.ass" % corpo
+
+
+func _montar_real(duplo: DuploContaReal, validade_s: float = 3600.0) -> Node:
+	var servico := _montar(duplo, _jwt("uid-teste"), validade_s)
+	# Entrar de novo dispara o reenvio do recorde: sem stores, nada do jogador e lido.
+	servico.fonte_stores = func() -> Dictionary: return {}
+	servico.caminho_apelido = APELIDO_USER
+	_gravar_apelido_previo("Lagarto")
+	_sinais_apelido.clear()
+	servico.apelido_alterado.connect(func(nome: String) -> void: _sinais_apelido.append(nome))
+	assert_true(servico.conta().get("is_real_account", false), "fixture: conta real aberta")
+	return servico
+
+
+func _nao_autorizado() -> ChumGamesHttpResponse:
+	return _resposta(401, JSON.stringify({"error": {"code": "UNAUTHORIZED"}}))
+
+
+func _assert_dados_do_jogo_intactos(servico: Node, msg: String) -> void:
+	var estado := _local(servico)
+	assert_true(estado["recorde_periodo"], "%s: recorde_periodo.cfg intacto" % msg)
+	assert_true(estado["envio"], "%s: ranking_envio_diario.cfg intacto" % msg)
+	assert_true(servico.ja_enviado_hoje(), "%s: enviado hoje intacto" % msg)
+	assert_eq(estado["best"], SENTINELA_BEST, "%s: best_score intacto" % msg)
+	assert_eq(servico.apelido_local(), "Lagarto", "%s: apelido intacto" % msg)
+	assert_eq(_sinais_apagado[0], 0, "%s: sem sinal dados_apagados" % msg)
+	assert_eq(_sinais_apelido.size(), 0, "%s: sem sinal apelido_alterado" % msg)
+
+
+func test_c9930_conta_real_com_401_e_renovacao_recusada_vira_conta_caiu_sem_limpar_nada() -> void:
+	var duplo := DuploContaReal.new()
+	duplo.respostas = [_nao_autorizado()]
+	var servico := _montar_real(duplo)
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.CONTA_CAIU, "C9930: CONTA_CAIU")
+	assert_eq(duplo.deletes(), 1, "C9930: 1 DELETE")
+	_assert_dados_do_jogo_intactos(servico, "C9930")
+
+
+func test_c9931_apagar_de_novo_depois_da_queda_segue_conta_caiu_sem_signup_nem_delete() -> void:
+	var duplo := DuploContaReal.new()
+	duplo.respostas = [_nao_autorizado()]
+	var servico := _montar_real(duplo)
+	await servico.apagar_meus_dados()
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.CONTA_CAIU, "C9931: segue CONTA_CAIU")
+	assert_eq(duplo.signups(), 0, "C9931: nenhum signUp")
+	assert_eq(duplo.deletes(), 1, "C9931: nenhum DELETE a mais")
+	_assert_dados_do_jogo_intactos(servico, "C9931")
+
+
+func test_c9932_conta_que_caiu_num_envio_que_abriu_sessao_anonima_vira_conta_caiu_sem_delete() -> void:
+	var duplo := DuploContaReal.new()
+	# Token vencido: o envio tenta renovar, o servidor recusa e o addon encerra a sessao real.
+	var servico := _montar_real(duplo, -10.0)
+	await servico.enviar_partida("classico", 5, 1000, 1)
+	await servico.enviar_partida("classico", 6, 2000, 1)
+	assert_eq(servico.conta().get("uid"), "uid-novo", "fixture: o envio abriu uma sessao anonima")
+	assert_false(servico.conta().get("is_real_account", true), "fixture: a sessao nova e anonima")
+	var resultado: int = await servico.apagar_meus_dados()
+	assert_eq(resultado, ServicoScript.ResultadoApagar.CONTA_CAIU, "C9932: CONTA_CAIU")
+	assert_eq(duplo.deletes(), 0, "C9932: nenhum DELETE")
+	_assert_dados_do_jogo_intactos(servico, "C9932")
+
+
+func test_c9933_depois_de_sair_ou_de_apagar_a_conta_real_o_anonimo_apaga() -> void:
+	var saiu_duplo := DuploContaReal.new()
+	var saiu := _montar_real(saiu_duplo)
+	saiu.sair()
+	assert_eq(await saiu.apagar_meus_dados(), ServicoScript.ResultadoApagar.APAGADO, "C9933: depois de sair()")
+	assert_eq(saiu_duplo.deletes(), 1, "C9933: o anonimo pede o DELETE")
+	var apagou_duplo := DuploContaReal.new()
+	var apagou := _montar_real(apagou_duplo)
+	assert_eq(await apagou.apagar_meus_dados(), ServicoScript.ResultadoApagar.APAGADO, "C9933: apaga a conta real")
+	assert_eq(await apagou.apagar_meus_dados(), ServicoScript.ResultadoApagar.APAGADO, "C9933: depois de apagar a real")
+	assert_eq(apagou_duplo.deletes(), 2, "C9933: os 2 DELETE saem")
+
+
+func test_c9934_entrar_de_novo_com_conta_real_depois_da_queda_apaga_e_limpa() -> void:
+	var duplo := DuploContaReal.new()
+	duplo.respostas = [_nao_autorizado()]
+	duplo.token_login = _jwt("uid-teste")
+	duplo.uid_login = "uid-teste"
+	var servico := _montar_real(duplo)
+	assert_eq(await servico.apagar_meus_dados(), ServicoScript.ResultadoApagar.CONTA_CAIU, "fixture: a conta caiu")
+	var entrada: ChumGamesAuth.AccountResult = await servico.entrar_email("a@exemplo.test", "senha-de-teste")
+	assert_true(entrada.ok, "fixture: entrou de novo")
+	assert_eq(await servico.apagar_meus_dados(), ServicoScript.ResultadoApagar.APAGADO, "C9934: APAGADO")
+	var estado := _local(servico)
+	assert_false(estado["recorde_periodo"], "C9934: recorde_periodo.cfg removido")
+	assert_false(estado["envio"], "C9934: enviado hoje removido")
+	assert_eq(servico.apelido_local(), "", "C9934: apelido limpo")
+	assert_eq(_sinais_apagado[0], 1, "C9934: dados_apagados 1x")
+
+
+func test_c9935_troca_de_conta_com_o_delete_em_voo_devolve_apagado_sem_limpar_o_local() -> void:
+	var duplo := DuploContaReal.new()
+	duplo.segurar = true
+	duplo.token_login = _jwt("uid-outro")
+	duplo.uid_login = "uid-outro"
+	var servico := _montar_real(duplo)
+	var saida: Array = [-1]
+	_rodar.call_deferred(servico, saida)
+	await wait_process_frames(3)
+	assert_eq(duplo.deletes(), 1, "fixture: o DELETE esta em voo")
+	var entrada: ChumGamesAuth.AccountResult = await servico.entrar_email("b@exemplo.test", "senha-de-teste")
+	assert_true(entrada.ok, "fixture: entrou em outra conta")
+	duplo.liberar.emit()
+	await wait_until(func() -> bool: return saida[0] != -1, 5.0)
+	assert_eq(saida[0], ServicoScript.ResultadoApagar.APAGADO, "C9935: APAGADO")
+	assert_eq(servico.conta().get("uid"), "uid-outro", "C9935: a outra conta segue aberta")
+	_assert_dados_do_jogo_intactos(servico, "C9935")
+	assert_eq(servico._geracao_apagado, 0, "C9935: a geracao do apagar nao muda")
+	assert_eq(servico._uid_conta_real, "uid-outro", "C9935: a conta real vista passa a ser a outra")
