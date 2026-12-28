@@ -69,12 +69,12 @@ passa da variacao de ~10% declarada acima, mas as duas medicoes sao de sessoes d
 normal); esta medicao nao isola a troca de arte, entao o numero serve como prova de que o cenario novo cabe no alvo, nao
 como ganho atribuido a ele.
 
-Export web: nao medido (instrumento so nativo debug); fica com a medicao no aparelho (T7c).
+Export web e aparelho: ver "Versao 1.0.1" no fim do arquivo (o instrumento nativo nao roda no export web).
 
 ## Aparelho (celular do dono, export web pelo tunel de playtest, 2026-12-04)
 
 Nao medido: o navegador do celular nao mostrou contador de FPS. Avaliacao so perceptiva do dono: o jogo roda
-normalmente, transicao de cenario fluida. Numero no aparelho segue pendente para o QA final do epic.
+normalmente, transicao de cenario fluida. Os numeros do APK estao em "Versao 1.0.1"; o navegador do celular segue sem medida.
 
 ## Itens e efeitos (f748): referencia 2f4a19f x atual (HEAD ab4cef3), 2026-12-06
 
@@ -103,4 +103,21 @@ fica em 1,0-1,6 ms nas duas versoes (folga de ~10x sobre os 16,6 ms do alvo de 6
 nenhum quadro medido; a atual tende a ser um pouco mais cara em `--progresso=0` (-15% no fps medio) e tem picos de
 quadro mais frequentes em 0,34. Criterio de aceite "nao pior que a referencia": nao provado no sentido estrito (ruido
 alto, 3 rodadas); julgamento fica com a revisao do orchestrator. Limites do efeito: 12 one-shots vivos e 4 poeiras.
-Aparelho real e export web seguem sem medicao.
+Aparelho real e export web: secao seguinte.
+
+## Versao 1.0.1: Galaxy S23 e pagina do itch.io, 2026-12-28
+
+Alvo no aparelho e na web: 55 fps ou mais. Galaxy S23 (Android 17), tela a 60 Hz e economia de energia ligada.
+
+| Onde | Como | fps medio | pior quadro |
+| ---- | ---- | --------- | ----------- |
+| S23, APK debug, cenario 1 com a partida andando | instrumento do jogo, 31 s | 60,00 | 18,47 ms |
+| S23, APK debug, cenario 2 (3 rodadas de 31 s) | instrumento do jogo | 59,91 a 60,02 | 28,57 ms |
+| S23, APK debug, cenario 3 | instrumento do jogo, 31 s | 59,96 | 26,42 ms |
+| S23, APK debug, cenario 4 | instrumento do jogo, 31 s | 59,94 | 30,72 ms |
+| S23, APK release, dono jogando | quadros contados pelo Android | mediana 59,8, 0 perdidos | - |
+| PC, pagina publicada no itch.io, Chrome sem janela, GPU AMD Radeon integrada | `requestAnimationFrame` no quadro do jogo, 12 s de partida | 110,8 | 146,5 ms (3 quadros acima de 33 ms) |
+
+Limites: nos cenarios 2 a 4 ninguem jogava, e a partida acabou durante a medicao; o numero mostra o custo do cenario, nao
+o de uma partida. A partida do dono foi ate 7 pontos, ainda no cenario 1. Sem medida: Android de entrada e navegador do
+celular.

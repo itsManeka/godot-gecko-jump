@@ -132,7 +132,7 @@ No **Puro**, no **Zen** e no **Desafio diário** não há power-ups.
 
 ## 📱 Download
 
-> 🎮 **Versão web 1.0.0 publicada no itch.io** - a versão Android segue em desenvolvimento.
+> 🎮 **Versão web 1.0.1 publicada no itch.io** - a versão Android está testada em aparelho e ainda não foi publicada na Play Store.
 
 Para jogar no navegador, abra a [página do jogo no itch.io](https://itsmaneka.itch.io/gecko-jump). Uma tag `vX.Y.Z` publica o build nessa página.
 
@@ -312,7 +312,7 @@ aapt dump permissions export/android/gecko-jump.apk
 ```
 
 - `apksigner`: o SHA-256 do certificado tem de ser o de **release** da tabela. O Godot assina com o esquema v2; `apksigner verify` mostra qual esquema verificou.
-- `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, orientação retrato.
+- `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 2, versionName 1.0.1, minSdkVersion 29, targetSdkVersion 36, orientação retrato.
 - `aapt dump permissions`: `INTERNET`; `ACCESS_NETWORK_STATE`, do plugin do login Google; `USE_BIOMETRIC` e `USE_FINGERPRINT`, da biblioteca do Google; e `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, própria do app. Qualquer outra é inesperada.
 
 Guarda da keystore de release:
@@ -325,7 +325,7 @@ Guarda da keystore de release:
 - `android/build/` é ignorado pelo git. Se sumir, recrie com `--install-android-build-template`.
 - O APK e o AAB gerados localmente embarcam o `ranking_local.cfg` local (dev): não distribua. O build de produção sai com o `ranking_local.cfg` de produção.
 
-Estado: preset e build prontos. O login Google foi conferido em aparelho com o APK de debug contra o ambiente de desenvolvimento; a build de release e o restante do jogo em aparelho ficam para o QA final do E7.
+Estado: APK 1.0.1 conferido num Galaxy S23. O de debug passou no login Google (lista de contas, cancelar, sem internet e reserva pelo navegador) contra o ambiente de desenvolvimento. O de release passou em produção: toque nos dois modos, recorde salvo depois de forçar a parada, login, ranking e volta do segundo plano. Falta a publicação na Play Store (E8).
 
 ### Registro local de partidas
 
@@ -575,7 +575,7 @@ in each mode (except Desafio diario and Zen) is sent to it. With the account ope
 
 ### 📱 Download
 
-> 🎮 **Web version 1.0.0 published on itch.io** - the Android version is still in development.
+> 🎮 **Web version 1.0.1 published on itch.io** - the Android version is tested on a device and not on the Play Store yet.
 
 To play in the browser, open the [game page on itch.io](https://itsmaneka.itch.io/gecko-jump). A `vX.Y.Z` tag publishes the build on that page.
 
@@ -642,7 +642,7 @@ aapt dump permissions export/android/gecko-jump.apk
 ```
 
 - `apksigner`: the certificate SHA-256 must be the **release** one from the table. Godot signs with scheme v2; `apksigner verify` shows which scheme it verified.
-- `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 1, versionName 1.0.0, minSdkVersion 29, targetSdkVersion 36, portrait orientation.
+- `aapt dump badging`: package `com.chumgames.geckojump`, versionCode 2, versionName 1.0.1, minSdkVersion 29, targetSdkVersion 36, portrait orientation.
 - `aapt dump permissions`: `INTERNET`; `ACCESS_NETWORK_STATE`, from the Google sign-in plugin; `USE_BIOMETRIC` and `USE_FINGERPRINT`, from the Google library; and `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`, the app's own. Any other is unexpected.
 
 Release keystore safekeeping:
@@ -655,7 +655,7 @@ Release keystore safekeeping:
 - `android/build/` is git-ignored. If it disappears, recreate it with `--install-android-build-template`.
 - The APK and AAB built locally embed the local (dev) `ranking_local.cfg`: do not distribute them. The production build ships with the production `ranking_local.cfg`.
 
-Status: preset and build are ready. Google sign-in was checked on a device with the debug APK against the development environment; the release build and the rest of the game on a device stay with the final QA of E7.
+Status: APK 1.0.1 checked on a Galaxy S23. The debug build passed Google sign-in (account list, cancel, offline and browser fallback) against the development environment. The release build passed in production: touch in both modes, best score kept after a force stop, sign-in, ranking and return from the background. Publishing on the Play Store is still to do (E8).
 
 ### Local match log
 

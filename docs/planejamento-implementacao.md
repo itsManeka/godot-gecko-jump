@@ -54,7 +54,7 @@ Divisao em epics (as fases 1 a 3 acima formam o E1):
 | E4. Conteudo                                        | Power-ups, modos de jogo, gerador com seed                                                                                                        | #16, #17, #49, #50                                   | entregue em 2026-11-24 (PR do epic) |
 | E5. Ranking online por modo                         | Ranking por modo de jogo; depende do E4 e do ChumGames E1; design em [`handoff-ranking-online.md`](planejamento-design/handoff-ranking-online.md) | #29                                                  | concluido                           |
 | E6. Arte final e audio                              | Arte final em pixel art, sons e musica                                                                                                            | #18, #13                                             | entregue em 2026-11-30 (PR #58)     |
-| E7. Publicacao                                      | Web no itch.io (publicada em 2026-12-26, v1.0.0); Android pendente (preset e build prontos)                                                       | #19, #20                                             | web publicada; Android pendente     |
+| E7. Publicacao                                      | Web no itch.io (v1.0.0 em 2026-12-26, v1.0.1 em 2026-12-28); APK 1.0.1 conferido em aparelho; Play Store fica no E8                               | #19, #20                                             | entregue em 2026-12-28              |
 | E8. Monetizacao e Play Store                        | Anuncios, remocao paga e publicacao na Play Store                                                                                                 | #30                                                  | planejado                           |
 | E9. Arte manual pela esteira de sprites             | Arte final da esteira de sprites, feature por feature (bloco E9 abaixo)                                                                           | #54                                                  | entregue em 2026-12-14 (PR do epic) |
 | ChumGames E1 (ecossistema proprio, fora deste repo) | Backend Firebase compartilhado de ranking + addon Godot; pre-requisito do E5                                                                      | —                                                    | concluido                           |
@@ -246,7 +246,7 @@ em dois perfis, aparelho fisico) passou. A camada automatica esta conferida: ora
 Escopo: arte final em pixel art, sons e musica (#18, #13).
 
 **Estado: entregue em 2026-11-30** (PR #58, merge `e6ce13e`). O aval da Camada 3 (audio, legibilidade e sensacao no
-aparelho) ainda depende do dono; #18 e #13 seguem abertas ate esse aval.
+aparelho) veio depois, com o dono; #18 e #13 estao fechadas.
 
 1. Musica: uma faixa em loop por bioma (4 faixas, CC0), tocada no bus `Music` pelo autoload `MusicManager`; origem e
    licenca em `sounds/LICENSES.md`.
@@ -302,8 +302,8 @@ icones batem com a montagem; contorno e sombra dos rotulos ficam como estao).
 (com as PNG de cada pasta). A nuvem tem 2 faixas por bioma, opacas, com a tinta do bioma e acopladas ao crossfade do fundo; a
 particula anima pela folha da esteira. Os fundos e a nevoa antigos nao estao mais em `assets/` (copias em
 `assets/src/_orig/`). Medicao de FPS no PC, com folga grande sobre o alvo de 60 fps: [`medicao-fps-cenario.md`](medicao-fps-cenario.md).
-Pendente: a medicao no aparelho nao foi feita (Android de entrada e navegador do itch.io, como no item 6 do E6); ela
-segue para o QA final do epic e para o E7.
+A medicao num Android topo de linha e na pagina do itch.io no PC foi feita no E7, com o alvo cumprido. Faltam o Android
+de entrada e o navegador do celular, que seguem para o E8.
 
 **Fechamento do QA final do E9 (2026-12-10).** Camada automatica verde: `.verify.mjs`, roteiros de smoke no export web e
 game-bot nativo. Correcao do gecko pousado: o pe e corrigido na spec da esteira e o sprite ancora na linha da plataforma
@@ -312,6 +312,17 @@ quadro de apoio toca a linha. Achados: #65, #66 e #67 corrigidas nesta entrega e
 de 2026-12-14; #52, #68, #69 e #70 seguem para o E7; chumgames#10 fica no repo do ChumGames. O roteiro manual foi executado pelo dono em 2026-12-10, no celular (S1) e no desktop (S2); S3 nao aplicavel.
 
 **E7. Depende de: gecko-e9-arte-manual** (epic E9).
+
+## Epic 7 — Publicacao
+
+**Estado: entregue em 2026-12-28.** Web publicada no itch.io por tag (v1.0.1). APK de release conferido num Galaxy S23
+contra producao: toque, recorde, login, ranking e volta do segundo plano. Backup do Firestore de producao restaurado com
+sucesso num banco temporario do ambiente de desenvolvimento.
+
+Seguem para o E8: a pagina do itch.io no navegador do celular (partida, login e FPS), FPS num Android de entrada, a
+leitura das plataformas dos estagios altos no aparelho, o teste da coleta de item com quem nunca jogou, a exclusao de
+conta pela pagina de producao e a publicacao na Play Store. A #19 fica aberta ate o teste no navegador do
+celular; a #20 foi fechada com o teste do APK.
 
 ## Regras de trabalho
 
