@@ -28,6 +28,8 @@ class PendingCall:
 	## Prazo lido no inicio do pedido e tempo ja contado contra ele.
 	var timeout_seconds: float = 0.0
 	var elapsed_seconds: float = 0.0
+	## A folga para ler a resposta depois de um congelamento e dada uma unica vez.
+	var froze_near_deadline: bool = false
 
 	func complete(raw: Dictionary) -> void:
 		if finished:
@@ -47,7 +49,8 @@ func _exit_tree() -> void:
 
 
 ## Conta o prazo de cada pedido; o `timeout` do `HTTPRequest` venceria na volta de um
-## congelamento e descartaria a resposta ja recebida.
+## congelamento e descartaria a resposta ja recebida. Este no processa antes dos filhos:
+## quadro congelado perto do prazo deixa `MAX_STEP_SECONDS` para o `HTTPRequest` ler.
 func _process(delta: float) -> void:
 	var step: float = minf(delta, MAX_STEP_SECONDS)
 	# Copia: `complete` retoma a corrotina, que apaga o pedido de `_pending`.
@@ -55,6 +58,14 @@ func _process(delta: float) -> void:
 		if pending.finished:
 			continue
 		pending.elapsed_seconds += step
+		var grace_start: float = pending.timeout_seconds - MAX_STEP_SECONDS
+		if (
+			delta > MAX_STEP_SECONDS
+			and not pending.froze_near_deadline
+			and pending.elapsed_seconds > grace_start
+		):
+			pending.froze_near_deadline = true
+			pending.elapsed_seconds = grace_start
 		if pending.elapsed_seconds >= pending.timeout_seconds:
 			_release(pending)
 			pending.complete(

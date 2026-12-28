@@ -5,6 +5,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-27
+
+### Fixed
+
+- Na tela Conta, o toque ou clique que traz o jogo de volta ao foco não aciona mais o **Cancelar** do "Entrando..." e não aborta o login.
+- Aula da primeira partida: a mão do gesto some enquanto o sinal de passo cumprido aparece.
+- Ranking online: uma resposta que chega quando o jogo congela perto do prazo não é mais descartada (addon ChumGames 0.3.0).
+
+## [1.0.0] - 2026-12-26
+
 ### Changed
 
 - A dificuldade do Clássico (e dos modos que usam a mesma curva) agora sobe em 10 degraus curtos, com uma novidade por vez desde os primeiros pontos (plataformas menores, velocidade por linha, plataformas que caem, oscilação, plataformas que mudam de cor, vai-e-vem e as que piscam), em vez de 4 estágios longos em que as três últimas só apareciam aos 120 pontos. O teto passou de 120 para 150 pontos, e o cenário e a música continuam trocando 3 vezes por partida, agora em 52,5, 105 e 150 pontos (#69).
