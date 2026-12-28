@@ -79,11 +79,11 @@ func unconfigured_warning_count() -> int:
 
 
 func submit_score(
-	mode_id: String, score: int, duration_ms: int, seed: Variant = null
+	mode_id: String, score: int, duration_ms: int, seed: Variant = null, expires_at: int = 0
 ) -> ChumGamesClient.Result:
 	if not _require_client():
 		return _unconfigured_result(true)
-	return await client.submit_score(mode_id, score, duration_ms, seed)
+	return await client.submit_score(mode_id, score, duration_ms, seed, expires_at)
 
 
 func flush_queue() -> void:

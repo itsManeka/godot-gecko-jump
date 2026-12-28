@@ -11,10 +11,12 @@ signal signed_in(uid: String)
 signal auth_failed(reason: String)
 ## Emitido quando o estado da conta muda (entrar, criar, sair, e-mail verificado).
 signal account_changed
-## Interno: resultado da operacao de sessao em voo, para as chamadas que esperam.
-signal _op_finished(result: String)
+## Interno: resultado da operacao de sessao em voo, para as chamadas que esperam; `was_discarded`
+## avisa que a resposta chegou depois de uma troca de conta.
+signal _op_finished(result: String, was_discarded: bool)
 
-enum RefreshOutcome { OK, REJECTED, UNAVAILABLE }
+## `STALE`: houve troca de conta durante a requisicao; a resposta e descartada.
+enum RefreshOutcome { OK, REJECTED, UNAVAILABLE, STALE }
 
 
 ## Resultado das operacoes de conta por e-mail. Nunca carrega e-mail nem senha:
@@ -24,7 +26,8 @@ class AccountResult:
 	var ok: bool = false
 	## Codigo estavel (`EMAIL_EXISTS`, `INVALID_LOGIN_CREDENTIALS`, `WEAK_PASSWORD`,
 	## `INVALID_EMAIL`, `TOO_MANY_ATTEMPTS`, `USER_DISABLED`, `OFFLINE`, `TIMEOUT`,
-	## `SESSION_EXPIRED`, `NO_SESSION`, `NOT_CONFIGURED`, `INVALID_RESPONSE`, `UNKNOWN`); vazio em sucesso.
+	## `SESSION_EXPIRED`, `SESSION_NOT_SAVED`, `SESSION_CHANGED`, `NO_SESSION`, `NOT_CONFIGURED`,
+	## `INVALID_RESPONSE`, `UNKNOWN`); vazio em sucesso.
 	var error_code: String = ""
 	var message: String = ""
 
@@ -60,6 +63,11 @@ var last_code: String:
 var uid: String:
 	get:
 		return _uid
+## Contador de trocas de conta: avanca em login/cadastro gravado (mesmo com o `uid` igual), em
+## `clear_session` e quando uma conta real vira anonima; renovar o token nao avanca.
+var account_epoch: int:
+	get:
+		return _account_epoch
 var id_token: String:
 	get:
 		return _id_token
@@ -100,6 +108,9 @@ var _id_token: String = ""
 var _refresh_token: String = ""
 var _expires_at: float = 0.0
 var _op_in_flight: bool = false
+## A operacao em voo terminou descartada (zerado a cada operacao).
+var _op_discarded: bool = false
+var _account_epoch: int = 0
 ## Codigo estavel da ultima falha de sessao (para as operacoes de conta).
 var _last_code: String = ""
 var _refresh_code: String = "UNKNOWN"
@@ -136,6 +147,11 @@ func restore_session() -> void:
 	_load_if_needed()
 
 
+## Agora em segundos Unix UTC, pelo relogio injetado (a fila usa para a validade dos itens).
+func now_unix() -> float:
+	return _now()
+
+
 ## Renova o token com o `refresh_token` atual (1 tentativa).
 func refresh() -> String:
 	return await _guarded(_do_refresh)
@@ -144,13 +160,27 @@ func refresh() -> String:
 ## Uma unica operacao de sessao em voo por vez: chamadas concorrentes aguardam o
 ## resultado da primeira (sem 2o signUp/refresh). A guarda e liberada em sucesso
 ## e em falha, antes de acordar quem esperava.
+##
+## Operacao descartada nao serve a quem esperava: se a conta trocou desde a chamada dele, recebe o
+## token atual (`""` se nao ha) sem rede; se chamou depois da troca, roda a propria.
 func _guarded(operation: Callable) -> String:
-	if _op_in_flight:
-		return await _op_finished
+	var epoch: int = _account_epoch
+	while _op_in_flight:
+		var finished: Array = await _op_finished
+		var shared: String = finished[0]
+		var was_discarded: bool = finished[1]
+		if not was_discarded:
+			return shared
+		if epoch != _account_epoch:
+			return _discarded()
 	_op_in_flight = true
+	_op_discarded = false
 	var result: String = await operation.call()
 	_op_in_flight = false
-	_op_finished.emit(result)
+	# copia local: um membro vai no sinal por referencia, e a operacao que um ouvinte inicia o zera
+	# antes de os ouvintes seguintes o lerem.
+	var discard_mark: bool = _op_discarded
+	_op_finished.emit(result, discard_mark)
 	return result
 
 
@@ -181,7 +211,8 @@ func _do_refresh() -> String:
 	return await _renew()
 
 
-## Cria uma conta anonima; emite `signed_in(uid)` no sucesso.
+## Cria uma conta anonima; emite `signed_in(uid)` no sucesso. Se houver troca de conta durante a
+## requisicao, a resposta e descartada e volta o token atual (`""` se nao ha sessao).
 func sign_in_anonymously() -> String:
 	if config == null or config.identity_toolkit_url.is_empty():
 		return _fail("config sem identity_toolkit_url")
@@ -192,15 +223,22 @@ func sign_in_anonymously() -> String:
 		% [config.identity_toolkit_url.strip_edges(), config.firebase_api_key.uri_encode()]
 	)
 	var body: String = JSON.stringify({"returnSecureToken": true})
+	_load_if_needed()
+	var epoch: int = _account_epoch
 	var resp: ChumGamesHttpResponse = await _http.request(
 		"POST", url, PackedStringArray([JSON_HEADER]), body
 	)
+	if epoch != _account_epoch:
+		return _discard_operation()
 	if not resp.ok:
 		return _fail("signUp falhou: %s" % resp.error_message, _error_code_of(resp))
 	if not (resp.json is Dictionary) or not _has_session_fields(resp.json):
 		return _fail("signUp: resposta sem idToken/refreshToken/localId")
-	if not _apply_session(resp.json):
+	var replaces_real_account: bool = is_real_account
+	if not _apply_session(resp.json, false):
 		return _fail("signUp: sessao nao gravada", "SESSION_NOT_SAVED")
+	if replaces_real_account:
+		_account_epoch += 1
 	signed_in.emit(_uid)
 	return _id_token
 
@@ -300,11 +338,23 @@ func clear_session() -> void:
 	_refresh_token = ""
 	_expires_at = 0.0
 	_store.clear()
+	_account_epoch += 1
 
 
 ## Adota uma sessao pronta (ja autenticada fora do Auth): grava cifrada e passa a
-## usa-la. Devolve `false` (e mantem a sessao anterior) se a gravacao falhar.
+## usa-la. Devolve `false` (e mantem a sessao anterior) se a gravacao falhar. Conta como troca
+## de conta (avanca `account_epoch`), mesmo com o `uid` igual.
 func store_session(
+	p_uid: String, p_id_token: String, p_refresh_token: String, p_expires_at: float
+) -> bool:
+	if not _write_session(p_uid, p_id_token, p_refresh_token, p_expires_at):
+		return false
+	_account_epoch += 1
+	return true
+
+
+## Grava e adota sem contar como troca de conta (renovacao e sessao anonima).
+func _write_session(
 	p_uid: String, p_id_token: String, p_refresh_token: String, p_expires_at: float
 ) -> bool:
 	if not _store.save_session(p_uid, p_id_token, p_refresh_token, p_expires_at):
@@ -325,7 +375,22 @@ func _renew() -> String:
 			if is_real_account:
 				return _expire_session()
 			return await sign_in_anonymously()
+		RefreshOutcome.STALE:
+			return _discard_operation()
 	return _fail(last_error, _refresh_code)
+
+
+## A operacao em voo chegou atrasada: marca o descarte para quem esperava por ela.
+func _discard_operation() -> String:
+	_op_discarded = true
+	return _discarded()
+
+
+## Fim de uma chamada atrasada: nada e gravado, apagado ou avisado; volta o token atual.
+func _discarded() -> String:
+	if _id_token.is_empty():
+		_last_code = "SESSION_CHANGED"
+	return _id_token
 
 
 ## Sessao de conta real que o servidor rejeitou: nao vira anonima em silencio.
@@ -347,9 +412,12 @@ func _request_refresh() -> RefreshOutcome:
 		"%s?key=%s" % [config.secure_token_url.strip_edges(), config.firebase_api_key.uri_encode()]
 	)
 	var body: String = "grant_type=refresh_token&refresh_token=%s" % _refresh_token.uri_encode()
+	var epoch: int = _account_epoch
 	var resp: ChumGamesHttpResponse = await _http.request(
 		"POST", url, PackedStringArray([FORM_HEADER]), body
 	)
+	if epoch != _account_epoch:
+		return RefreshOutcome.STALE
 	if not resp.ok:
 		var rejected: bool = (
 			resp.error == ChumGamesHttpResponse.ErrorKind.HTTP
@@ -379,7 +447,7 @@ func _request_refresh() -> RefreshOutcome:
 		new_uid = _uid
 	var expires_at: float = _now() + _seconds(data.get("expires_in", ""))
 	# grava antes de trocar a memoria: falha de gravacao mantem a sessao anterior.
-	if not store_session(new_uid, new_token, new_refresh, expires_at):
+	if not _write_session(new_uid, new_token, new_refresh, expires_at):
 		_refresh_code = "SESSION_NOT_SAVED"
 		last_error = "refresh: sessao nao gravada"
 		return RefreshOutcome.UNAVAILABLE
@@ -425,7 +493,7 @@ func _credential_call(action: String, payload: Dictionary) -> AccountResult:
 		return _failed(_error_code_of(resp))
 	if not (resp.json is Dictionary) or not _has_session_fields(resp.json):
 		return _failed("INVALID_RESPONSE")
-	if not _apply_session(resp.json):
+	if not _apply_session(resp.json, true):
 		return _failed("SESSION_NOT_SAVED")
 	signed_in.emit(_uid)
 	account_changed.emit()
@@ -441,12 +509,14 @@ func _has_session_fields(data: Dictionary) -> bool:
 
 
 ## Adota `idToken`/`refreshToken`/`localId`/`expiresIn`: grava antes de trocar a memoria.
-## `false` (memoria e disco intactos) se faltar campo ou se a gravacao falhar.
-func _apply_session(data: Dictionary) -> bool:
+## `false` (memoria e disco intactos) se faltar campo ou se a gravacao falhar. Com
+## `p_account_change` (login/cadastro) a sessao conta como troca de conta.
+func _apply_session(data: Dictionary, p_account_change: bool) -> bool:
 	if not _has_session_fields(data):
 		return false
 	var expires_at: float = _now() + _seconds(data.get("expiresIn", ""))
-	if not store_session(str(data["localId"]), str(data["idToken"]), str(data["refreshToken"]), expires_at):
+	var save: Callable = store_session if p_account_change else _write_session
+	if not save.call(str(data["localId"]), str(data["idToken"]), str(data["refreshToken"]), expires_at):
 		return false
 	last_error = ""
 	return true

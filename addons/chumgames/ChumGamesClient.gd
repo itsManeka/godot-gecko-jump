@@ -7,7 +7,8 @@ extends RefCounted
 ## `status`). `submit_score` nunca perde pontuacao: persiste na fila e tenta
 ## enviar; falha transitoria (offline, timeout, 5xx, 429) deixa o item na fila.
 ## O flush roda ao autenticar (`signed_in`) e a cada envio, em ordem, e para no
-## primeiro item que deve ser retentado.
+## primeiro item que deve ser retentado. Item com validade vencida nunca e enviado: sai da fila com
+## `score_dropped(..., "EXPIRED")`.
 
 signal score_submitted(result: ChumGamesClient.Result)
 signal score_flushed(game_id: String, mode_id: String, score: int)
@@ -39,6 +40,7 @@ const CODE_INVALID_ENTRY: String = "INVALID_ENTRY"
 const CODE_INVALID_RESPONSE: String = "INVALID_RESPONSE"
 const CODE_UNKNOWN: String = "UNKNOWN"
 const CODE_SESSION_CHANGED: String = "SESSION_CHANGED"
+const CODE_EXPIRED: String = "EXPIRED"
 
 var config: ChumGamesConfig = null
 var auth: ChumGamesAuth = null
@@ -51,6 +53,20 @@ var _fresh_seq: int = 0
 var _google: ChumGamesGoogleLogin = null
 ## Ultimo resultado de envio por chave `game_id|mode_id` (lido por `submit_score`).
 var _results: Dictionary = {}
+## Um registro por `submit_score` em andamento: recebe o resultado do envio do item dele.
+var _pending: Array[PendingSubmit] = []
+## Item cujo POST esta em andamento (`{}` se nenhum): a resposta decide o sinal dele, nao a fila.
+var _in_flight: Dictionary = {}
+## O `enqueue` em curso vai recusar uma entrada ja vencida: o sinal e dela, mesmo igual ao item em voo.
+var _refusing_entry: bool = false
+
+
+## Chamada de `submit_score` em andamento (comparada por referencia).
+class PendingSubmit:
+	extends RefCounted
+	## Item que representa a chamada na fila (`{}` se nenhum).
+	var item: Dictionary = {}
+	var result: ChumGamesClient.Result = null
 
 
 ## Resultado unico dos metodos publicos.
@@ -80,12 +96,16 @@ func _init(
 	auth.signed_in.connect(_on_signed_in)
 	auth.auth_failed.connect(_on_auth_failed)
 	auth.account_changed.connect(_on_account_changed)
+	queue.clock = Callable(auth, "now_unix")
+	queue.item_expired.connect(_on_item_expired)
 
 
 ## Enfileira (persistindo) e tenta enviar. Estados: SENT, QUEUED (fica na fila),
-## DROPPED (rejeicao permanente do servidor) ou ERROR (entrada local invalida).
+## DROPPED (rejeicao permanente do servidor, ou `EXPIRED`) ou ERROR (entrada local invalida).
+## `expires_at` (segundos Unix UTC; 0 ou menos = sem validade): a partir dele o item nao e mais enviado.
+## Item que ja entra vencido devolve sempre `EXPIRED`; o resto da fila segue sendo enviado.
 func submit_score(
-	mode_id: String, score: int, duration_ms: int, seed: Variant = null
+	mode_id: String, score: int, duration_ms: int, seed: Variant = null, expires_at: int = 0
 ) -> ChumGamesClient.Result:
 	var game_id: String = config.game_id
 	if game_id.strip_edges().is_empty():
@@ -96,13 +116,33 @@ func submit_score(
 	_results.erase(key)
 	# dono da sessao em disco: le `user://` antes de ler uid/real (sem rede).
 	auth.restore_session()
-	if not queue.enqueue(game_id, mode_id, score, duration_ms, seed, auth.uid, auth.is_real_account):
+	var born_expired: bool = queue.is_expired(expires_at)
+	_refusing_entry = born_expired
+	var accepted: bool = queue.enqueue(
+		game_id, mode_id, score, duration_ms, seed, auth.uid, auth.is_real_account, expires_at
+	)
+	_refusing_entry = false
+	if not accepted:
 		return _submit_local_error(CODE_INVALID_ENTRY, "seed, game_id ou mode_id acima do teto")
+	var pending: PendingSubmit = PendingSubmit.new()
+	if not born_expired:
+		pending.item = _queued_item(auth.uid, game_id, mode_id, maxi(0, expires_at))
+	_pending.append(pending)
 	while _flushing:
 		await _flush_finished
 	var retain_code: String = await flush_queue()
+	_pending.erase(pending)
+	var answered: bool = (
+		expires_at > 0 and pending.result != null and pending.result.state != SubmitState.QUEUED
+	)
 	var result: ChumGamesClient.Result = null
-	if _results.has(key):
+	if born_expired:
+		result = _expired_result()
+	elif answered:
+		result = pending.result
+	elif queue.is_expired(expires_at):
+		result = _expired_result()
+	elif _results.has(key):
 		result = _results[key]
 	else:
 		result = ChumGamesClient.Result.new()
@@ -118,7 +158,8 @@ func submit_score(
 	return result
 
 
-## Envia a fila em ordem. DROP remove e segue; RETRY/401 mantem o item e para.
+## Envia a fila em ordem. DROP remove e segue; RETRY/401 mantem o item e para. Vencidos saem antes de
+## cada envio (depois das esperas) e ao fim.
 ## Chamadas concorrentes cedem a que ja esta em andamento. Devolve o `error.code` do RETAIN
 ## que parou este flush (`""` se nenhum): o valor e local a chamada, nao e um campo compartilhado.
 func flush_queue() -> String:
@@ -127,13 +168,19 @@ func flush_queue() -> String:
 	_flushing = true
 	var retain_code: String = ""
 	var budget: int = queue.max_items * 2
-	# itens de conta real de outro uid ficam na fila e sao pulados (`skipped`), sem travar os demais.
-	var skipped: int = 0
-	while budget > 0 and skipped < queue.size():
+	# itens de conta real de outro uid ficam na fila e sao pulados (por chave), sem travar os demais.
+	var skipped: Dictionary = {}
+	while budget > 0:
 		budget -= 1
-		var pending: Array[Dictionary] = queue.items()
-		var item: Dictionary = pending[skipped]
+		queue.drop_expired()
+		var item: Dictionary = _next_pending(skipped)
+		if item.is_empty():
+			break
 		var token: String = await auth.ensure_session()
+		# a espera pode ter vencido itens, inclusive este.
+		queue.drop_expired()
+		if queue.is_expired(item["expires_at"]):
+			continue
 		var resp: ChumGamesHttpResponse = null
 		if token.is_empty():
 			resp = _no_session_failure()
@@ -144,7 +191,7 @@ func flush_queue() -> String:
 				# item de outra sessao: nunca e enviado sob o uid atual.
 				if item.get("real", false) == true:
 					# dono de conta real: o score espera o login dele, nao e descartado.
-					skipped += 1
+					skipped[_item_key(item)] = true
 					continue
 				queue.remove(String(item["game_id"]), String(item["mode_id"]), item_uid)
 				score_dropped.emit(
@@ -157,11 +204,29 @@ func flush_queue() -> String:
 				)
 				if item.is_empty():
 					continue
+			_in_flight = item
 			resp = await _send_item(item)
-		var outcome: ChumGamesQueue.Outcome = ChumGamesQueue.classify(resp)
+			_in_flight = {}
 		var game_id: String = item["game_id"]
 		var mode_id: String = item["mode_id"]
-		_results[_key(game_id, mode_id)] = _submit_result(resp, outcome)
+		var key: String = _key(game_id, mode_id)
+		# `null` = venceu antes do (re)envio; sem resposta definitiva, o vencido tambem sai.
+		var outcome: ChumGamesQueue.Outcome = ChumGamesQueue.Outcome.RETRY
+		if resp != null:
+			outcome = ChumGamesQueue.classify(resp)
+		var answered: bool = (
+			outcome == ChumGamesQueue.Outcome.SENT or outcome == ChumGamesQueue.Outcome.DROP
+		)
+		if not answered and queue.is_expired(item["expires_at"]):
+			_store_result(key, item, _expired_result())
+			_remove_if_same(item)
+			score_dropped.emit(game_id, mode_id, CODE_EXPIRED)
+			if resp == null:
+				continue
+			if outcome == ChumGamesQueue.Outcome.RETAIN:
+				retain_code = _error_code(resp)
+			break
+		_store_result(key, item, _submit_result(resp, outcome))
 		if outcome == ChumGamesQueue.Outcome.SENT:
 			_remove_if_same(item)
 			score_flushed.emit(game_id, mode_id, int(item["score"]))
@@ -173,6 +238,7 @@ func flush_queue() -> String:
 			if outcome == ChumGamesQueue.Outcome.RETAIN:
 				retain_code = _error_code(resp)
 			break
+	queue.drop_expired()
 	_flushing = false
 	_flush_finished.emit(retain_code)
 	return retain_code
@@ -229,9 +295,14 @@ func get_profile() -> ChumGamesClient.Result:
 
 
 ## LGPD: `DELETE /v1/me`. So depois de `200` com `deleted:true` limpa a sessao e a
-## fila locais; qualquer falha mantem os dois para retentar.
+## fila locais; qualquer falha mantem os dois para retentar. Com troca de conta no meio, saem so
+## os itens do `uid` apagado e os sem dono, e a sessao so cai se ainda for desse `uid`.
 func delete_my_data() -> ChumGamesClient.Result:
-	var resp: ChumGamesHttpResponse = await _authed_request("DELETE", "/v1/me", "")
+	# le `user://` antes de anotar o contador (sem rede).
+	auth.restore_session()
+	var epoch: int = auth.account_epoch
+	var sent_uids: Array[String] = []
+	var resp: ChumGamesHttpResponse = await _authed_request("DELETE", "/v1/me", "", 0, sent_uids)
 	var result: ChumGamesClient.Result = _to_result(resp)
 	if not result.ok:
 		return result
@@ -241,9 +312,22 @@ func delete_my_data() -> ChumGamesClient.Result:
 		result.error_code = CODE_INVALID_RESPONSE
 		result.message = "resposta sem deleted:true"
 		return result
-	auth.clear_session()
-	queue.clear()
+	if auth.account_epoch == epoch:
+		auth.clear_session()
+		queue.clear()
+	else:
+		# o servidor apagou o `uid` do ultimo envio, nao a conta aberta agora.
+		_forget_deleted_account(sent_uids.back())
 	return result
+
+
+func _forget_deleted_account(deleted_uid: String) -> void:
+	for item: Dictionary in queue.items():
+		var owner_uid: String = String(item["uid"])
+		if owner_uid.is_empty() or owner_uid == deleted_uid:
+			queue.remove(String(item["game_id"]), String(item["mode_id"]), owner_uid)
+	if auth.uid == deleted_uid:
+		auth.clear_session()
 
 
 ## Conta por e-mail: so delega ao Auth (que nunca lanca e nunca expoe e-mail/senha em erro).
@@ -360,20 +444,40 @@ func _validate_query(mode_id: String, scope: String) -> ChumGamesClient.Result:
 func _send_item(item: Dictionary) -> ChumGamesHttpResponse:
 	var path: String = "%s/scores" % _game_path(String(item["game_id"]))
 	var body: String = JSON.stringify(ChumGamesQueue.to_body(item))
-	return await _authed_request("POST", path, body)
+	return await _authed_request("POST", path, body, int(item["expires_at"]))
 
 
 ## Requisicao autenticada: `401` -> `handle_unauthorized` + exatamente 1 retry.
-## Sem sessao (offline/auth falhou) devolve falha OFFLINE, sem chamar a API.
-func _authed_request(method: String, path: String, body: String) -> ChumGamesHttpResponse:
+## Sem sessao (offline/auth falhou) devolve falha OFFLINE, sem chamar a API. Com `expires_at` vencido
+## depois de uma espera, nao (re)envia e devolve `null`.
+## Troca de conta (`auth.account_epoch`) desde o comeco: nao envia (falha `SESSION_CHANGED`, `status` 0)
+## e, ja enviada, nao renova nem repete (devolve o proprio 401).
+## `sent_uids` (saida) recebe o `uid` de cada envio, na ordem.
+func _authed_request(
+	method: String, path: String, body: String, expires_at: int = 0, sent_uids: Array[String] = []
+) -> ChumGamesHttpResponse:
+	# le `user://` antes de anotar o contador (sem rede).
+	auth.restore_session()
+	var epoch: int = auth.account_epoch
 	var token: String = await auth.ensure_session()
+	if auth.account_epoch != epoch:
+		return _session_changed_failure()
 	if token.is_empty():
 		return _no_session_failure()
+	if queue.is_expired(expires_at):
+		return null
+	sent_uids.append(auth.uid)
 	var resp: ChumGamesHttpResponse = await _call(method, path, body, token)
 	if resp.error == ChumGamesHttpResponse.ErrorKind.HTTP and resp.status == 401:
-		var fresh: String = await auth.handle_unauthorized()
-		if fresh.is_empty():
+		# conferido no cliente: o token que o Auth devolve pode ser o de outra conta.
+		if auth.account_epoch != epoch:
 			return resp
+		var fresh: String = await auth.handle_unauthorized()
+		if fresh.is_empty() or auth.account_epoch != epoch:
+			return resp
+		if queue.is_expired(expires_at):
+			return null
+		sent_uids.append(auth.uid)
 		resp = await _call(method, path, body, fresh)
 	return resp
 
@@ -383,6 +487,15 @@ func _no_session_failure() -> ChumGamesHttpResponse:
 	return ChumGamesHttpResponse.failure(
 		ChumGamesHttpResponse.ErrorKind.OFFLINE, "sessao indisponivel: %s" % auth.last_error
 	)
+
+
+## Requisicao nao enviada porque a conta trocou durante a espera: transitoria (a fila mantem o item).
+func _session_changed_failure() -> ChumGamesHttpResponse:
+	var response: ChumGamesHttpResponse = ChumGamesHttpResponse.failure(
+		ChumGamesHttpResponse.ErrorKind.OFFLINE, "conta trocada: requisicao nao enviada"
+	)
+	response.json = {"error": {"code": CODE_SESSION_CHANGED}}
+	return response
 
 
 func _call(method: String, path: String, body: String, token: String) -> ChumGamesHttpResponse:
@@ -407,6 +520,64 @@ func _game_path(game_id: String) -> String:
 
 func _key(game_id: String, mode_id: String) -> String:
 	return "%s|%s" % [game_id, mode_id]
+
+
+func _item_key(item: Dictionary) -> Array:
+	return [item["uid"], item["game_id"], item["mode_id"]]
+
+
+## Primeiro item da fila fora de `skipped` (`{}` se nao ha).
+func _next_pending(skipped: Dictionary) -> Dictionary:
+	for item: Dictionary in queue.items():
+		if not skipped.has(_item_key(item)):
+			return item
+	return {}
+
+
+## Item da chave `(uid, game_id, mode_id)` com a validade dada (`{}` se nao ha).
+func _queued_item(uid: String, game_id: String, mode_id: String, expires_at: int) -> Dictionary:
+	for item: Dictionary in queue.items():
+		if (
+			item["uid"] == uid
+			and item["game_id"] == game_id
+			and item["mode_id"] == mode_id
+			and item["expires_at"] == expires_at
+		):
+			return item
+	return {}
+
+
+## Guarda o resultado do envio de `sent` por chave e nas chamadas que ele representa. Chamada que ja tem
+## resposta definitiva fica com ela: um item identico enviado depois e de outra chamada.
+func _store_result(key: String, sent: Dictionary, result: ChumGamesClient.Result) -> void:
+	_results[key] = result
+	for pending: PendingSubmit in _pending:
+		if pending.result != null and pending.result.state != SubmitState.QUEUED:
+			continue
+		if not pending.item.is_empty() and _represents(pending.item, sent):
+			pending.result = result
+
+
+## `same_item`, aceitando que o item sem dono tenha sido adotado antes do envio.
+func _represents(queued: Dictionary, sent: Dictionary) -> bool:
+	var probe: Dictionary = queued.duplicate()
+	if String(probe["uid"]).is_empty():
+		probe["uid"] = sent.get("uid", "")
+	return ChumGamesQueue.same_item(probe, sent)
+
+
+func _expired_result() -> ChumGamesClient.Result:
+	var result: ChumGamesClient.Result = _local_error(CODE_EXPIRED, "validade do envio vencida")
+	result.state = SubmitState.DROPPED
+	return result
+
+
+func _on_item_expired(item: Dictionary) -> void:
+	var refused: bool = _refusing_entry
+	_refusing_entry = false
+	if not refused and not _in_flight.is_empty() and ChumGamesQueue.same_item(item, _in_flight):
+		return
+	score_dropped.emit(String(item["game_id"]), String(item["mode_id"]), CODE_EXPIRED)
 
 
 func _queue_has(game_id: String, mode_id: String) -> bool:

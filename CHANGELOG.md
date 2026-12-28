@@ -12,6 +12,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) · versiona
 - Na tela Conta, o toque ou clique que traz o jogo de volta ao foco não aciona mais o **Cancelar** do "Entrando..." e não aborta o login.
 - Aula da primeira partida: a mão do gesto some enquanto o sinal de passo cumprido aparece.
 - Ranking online: uma resposta que chega quando o jogo congela perto do prazo não é mais descartada (addon ChumGames 0.3.0).
+- Apagar dados do ranking: se a sessão da conta caiu com o jogo aberto, o jogo pede para entrar de novo em vez de dizer "Dados apagados." com a conta ainda no servidor.
+- Conta: quando a sessão expira ou a conta é trocada no meio de um envio, a pontuação de uma conta não vai mais para outra, e apagar os dados não atinge a conta que acabou de entrar.
 
 ## [1.0.0] - 2026-12-26
 

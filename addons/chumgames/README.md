@@ -75,9 +75,30 @@ var id_token: String = await auth.ensure_session()
 
 - `ensure_session()` devolve um token valido. Carrega a sessao salva, cria uma conta anonima se nao houver sessao e
   renova o token quando faltam menos de 60 segundos para ele expirar.
-- `handle_unauthorized()` renova a sessao uma vez. Chame quando o servidor responder `401` a uma requisicao sua.
+- `handle_unauthorized()` renova a sessao uma vez. Chame quando o servidor responder `401` a uma requisicao sua. Nao o
+  chame depois de a conta ter trocado: sem sessao real, ele cria uma conta anonima nova.
 - `clear_session()` encerra a sessao local e apaga os dados salvos (sessao, temporario e chave).
 - `uid`, `id_token`, `expires_at` e `is_authenticated` informam o estado atual.
+- `account_epoch` e o contador de trocas de conta, so de leitura (ver a secao seguinte).
+
+### Troca de conta durante uma requisicao
+
+Troca de conta e um login ou cadastro gravado (mesmo com o mesmo `uid`), um `sign_out`, uma exclusao de dados, ou uma
+conta real substituida por anonima. `account_epoch` conta essas trocas: avanca em cada login ou cadastro gravado,
+em `clear_session()` (sempre) e quando uma conta real vira anonima. Renovar o token nao avanca, e uma anonima recusada
+que ganha outra anonima tambem nao. Compare o valor antes e depois de um `await` para saber se a conta trocou.
+
+As chamadas autenticadas do cliente conferem a conta antes de enviar, antes de renovar e antes de repetir:
+
+- Troca antes do primeiro envio: a requisicao nao sai. O resultado e `SESSION_CHANGED` com `status` `0`. Um envio de
+  pontuacao continua na fila.
+- Troca depois de um `401`: a requisicao nao e repetida e volta o proprio `401`. Um envio de pontuacao continua na fila.
+- Novo login na mesma conta com uma requisicao em voo tambem conta como troca: ela nao se repete, e o ponto fica na
+  fila para o proximo envio.
+- Conta real recusada na renovacao antes do primeiro envio: a chamada devolve `SESSION_CHANGED`, e `submit_score`
+  devolve `QUEUED` com `error_code` `OFFLINE`. Nos dois casos o aviso para pedir novo login e o sinal
+  `auth_failed("SESSION_EXPIRED")`.
+- Sessao anonima recusada ganha outra anonima, e a requisicao se repete com ela, inclusive o envio da fila.
 
 ### Armazenamento cifrado
 
@@ -140,7 +161,7 @@ quando o estado da conta muda (entrar, criar, sair ou e-mail verificado).
 
 Se o servidor rejeita a sessao de uma conta real (por exemplo, a conta foi removida ou a renovacao foi recusada), o
 addon **nao** vira sessao anonima em silencio: limpa a sessao e emite `auth_failed("SESSION_EXPIRED")`, para o jogo
-pedir um novo login. Uma sessao anonima rejeitada e recriada como anonima.
+pedir um novo login. Uma sessao anonima rejeitada e recriada como anonima, e a requisicao se repete com ela.
 
 E-mail e senha nunca entram em log, em `message` ou no arquivo de sessao.
 
@@ -219,17 +240,18 @@ if result.state == ChumGamesClient.SubmitState.QUEUED:
 		print("guardada para enviar depois")
 ```
 
-- `submit_score(mode_id, score, duration_ms, seed = null)` nunca bloqueia o jogo por falta de rede. `seed` aceita
-  `null`, `int` ou `String`.
+- `submit_score(mode_id, score, duration_ms, seed = null, expires_at = 0)` nunca bloqueia o jogo por falta de rede.
+  `seed` aceita `null`, `int` ou `String`. `expires_at` e a validade do envio (ver "Validade do envio").
 - O `state` do resultado e `SENT`, `QUEUED`, `DROPPED` ou `ERROR`. `DROPPED` traz o motivo em `error_code`.
 - `QUEUED` traz em `error_code` a resposta que deixou o envio na fila: `OFFLINE`, `TIMEOUT`, `RATE_LIMITED`, `HTTP_<status>`
   ou um codigo de conta (`ACCOUNT_REQUIRED`, `EMAIL_NOT_VERIFIED`, `NICKNAME_REQUIRED`). Se o flush parou num envio
   anterior da fila, o envio novo nao chega a ser tentado e o `error_code` e o literal `QUEUED`.
 - `blocked_by` (so em `QUEUED`) traz o codigo de conta que reteve a fila, seja do proprio envio ou de um anterior; vem
   vazio quando a fila parou por rede ou limite. Use-o para escolher a tela de conta.
-- A fila fica em `user://chumgames_queue.json`, no formato versao 3. Ela guarda um envio por conta, jogo e modo (o de
-  maior score), no maximo 50 itens. Envio feito antes do primeiro login vai com a conta da sessao que o enviar; envio
-  de outra conta anonima nunca sai com a conta atual e e descartado com `SESSION_CHANGED`. Se a sessao mudar entre um
+- A fila fica em `user://chumgames_queue.json`, no formato versao 4. Ela guarda um envio por conta, jogo e modo (sem
+  validade, o de maior score), no maximo 50 itens. Envio feito antes do primeiro login vai com a conta da sessao que o enviar; envio
+  de outra conta anonima (de uma sessao anterior) nunca sai com a conta atual e e descartado com `SESSION_CHANGED`.
+  Ja um envio em voo de conta anonima recusada sai pela anonima nova que a substituiu. Se a sessao mudar entre um
   envio sem conta e o envio real, o score vai para a conta nova. Ao autenticar, e a cada envio, a fila e enviada em
   ordem.
 - **Envio retido por conta:** `403 ACCOUNT_REQUIRED`, `403 EMAIL_NOT_VERIFIED` e `409 NICKNAME_REQUIRED` nao descartam o
@@ -238,16 +260,42 @@ if result.state == ChumGamesClient.SubmitState.QUEUED:
 - **Conta real de outra sessao:** um envio de conta real com `uid` diferente do atual fica na fila e e pulado, sem
   travar os demais, ate a conta voltar. Ele ocupa vaga no limite de 50 e, ao estourar, sai como o mais antigo. Um
   envio de conta anonima anterior e descartado com `SESSION_CHANGED`.
-- **Formato v3:** o campo `real` marca os envios de conta real. Arquivos das versoes 1 e 2 (sem `real`) sao lidos como
-  envios de conta anonima, sem perda. Os itens retidos sobrevivem a reinicio do jogo.
+- **Formato v4:** o campo `expires_at` guarda a validade; o campo `real` marca os envios de conta real. Arquivos das
+  versoes 1, 2 e 3 sao lidos sem perda, como envios sem validade (e os das versoes 1 e 2, sem `real`, como de conta
+  anonima). Os itens retidos sobrevivem a reinicio do jogo.
 - Sinais do Client (e da fachada `ChumGames`): `score_submitted(result)`, `score_flushed(game_id, mode_id, score)` quando
   um envio da fila e aceito, e `score_dropped(game_id, mode_id, error_code)` quando um envio e descartado.
   O envio da fila disparado ao autenticar (inclusive o de itens de sessoes anteriores) nao tem valor de retorno: o
   resultado chega so pelos sinais `score_flushed` e `score_dropped`.
 
 Respostas `400`, `403`, `404`, `409`, `413` e `422` descartam o envio, exceto os `403` e `409` de conta listados acima,
-que ficam retidos. `401` renova a sessao e tenta de novo uma vez. `429`, `408`, `5xx`, offline e timeout mantem o envio
+que ficam retidos. `401` renova a sessao e tenta de novo uma vez, salvo se a conta trocou durante a requisicao (entao o `401` volta e o envio fica na fila). `429`, `408`, `5xx`, offline e timeout mantem o envio
 na fila. Detalhes no repositorio do ChumGames, em `architecture/addon-godot.md`.
+
+### Validade do envio
+
+Alguns envios so valem ate uma hora certa, como o do desafio diario. Passe essa hora em `expires_at`, em segundos Unix
+UTC. Para o diario, use a meia-noite UTC que encerra o dia em que a partida comecou.
+
+```gdscript
+var fim_do_dia: int = (int(inicio_unix) / 86400 + 1) * 86400
+var result: ChumGamesClient.Result = await client.submit_score("diario", 900, 120000, seed, fim_do_dia)
+```
+
+- `0` ou menos significa sem validade (o padrao). O campo nao vai para o servidor.
+- O envio vence quando a hora atual chega a `expires_at`; no segundo anterior ele ainda sai.
+- Envio vencido nao e enviado, mesmo sem rede ou sessao: sai da fila com
+  `score_dropped(game_id, mode_id, "EXPIRED")`. Um `submit_score` cujo envio vence (antes ou durante a espera) devolve
+  `DROPPED` com `error_code` `EXPIRED`. Se o pedido ja estava a caminho quando venceu, vale a resposta do servidor:
+  aceito, recusado ou invalido (`ERROR`); sem resposta definitiva, `EXPIRED`.
+- Envio retido por conta que vence e descartado e deixa de segurar os que estao atras dele.
+- Substituicao na mesma conta, jogo e modo: o envio vencido sai; entre validades diferentes fica a maior (o dia mais
+  novo), com qualquer pontuacao, e um envio com validade ganha de um sem; com validades iguais fica a maior pontuacao
+  (empate mantem o que ja estava).
+- **Limite conhecido:** a conferencia usa o relogio passado em `p_clock` (de `ChumGames.configure` ou
+  `ChumGamesAuth.new`; o padrao e o relogio do aparelho). Com o relogio atrasado, um envio do dia anterior ainda pode
+  sair, e a validade e conferida no envio, nao na chegada ao servidor. Para evitar isso, injete um relogio corrigido
+  pela hora do servidor.
 
 ## Ranking, apelido e dados
 
@@ -267,7 +315,12 @@ var apagado: ChumGamesClient.Result = await client.delete_my_data()
 - `set_nickname(nickname)` e `get_profile()`: apelido de 3 a 24 caracteres, sem palavroes, unico na plataforma (sem
   diferenciar caixa nem acento). Definir o apelido exige conta real; sessao anonima recebe `ACCOUNT_REQUIRED`.
 - `delete_my_data()`: apaga os dados no servidor (ranking, submissoes, perfil e reserva do apelido) e, so depois da
-  confirmacao, limpa a sessao, a chave da sessao e a fila locais. Em falha de rede, nada local e apagado.
+  confirmacao, limpa a sessao, a chave da sessao e a fila locais. Sem troca de conta durante o pedido, limpa tudo.
+  Com troca (login, cadastro, `sign_out()` ou conta real trocada por anonima), o servidor apagou a conta do ultimo
+  envio do pedido: saem da fila so os envios dessa conta e os sem dono, e a sessao so e limpa se ainda for dela.
+  Em falha de rede, nada local e apagado. O pedido vale para a sessao aberta na hora da chamada: sem sessao (por
+  exemplo, a da conta real venceu), ele cria uma anonima, apaga so os dados dela e devolve `ok`. Antes de chamar,
+  confira em `account()` se `is_real_account` e `uid` sao os da conta que o jogador confirmou.
 
 ## Codigos de erro
 
@@ -278,9 +331,10 @@ no repositorio do ChumGames.
   `INVALID_ENTRY` (seed acima de 256 unidades UTF-16, ou `game_id`/`mode_id` acima de 64, contados como no servidor),
   `NOT_CONFIGURED` (fachada ou config sem `web_base_url` para o login Google).
 - **Transporte e fila:** `OFFLINE`, `TIMEOUT`, `CANCELLED`, `INVALID_RESPONSE`, `SESSION_CHANGED` (envio da fila feito
-  por outra conta, descartado), `QUEUED` e `HTTP_<status>`.
+  por outra conta, descartado; ou chamada autenticada que nao saiu porque a conta trocou), `EXPIRED` (validade do envio vencida, descartado), `QUEUED` e `HTTP_<status>`.
 - **Conta por e-mail:** `EMAIL_EXISTS`, `INVALID_LOGIN_CREDENTIALS`, `WEAK_PASSWORD`, `INVALID_EMAIL`,
-  `TOO_MANY_ATTEMPTS`, `USER_DISABLED`, `SESSION_EXPIRED`, `SESSION_NOT_SAVED`, `NO_SESSION`, `UNKNOWN`.
+  `TOO_MANY_ATTEMPTS`, `USER_DISABLED`, `SESSION_EXPIRED`, `SESSION_NOT_SAVED`, `SESSION_CHANGED` (a conta saiu
+  enquanto a operacao esperava a sessao), `NO_SESSION`, `UNKNOWN`.
 - **Login Google:** `ACCOUNT_EXISTS`, `GOOGLE_ALREADY_LINKED`, `GOOGLE_EXCHANGE_FAILED`, `LOGIN_CODE_EXPIRED`,
   `LOGIN_CODE_INVALID`, `LOGIN_IN_PROGRESS`, `RATE_LIMITED`, `VALIDATION_ERROR`, `CANCELLED`.
 - **Do servidor para conta:** `ACCOUNT_REQUIRED`, `EMAIL_NOT_VERIFIED`, `NICKNAME_REQUIRED`.
