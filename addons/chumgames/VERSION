@@ -1,5 +1,5 @@
 Chumpress/chumgames (addon Godot)
-commit: 2b0ec26ab76417ac4af3c326d6c36bc590d9dae1 (sessao de conta real que cai nao vira anonima em silencio; envio devolve o proprio resultado; folga unica para ler a resposta depois de congelar perto do prazo)
+commit: cafbc9f1533ca44434dd06463e2e1db0d3ec688e (sessao de conta real que cai nao vira anonima em silencio; envio devolve o proprio resultado; folga unica para ler a resposta depois de congelar perto do prazo)
 versao do plugin.cfg: 0.3.0
 copiado com: cp -r ecossistemas/chumgames/chumgames/addons/chumgames addons/chumgames
 Nao editar esta pasta: a mudanca nasce no repo do ChumGames e volta por nova copia (como o GUT).

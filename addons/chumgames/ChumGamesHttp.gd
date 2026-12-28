@@ -11,6 +11,9 @@ const DEFAULT_TIMEOUT_SECONDS: float = 10.0
 const MAX_BODY_BYTES: int = 1048576
 ## Teto de um quadro no prazo: quadro longo e tempo congelado (aba oculta), em que a resposta nao foi lida.
 const MAX_STEP_SECONDS: float = 0.25
+## Quadro acima disto conta como congelado. A engine ja corta o `delta` do quadro que segue um congelamento
+## (`max_physics_steps_per_frame` passos de fisica: 0,133 a 0,15 s no padrao), entao o limite fica abaixo do corte.
+const FROZEN_FRAME_SECONDS: float = 0.1
 
 ## Usado so para o timeout; opcional (sem Config vale o padrao).
 var config: ChumGamesConfig = null
@@ -60,7 +63,7 @@ func _process(delta: float) -> void:
 		pending.elapsed_seconds += step
 		var grace_start: float = pending.timeout_seconds - MAX_STEP_SECONDS
 		if (
-			delta > MAX_STEP_SECONDS
+			delta > FROZEN_FRAME_SECONDS
 			and not pending.froze_near_deadline
 			and pending.elapsed_seconds > grace_start
 		):
